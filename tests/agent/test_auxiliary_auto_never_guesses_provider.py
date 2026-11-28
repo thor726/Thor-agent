@@ -1,9 +1,9 @@
 """``auxiliary.*.provider: auto`` never bills a provider the user did not select.
 
-Regression for the Grok/Nous incident: main provider ``xai-oauth`` with an expired token, Nous
-Portal still logged in from an earlier setup, no ``fallback_providers``. Every compression, title
+Regression for the Grok/ThorHub incident: main provider ``xai-oauth`` with an expired token, ThorHub
+still logged in from an earlier setup, no ``fallback_providers``. Every compression, title
 and memory-flush call for the Grok conversation fell through to the built-in discovery chain and
-was charged to the Portal balance while the chat visibly stayed on Grok. The discovery chain is
+was charged to the ThorHub balance while the chat visibly stayed on Grok. The discovery chain is
 only for installs that have no selected main provider at all.
 """
 
@@ -17,20 +17,20 @@ from agent import auxiliary_client as aux
 
 
 @pytest.fixture
-def nous_is_the_only_working_provider():
-    """Main provider unusable; Nous would win the discovery chain; no configured fallback policy."""
+def thorhub_is_the_only_working_provider():
+    """Main provider unusable; ThorHub would win the discovery chain; no configured fallback policy."""
     aux._aux_unhealthy_until.clear()
     with patch.object(aux, "_try_main_provider_route", return_value=None), \
          patch.object(aux, "_try_configured_fallback_chain", return_value=(None, None, "")), \
          patch.object(aux, "_try_main_fallback_chain", return_value=(None, None, "")), \
          patch.object(aux, "_try_openrouter", return_value=(None, None)), \
-         patch.object(aux, "_try_nous", return_value=(MagicMock(name="nous"), "nous-model")):
+         patch.object(aux, "_try_thorhub", return_value=(MagicMock(name="thorhub"), "thorhub-model")):
         yield
 
 
 @pytest.mark.parametrize("persisted_provider", ["xai-oauth", "auto"])
 def test_selected_main_provider_down_refuses_to_guess_another_account(
-        nous_is_the_only_working_provider, persisted_provider):
+        thorhub_is_the_only_working_provider, persisted_provider):
     """The SESSION runtime is the selection: a live `/model xai-oauth` over a persisted
     ``provider: auto`` must not re-open discovery through the disk value."""
     runtime = {"provider": "xai-oauth", "model": "grok-4.6", "base_url": "https://api.x.ai/v1", "api_key": "dead"}
@@ -53,7 +53,7 @@ def test_quarantined_fallback_hands_over_to_the_next_configured_entry():
     discovery.assert_not_called()
 
 
-def test_no_selected_main_provider_still_discovers(nous_is_the_only_working_provider):
+def test_no_selected_main_provider_still_discovers(thorhub_is_the_only_working_provider):
     with patch.object(aux, "_read_main_provider", return_value="auto"):
         client, model, label = aux._resolve_auto_route(main_runtime={"provider": "auto"}, task="compression")
-    assert client is not None and (model, label) == ("nous-model", "nous")
+    assert client is not None and (model, label) == ("thorhub-model", "thor")

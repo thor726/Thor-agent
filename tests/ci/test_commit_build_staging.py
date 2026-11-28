@@ -86,6 +86,9 @@ def test_failed_commit_summary_publishes_downloads_or_run_links(tmp_path, releas
         producer = jobs[native_builds(jobs)[('win32-x64', 'commit')]]
         staged = shell_step(tmp_path, release_transport, '', '', env, script=stage_step(producer)['run'])
         assert staged.returncode == 0, staged.stdout + staged.stderr
+    materialized = shell_step(tmp_path, release_transport, summary_job,
+                              'Materialize staged commit artifacts onto the Pages host', env)
+    assert materialized.returncode == 0, materialized.stdout + materialized.stderr
     result = shell_step(tmp_path, release_transport, summary_job,
                         'Render the full expected-binary matrix', env)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -174,6 +177,9 @@ def test_commit_staging_and_summary_bind_every_produced_file_without_channels(tm
     summary = tmp_path / 'summary.md'
     summary_env = {**env, 'GITHUB_STEP_SUMMARY': str(summary), 'RELEASE_NEEDS': json.dumps({
         name: {'result': 'success'} for name in needs_of(jobs[summary_job])})}
+    materialized = shell_step(tmp_path, release_transport, summary_job,
+                              'Materialize staged commit artifacts onto the Pages host', summary_env)
+    assert materialized.returncode == 0, materialized.stdout + materialized.stderr
     result = shell_step(tmp_path, release_transport, summary_job,
                         'Render the full expected-binary matrix', summary_env)
     assert result.returncode == 0, result.stdout + result.stderr
@@ -196,13 +202,16 @@ def test_commit_staging_and_summary_bind_every_produced_file_without_channels(tm
 
     receipt_key = f'releases/commit/{sha}/handoff-win32-x64.json'
     original = release_transport.store[receipt_key]
-    release_transport.store[receipt_key] = (b'not-json', '"invalid"')
+    # The render reads receipts from the archive, not the Pages worktree, so
+    # corrupt the archive copy: corrupting only the worktree copy would be
+    # invisible to it and the render would wrongly succeed.
+    release_transport.gh.put_bytes(receipt_key, b'not-json')
     failed = shell_step(tmp_path, release_transport, summary_job,
                         'Render the full expected-binary matrix', summary_env)
     assert failed.returncode != 0
     assert summary.read_text(encoding='utf-8-sig') == text
     assert release_transport.store[page_key][0].decode() == page
-    release_transport.store[receipt_key] = original
+    release_transport.gh.put_bytes(receipt_key, original[0])
 
     # The actual summary command remains useful after an admitted matrix failure.
     release_transport.store.pop(f'releases/commit/{sha}/handoff-darwin-arm64.json')

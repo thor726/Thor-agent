@@ -1,6 +1,6 @@
 """Regression tests for the ``auto`` → main-model-first policy.
 
-Prior to this change, aggregator users (OpenRouter / Nous Portal) had aux
+Prior to this change, aggregator users (OpenRouter / ThorHub) had aux
 tasks routed through a cheap provider-side default (Gemini Flash) while
 non-aggregator users got their main model.  This made behavior inconsistent
 and surprising — users picked Claude but got Gemini Flash summaries.
@@ -265,127 +265,127 @@ class TestResolveVisionMainFirst:
         assert mock_resolve.call_args.kwargs.get("is_vision") is True
 
     @staticmethod
-    def _stub_nous_portal(seen: dict):
-        """Stub the Nous network boundary, keeping the resolution chain real.
+    def _stub_thorhub(seen: dict):
+        """Stub the ThorHub network boundary, keeping the resolution chain real.
 
-        Returns a ``_try_nous`` replacement that answers with the Portal's
-        tier-aware slots: a vision model for ``vision=True``, the text chat
+        Returns a ``_try_thorhub`` replacement that answers with ThorHub's
+        recommended pick: a vision model for ``vision=True``, the text chat
         default otherwise.
         """
-        nous_client = MagicMock()
-        nous_client.api_key = "jwt-test"
-        nous_client.base_url = "https://inference-api.thor-agent.local/v1"
+        thorhub_client = MagicMock()
+        thorhub_client.api_key = "sk-thor-test"
+        thorhub_client.base_url = "https://llm.thormarket.site/v1"
 
-        def fake_try_nous(vision=False):
+        def fake_try_thorhub(vision=False):
             seen["vision"] = vision
-            return nous_client, (
-                "stepfun/step-3.7-flash:free" if vision else "tencent/hy3:free"
+            return thorhub_client, (
+                "deepseek-v4-flash-vision-exp" if vision else "deepseek-v4-pro"
             )
 
-        return nous_client, fake_try_nous
+        return thorhub_client, fake_try_thorhub
 
-    def test_nous_main_vision_uses_portal_pick_not_text_chat_model(self):
-        """Nous main → vision runs the Portal's vision slot, not the chat model.
+    def test_thorhub_main_vision_uses_recommended_pick_not_text_chat_model(self):
+        """ThorHub main → vision runs the recommended vision pick, not the chat model.
 
-        A Nous chat default is routinely text-only (e.g. a ``:free`` chat SKU).
+        A ThorHub chat default is routinely text-only (e.g. a ``-pro`` chat SKU).
         Letting it reach the vision lane means the image goes to a model that
-        cannot accept one and the Portal 404s. Only the Nous network boundary
+        cannot accept one and ThorHub 404s. Only the ThorHub network boundary
         is stubbed — the strict vision backend, the provider router, and its
         missing-model pre-fill all run for real, because that pre-fill is where
-        the chat model used to clobber the Portal's pick.
+        the chat model used to clobber the recommended pick.
         """
         seen: dict = {}
-        nous_client, fake_try_nous = self._stub_nous_portal(seen)
+        thorhub_client, fake_try_thorhub = self._stub_thorhub(seen)
 
         with patch(
-            "agent.auxiliary_client._read_main_provider", return_value="nous",
+            "agent.auxiliary_client._read_main_provider", return_value="thor",
         ), patch(
-            "agent.auxiliary_client._read_main_model", return_value="tencent/hy3:free",
+            "agent.auxiliary_client._read_main_model", return_value="deepseek-v4-pro",
         ), patch(
             "agent.auxiliary_client._resolve_task_provider_model",
             return_value=("auto", None, None, None, None),
         ), patch(
-            "agent.auxiliary_client._try_nous", side_effect=fake_try_nous,
+            "agent.auxiliary_client._try_thorhub", side_effect=fake_try_thorhub,
         ):
             from agent.auxiliary_client import resolve_vision_provider_client
 
             provider, client, model = resolve_vision_provider_client()
 
-        assert provider == "nous"
-        assert client is nous_client
+        assert provider == "thor"
+        assert client is thorhub_client
         assert seen["vision"] is True
-        assert model == "stepfun/step-3.7-flash:free"
+        assert model == "deepseek-v4-flash-vision-exp"
 
-    def test_nous_main_vision_honours_explicit_vision_model(self):
-        """An explicit auxiliary.vision.model still overrides the Portal pick."""
+    def test_thorhub_main_vision_honours_explicit_vision_model(self):
+        """An explicit auxiliary.vision.model still overrides the recommended pick."""
         seen: dict = {}
-        _nous_client, fake_try_nous = self._stub_nous_portal(seen)
+        _thorhub_client, fake_try_thorhub = self._stub_thorhub(seen)
 
         with patch(
-            "agent.auxiliary_client._read_main_provider", return_value="nous",
+            "agent.auxiliary_client._read_main_provider", return_value="thor",
         ), patch(
-            "agent.auxiliary_client._read_main_model", return_value="tencent/hy3:free",
+            "agent.auxiliary_client._read_main_model", return_value="deepseek-v4-pro",
         ), patch(
             "agent.auxiliary_client._resolve_task_provider_model",
             return_value=("auto", "qwen/qwen3-vl-8b-instruct", None, None, None),
         ), patch(
-            "agent.auxiliary_client._try_nous", side_effect=fake_try_nous,
+            "agent.auxiliary_client._try_thorhub", side_effect=fake_try_thorhub,
         ):
             from agent.auxiliary_client import resolve_vision_provider_client
 
             provider, _client, model = resolve_vision_provider_client()
 
-        assert provider == "nous"
+        assert provider == "thor"
         assert model == "qwen/qwen3-vl-8b-instruct"
 
-    def test_nous_explicit_vision_provider_also_skips_chat_model(self):
-        """``auxiliary.vision.provider: nous`` takes the same Portal pick.
+    def test_thorhub_explicit_vision_provider_also_skips_chat_model(self):
+        """``auxiliary.vision.provider: thor`` takes the same recommended pick.
 
         The explicit-provider branch reaches the strict vision backend with no
         model too, so it has to resolve the same way the auto branch does.
         """
         seen: dict = {}
-        nous_client, fake_try_nous = self._stub_nous_portal(seen)
+        thorhub_client, fake_try_thorhub = self._stub_thorhub(seen)
 
         with patch(
-            "agent.auxiliary_client._read_main_provider", return_value="nous",
+            "agent.auxiliary_client._read_main_provider", return_value="thor",
         ), patch(
-            "agent.auxiliary_client._read_main_model", return_value="tencent/hy3:free",
+            "agent.auxiliary_client._read_main_model", return_value="deepseek-v4-pro",
         ), patch(
             "agent.auxiliary_client._resolve_task_provider_model",
-            return_value=("nous", None, None, None, None),
+            return_value=("thor", None, None, None, None),
         ), patch(
-            "agent.auxiliary_client._try_nous", side_effect=fake_try_nous,
+            "agent.auxiliary_client._try_thorhub", side_effect=fake_try_thorhub,
         ):
             from agent.auxiliary_client import resolve_vision_provider_client
 
             provider, client, model = resolve_vision_provider_client()
 
-        assert provider == "nous"
-        assert client is nous_client
-        assert model == "stepfun/step-3.7-flash:free"
+        assert provider == "thor"
+        assert client is thorhub_client
+        assert model == "deepseek-v4-flash-vision-exp"
 
-    def test_nous_text_aux_still_uses_main_chat_model(self):
+    def test_thorhub_text_aux_still_uses_main_chat_model(self):
         """The vision carve-out must not leak into text aux resolution.
 
-        Text auxiliary work on a Nous main deliberately keeps the user's chat
-        model rather than dropping to the Portal's cheap default.
+        Text auxiliary work on a ThorHub main deliberately keeps the user's chat
+        model rather than dropping to the recommended default.
         """
         seen: dict = {}
-        _nous_client, fake_try_nous = self._stub_nous_portal(seen)
+        _thorhub_client, fake_try_thorhub = self._stub_thorhub(seen)
 
         with patch(
-            "agent.auxiliary_client._read_main_provider", return_value="nous",
+            "agent.auxiliary_client._read_main_provider", return_value="thor",
         ), patch(
-            "agent.auxiliary_client._read_main_model", return_value="tencent/hy3:free",
+            "agent.auxiliary_client._read_main_model", return_value="deepseek-v4-pro",
         ), patch(
-            "agent.auxiliary_client._try_nous", side_effect=fake_try_nous,
+            "agent.auxiliary_client._try_thorhub", side_effect=fake_try_thorhub,
         ):
             from agent.auxiliary_client import resolve_provider_client
 
-            _client, model = resolve_provider_client("nous")
+            _client, model = resolve_provider_client("thor")
 
-        assert model == "tencent/hy3:free"
+        assert model == "deepseek-v4-pro"
 
 
 # ── Vision — custom provider endpoint credential passthrough ────────────────
@@ -396,7 +396,7 @@ class TestResolveVisionCustomProvider:
     Regression: a ``custom:<name>`` main provider resolves to the bare
     runtime provider id ``"custom"``.  ``resolve_provider_client("custom")``
     has no built-in endpoint, so without forwarding the live base_url/api_key
-    it returns ``(None, None)`` and vision falls through to OpenRouter / Nous,
+    it returns ``(None, None)`` and vision falls through to OpenRouter / ThorHub,
     which an offline / aggregator-less user has never configured — breaking
     vision entirely with ``No LLM provider configured for task=vision
     provider=auto``.  The fix recovers the live endpoint that

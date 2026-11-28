@@ -1295,6 +1295,15 @@ agent:
 A longer drain makes every restart and update wait up to that long. `THOR_RESTART_DRAIN_TIMEOUT`
 overrides the config value.
 
+When the gateway stops because of an unexpected signal (not a restart), it waits
+`gateway.signal_interrupt_grace_timeout` (default `1` second) after interrupting the
+agents before tearing down; `0` tears down at once:
+
+```yaml
+gateway:
+  signal_interrupt_grace_timeout: 1   # seconds; 0 tears down at once
+```
+
 :::caution systemd `TimeoutStopSec`
 The generated systemd unit sizes `TimeoutStopSec` from this value: the larger of
 `restart_drain_timeout` and `cron_drain_timeout` + 10 s, plus 30 s of headroom, and at least 60 s
@@ -1303,6 +1312,30 @@ re-run `thor gateway install` so the unit picks up the new budget. Otherwise sys
 gateway in the middle of its drain. launchd caps its stop timeout at 60 s, so on macOS the drain
 is limited to what fits inside that.
 :::
+
+## Gateway Idle Exit
+
+A client that finds no gateway for its home starts a detached, unmanaged one
+(`gateway run --idle-exit`). Nothing else ever stops that process, so it ends itself
+once it has served nobody and has nothing to do for
+`gateway.unmanaged_idle_exit_seconds` (default `600` seconds; `0` disables the exit):
+
+- no attached client (live ticketed WebSocket, outstanding ticket, or recent HTTP/WS activity);
+- no messaging adapter configured, connected, or reconnecting (any profile);
+- no runnable cron job and no kanban task the dispatcher must act on;
+- no queued/started admission, live managed worker, in-flight agent/cron/API run,
+  background process or async delegation, active heartbeat/loop, pending handoff,
+  or hosted-room task.
+
+A gateway with a supervisor (systemd/launchd/Desktop/external) or started without
+`--idle-exit` never arms this. The exit publishes `draining` with
+`drain_reason: idle_exit` first, so a client that races it waits for the process
+to go and starts a fresh one instead of failing.
+
+```yaml
+gateway:
+  unmanaged_idle_exit_seconds: 600   # seconds; 0 disables the idle exit
+```
 
 ## Session Stall Watchdog
 
@@ -1358,8 +1391,30 @@ agent:
 
 Sessions that are mid-turn, the `protect_recent` most recently used ones, and any session whose transcript has not finished being written to disk are never shed. Eviction is logged at WARNING with the measured RSS and the sessions dropped:
 
-```
-Agent cache pressure: anon RSS 6802MB over budget 6656MB — evicting 5 LRU session(s): ...
+```\nAgent cache pressure: anon RSS 6802MB over budget 6656MB — evicting 5 LRU session(s): ...\n```
+
+## Gateway Media Delivery
+
+When the model sends a local file as media (image, audio, video, document), the
+gateway only delivers it if the path passes the media-delivery policy: it must sit
+under an allowed root, and — unless it is under an allowlisted root — it must have
+been created recently. The built-in allowed roots are the Thor home, the profile
+directories, and the kanban attachment roots.
+
+- `gateway.media_delivery_allow_dirs` adds operator roots: absolute paths, separated
+  by `os.pathsep` (or commas), or a list in YAML. `THOR_MEDIA_ALLOW_DIRS` overrides
+  the config value.
+- `gateway.trust_recent_files` (default `true`) trusts files created within the
+  recency window. `THOR_MEDIA_TRUST_RECENT_FILES` overrides it.
+- `gateway.trust_recent_files_seconds` (default `600`) is the recency window in
+  seconds; `0` means pure-allowlist mode — only files under an allowed root are
+  delivered, with no recency trust. `THOR_MEDIA_TRUST_RECENT_SECONDS` overrides it.
+
+```yaml
+gateway:
+  media_delivery_allow_dirs: []   # extra absolute roots the model may send as media
+  trust_recent_files: true        # trust files created within the recency window
+  trust_recent_files_seconds: 600 # seconds; 0 = pure-allowlist mode
 ```
 
 ## Context Engine

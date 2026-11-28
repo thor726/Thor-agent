@@ -453,7 +453,7 @@ def test_discovered_api_key_client_classifies_on_its_concrete_provider(monkeypat
     transport = httpx.MockTransport(lambda request: httpx.Response(429, json=body, request=request))
     none = lambda *_a, **_k: (None, None)
     with (
-        patch.multiple(aux, _try_openrouter=none, _try_nous=none, _try_custom_endpoint=none),
+        patch.multiple(aux, _try_openrouter=none, _try_thorhub=none, _try_custom_endpoint=none),
         patch("agent.auxiliary_client._openai_http_client_kwargs", lambda _url, async_mode=False: {
             "http_client": (httpx.AsyncClient if async_mode else httpx.Client)(transport=transport)}),
         patch("agent.auxiliary_client._resolve_task_provider_model", return_value=("auto", None, None, None, None)),
@@ -477,8 +477,8 @@ def _wire(handle, *, key, url="https://openrouter.ai/api/v1", is_async=False):
     return sdk_client(api_key=key, base_url=url, max_retries=0, http_client=http(transport=httpx.MockTransport(handle)))
 
 
-def test_refreshed_nous_stream_error_falls_back():
-    """401, Nous refresh, then the refreshed key's SSE ``error`` event: classified as itself (fallback)."""
+def test_refreshed_thorhub_stream_error_falls_back():
+    """401, ThorHub refresh, then the refreshed key's SSE ``error`` event: classified as itself (fallback)."""
     sse = lambda request: httpx.Response(200, content=b'data: {"error": "backend worker failed"}\n\n',
                                          headers={"content-type": "text/event-stream"}, request=request)
     primary = _wire(lambda r: httpx.Response(401, json={"error": {"message": "bad key"}}, request=r), key="sk-old")
@@ -487,10 +487,10 @@ def test_refreshed_nous_stream_error_falls_back():
     fallback.chat.completions.create = MagicMock(return_value=_ok())
     with (
         patch("agent.auxiliary_client._aux_progress_active", return_value=True),
-        patch("agent.auxiliary_client._resolve_task_provider_model", return_value=("nous", "m", None, None, None)),
+        patch("agent.auxiliary_client._resolve_task_provider_model", return_value=("thor", "m", None, None, None)),
         patch("agent.auxiliary_client._get_cached_client", return_value=(primary, "m")),
-        patch("agent.auxiliary_client._refresh_nous_auxiliary_client", return_value=(refreshed, "m2")),
-        patch("agent.auxiliary_client._refresh_nous_recommended_model", return_value=None),
+        patch("agent.auxiliary_client._refresh_thorhub_auxiliary_client", return_value=(refreshed, "m2")),
+        patch("agent.auxiliary_client._refresh_thorhub_recommended_model", return_value=None),
         patch("agent.auxiliary_client._transient_retry_count", return_value=0),
         patch("agent.auxiliary_client._recoverable_pool_provider", return_value=None),
         patch("agent.auxiliary_client._mark_provider_unhealthy"),
@@ -501,15 +501,15 @@ def test_refreshed_nous_stream_error_falls_back():
 
 
 @pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
-def test_refreshed_nous_client_under_auto_classifies_as_nous(monkeypatch, is_async):
+def test_refreshed_thorhub_client_under_auto_classifies_as_thorhub(monkeypatch, is_async):
     from agent import auxiliary_client as aux
 
     seen = []
     monkeypatch.setattr("thor_cli.plugins.get_plugin_error_classification", lambda **kw: seen.append(kw["provider"]))
-    with patch.object(aux, "_resolve_nous_runtime_api", return_value=("sk-fresh", "https://inference-api.thor-agent.local/v1")):
-        client, _model = aux._refresh_nous_auxiliary_client(cache_provider="auto", model="m", async_mode=is_async)
+    with patch.object(aux, "_resolve_thorhub_runtime_api", return_value=("sk-fresh", "https://inference-api.thor-agent.local/v1")):
+        client, _model = aux._refresh_thorhub_auxiliary_client(cache_provider="auto", model="m", async_mode=is_async)
     aux._classify_failure(sdk(500, "down"), "auto", client, "m")
-    assert seen == ["nous"]
+    assert seen == ["thor"]
 
 
 def test_invalid_answer_classifies_as_incomplete_response():
@@ -806,10 +806,10 @@ _TEMPERATURE_400 = "Unsupported parameter: 'temperature' is not supported with t
 @pytest.mark.parametrize("is_async", [False, True], ids=["sync", "async"])
 @pytest.mark.parametrize("third,answer", [(200, "ok"), (400, "fallback")], ids=["refreshed-request-answers",
                                                                                   "rejected-again-falls-back"])
-@pytest.mark.parametrize("second,provider", [(401, "openrouter"), (402, "openrouter"), (401, "nous"), (429, "openrouter")],
-                         ids=["refresh", "rotation", "nous-refresh", "rate-limit-backoff"])
+@pytest.mark.parametrize("second,provider", [(401, "openrouter"), (402, "openrouter"), (401, "thor"), (429, "openrouter")],
+                         ids=["refresh", "rotation", "thorhub-refresh", "rate-limit-backoff"])
 def test_a_parameter_repair_survives_a_credential_refresh(is_async, third, answer, second, provider):
-    """temperature 400 -> the repaired request 401s (refresh, Nous refresh), 402s (pool rotation) or 429s (backoff):
+    """temperature 400 -> the repaired request 401s (refresh, ThorHub refresh), 402s (pool rotation) or 429s (backoff):
     the resent request still omits temperature. If the provider rejects it anyway, that is a parameter-named 400
     after a spent rung: model incompatible, fall back."""
     sent, statuses = [], iter([400, second, third])
@@ -826,8 +826,8 @@ def test_a_parameter_repair_survives_a_credential_refresh(is_async, third, answe
     client = _wire(handle, key="sk-0", is_async=is_async)
     pool = CredentialPool("openrouter", [Key("openrouter", f"k{i}", f"k{i}", "api_key", i, "manual", f"sk-{i}")
                                          for i in range(2)])
-    with patch.multiple("agent.auxiliary_client", _refresh_nous_auxiliary_client=lambda **_k: (client, "fast-1"),
-                        _nous_portal_account_has_fresh_paid_access=lambda: False), \
+    with patch.multiple("agent.auxiliary_client", _refresh_thorhub_auxiliary_client=lambda **_k: (client, "fast-1"),
+                        _thorhub_account_has_fresh_paid_access=lambda: False), \
             patch("agent.auxiliary_rate_limit_backoff.rate_limit_wait", return_value=0.0):
         assert _routed_call([client] * 2, provider=provider, is_async=is_async, temperature=0.3,
                             pool=pool if provider == "openrouter" else None) == answer

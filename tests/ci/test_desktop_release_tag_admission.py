@@ -51,14 +51,23 @@ def test_validate_exports_the_admitted_sha_as_a_job_output():
 
 
 def _checkout_refs(job: dict, inputs: dict, needs: dict) -> list:
-    """The revision each checkout that runs under *inputs* resolves to, in order."""
+    """The revision each checkout that runs under *inputs* resolves to, in order.
+
+    Only checkouts of this repository are admission-relevant: a checkout of
+    another repository (the Pages release host, whose default branch is the
+    publication target by design) has no admitted SHA to pin, so it is
+    skipped instead of resolving to an unpinned ref.
+    """
     refs = []
     for step in job.get("steps", []):
         if "checkout" not in step.get("uses", ""):
             continue
+        with_ = step.get("with", {})
+        if with_.get("repository", "") not in ("", "thor726/Thor-agent"):
+            continue
         if "if" in step and not gate(step["if"], inputs, needs, job_if=False):
             continue
-        refs.append(evaluate(step.get("with", {}).get("ref", ""), inputs, needs,
+        refs.append(evaluate(with_.get("ref", ""), inputs, needs,
                              job_if=False, github={"sha": _CONTROLLER}))
     return refs
 
