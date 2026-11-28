@@ -142,9 +142,11 @@ events made with the default `GITHUB_TOKEN`. `workflow_dispatch` and
 
 ### Runners
 
-Jobs run on GitHub-hosted `ubuntu-latest`. Larger GitHub-hosted runners
-(`macos-15`, `windows-latest-32-core` and `windows-latest-32-arm-core`) are
-still used by some matrices. No workflow runs on Intel macOS. Some publish jobs
+Jobs run on GitHub-hosted standard runners (`ubuntu-latest`, `windows-latest`,
+`windows-11-arm`, `macos-latest`, `macos-15`). The 32-core Windows SKUs
+(`windows-latest-32-core`, `windows-latest-32-arm-core`) were dropped: in rc.5
+40 jobs waited on them for over 6 hours without ever starting. No workflow runs
+on Intel macOS. Some publish jobs
 run on `ubuntu-latest` on purpose: `docker buildx imagetools` cannot commit
 manifest lists to Docker Hub from Blacksmith.
 

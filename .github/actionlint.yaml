@@ -1,7 +1,7 @@
-# actionlint knows only GitHub-hosted runner labels. An org admin names the
-# larger runners. Each one therefore reads as "unknown runner label" and hides
-# the real findings, unless this file declares it.
+# actionlint knows only GitHub-hosted runner labels as of its version. Declare
+# any label it does not recognise yet, so it does not read as "unknown runner
+# label" and hide the real findings. No larger-runner label is currently in
+# use: the 32-core Windows SKUs were dropped for standard runners (rc.6 1.12).
 self-hosted-runner:
   labels:
-    # GitHub larger runners still used by matrices not yet migrated.
-    - windows-latest-32-arm-core
+    - windows-11-arm

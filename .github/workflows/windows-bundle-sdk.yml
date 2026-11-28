@@ -24,12 +24,13 @@ jobs:
   windows-bundle-tools:
     name: Cold Windows SDK (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
-    # Cold ARM64 package extraction alone can exceed 15 minutes on the hosted runner.
-    timeout-minutes: 45
+    # Cold ARM64 package extraction alone can exceed 15 minutes on the hosted runner;
+    # windows-11-arm is slower than the retired 32-core SKU, so the cap is 60.
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        runner: [windows-latest-32-arm-core, windows-latest-32-arm-core]
+        runner: [windows-11-arm, windows-11-arm]
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
