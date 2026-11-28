@@ -171,17 +171,17 @@ class TestAuthJsonSiblingReaders:
 
         assert has_xai_credentials() is True
 
-    def test_auxiliary_nous_provider_reads_non_ascii_store(self, thor_home, windows_default_encoding, monkeypatch):
-        """agent/auxiliary_client's Nous-provider lookup reads the same store.
+    def test_auxiliary_thorhub_provider_reads_non_ascii_store(self, thor_home, windows_default_encoding, monkeypatch):
+        """agent/auxiliary_client's ThorHub-provider lookup reads the same store.
 
-        The lookup returns None on any read failure, silently disabling Nous as
+        The lookup returns None on any read failure, silently disabling ThorHub as
         the auxiliary (vision/summarization) provider. A non-ASCII label must
         not trigger that path.
         """
         store = {
             "version": auth.AUTH_STORE_VERSION,
-            "active_provider": "nous",
-            "providers": {"nous": {"agent_key": "k", "label": "工作账号"}},
+            "active_provider": "thor",
+            "providers": {"thor": {"api_key": "k", "label": "工作账号"}},
         }
         _write_utf8(thor_home / "auth.json", store)
 
@@ -192,45 +192,16 @@ class TestAuthJsonSiblingReaders:
         # the tmp store explicitly.
         monkeypatch.setattr(aux, "_AUTH_JSON_PATH", thor_home / "auth.json")
 
-        # _read_nous_auth consults the credential pool FIRST and returns early
+        # _read_thorhub_auth consults the credential pool FIRST and returns early
         # when a pool entry exists, never reaching the auth.json read. Force the
         # pool-absent path so the auth.json code under test actually runs.
         monkeypatch.setattr(aux, "_select_pool_entry", lambda _provider: (False, None))
 
-        provider = aux._read_nous_auth()
+        provider = aux._read_thorhub_auth()
         assert provider is not None
-        assert provider.get("agent_key") == "k"
-
-    def test_read_shared_nous_state_reads_non_ascii_store(
-        self, tmp_path, monkeypatch, windows_default_encoding
-    ):
-        """thor_cli.auth._read_shared_nous_state must read a non-ASCII store.
-
-        The shared Nous store (``nous_auth.json``) is written as UTF-8. A
-        non-ASCII field (e.g. an accented display name) must not cause the
-        read to raise under the Windows-default-encoding fixture and be
-        silently swallowed — which would drop the user's shared OAuth
-        credentials and force a device-code re-login.
-        """
-        # The shared-store path has a seat belt that refuses to resolve to the
-        # real user's store under pytest; pin it to a tmp dir explicitly.
-        shared_dir = tmp_path / "shared"
-        monkeypatch.setenv("THOR_SHARED_AUTH_DIR", str(shared_dir))
-
-        payload = {
-            "refresh_token": "rt",
-            "access_token": "at",
-            # Non-ASCII display name → UTF-8 bytes cp1252 cannot decode.
-            "display_name": "Réne — Noël",
-        }
-        _write_utf8(shared_dir / "nous_auth.json", payload)
-
-        provider = auth._read_shared_nous_state()
-        assert provider is not None
-        assert provider["access_token"] == "at"
-        assert provider["refresh_token"] == "rt"
-        # The non-ASCII field round-trips intact.
-        assert provider["display_name"] == "Réne — Noël"
+        assert provider.get("api_key") == "k"
+        # The non-ASCII label round-trips intact.
+        assert provider.get("label") == "工作账号"
 
     def test_has_any_provider_configured_reads_non_ascii_auth_store(
         self, thor_home, monkeypatch, windows_default_encoding
@@ -279,21 +250,21 @@ class TestAuthJsonSiblingReaders:
 
         assert main_mod._has_any_provider_configured() is True
 
-    def test_managed_tool_gateway_reads_non_ascii_nous_state(
+    def test_managed_tool_gateway_reads_non_ascii_thorhub_state(
         self, thor_home, windows_default_encoding
     ):
         """tools.managed_tool_gateway._read_thorhub_provider_state reads auth.json.
 
-        The Nous provider entry can carry a non-ASCII label. Under the
+        The ThorHub provider entry can carry a non-ASCII label. Under the
         Windows-default-encoding fixture a no-encoding read raises and the
         broad except swallows it, returning None — so the gateway treats
-        Nous as unconfigured.
+        ThorHub as unconfigured.
         """
         store = {
             "version": auth.AUTH_STORE_VERSION,
             "providers": {
-                "nous": {
-                    "agent_key": "k",
+                "thor": {
+                    "api_key": "k",
                     # Non-ASCII label → UTF-8 bytes cp1252 cannot decode.
                     "label": "工作账号",
                 }
@@ -303,9 +274,9 @@ class TestAuthJsonSiblingReaders:
 
         from tools.managed_tool_gateway import _read_thorhub_provider_state
 
-        nous = _read_thorhub_provider_state()
-        assert nous is not None
-        assert nous.get("agent_key") == "k"
+        thorhub = _read_thorhub_provider_state()
+        assert thorhub is not None
+        assert thorhub.get("api_key") == "k"
         # The non-ASCII label round-trips intact.
-        assert nous.get("label") == "工作账号"
+        assert thorhub.get("label") == "工作账号"
 

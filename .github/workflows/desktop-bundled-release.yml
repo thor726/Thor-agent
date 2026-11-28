@@ -2304,6 +2304,28 @@ jobs:
           path: pages-host
       - name: Point the Pages publisher at the host checkout
         run: echo "PAGES_REPO_DIR=$GITHUB_WORKSPACE/pages-host" >> "$GITHUB_ENV"
+      - name: Materialize staged commit artifacts onto the Pages host
+        env:
+          RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
+        # Staged artifacts live in the archive release; the render below lists
+        # the Pages host checkout, and a download link is only honest when the
+        # bytes are actually on the host. Fetch each leg's receipt-bound files
+        # into the checkout (the publish step below pushes them); a leg with no
+        # receipt produced nothing, and the render reports it as Not built.
+        # The render stays the strict gate: a corrupt receipt still fails it,
+        # even when the fetch below only warns.
+        run: |
+          set -e
+          dest="$PAGES_REPO_DIR/releases/commit/$RELEASE_COMMIT"
+          mkdir -p "$dest"
+          for leg in darwin-arm64 termux win32-arm64 win32-x64 windows-universal; do
+            if python -m scripts.releases.handoff fetch --commit-build "$RELEASE_COMMIT" \
+                --name "$leg" --root "$dest"; then
+              echo "materialized $leg"
+            else
+              echo "::warning::no staged commit artifacts for $leg"
+            fi
+          done
       - name: Render the full expected-binary matrix
         env:
           THOR_BUNDLE_ENV_JSON: ${{ inputs.bundle_env }}

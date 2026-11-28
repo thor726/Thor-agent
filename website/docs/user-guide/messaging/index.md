@@ -189,7 +189,10 @@ restarting it.
 ### Built-in event-loop liveness watchdog
 
 On every platform the gateway runs an out-of-loop watchdog thread that probes
-the asyncio loop (`gateway.loop_watchdog_probe_interval_s`, default 30 s). When
+the asyncio loop (`gateway.loop_watchdog_probe_interval_s`, default 30 s). Each
+probe waits up to `gateway.loop_watchdog_probe_timeout_s` (default 10 s, 1–600 s)
+for the loop to answer; a probe that times out counts as a miss toward the
+strike count. When
 the loop stops dispatching for `gateway.loop_watchdog_max_strikes` consecutive
 probes (default 3), housekeeping, the cron scheduler and the embedded kanban
 dispatcher have all frozen with it, so the watchdog dumps every thread's stack
