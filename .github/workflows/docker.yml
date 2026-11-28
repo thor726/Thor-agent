@@ -312,7 +312,11 @@ jobs:
               raise SystemExit('Docker image architecture mismatch')
           Path('/tmp/image-artifacts/identity.json').write_text(json.dumps({
               'tag': os.environ['RELEASE_TAG'], 'commit': os.environ['CANDIDATE_COMMIT'],
-              'arch': os.environ['ARCH'], 'variant': os.environ['VARIANT'], 'imageId': image['Id']}), encoding='utf-8')
+              'arch': os.environ['ARCH'], 'variant': os.environ['VARIANT'], 'imageId': image['Id'],
+              # The layer digests are content hashes on every image store, unlike the
+              # daemon-assigned Id (see the publish phase): they are what the loaded
+              # image is compared by.
+              'layers': image['RootFS']['Layers']}), encoding='utf-8')
           PY
           docker save --output "/tmp/image-artifacts/image-${ARCH}.tar" "${IMAGE_NAME}:test"
           (
@@ -596,8 +600,19 @@ jobs:
           expected = (os.environ['RELEASE_TAG'], os.environ['CANDIDATE_COMMIT'], os.environ['ARCH'], os.environ['VARIANT'])
           if (identity['tag'], identity['commit'], identity['arch'], identity['variant']) != expected:
               raise SystemExit('Tested Docker archive identity mismatch')
-          if (loaded['Id'], loaded['Architecture']) != (identity['imageId'], identity['arch']):
-              raise SystemExit('Loaded Docker image differs from tested image')
+          # The daemon-assigned Id is store-dependent: the classic store reports the image-config
+          # digest, the containerd store (Docker 29's default) the index digest — so the same tar
+          # loads to a different Id on the two stores (rc.5: arm64 built on ubuntu-24.04-arm,
+          # published on ubuntu-latest; amd64 passed because both its phases share a runner type).
+          # Compare the content instead: the layer digests are content hashes on every store, and
+          # the tar's own sha256 (verified above) already proves the archive bytes.
+          loaded_layers = loaded.get('RootFS', {}).get('Layers')
+          if (loaded_layers, loaded['Architecture']) != (identity.get('layers'), identity['arch']):
+              raise SystemExit(
+                  f"Loaded Docker image differs from tested image: loaded Id={loaded['Id']} "
+                  f"arch={loaded['Architecture']} layers={loaded_layers}; "
+                  f"tested Id={identity['imageId']} arch={identity['arch']} "
+                  f"layers={identity.get('layers')}")
           PY
 
       - name: Log in to Docker Hub
