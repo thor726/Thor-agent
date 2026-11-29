@@ -323,10 +323,14 @@ def _finalize_child_env(env: dict) -> dict:
     return delegated_child_subprocess_env(env)
 
 
-def _scrubbed_env(parts, plugin_strip: frozenset, fix_path) -> dict:
+def _scrubbed_env(parts, plugin_strip: frozenset, fix_path, *, prepend_thor_bin: bool = True) -> dict:
     """Filter each ``(items, unwrap_force)`` in *parts* into one env, rewrite PATH via
-    *fix_path* (always prepending the thor install dir so bare ``thor`` resolves
-    for children of a systemd/cron-launched gateway), then apply the shared guards."""
+    *fix_path* (prepending the thor install dir so bare ``thor`` resolves
+    for children of a systemd/cron-launched gateway), then apply the shared guards.
+    ``prepend_thor_bin=False`` keeps the PATH *fix_path* built at the head: a
+    session-scoped run env whose toolchain (:func:`toolchain_environ`) already
+    decided PATH — the client's for a local attach, the gateway's otherwise —
+    must not have the daemon's install dir win precedence over it."""
     out: dict[str, str] = {}
     for items, unwrap_force in parts:
         _filter_secret_env(drop_bridge_markers(dict(items)), out, unwrap_force=unwrap_force,
@@ -342,7 +346,8 @@ def _scrubbed_env(parts, plugin_strip: frozenset, fix_path) -> dict:
     # service manager or cron without the console script's directory on PATH. The terminal environment
     # already applies this invariant; Cron scripts use this sanitizer directly (#92998).
     if path_key is not None:
-        out[path_key] = _prepend_thor_bin_dir(fix_path(out.get(path_key, "")))
+        fixed = fix_path(out.get(path_key, ""))
+        out[path_key] = _prepend_thor_bin_dir(fixed) if prepend_thor_bin else fixed
     return _finalize_child_env(out)
 
 
@@ -844,13 +849,21 @@ def _make_run_env(env: dict) -> dict:
     """Build a run environment with a sane PATH and provider-var stripping, from
     :func:`routed_terminal_base` so the backend's own ``env`` and the served profile's own names
     are what the child sees. A local session's client toolchain (PATH, venv, nvm/pyenv/conda:
-    ``agent.session_client_env``) replaces the daemon's beneath the backend's own ``env``."""
-    from agent.session_client_env import toolchain_environ
+    ``agent.session_client_env``) replaces the daemon's beneath the backend's own ``env``.
+    When a session's client env is bound, its toolchain PATH stays at the head — the thor
+    install dir is not prepended over it, so a session's tools resolve the client's (or, for
+    a client the gateway could not prove local, the gateway's) binaries first; bare ``thor``
+    still resolves whenever that PATH already carries the install dir, as it does for a
+    client launched as ``thor`` from its own shell. Unbound (messaging, cron, Desktop) the
+    prepend stays, so children of a systemd/cron-launched gateway keep resolving bare
+    ``thor``."""
+    from agent.session_client_env import bound_client_env, toolchain_environ
     base = routed_terminal_base()
     run_env = _scrubbed_env(
         [(dict(toolchain_environ(base) | env), True)],
         frozenset(),
         lambda p: _user_tools_first(_append_missing_sane_path_entries(p)),
+        prepend_thor_bin=bound_client_env() is None,
     )
     # While this profile's Bot Desktop is running, its DISPLAY/XAUTHORITY/DBUS ride along so GUI
     # apps the agent launches from the terminal open on the Bot Screen the user is watching, not
