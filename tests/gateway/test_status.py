@@ -1544,6 +1544,7 @@ class TestLaunchdPlistRespawnGovernance:
 
 
 class TestPermissionErrorOnLockFile:
+    @pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
     @pytest.mark.platforms("linux")
     def test_inaccessible_lock_is_not_deleted_or_treated_as_absence(self, tmp_path, monkeypatch):
         monkeypatch.setenv("THOR_HOME", str(tmp_path))
