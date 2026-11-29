@@ -213,6 +213,14 @@ class TestFallbackEvictionHonorsChannelOverrides:
             session_provider=session_provider, provider="nous", base_url="https://inference-api.thor-agent.local/v1",
         ) is evicted
 
+    def test_a_stale_override_provider_does_not_evict_off_the_channel_model(self, monkeypatch):
+        """An override naming no registered provider can never be retried, so the channel model
+        stays the baseline: evicting on it would rebuild the cached agent after every turn."""
+        assert self._evicted_after_turn(
+            monkeypatch, _make_source(), "chan/model", global_model="backing/model", session_model="nous/welcome",
+            session_provider="defunct-provider", provider="nous", base_url="https://inference-api.thor-agent.local/v1",
+        ) is False
+
     @pytest.mark.parametrize("session_model", [None, "chan/model"], ids=["channel-model", "session-model"])
     def test_a_provider_fallback_serving_the_configured_model_still_evicts(self, monkeypatch, session_model):
         """Same model name, different endpoint: the model strings match, but the turn ran on a fallback."""

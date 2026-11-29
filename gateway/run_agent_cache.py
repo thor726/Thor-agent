@@ -44,6 +44,22 @@ def _tuple_agent(entry: Any) -> Any:
     return entry[0] if isinstance(entry, tuple) and entry else None
 
 
+def _override_provider_is_registered(provider: Any) -> bool:
+    """True when *provider* names a provider this build knows (built-in or plugin).
+
+    A persisted /model override naming one is retryable: its provider was unavailable this
+    turn, not gone. An override naming anything else (a retired provider, a garbage value)
+    can never be retried, so it does not outrank the channel model as the fallback baseline.
+    """
+    if not isinstance(provider, str) or not provider.strip():
+        return False
+    try:
+        from thor_cli.auth import PROVIDER_REGISTRY
+        return PROVIDER_REGISTRY.get(provider.strip().lower()) is not None
+    except Exception:
+        return False
+
+
 class GatewayAgentCacheMixin:
     """Agent cache, session model overrides, turn leases, run generations and conversation-scope reset for GatewayRunner."""
 
@@ -265,9 +281,16 @@ class GatewayAgentCacheMixin:
         from gateway.run import _resolve_gateway_model
         primary = getattr(agent, "_primary_runtime", None) or {}
         provider = primary.get("provider", getattr(agent, "provider", "")) or ""
-        # An override whose provider was unavailable this turn ran on the default route instead.
+        # A session /model outranks the channel model even when its provider was unavailable
+        # this turn and the turn ran on the default route instead: the persisted override is
+        # kept so the next turn retries it, and that retry only happens if this fallback evicts.
+        # An override naming no registered provider is stale, not retryable, so it does not
+        # outrank the channel model — evicting on it would rebuild the cached agent every turn.
         override = self._session_model_override(session_key) or {}
-        if override.get("model") and override.get("provider") in (None, "", provider):
+        override_provider = override.get("provider")
+        if override.get("model") and (
+            override_provider in (None, "", provider) or _override_provider_is_registered(override_provider)
+        ):
             model = override["model"]
         elif policy_model:
             model = policy_model
