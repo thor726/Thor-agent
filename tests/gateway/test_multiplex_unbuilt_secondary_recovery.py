@@ -32,7 +32,10 @@ def _install_plugin_platform_context(monkeypatch, runner, adapter):
     _install_secondary_reconnect_context(monkeypatch, runner, adapter)
     monkeypatch.setattr(
         "gateway.config.load_gateway_config",
-        lambda: GatewayConfig(
+        # The rescan path reads the config strict (load_platform_config_strict
+        # passes strict=True); a zero-arg stub dies with PlatformConfigUnreadable
+        # on the second start of the same profile.
+        lambda **_kwargs: GatewayConfig(
             multiplex_profiles=True,
             platforms={
                 Platform("irc"): PlatformConfig(enabled=True, token="plugin-token")
