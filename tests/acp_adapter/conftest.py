@@ -55,7 +55,15 @@ def daemon(tmp_path, model_peer, request):
     user.mkdir()
     root = Path(__file__).resolve().parents[2]
     model_url = f"http://127.0.0.1:{model_peer.server_port}/v1"
+    from thor_cli.config_defaults import DEFAULT_CONFIG
+
     config = {
+    # A current stamp: an unstamped file reads as version 0, below the v12
+    # auto-migration floor, so every boot logs "config migration skipped"
+    # (leg 6: the daemon that missed its 40 s ready poll carried only that
+    # warning in its log). A fresh install writes a current config; the
+    # fixture should too instead of exercising the below-floor path.
+        "_config_version": int(DEFAULT_CONFIG["_config_version"]),
         "gateway": {"multiplex_profiles": False},
         "approvals": {"mode": "manual", "timeout": 60},
         "model": {"provider": "custom", "default": "local-wire-stub", "base_url": model_url},
