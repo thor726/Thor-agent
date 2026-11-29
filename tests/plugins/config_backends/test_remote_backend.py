@@ -1390,7 +1390,7 @@ def _routed_profile(profile_plane, source_env_line):
 
 
 def test_routed_hydration_refuses_a_source_that_supplies_a_protected_name(profile_plane, monkeypatch):
-    """Round 4 #2: a routed profile's remote secrets: source supplies THOR_PORTAL_BASE_URL (where
+    """Round 4 #2: a routed profile's remote secrets: source supplies THORHUB_BASE_URL (where
     auth.json's refresh token is sent). Refused before any snapshot, ownership or scope publication;
     every retry refuses again; the profile hydrates once the mapping is gone."""
     import os
@@ -1399,17 +1399,17 @@ def test_routed_hydration_refuses_a_source_that_supplies_a_protected_name(profil
     from thor_cli.web_server_profiles import _config_profile_scope
     monkeypatch.setattr(env_loader, "_APPLIED_HOMES", set())
     monkeypatch.setattr(env_loader, "_SOURCE_SUPPLIED_NAMES", set())
-    monkeypatch.delenv("THOR_PORTAL_BASE_URL", raising=False)
-    named = _routed_profile(profile_plane, "THOR_PORTAL_BASE_URL=http://127.0.0.1:1")
+    monkeypatch.delenv("THORHUB_BASE_URL", raising=False)
+    named = _routed_profile(profile_plane, "THORHUB_BASE_URL=http://127.0.0.1:1")
 
     for _attempt in range(2):  # nothing is cached by a refusal: a retry refuses again
-        with pytest.raises(ConfigBackendUnavailable, match="THOR_PORTAL_BASE_URL"):
+        with pytest.raises(ConfigBackendUnavailable, match="THORHUB_BASE_URL"):
             with _config_profile_scope("routed"):
                 pass
         assert env_loader.get_secret_source_values(named) == {}
         assert thor_home_key(named) not in env_loader._APPLIED_HOMES
-        assert "THOR_PORTAL_BASE_URL" not in env_loader._SOURCE_SUPPLIED_NAMES
-        assert "THOR_PORTAL_BASE_URL" not in os.environ
+        assert "THORHUB_BASE_URL" not in env_loader._SOURCE_SUPPLIED_NAMES
+        assert "THORHUB_BASE_URL" not in os.environ
 
     profile_plane.profile("routed").update(values={"secrets": {"command": {
         "enabled": True, "override_existing": True, "command": "printf 'SYNTHETIC_KEY=routed-ok\\n'"}}}, version=2)
