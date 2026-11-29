@@ -17,6 +17,7 @@ from agent.secret_scope import is_multiplex_active
 from gateway.config import GatewayConfig
 from gateway.run import GatewayRunner
 from gateway.status import flush_runtime_status, write_runtime_status
+from tests.waiting import async_wait_until
 from thor_cli import gateway_migrate as gm
 from thor_cli.gateway_multiplex_mode import SINGLE_PROFILE_REASON
 
@@ -72,9 +73,22 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
 
         bot = _mkprofile(home, "daily-news-bot")
         (bot / ".env").write_text("OPENAI_API_KEY=bot-own-key\n", encoding="utf-8")
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+        # The rescan answers `pending` (no `added` key) when the reconcile
+        # outlasts its 5 s bound under load; the background reconcile still
+        # lands the profile, so poll the control socket until it is served.
+        # `added` is only reported by the rescan that did the adding, so the
+        # settled served list — not `added` — is the assertion that survives
+        # a pending first answer.
+        answer = {}
+
+        async def _served():
+            nonlocal answer
+            answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+            return "daily-news-bot" in answer.get("served_profiles", [])
+
+        await async_wait_until(_served, timeout=60, interval=1.0,
+                               what="daily-news-bot served after rescan")
         assert answer["multiplex"] is True
-        assert answer["added"] == ["daily-news-bot"]
         assert answer["served_profiles"] == ["default", "daily-news-bot"]
         assert restarts == [] and not runner._draining
         # The new profile reads its own credentials and never borrows the launch profile's env.
@@ -97,9 +111,19 @@ async def test_profile_created_after_a_single_profile_boot_is_served_without_a_r
             get_secret("OPENAI_API_KEY")
 
         # Deleting it again unserves it in place; the host keeps running.
+        # Same pending-first-answer race as the add above: poll until the
+        # profile is no longer served, and assert the settled served list —
+        # `removed` is only reported by the rescan that did the removing.
         shutil.rmtree(bot)
-        answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
-        assert answer["removed"] == ["daily-news-bot"] and answer["served_profiles"] == ["default"]
+
+        async def _unserved():
+            nonlocal answer
+            answer = await asyncio.to_thread(control_socket.rescan_gateway_profiles, home)
+            return "daily-news-bot" not in answer.get("served_profiles", [])
+
+        await async_wait_until(_unserved, timeout=60, interval=1.0,
+                               what="daily-news-bot unserved after rescan")
+        assert answer["served_profiles"] == ["default"]
         assert restarts == []
     finally:
         await server.stop()

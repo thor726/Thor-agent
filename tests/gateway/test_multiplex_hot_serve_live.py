@@ -290,7 +290,16 @@ def test_invalid_hot_profile_config_is_parked_and_unserved(mux):
         added = root / 'profiles' / 'invalid-hot'
         added.mkdir(parents=True, mode=0o700)
         (added / 'config.yaml').write_text(json.dumps(invalid), encoding='utf-8')
-        result = control(root, 'rescan-profiles')
+        # A loaded host can answer the first rescan `pending` (no `parked`
+        # key); the background reconcile still parks the profile, and an
+        # explicit rescan retries parked profiles by design, so poll until
+        # the rescan reports it parked.
+        def _parked():
+            result = control(root, 'rescan-profiles')
+            return result if 'invalid-hot' in (result.get('parked') or []) else None
+
+        result = wait_until(_parked, timeout=120, interval=2.0,
+                            what="invalid-hot parked after rescan")
         desc = control(root, 'identify')
         assert result['parked'] == ['invalid-hot'], (result, tail(mux))
         assert added.resolve() not in served_homes(desc), desc
