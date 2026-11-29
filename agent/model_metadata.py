@@ -1931,7 +1931,7 @@ def _resolve_thorhub_context_length(model: str, base_url: str = "", api_key: str
     if base_url:
         portal_ctx = _resolve_endpoint_context_length(model, base_url, api_key=api_key)
         if portal_ctx is not None:
-            return portal_ctx, "portal"
+            return portal_ctx, "thorhub"
     metadata = fetch_model_metadata()
     def _safe_ctx(or_id: str, entry: dict) -> Optional[int]:
         """Context length minus the known stale 32K underreports (same guard as step 6)."""
