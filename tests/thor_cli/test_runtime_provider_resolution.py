@@ -2253,3 +2253,20 @@ def test_configured_key_env_resolving_empty_is_logged(monkeypatch, caplog):
         assert rp.resolve_runtime_provider(requested="custom:local")["api_key"] == "no-key-required"
     hits = [r for r in caplog.records if "UNSET_LLM_KEY" in r.getMessage()]
     assert len(hits) == 1 and "scw" in hits[0].getMessage()
+
+
+@pytest.mark.parametrize("provider", ["openai-codex", "thor"])
+def test_retired_thor_portal_url_is_foreign_for_any_registered_provider(provider):
+    """The retired Thor Portal inference URL belongs to no registered provider since the
+    Nous removal, so a persisted route pairing it with any provider is stale: the detector
+    must flag it so rehydration drops it instead of running the provider's credentials
+    against the retired host (openai-codex + the Thor Portal URL)."""
+    assert rp.is_foreign_provider_endpoint(provider, "https://inference-api.thor-agent.local/v1") is True
+
+
+def test_foreign_endpoint_detector_keeps_own_canonical_and_custom_urls():
+    """Guardrails for the retired-endpoint rule: a provider's own canonical endpoint and
+    an unrelated custom/proxy URL are never foreign."""
+    assert rp.is_foreign_provider_endpoint("openai-codex", "https://chatgpt.com/backend-api/codex") is False
+    assert rp.is_foreign_provider_endpoint("thor", "https://llm.thormarket.site/v1") is False
+    assert rp.is_foreign_provider_endpoint("thor", "https://proxy.example.invalid/v1") is False
