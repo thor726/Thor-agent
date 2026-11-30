@@ -104,7 +104,15 @@ runpy.run_module('gateway.run', run_name='__main__')
         process = subprocess.Popen(command, cwd=root, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + 40
+            # A cold gateway boot takes ~26 s to reach ready on a loaded host (measured
+            # 2026-11-30: the control socket first answers at ~20 s, ready at ~26 s,
+            # loadavg ~7.5), and rc.6 (run 46403960750) lost 24 acp_adapter tests across
+            # shards 1/3 and 3/3 when this poll expired at 40 s under shard load — the
+            # daemon was still starting, not broken. 120 s leaves room for a slow boot
+            # while the failure stays fast when the daemon really dies (the loop also
+            # exits when the process exits); the per-file runner timeout (600 s in CI)
+            # still bounds the file.
+            deadline = time.monotonic() + 120
             descriptor = {}
             while process.poll() is None and time.monotonic() < deadline:
                 try:
@@ -114,7 +122,13 @@ runpy.run_module('gateway.run', run_name='__main__')
                 except (OSError, ValueError):
                     pass
                 time.sleep(.1)
-            assert descriptor.get("state") == "ready", log_path.read_text()
+            assert descriptor.get("state") == "ready", (
+                "gateway daemon never reported ready "
+                f"(last state: {descriptor.get('state')!r}); the "
+                "'No messaging platforms enabled.' line below is the expected WARNING "
+                "for a daemon with no platforms enabled, not the failure — the failure "
+                "is the missing ready state.\n" + log_path.read_text()[-4000:]
+            )
             yield home, descriptor, env, root
         finally:
             if process.poll() is None:
