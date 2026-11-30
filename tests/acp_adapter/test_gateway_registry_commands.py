@@ -18,6 +18,19 @@ def _replies(frames, start):
 
 
 @pytest.mark.platforms("linux")
+def test_no_platforms_warning_is_not_a_failure(daemon, tmp_path, model_peer):
+    """The fixture daemon enables no messaging platform, so its log carries the
+    ``No messaging platforms enabled.`` WARNING while the daemon is healthy and
+    ready. That WARNING is expected daemon noise, never the reason a test fails:
+    rc.6 (run 46403960750, shards 1/3 and 3/3) lost 24 acp_adapter tests when the
+    daemon fixture's 40 s ready poll expired under shard load and the assert
+    message — the raw gateway log — made the WARNING look like the cause."""
+    _home, descriptor, _env, _root = daemon
+    assert descriptor.get("state") == "ready", descriptor
+    assert "No messaging platforms enabled." in (tmp_path / "gateway.log").read_text()
+
+
+@pytest.mark.platforms("linux")
 @pytest.mark.asyncio
 async def test_registered_commands_answer_or_refuse_by_name_never_internal_error(daemon, tmp_path, model_peer):
     async with viewer(daemon) as ws:
