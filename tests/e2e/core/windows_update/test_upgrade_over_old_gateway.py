@@ -25,12 +25,14 @@ from __future__ import annotations
 
 import os
 import re
+import subprocess
 from pathlib import Path
 
 import pytest
 
 from tests.e2e.core.windows._helpers import wait_until
 from tests.e2e.core.windows_update._machine import (
+    REPO_ROOT,
     REQUIRES_OPT_IN,
     Journey,
     Machine,
@@ -45,6 +47,28 @@ pytestmark = [pytest.mark.platforms("windows"), pytest.mark.integration,
 
 # The first parent of the #106742 merge (eb75627faf5): the last main before the unified runtime.
 PRE_RUNTIME_RELEASE = os.environ.get("THOR_E2E_W4_BASE", "d04056d609bb53530843a6c630493243b2ebdc24")
+
+
+def _base_is_a_thor_commit(ref: str) -> bool:
+    """True when ``ref`` resolves to a commit in THIS checkout's history."""
+    try:
+        return subprocess.run(["git", "cat-file", "-t", f"{ref}^{{commit}}"], cwd=REPO_ROOT,
+                              capture_output=True, check=False).returncode == 0
+    except OSError:
+        return False
+
+
+# The scenario needs a Thor release from BEFORE the unified gateway runtime, and there is none:
+# Thor's history starts at e8d3814b (v0.23.2) with the unified runtime already in place, and the
+# upstream SHAs this file was ported with (d04056d609b, eb75627faf5) do not exist in Thor history.
+# Skip the file instead of erroring on the harness `git rev-parse` (rc.5: 3 fixture ERRORs).
+# THOR_E2E_W4_BASE can point at a real Thor commit to re-enable it, but only a genuinely
+# pre-runtime one makes the scenario meaningful.
+if not _base_is_a_thor_commit(PRE_RUNTIME_RELEASE):
+    pytest.skip(f"no pre-unified-runtime Thor release exists: base {PRE_RUNTIME_RELEASE} is not a "
+                "commit in Thor history (history starts at v0.23.2 with the unified runtime); "
+                "set THOR_E2E_W4_BASE to a real pre-runtime Thor commit to re-enable",
+                allow_module_level=True)
 _STATUS_LINE = re.compile(r"^.*[✓✗].*[Gg]ateway.*$", re.MULTILINE)
 _RESTART_FAILURE = re.compile(
     r"^.*(recovery failed|restart could not be verified|restart incomplete|not verified alive).*$", re.MULTILINE)
