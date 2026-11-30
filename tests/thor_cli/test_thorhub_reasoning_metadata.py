@@ -93,11 +93,11 @@ class TestThorhubModelReasoningCapabilities:
         from thor_cli.models_reasoning_caps import thorhub_catalog_url
 
         monkeypatch.setenv(
-            "NOUS_INFERENCE_BASE_URL", "https://staging.thorlabs.com/v1"
+            "THORHUB_BASE_URL", "https://staging.thorlabs.com/v1"
         )
         assert thorhub_catalog_url() == "https://staging.thorlabs.com/v1/models"
 
-        monkeypatch.delenv("NOUS_INFERENCE_BASE_URL")
+        monkeypatch.delenv("THORHUB_BASE_URL")
         assert thorhub_catalog_url().endswith("/v1/models")
 
     def test_unlisted_and_empty_models_return_none(self, cold_cache, monkeypatch):
