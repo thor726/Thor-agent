@@ -6,6 +6,7 @@ host and the public full-backup paths, rather than inferring liveness from PIDs.
 
 from __future__ import annotations
 
+import contextlib
 import errno
 import os
 import signal
@@ -18,6 +19,7 @@ import zipfile
 from argparse import Namespace
 from pathlib import Path
 
+import psutil
 import pytest
 
 from thor_cli import backup
@@ -82,9 +84,30 @@ def _child(home: Path, output: Path) -> tuple[subprocess.Popen[str], Path]:
 
 
 def _kill(proc: subprocess.Popen[str]) -> None:
+    # Kill the whole spawned tree, not just the direct child. On Windows the
+    # venv interpreter is a launcher/worker chain (the venv python.exe
+    # redirector spawns the real interpreter, which is the process that
+    # actually holds the stage lock): killing only proc.pid leaves the worker
+    # alive, so the "killed" backup is not actually dead -- the retry's walk
+    # must then preserve its stage as a live peer's, and the no-leftover-stage
+    # assertion fails (rc.7 job 141954796101, [False] only, then passed on
+    # the file retry once the worker had unwound). On POSIX the child is a
+    # single process, so the tree is empty and this is a no-op.
+    try:
+        children = psutil.Process(proc.pid).children(recursive=True)
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        children = []
+    for child in children:
+        with contextlib.suppress(psutil.NoSuchProcess, psutil.AccessDenied):
+            child.kill()
     if proc.poll() is None:
         proc.kill()
     proc.communicate(timeout=30)
+    for child in children:
+        with contextlib.suppress(
+            psutil.NoSuchProcess, psutil.AccessDenied, psutil.TimeoutExpired
+        ):
+            child.wait(timeout=10)
 
 
 @pytest.mark.platforms("windows", "posix")
