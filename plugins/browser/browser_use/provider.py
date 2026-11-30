@@ -77,8 +77,18 @@ class BrowserUseBrowserProvider(CloudBrowserProvider):
         from tools.tool_backend_helpers import MANAGED_PROVIDER, read_selection
 
         def _managed_config() -> Optional[dict[str, Any]]:
-            # ThorHub has no managed browser-use gateway; always unavailable.
-            return None
+            # Managed only via an explicit self-hosted gateway override
+            # (BROWSER_USE_GATEWAY_URL); ThorHub itself proxies no
+            # browser-use route, so without the override this is None and
+            # the caller reports the managed route unavailable.
+            managed = resolve_managed_tool_gateway("browser-use")
+            if managed is None:
+                return None
+            return {
+                "api_key": managed.api_key,
+                "base_url": managed.gateway_origin.rstrip("/"),
+                "managed_mode": True,
+            }
 
         api_key = get_secret("BROWSER_USE_API_KEY")
         selected = read_selection("browser")
