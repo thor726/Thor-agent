@@ -55,8 +55,8 @@ class TestManagedNousToolsEnabled:
         assert managed_thorhub_tools_enabled() is False
 
 
-class TestNousToolGatewayUnavailableMessage:
-    def test_uses_entitlement_reason_for_logged_in_user(self, monkeypatch):
+class TestThorHubToolGatewayUnavailableMessage:
+    def test_logged_in_user_with_exhausted_tokens_gets_the_coverage_message(self, monkeypatch):
         monkeypatch.setattr(
             "thor_cli.thorhub_account.get_thorhub_account_info",
             lambda force_fresh=False: ThorHubAccountInfo(
@@ -79,9 +79,16 @@ class TestNousToolGatewayUnavailableMessage:
 
         message = thorhub_tool_gateway_unavailable_message("managed image generation")
 
-        assert "credits are exhausted" in message
+        # ThorHub covers LLM calls only: a managed vendor tool is unavailable
+        # whatever the balance, so the message must NOT send the user to top
+        # up for a capability a top-up cannot restore — it names the vendor-key
+        # route instead. Same rule as format_thorhub_entitlement_message with
+        # a coverage_category; the Nous-era "credits are exhausted / billing"
+        # wording belonged to a portal where topping up restored the gateway.
         assert "managed image generation" in message
-        assert "https://portal.example.test/billing" in message
+        assert "ThorHub covers LLM calls only" in message
+        assert "thor tools" in message
+        assert "Top up" not in message
 
 
 # ---------------------------------------------------------------------------
