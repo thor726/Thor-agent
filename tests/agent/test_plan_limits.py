@@ -95,7 +95,7 @@ class TestSuggestions:
             ("example/model-a", "Model A", pl.NOTE_INCLUDED),
             ("example/model-b", "Model B", pl.NOTE_INCLUDED),
         ]
-        assert all(s.provider == "nous" for s in out)
+        assert all(s.provider == "thor" for s in out)
 
     def test_window_limit_offers_only_free_models(self):
         out = pl.suggest_models("example/model-b", DAY_FULL, pricing=PRICING, featured=FEATURED)
@@ -166,7 +166,7 @@ class TestLimitHit:
         payload = hit.to_payload()
         assert payload["message"] == "You've hit your monthly large-model limit"
         assert payload["suggestions"][0] == {"model": "example/model-a", "label": "Model A",
-                                             "note": "included", "provider": "nous"}
+                                             "note": "included", "provider": "thor"}
         assert payload["credits"] == {"action": "add_credits"} and payload["current_model"] == "example/model-c"
 
     def test_a_daily_refusal(self):
