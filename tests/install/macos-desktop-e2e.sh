@@ -122,6 +122,33 @@ log_group() {
   printf '::endgroup::\n'
 }
 
+# True while the checkout's update lock is free. Probes with the installed
+# checkout's own `checkout_lock_held` under the system python3 (a stdlib-only
+# import); a probe that cannot run (an OLD tree predating the helper) fails
+# open — the update itself still refuses cleanly when the lock is held.
+update_lock_free() { # $1: install dir
+  PYTHONPATH="$1" python3 -c \
+    'import sys
+try:
+    from thor_cli.update_lock import checkout_lock_held
+    raise SystemExit(0 if not checkout_lock_held(sys.argv[1]) else 1)
+except Exception:
+    raise SystemExit(0)' \
+    "$1" 2>/dev/null
+}
+
+# Wait up to $2 seconds for the checkout's update lock to clear, polling
+# every 10 s. Returns 0 when free, 1 on timeout (the caller still runs the
+# update: its own refusal, now naming the holder, is the evidence).
+wait_for_update_lock_free() { # $1: install dir, $2: timeout seconds
+  local deadline=$((SECONDS + $2))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    update_lock_free "$1" && return 0
+    sleep 10
+  done
+  update_lock_free "$1"
+}
+
 # Every phase runs in its own process (separate CI steps), so the redirect
 # env is re-established here, not inherited.
 arm_redirect() {
@@ -348,7 +375,19 @@ phase_update() {
       printf ' %q' "${update_cmd[@]}"
       printf '\n'
       local rc=0
+      # Serialize against any updater already running (the Desktop app the
+      # install phase's smoke launch left behind starts its own update when
+      # served main advances): wait for the lock, run, and retry once after
+      # waiting again when the refusal names a live holder.
+      wait_for_update_lock_free "$INSTALL_DIR" 600 \
+        || step "update lock still held after 600s; running thor update anyway for the refusal evidence"
       (cd "$INSTALL_DIR" && source_build_env "${update_cmd[@]}" < /dev/null 2>&1 | ts_prefix > "$LOG_DIR/update.log") || rc=$?
+      if [ "$rc" -ne 0 ] && grep -Fq "Another Thor update is already running" "$LOG_DIR/update.log"; then
+        step "thor update refused on a live holder; waiting for the lock, then retrying once"
+        wait_for_update_lock_free "$INSTALL_DIR" 600
+        rc=0
+        (cd "$INSTALL_DIR" && source_build_env "${update_cmd[@]}" < /dev/null 2>&1 | ts_prefix > "$LOG_DIR/update.log") || rc=$?
+      fi
       log_group "thor update transcript" "$LOG_DIR/update.log"
       [ "$rc" -eq 0 ] || fail "thor update exited $rc; transcript above"
       ;;

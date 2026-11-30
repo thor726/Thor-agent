@@ -29,6 +29,7 @@ from thor_cli import update_lock
 from thor_cli.update_lock import (
     HANDOFF_PID_ENV,
     UPDATE_MARKER_MAX_AGE_SECONDS,
+    UpdateHolder,
     UpdateLock,
     checkout_lock_fds,
     checkout_lock_path,
@@ -480,6 +481,21 @@ def test_describe_holder_names_the_pid_and_elapsed_time(marker):
         "the user needs the pid to find the other update"
     )
     assert "already running" in message
+
+
+def test_describe_holder_names_the_holders_command_line_and_parent():
+    """rc.6 1.8(a): a refusal must name the competing update's command line and the process that
+    launched it, so the next macOS E2E lock collision identifies its launcher instead of just a
+    pid (rc.5: a live python3.14 holder, started 7s earlier, whose launcher was unidentifiable)."""
+    marker_arg = "thor-e2e-lock-holder-probe"
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)", marker_arg])
+    try:
+        message = describe_holder(UpdateHolder(pid=proc.pid, age_seconds=7.0))
+        assert marker_arg in message, message
+        assert f"parent {os.getpid()}" in message, message
+    finally:
+        proc.terminate()
+        proc.wait(timeout=10)
 
 
 def test_unwritable_marker_location_refuses_instead_of_running_unlocked(tmp_path):

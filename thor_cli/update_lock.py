@@ -991,6 +991,37 @@ def legacy_profile_claims(root: Path | None = None) -> list[UpdateHolder]:
     return claims
 
 
+def _holder_process_line(pid: int) -> str | None:
+    """``python3.14 /path/thor update … (parent 1234, launchd …)`` for a live holder pid.
+
+    Best effort: psutil may be missing (the ``-I -S`` takeover children have no site-packages)
+    or the command line unreadable — then None and the refusal keeps its current shape. The
+    command lines are truncated: paths are long, and the line only has to identify the launcher.
+    """
+    if pid <= 0:
+        return None
+    try:
+        import psutil
+    except ImportError:
+        return None
+    try:
+        proc = psutil.Process(pid)
+        cmdline = " ".join(proc.cmdline())
+        parent = proc.parent()
+    except psutil.Error:
+        return None
+    if not cmdline:
+        return None
+    line = cmdline[:300]
+    if parent is not None:
+        try:
+            parent_cmdline = " ".join(parent.cmdline())
+        except psutil.Error:
+            parent_cmdline = ""
+        line += f" (parent {parent.pid}" + (f", {parent_cmdline[:120]}" if parent_cmdline else "") + ")"
+    return line
+
+
 def describe_holder(holder: UpdateHolder | None) -> str:
     """One-line, user-facing explanation of who holds the update lock."""
     if holder is not None and holder.reason:
@@ -1007,9 +1038,11 @@ def describe_holder(holder: UpdateHolder | None) -> str:
     who = f", process {holder.pid}" if holder and holder.pid else ""
     if holder is not None and holder.held:
         who = "; its owner exited but a process it started still holds the checkout"
+    holder_line = _holder_process_line(holder.pid) if holder is not None and not holder.held else None
     return (
         f"✗ Another Thor update is already running (started {elapsed} ago{who}).\n"
-        "\n"
+        + (f"  Holder: {holder_line}\n" if holder_line else "")
+        + "\n"
         "  Running two at once would corrupt the install. Wait for it to finish\n"
         "  (watch `thor logs`), or close the Desktop/dashboard window that\n"
         "  started it, then run `thor update` again."
