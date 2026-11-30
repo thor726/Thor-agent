@@ -30,7 +30,9 @@ def counted_profiles(monkeypatch):
 
 @pytest.mark.parametrize("name, expected", [
     ("gemini", "gemini"), ("Anthropic", "anthropic"), ("openrouter", "openrouter"), ("custom", "custom"),
-    ("nous", "nous"), ("claude", "anthropic"), ("kimi-coding", "kimi-for-coding"),
+    ("claude", "anthropic"), ("kimi-coding", "kimi-for-coding"),
+    # No "nous" row: the Nous provider was removed (79b4b4a1), so it is no longer a built-in
+    # canonical id and normalize_provider() now resolves it through the profile scan.
 ])
 def test_builtin_names_skip_the_profile_scan(counted_profiles, name, expected):
     from thor_cli.providers import normalize_provider
