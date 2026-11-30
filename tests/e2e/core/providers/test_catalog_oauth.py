@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from tests.e2e.core.providers._catalog_helpers import discover_catalog, seed_catalog_caches
 from tests.fakes.providers.catalog_fake import CatalogFake
 from tests.fakes.providers.catalog_oauth import OAuthFake
 
@@ -55,6 +56,9 @@ class Home:
             + (f"  base_url: {base_url}\n" if base_url else "") +
             "updates:\n  check: false\n"
             "agent:\n  api_max_retries: 1\n  auto_recovery_cycles: 0\n")
+        # Offline catalog seeds (models.dev / remote manifest / ThorHub list): a cold home would
+        # otherwise fetch them live mid-turn and leak egress through the sentinel.
+        seed_catalog_caches(self.thor_home, discover_catalog())
 
     @property
     def auth_path(self) -> Path:

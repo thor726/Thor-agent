@@ -92,8 +92,11 @@ def _probe(row: Row, root: Path, kind: str) -> dict:
         home = write_home(root, {"provider": row.name, "base_url": base})
         started = time.monotonic()
         try:
+            # ThorHub's live /v1/models refresh goes to this row's own fake (loopback listing for
+            # the thor row, 404 otherwise — never the production portal; see _catalog_helpers seeds).
             proc = subprocess.run([sys.executable, "-c", script, row.name, unique], cwd=root, capture_output=True,
-                                  text=True, env=hermetic_env(home, {**keys, **fake.proxy_env()}),
+                                  text=True, env=hermetic_env(home, {**keys, **fake.proxy_env(),
+                                                                     "THORHUB_BASE_URL": fake.origin + "/thor/v1"}),
                                   timeout=PROBE_TIMEOUT, stdin=subprocess.DEVNULL, check=False)
             out, err = proc.stdout, proc.stderr
         except subprocess.TimeoutExpired:
