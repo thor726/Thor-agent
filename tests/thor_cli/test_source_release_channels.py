@@ -92,7 +92,13 @@ def releases(tmp_path, monkeypatch, request):
     def local_urlopen(request, *args, **kwargs):
         url = request.full_url if isinstance(request, urllib.request.Request) else request
         parsed = urlsplit(url)
-        return open_url(f"http://127.0.0.1:{server.server_port}{parsed.path}"
+        # The Pages host carries a /thor-agent-releases path prefix (face96b7)
+        # that the fixture's response table does not; strip it so pointer
+        # reads resolve against the recorded paths instead of 404ing.
+        path = parsed.path
+        if path.startswith("/thor-agent-releases/"):
+            path = path[len("/thor-agent-releases"):]
+        return open_url(f"http://127.0.0.1:{server.server_port}{path}"
                         + (f"?{parsed.query}" if parsed.query else ""), *args, **kwargs)
 
     monkeypatch.setattr(urllib.request, "urlopen", local_urlopen)
@@ -170,7 +176,13 @@ def test_source_check_and_apply_land_on_selected_release(releases, monkeypatch, 
     assert "Up to date with" in capsys.readouterr().out
 
 
-def test_source_check_honors_transient_channel_without_rewriting_record(releases, capsys):
+def test_source_check_honors_transient_channel_without_rewriting_record(releases, monkeypatch, capsys):
+    # cmd_update retargets to the owning install when the test venv belongs to
+    # a checkout other than this temp install, then re-execs with pytest's
+    # argv and dies with SystemExit 2; the retarget itself is covered by its
+    # own tests.
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
     set_install_channel("stable", releases.root)
     args = SimpleNamespace(branch=None, channel="canary", check=True)
     main.cmd_update(args)

@@ -56,6 +56,14 @@ def update_tree(tmp_path, monkeypatch):
     newer = git(origin, 'rev-parse', 'HEAD')
 
     monkeypatch.setattr(cli_main, 'PROJECT_ROOT', clone)
+    # cmd_update retargets to the owning install whenever the test
+    # interpreter's venv belongs to a checkout other than this temp install
+    # (true for the repo's own test venv and for CI alike), then re-execs
+    # with pytest's argv and dies with SystemExit 2. Sibling update tests
+    # stub it out for the same reason; the retarget itself is covered by
+    # its own tests.
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
     monkeypatch.setattr(update_receipt, '_code_identity', lambda **_: {'commit': base})
     monkeypatch.setattr(cli_main, '_run_pre_update_backup', lambda *_: 'release-snapshot')
     monkeypatch.setattr(cli_main, '_pause_windows_gateways_for_update', lambda: None)

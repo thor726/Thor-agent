@@ -300,6 +300,17 @@ def real_s6(monkeypatch: pytest.MonkeyPatch):
 
     def _fake(cmd, **kw):
         seq = list(cmd)
+        # As root with a `thor` user, the manager wraps every s6 tool as
+        # `s6-setuidgid thor /command/<tool> ...` (service_manager._s6);
+        # unwrap it so the fake answers the real tool and records calls in
+        # unwrapped form, as the bare-invocation tests expect.
+        if (
+            seq
+            and seq[0].rsplit("/", 1)[-1] == "s6-setuidgid"
+            and len(seq) >= 3
+            and seq[1] == "thor"
+        ):
+            seq = [seq[2], *seq[3:]]
         name = seq[0].rsplit("/", 1)[-1]
         state["calls"].append([name, *seq[1:]])
         if name != "s6-svstat":

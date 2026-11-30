@@ -21,6 +21,12 @@ def test_update_preserves_local_work_and_rescues_orphan_before_reset(
     update_tree, monkeypatch, capsys, history, failure, keep,
 ):
     t = update_tree
+    # cmd_update retargets to the owning install when the test venv belongs to
+    # a checkout other than this temp install, then re-execs with pytest's
+    # argv and dies with SystemExit 2; the retarget itself is covered by its
+    # own tests (the update_tree fixture stubs the same call).
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
     git(t.clone, 'checkout', '-q', 'main')
     if history == 'orphan':
         git(t.clone, 'checkout', '--orphan', 'fresh')

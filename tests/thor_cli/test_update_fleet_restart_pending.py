@@ -90,6 +90,12 @@ def _make_head_moved_side_effect(pre_sha=PRE_SHA, post_sha=POST_SHA):
 
 def _patch_update_deps(monkeypatch, tmp_path, run_side_effect):
     """Isolate machine maintenance while exercising interrupted fleet updates."""
+    # cmd_update retargets to the owning install when the test venv belongs to
+    # a checkout other than this temp dir, then re-execs with pytest's argv
+    # and dies with SystemExit 2; the retarget itself is covered by its own
+    # tests.
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
     monkeypatch.setattr(thor_main.subprocess, "run", run_side_effect)
     # The update's git (the commit point's target resolve, the move itself) goes through the custody
     # runner; off Windows it calls subprocess.run, on Windows a job-bound Popen the fake above

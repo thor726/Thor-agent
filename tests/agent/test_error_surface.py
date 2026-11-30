@@ -55,9 +55,9 @@ def test_auth_surface_names_oauth_vs_api_key_recovery():
     """The desktop's one-click fix differs by credential kind: an OAuth provider
     (Accounts tab) needs a re-login, an API-key provider a new key. The descriptor
     carries the kind + display label so the client never guesses from the slug."""
-    oauth = build_error_surface_from_result(_failed_result("auth"), provider="nous")
+    oauth = build_error_surface_from_result(_failed_result("auth"), provider="openai-codex")
     assert oauth["auth_kind"] == "oauth"
-    assert oauth["provider_label"] == "Nous Portal"
+    assert oauth["provider_label"] == "ChatGPT or Codex Subscription"
 
     key = build_error_surface_from_result(_failed_result("auth"), provider="openrouter")
     assert key["auth_kind"] == "api_key"
@@ -68,7 +68,7 @@ def test_auth_surface_names_oauth_vs_api_key_recovery():
     assert opencode["api_key_env"] == "OPENCODE_GO_API_KEY"
 
     # Non-auth layers never carry the field (clients gate the button on it).
-    assert "auth_kind" not in build_error_surface_from_result(_failed_result("rate_limit"), provider="nous")
+    assert "auth_kind" not in build_error_surface_from_result(_failed_result("rate_limit"), provider="openai-codex")
 
 
 def test_every_provider_surface_carries_the_display_label():
