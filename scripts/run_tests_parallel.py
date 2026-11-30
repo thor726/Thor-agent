@@ -145,6 +145,41 @@ _SKIP_PARTS = {"integration", "e2e", "docker"}
 # time while keeping a genuinely hung file bounded.
 _DEFAULT_FILE_TIMEOUT_SECONDS = 300.0
 
+# Per-file wall-clock caps for files whose healthy runtime legitimately
+# exceeds the flat cap. Keys are repo-relative POSIX paths.
+#
+# Why a table instead of the duration cache: the cache scaler
+# (``_effective_file_timeout``) can only learn from a file that passed on
+# its first attempt, and the Windows-only lane (``tests-os.yml``) never
+# restores ``test_durations.json`` — so a file the flat cap SIGKILLs can
+# never earn a higher bound on its own. Each entry below is a file rc.6
+# (run 46403960750, job 141797620797) killed at exactly 300s while every
+# test it had reached was passing; the value is the measured run rate
+# plus headroom, never a guess. A genuinely hung file is still killed,
+# just at its own bound; remove an entry once the file is fast again.
+_FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
+    # 36 selected tests on Windows; 8 ran in 305.6s (~36s each — every
+    # test replays the whole CI dispatch graph through real bash/python
+    # subprocesses). The remaining 28 include 24 replay-mutation params
+    # that each run the replay twice, so ~1550s expected; 1800s headroom.
+    "tests/ci/test_update_ci_routing.py": 1800.0,
+    # 19 real-PowerShell tests; 18 passed in ~290s (~17s each, cold
+    # windows.ps1 starts under 16-worker load). The last test's own
+    # deadlines sum to ~360s worst case, so ~650s worst case for the
+    # file; 900s covers that with headroom.
+    "tests/scripts/desktop_update/test_desktop_update_windows_marker.py": 900.0,
+    # 8 suite params; 7 ran in ~300s (~43s each — cold powershell/pwsh
+    # under load; the utf8 suite runs twice under 5.1 over 3 code pages).
+    # The 8th param never started; ~400s expected, 600s headroom, matching
+    # the per-suite 600s the test itself already allows.
+    "tests/scripts/install/test_install_ps1_script_suites.py": 600.0,
+    # Test 1 alone exceeded 300s: it downloads + extracts the PortableGit
+    # self-extractor TWICE (once, then again after deleting
+    # git-remote-https to prove the restore). Its own subprocess bound is
+    # 1800s; 900s covers two download+extract cycles with headroom.
+    "tests/scripts/install/test_install_ps1_pinned_git_extract.py": 900.0,
+}
+
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
 # once in a fresh subprocess; if the re-run passes, the file counts as passed
 # but is loudly reported as FLAKY so it gets fixed rather than hidden.
@@ -525,10 +560,24 @@ def _effective_file_timeout(
     without a cache entry keep the flat cap. This only ever *raises* the
     bound — a genuinely hung file is still killed, just with headroom
     proportional to its known-good runtime.
+
+    On top of that, ``_FILE_TIMEOUT_OVERRIDES`` raises the bound for the
+    handful of files whose healthy runtime exceeds the flat cap but which
+    can never earn a cache entry (see the table: the scaler only learns
+    from first-attempt passes, and the Windows lane never restores the
+    cache). Keys are compared POSIX-normalized: ``_format_file`` renders
+    backslashes on Windows while cache keys written on Linux use forward
+    slashes, so a raw lookup would miss every cross-platform entry.
     """
+    key = _format_file(file, repo_root).replace("\\", "/")
+    override = _FILE_TIMEOUT_OVERRIDES.get(key)
+    if override is not None:
+        file_timeout = max(file_timeout, float(override))
     if not durations:
         return file_timeout
-    cached = durations.get(_format_file(file, repo_root))
+    cached = durations.get(key)
+    if cached is None:
+        cached = durations.get(_format_file(file, repo_root))
     if not cached:
         return file_timeout
     return max(file_timeout, float(cached) * 3.0)
