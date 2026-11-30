@@ -1543,8 +1543,19 @@ class TestLaunchdPlistRespawnGovernance:
         assert int(m.group(1)) >= LAUNCHD_GUI_EXIT_TIMEOUT_CLAMP_S > LAUNCHD_STOP_CLEANUP_RESERVE_S
 
 
+def _running_as_root() -> bool:
+    """True when this process runs as uid 0; False on hosts without geteuid (Windows).
+
+    A bare ``os.geteuid()`` in a decorator explodes at collection time on Windows
+    (``AttributeError: module 'os' has no attribute 'geteuid'``), so the whole file
+    errors in the Windows-only lane instead of skipping the POSIX-only tests below.
+    """
+    geteuid = getattr(os, "geteuid", None)
+    return geteuid is not None and geteuid() == 0
+
+
 class TestPermissionErrorOnLockFile:
-    @pytest.mark.skipif(os.geteuid() == 0, reason="root opens a mode-000 file")
+    @pytest.mark.skipif(_running_as_root(), reason="root opens a mode-000 file")
     @pytest.mark.platforms("linux")
     def test_inaccessible_lock_is_not_deleted_or_treated_as_absence(self, tmp_path, monkeypatch):
         monkeypatch.setenv("THOR_HOME", str(tmp_path))
@@ -1574,6 +1585,20 @@ class TestPermissionErrorOnLockFile:
         (tmp_path / "gateway.lock").symlink_to(target)
         assert status.acquire_gateway_runtime_lock() is False
         assert target.read_text() == "unchanged"
+
+    def test_running_as_root_probe_survives_a_host_without_geteuid(self, monkeypatch):
+        """The root probe must not raise where os.geteuid does not exist (Windows).
+
+        Regression: the skipif above used to call os.geteuid() at decoration time, so
+        collecting this file on Windows raised AttributeError and errored the whole
+        Windows-only lane instead of skipping the POSIX-only tests in this class.
+        """
+        monkeypatch.delattr(os, "geteuid", raising=False)
+        assert _running_as_root() is False
+        monkeypatch.setattr(os, "geteuid", lambda: 0, raising=False)
+        assert _running_as_root() is True
+        monkeypatch.setattr(os, "geteuid", lambda: 1000)
+        assert _running_as_root() is False
 
 
 class TestNormalizeUpdatedAt:

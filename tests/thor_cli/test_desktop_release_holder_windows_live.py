@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import contextlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -25,6 +26,16 @@ pytestmark = pytest.mark.platforms("windows")
 
 _HELPER = "import sys, time\nprint('ready', flush=True)\ntime.sleep(300)\n"
 
+# The promotion rename rides out a transient file lock with bounded backoff
+# (main_desktop._rename_riding_out_file_lock, #112544: a real-time AV/EDR scan
+# holds a short exclusive handle on the freshly packed tree). The live fixture
+# used to allow a single 0.2 s retry; on a loaded CI runner the handle a dying
+# holder or a scanner leaves behind outlasts that, so a consented close still
+# failed the swap with WinError 32. These delays keep production's shape
+# (0.5, 1.0, 1.0, 1.0) minus the last second: a transient hold is ridden out,
+# a live holder still fails every attempt.
+_SWAP_RENAME_RETRY_DELAYS_S = (0.5, 1.0, 1.0)
+
 
 @pytest.fixture
 def swap_fixture(tmp_path, monkeypatch):
@@ -35,7 +46,7 @@ def swap_fixture(tmp_path, monkeypatch):
     staging = main_desktop._desktop_staging_dir(desktop_dir)
     (staging / "win-unpacked").mkdir(parents=True)
     (staging / "win-unpacked" / "Thor.exe").write_text("new", encoding="utf-8")
-    monkeypatch.setattr(main_desktop, "_DESKTOP_SWAP_RENAME_RETRY_DELAYS_S", (0.2,))
+    monkeypatch.setattr(main_desktop, "_DESKTOP_SWAP_RENAME_RETRY_DELAYS_S", _SWAP_RENAME_RETRY_DELAYS_S)
     script = tmp_path / "foreign_helper.py"
     script.write_text(_HELPER, encoding="utf-8")
     helper = subprocess.Popen(
@@ -57,6 +68,44 @@ def _promote(desktop_dir: Path, staging: Path) -> tuple[Path | None, str]:
         return main_desktop._promote_staged_desktop_app(desktop_dir, staging, integrity_check=lambda _p: None), ""
     except RuntimeError as exc:
         return None, str(exc)
+
+
+def test_swap_rename_rides_out_a_transient_lock(tmp_path, monkeypatch):
+    """A lock that clears after two attempts must not fail the swap.
+
+    Regression: with the fixture's old single 0.2 s retry the promotion rename
+    had only two attempts, so a transient AV/EDR hold outlasting 0.2 s failed a
+    consented swap with WinError 32 even though every holder was already closed.
+    The stubbed clock keeps this off the wall clock: the backoff is observed,
+    not waited out.
+    """
+    real_rename = os.rename
+    attempts = {"n": 0}
+
+    def flaky(src, dst):
+        attempts["n"] += 1
+        if attempts["n"] <= 2:
+            raise PermissionError(13, "The process cannot access the file")
+        return real_rename(src, dst)
+
+    sleeps: list[float] = []
+
+    class _Clock:
+        def sleep(self, seconds):
+            sleeps.append(seconds)
+
+    monkeypatch.setattr(os, "rename", flaky)
+    monkeypatch.setattr(main_desktop, "_time_mod", _Clock())
+    monkeypatch.setattr(main_desktop, "_DESKTOP_SWAP_RENAME_RETRY_DELAYS_S", _SWAP_RENAME_RETRY_DELAYS_S)
+    src = tmp_path / "win-unpacked"
+    dst = tmp_path / "win-unpacked.previous"
+    src.mkdir()
+
+    main_desktop._rename_riding_out_file_lock(src, dst)
+
+    assert dst.is_dir() and not src.exists()
+    assert attempts["n"] == 3
+    assert sleeps == [0.5, 1.0]
 
 
 def test_blocked_swap_names_the_foreign_holder_and_leaves_it_running(swap_fixture, capsys):
