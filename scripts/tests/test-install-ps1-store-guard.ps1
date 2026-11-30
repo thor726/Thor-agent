@@ -112,7 +112,16 @@ try {
     # failed under pwsh on both lanes while the refusal itself (non-zero
     # exit) passed on both shells -- the thrown text is identical, only its
     # rendering differs between editions.
-    $flatAll = $r.All -replace '\s+', ' '
+    # rc.7 (run 46449070764, jobs 141954796356 + 141954796147): the collapse
+    # was not enough -- the phrase still never matched under pwsh while 5.1
+    # passed, so the rendering mangles more than whitespace: pwsh also wraps
+    # the thrown error in ANSI colour codes on hosts with virtual-terminal
+    # output, and those bytes survive a whitespace collapse. Strip CSI
+    # sequences first. The installer also prints the refusal as one plain
+    # stderr line now, so the phrase survives even when the thrown rendering
+    # is mangled beyond this.
+    $esc = [char]27
+    $flatAll = ($r.All -replace "$esc\[[0-9;]*[A-Za-z]", '') -replace '\s+', ' '
     Assert-True ($flatAll -match 'tool store would land inside the checkout') 'refusal names the tool-store cause'
 
     # 2. ThorHome nested inside InstallDir: refused for the same reason.
