@@ -220,7 +220,7 @@ def test_cli_flow_classifies_landed_backed_out_failed_and_raised(marks, monkeypa
             setup_metrics.note_provider_setup_saved()
         with setup_metrics.cli_provider_setup("anthropic"):
             pass  # returned without saving: backed out
-        with setup_metrics.cli_provider_setup("nous"):
+        with setup_metrics.cli_provider_setup("thor"):
             setup_metrics.note_provider_setup_failure("no_models")
         with setup_metrics.cli_provider_setup("gemini"):
             route["v"] = ("gemini", "g", None)  # route changed without the save helper
@@ -235,7 +235,7 @@ def test_cli_flow_classifies_landed_backed_out_failed_and_raised(marks, monkeypa
     ends = [r for r in _setup_rows(marks.rows) if r[2] != "started"]
     assert ends == [
         ("cli_setup", "anthropic", "completed", "none"), ("cli_setup", "anthropic", "abandoned", "none"),
-        ("cli_setup", "nous", "failed", "no_models"), ("cli_setup", "gemini", "completed", "none"),
+        ("cli_setup", "thor", "failed", "no_models"), ("cli_setup", "gemini", "completed", "none"),
         ("cli_setup", "xai", "abandoned", "none"), ("cli_setup", "xai", "failed", "network"),
     ]
     setup_metrics.note_provider_setup_saved()  # outside a flow: inert
@@ -259,7 +259,7 @@ def test_cli_setup_navigation_esc_cancels_and_back_resumes_one_flow(marks, monke
             attempt("anthropic", _SetupGoBack(1))  # Back to the provider menu, then the same provider
         attempt("anthropic")
         with pytest.raises(_SetupGoBack):
-            attempt("nous", _SetupGoBack(1))  # Back, then another provider
+            attempt("thor", _SetupGoBack(1))  # Back, then another provider
         attempt("gemini")
     with pytest.raises(_SetupGoBack):  # a wizard section replay keeps the flow open across the surface
         with setup_metrics.provider_setup_surface("cli_setup"):
@@ -269,7 +269,7 @@ def test_cli_setup_navigation_esc_cancels_and_back_resumes_one_flow(marks, monke
     assert _setup_rows(marks.rows) == [
         ("cli_model", "xai", "started", "none"), ("cli_model", "xai", "abandoned", "none"),
         ("cli_model", "anthropic", "started", "none"), ("cli_model", "anthropic", "completed", "none"),
-        ("cli_model", "nous", "started", "none"), ("cli_model", "nous", "abandoned", "none"),
+        ("cli_model", "thor", "started", "none"), ("cli_model", "thor", "abandoned", "none"),
         ("cli_model", "gemini", "started", "none"), ("cli_model", "gemini", "completed", "none"),
         ("cli_setup", "xai", "started", "none"), ("cli_setup", "xai", "abandoned", "none"),
     ]
@@ -305,7 +305,7 @@ def test_cancel_or_lapsed_code_is_never_a_failure_and_poller_errors_keep_their_c
 
     monkeypatch.setattr(setup_metrics, "web_setup_surface", lambda: "desktop")
     with setup_metrics.provider_setup_surface("cli_model"):  # CLI: Ctrl-C mid sign-in
-        with pytest.raises(KeyboardInterrupt), setup_metrics.cli_provider_setup("nous"):
+        with pytest.raises(KeyboardInterrupt), setup_metrics.cli_provider_setup("thor"):
             raise KeyboardInterrupt
     flow = setup_metrics.begin_oauth_setup("openai-codex", None)  # web start route: cancelled pre-response
     setup_metrics.finish_provider_setup(flow, "failed", setup_metrics.setup_failure_class(KeyboardInterrupt()))
@@ -321,10 +321,10 @@ def test_cancel_or_lapsed_code_is_never_a_failure_and_poller_errors_keep_their_c
     dropped = _xai_err("xAI OIDC discovery failed", "xai_discovery_failed")
     dropped.__cause__ = httpx.ConnectError("down")
     for provider, exc in [
-        ("nous", lapsed.value), ("xai-oauth", _xai_err("Timed out", "device_code_timeout")),
+        ("thor", lapsed.value), ("xai-oauth", _xai_err("Timed out", "device_code_timeout")),
         ("openai-codex", _codex_err("Login timed out after 15 minutes.", "device_code_timeout")),
-        ("nous", device_flow_error("access_denied", "declined")), ("xai-oauth", dropped),
-        ("nous", device_flow_error("invalid_client", "nope")),
+        ("thor", device_flow_error("access_denied", "declined")), ("xai-oauth", dropped),
+        ("thor", device_flow_error("invalid_client", "nope")),
     ]:
         sess = {"status": "pending", "profile": None}
         _oauth_sessions["probe"] = sess
@@ -338,10 +338,10 @@ def test_cancel_or_lapsed_code_is_never_a_failure_and_poller_errors_keep_their_c
         setup_metrics.settle_oauth_setup(sess)
     _oauth_sessions.pop("probe", None)
     assert [r for r in _setup_rows(marks.rows) if r[2] != "started"] == [
-        ("cli_model", "nous", "abandoned", "none"), ("desktop", "openai-codex", "abandoned", "none"),
-        ("desktop", "nous", "abandoned", "none"), ("desktop", "xai-oauth", "abandoned", "none"),
-        ("desktop", "openai-codex", "abandoned", "none"), ("desktop", "nous", "abandoned", "none"),
-        ("desktop", "xai-oauth", "failed", "network"), ("desktop", "nous", "failed", "auth"),
+        ("cli_model", "thor", "abandoned", "none"), ("desktop", "openai-codex", "abandoned", "none"),
+        ("desktop", "thor", "abandoned", "none"), ("desktop", "xai-oauth", "abandoned", "none"),
+        ("desktop", "openai-codex", "abandoned", "none"), ("desktop", "thor", "abandoned", "none"),
+        ("desktop", "xai-oauth", "failed", "network"), ("desktop", "thor", "failed", "auth"),
     ]
 
 
