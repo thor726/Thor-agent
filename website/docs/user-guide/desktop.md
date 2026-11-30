@@ -894,7 +894,7 @@ generic error toast. The card offers recovery actions matched to the failure:
   `thor debug share --internal`; secrets are always redacted, the bundle is
   viewable by Thor staff only and auto-deletes after 14 days). On success you
   get a private view link to paste into your support thread, plus quick links
-  to GitHub Issues, Nous Portal Support, and Discord. On a remote or Cloud
+  to GitHub Issues, Thor Portal Support, and Discord. On a remote or Cloud
   connection the backend bundles its own agent/gateway logs and the local
   Desktop log is attached alongside, so support sees both halves.
 - **Copy error details** — copies a compact plain-text summary (layer, code,

@@ -39,7 +39,7 @@ These values, and the `THOR_CONFIG_*` variables above, must come from
 `auth.json`, a `.env` file (the profile's, the project `.env` a Thor command
 loads, or the managed one), or the process environment. If a `secrets:` source
 (1Password, Bitwarden, a command) supplies any of them, Thor refuses to
-start. The same holds for `THOR_SHARED_AUTH_DIR` (it decides where the Cloud token is read and sent). `THOR_PORTAL_BASE_URL` and `NOUS_PORTAL_BASE_URL` no longer do anything — the Portal is retired.
+start. The same holds for `THOR_SHARED_AUTH_DIR` (it decides where the Cloud token is read and sent). `THOR_PORTAL_BASE_URL` and `NOUS_PORTAL_BASE_URL` still select the portal base URL — `THOR_` wins, then `NOUS_`, otherwise `https://portal.thor-agent.local` — which Desktop's Thor Cloud sign-in window and portal session use.
 A multi-profile process (gateway, dashboard) that serves a profile whose
 `secrets:` source supplies one of these names refuses to serve that profile.
 

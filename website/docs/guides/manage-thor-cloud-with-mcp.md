@@ -1,7 +1,7 @@
 ---
 sidebar_position: 16
 title: "Manage Thor Cloud with MCP"
-description: "Connect Thor Agent to the Nous Portal MCP server so your local agent can list, start, stop, and manage your Thor Cloud instances conversationally"
+description: "Thor Cloud and the Nous Portal MCP server have been removed — this page is retained for reference only"
 ---
 
 # Manage Thor Cloud with MCP
