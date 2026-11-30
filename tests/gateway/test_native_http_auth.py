@@ -42,7 +42,10 @@ def daemon(tmp_path):
         process = subprocess.Popen([sys.executable, '-m', 'gateway.run'], cwd=root, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + 40
+            # Cold daemon boot measured 20.5/36.0/46.4s on a loaded runner,
+            # so a 40s deadline sat mid-distribution and flaked (rc.7).
+            # Wait-for-readiness only; no product timing is asserted here.
+            deadline = time.monotonic() + 90
             descriptor = {}
             while process.poll() is None and time.monotonic() < deadline:
                 try:
