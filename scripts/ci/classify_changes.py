@@ -412,6 +412,11 @@ _UPDATE_DEPENDENCIES = (
     "agent/curator.py",
     "plugins/memory/__init__.py",
     "agent/checkpoints/maintenance.py",
+    # update_backend_notice's migration marker + elsewhere-profiles notice.
+    "thor_cli/backend_migration_marker.py",
+    "thor_cli/profiles_run_elsewhere.py",
+    # Compat shim re-exporting agent/checkpoints/maintenance.py (update_cmd_maint).
+    "tools/checkpoint_maintenance.py",
     "tools/skills_sync.py",
     "tools/environments/local_env_policy.py",
     "pm/progress.py",
