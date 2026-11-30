@@ -190,7 +190,9 @@ def test_external_process_plugin_relogin_hint_never_names_a_failing_auth_add(ins
     # Handler-shipping plugins and built-ins keep their `thor auth add` command.
     install_provider("fake-auth")
     assert oauth_relogin_command("fake-auth") == "thor auth add fake-auth --type oauth"
-    assert oauth_relogin_command("nous") == "thor portal"
+    # The old `thor portal` login for Nous is retired with the Portal: a built-in OAuth
+    # provider with no special login path takes the generic `thor auth add` command.
+    assert oauth_relogin_command("xai-oauth") == "thor auth add xai-oauth --type oauth"
 
 
 def _declares_login(monkeypatch, tmp_path, *, cli="vendor cli/vendor", login_args=("auth", "login")):
