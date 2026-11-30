@@ -16,7 +16,9 @@ logger = logging.getLogger(__name__)
 
 
 def connector_gateway_origin() -> str:
-    """Explicit ``CONNECTOR_GATEWAY_URL``, or "" (no managed connectors host)."""
+    """Explicit ``CONNECTOR_GATEWAY_URL``, or the ``connector-gateway.<domain>``
+    origin derived from a configured ``TOOL_GATEWAY_DOMAIN`` — or "" (no
+    managed connectors host) when neither is set."""
     return build_vendor_gateway_url("connector")
 
 
