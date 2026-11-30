@@ -559,6 +559,16 @@ def _run_backup_locked(args, thor_root: Path) -> bool:
                 total_bytes += abs_path.stat().st_size
             except (PermissionError, OSError, ValueError) as exc:
                 errors.append(f"{arcname}: {exc}")
+    # A stage whose owner died while this run's walk pruned it can still look
+    # live: on Windows the killed process is a launcher/worker chain and its
+    # lock releases only as the worker unwinds, so the walk's one-shot
+    # reclaim silently skips it and the stage is left behind forever
+    # (rc.7 job 141954796101: test_killed_backup_recovers_and_preserves_live_peer
+    # [False] failed on a leftover stage after an otherwise complete retry,
+    # then passed on the file retry). Reclaim again now that the archive is
+    # done: a dead owner's lock is free by then, and a live peer still holds
+    # its lock, so it is never touched -- the lock, not age, still decides.
+    reclaim_backup_staging(thor_root)
     elapsed = time.monotonic() - t0
     zip_size = out_path.stat().st_size
     logger.info("backup phase=archive status=complete duration_ms=%.1f files=%d errors=%d bytes=%d",
@@ -1994,6 +2004,10 @@ def _write_full_zip_backup_locked(out_path: Path, thor_root: Path, extra: list[t
         logger.warning("Full-zip backup: zip write failed: %s", exc)
         return None
 
+    # Same second-chance reclaim as _run_backup_locked: a stage whose owner
+    # died while the walk pruned it can still look live until the worker
+    # unwinds; a live peer still holds its lock and is never touched.
+    reclaim_backup_staging(thor_root)
     if published is None:
         logger.warning("Full-zip backup: every entry failed, nothing salvaged: %s", _capped_errors())
         return None
