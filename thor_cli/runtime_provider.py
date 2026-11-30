@@ -624,8 +624,13 @@ def _pool_entry_mode_and_url(provider, entry, model_cfg, effective_model, base_u
         # the portal calls (member/me, /v1/models) read it directly and are unaffected. Same rule
         # as the xai branch above — only while the entry still carries the canonical URL — and
         # when the config is still canonical the override keeps its old role as the fallback.
+        # An env-seeded entry's base is NOT an explicit per-credential endpoint: _seed_from_env
+        # derives it from THORHUB_BASE_URL (raw, with /v1), so it is the override wearing an
+        # entry's clothes and the configured relay must win over it too — otherwise a turn whose
+        # model.base_url points at a relay still goes to the portal (the primary client is
+        # built from the pool entry, not from the aux branch).
         canonical = (PROVIDER_REGISTRY["thor"].inference_base_url or "").rstrip("/")
-        if base_url.rstrip("/") in ("", canonical):
+        if base_url.rstrip("/") in ("", canonical) or str(getattr(entry, "source", "")).startswith("env:"):
             base_url = _config_base_url_for_provider(model_cfg, provider) or base_url
         if base_url.rstrip("/") in ("", canonical):
             base_url = thorhub_base_url_env_override() or base_url
