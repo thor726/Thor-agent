@@ -417,6 +417,14 @@ def drive_turn(row: Row, root: Path, catalog: list[Row]) -> TurnResult:
     canary = f"CANARY-{row.name}-{os.urandom(4).hex()}"
     (project / "canary.txt").write_text(canary + "\n", encoding="utf-8")
     keys = decoy_keys(catalog)
+    # The ThorHub account check fires whenever a ThorHub key is present, sending it to the
+    # (overridden) ThorHub base — for a non-thor row that key is foreign and trips
+    # no_foreign_key_on_wire. The thor row keeps its own key; every other row omits it, so
+    # the ThorHub refresh finds no key and raises before any HTTP (_live_thorhub_model_ids
+    # never throws; the seeded cache serves the non-blocking read path instead).
+    thor_key_env = next((r.key_env for r in catalog if r.name == "thor"), None)
+    if thor_key_env and row.key_env != thor_key_env:
+        keys = {k: v for k, v in keys.items() if k != thor_key_env}
     started = time.monotonic()
     with CatalogFake(tool_args={"path": str(project / "canary.txt")}, final_text=FINAL, routes=row.routes()) as fake:
         home = write_home(root, {"provider": row.name, "base_url": fake.origin + row.base_path})
