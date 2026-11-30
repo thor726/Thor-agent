@@ -20,7 +20,13 @@ logger = logging.getLogger(__name__)
 # ``-I``: neither the launcher's cwd (a project ``utils/`` would shadow ours) nor PYTHON* env vars
 # decide what the child imports; it gets the launcher's own ``sys.path`` (repo root, PM/venv
 # site-packages), not ``thor_bootstrap``, whose boot hook would schedule another prune.
-_CHILD = ("import sys; sys.path[:] = sys.argv[3:]; "
+# The interpreter's own path goes first: the parent may be a launcher whose checkout root
+# is torn (a killed update) and sits ahead of the stdlib in its path, so a stdlib-named
+# file in that tree (``shutil.py``) would otherwise run in the child's place before the
+# repair (N03). The parent's remaining entries follow in order, so the prune still resolves
+# Thor modules from the same root the parent did.
+_CHILD = ("import sys; _clean = list(sys.path); "
+          "sys.path[:] = _clean + [p for p in sys.argv[3:] if p not in _clean and p not in ('', '.')]; "
           "import thor_constants_scratch_detach as d; d.run(*sys.argv[1:3])")
 
 
