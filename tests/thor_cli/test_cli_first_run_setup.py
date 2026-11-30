@@ -332,10 +332,13 @@ def test_benched_credential_prints_cooldown_instead_of_wizard(monkeypatch, capsy
 
 
 def test_auth_json_only_login_explains_instead_of_wizard(monkeypatch, capsys, tmp_path):
-    """auth.json-only shape: logged into Nous but no ``model.provider`` (requested "auto"). The
-    ladder swallows the AuthError and falls through to a keyless OpenRouter fallback; the gate
-    must still explain the real failure rather than treat the profile as a blank install.
-    Control: the resolver's ``no_provider_configured`` still reaches the wizard."""
+    """auth.json-only shape: signed into an OAuth provider but no ``model.provider`` (requested
+    "auto"). The ladder swallows the AuthError and falls through to a keyless OpenRouter
+    fallback; the gate must still explain the real failure rather than treat the profile as a
+    blank install. Control: the resolver's ``no_provider_configured`` still reaches the wizard.
+
+    The scenario used to ride the Nous OAuth runtime provider; Nous is gone, so it rides
+    xai-oauth now — the surviving OAuth runtime provider with the same ladder shape."""
     import dataclasses
 
     import thor_cli.runtime_provider as rp
@@ -345,13 +348,13 @@ def test_auth_json_only_login_explains_instead_of_wizard(monkeypatch, capsys, tm
     for key in [k for k in os.environ if k.endswith("_API_KEY")]:
         monkeypatch.delenv(key, raising=False)
 
-    def _nous_fail():
-        raise AuthError("Thor is not logged into Thor Portal.", provider="nous",
-                        code="nous_auth_missing", relogin_required=True)
+    def _xai_fail():
+        raise AuthError("xAI OAuth sign-in has expired.", provider="xai-oauth",
+                        code="xai_oauth_missing", relogin_required=True)
 
-    monkeypatch.setattr(rp, "resolve_provider", lambda *a, **kw: "nous")
-    monkeypatch.setitem(rp._OAUTH_RUNTIME_PROVIDERS, "nous",
-                        dataclasses.replace(rp._OAUTH_RUNTIME_PROVIDERS["nous"], resolve=_nous_fail))
+    monkeypatch.setattr(rp, "resolve_provider", lambda *a, **kw: "xai-oauth")
+    monkeypatch.setitem(rp._OAUTH_RUNTIME_PROVIDERS, "xai-oauth",
+                        dataclasses.replace(rp._OAUTH_RUNTIME_PROVIDERS["xai-oauth"], resolve=_xai_fail))
 
     cli = _import_cli()
     shell = _make_shell(cli, monkeypatch)
@@ -363,7 +366,7 @@ def test_auth_json_only_login_explains_instead_of_wizard(monkeypatch, capsys, tm
 
     shell._maybe_offer_first_run_setup()
     out = capsys.readouterr().out
-    assert "not logged into Thor Portal" in out
+    assert "xAI OAuth sign-in has expired" in out
     assert t("cli.startup.first_run_no_provider") not in out
 
     offered = []
