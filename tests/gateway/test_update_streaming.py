@@ -354,6 +354,12 @@ class TestCmdUpdateGatewayMode:
         git("remote", "add", "origin", str(root))
         (root / "notes.txt").write_text("user edit\n", encoding="utf-8")
         monkeypatch.setattr(main, "PROJECT_ROOT", root)
+        # cmd_update retargets to the owning install when the test venv belongs to
+        # a checkout other than this temp install, then re-execs with pytest's
+        # argv and dies with SystemExit 2; the retarget itself is covered by its
+        # own tests (the update_tree fixture stubs the same call).
+        monkeypatch.setattr(
+            "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
         # Isolate host/service phases; options, Git, stash and prompt dispatch stay real.
         monkeypatch.setattr(main, "_update_preflight_handled", lambda args: False)
         monkeypatch.setattr(main, "_install_hangup_protection", lambda **kw: None)
