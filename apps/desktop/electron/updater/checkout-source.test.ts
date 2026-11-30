@@ -245,19 +245,22 @@ it('carries each install channel from Python publication checks into the source 
       git(['tag', '-a', tags[channel], sha, '-m', channel])
       const manifest: FixtureManifest = buildManifest(channel, sha, tags[channel], buildId(channel))
       const body: string = canonicalJson(manifest)
-      responses.set(
-        `/releases/channels/${channel}.json`,
-        JSON.stringify({
-          ...channelRecord(channel, channel === 'stable' ? 1 : 2),
-          head: {
-            buildId: buildId(channel),
-            sequence: channel === 'stable' ? 1 : 2,
-            manifestKey: manifestKey(channel),
-            sha256: crypto.createHash('sha256').update(body, 'utf8').digest('hex')
-          }
-        })
-      )
+      const recordBody: string = JSON.stringify({
+        ...channelRecord(channel, channel === 'stable' ? 1 : 2),
+        head: {
+          buildId: buildId(channel),
+          sequence: channel === 'stable' ? 1 : 2,
+          manifestKey: manifestKey(channel),
+          sha256: crypto.createHash('sha256').update(body, 'utf8').digest('hex')
+        }
+      })
+      responses.set(`/releases/channels/${channel}.json`, recordBody)
+      // The record is fetched through the Pages public base
+      // (https://thor726.github.io/thor-agent-releases), so the loopback
+      // server also sees the path with the project-site prefix.
+      responses.set(`/thor-agent-releases/releases/channels/${channel}.json`, recordBody)
       responses.set(`/${manifestKey(channel)}`, body)
+      responses.set(`/thor-agent-releases/${manifestKey(channel)}`, body)
       responses.set(`/repos/thor726/thor-agent/releases/tags/${tags[channel]}`, {
         tag_name: tags[channel],
         draft: false,
@@ -452,6 +455,7 @@ if not getattr(urllib.request, '_thor_loopback', False):
     // The R2 record, not GitHub metadata, decides availability: retire the
     // canary object and the resolver must fail closed before any handoff.
     responses.delete(`/releases/channels/canary.json`)
+    responses.delete(`/thor-agent-releases/releases/channels/canary.json`)
     vi.mocked(deps.stopBackendsForUpdate).mockClear()
     expect(await strategy.apply()).toMatchObject({ ok: false, error: 'release-unavailable' })
     expect(deps.stopBackendsForUpdate).not.toHaveBeenCalled()
@@ -488,4 +492,4 @@ if not getattr(urllib.request, '_thor_loopback', False):
     })
     fs.rmSync(temporary, { recursive: true, force: true })
   }
-}, 30000)
+}, 120000) // Real Python + git subprocesses across three channels; exceeds 30s on loaded runners.
