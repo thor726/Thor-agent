@@ -54,7 +54,20 @@ FINAL = "CATALOG-TURN-COMPLETE"
 # here FAILS the matrix row (teach CatalogFake the dialect); it never becomes a skip.
 DIALECT_OF_API_MODE = {"chat_completions": "chat", "anthropic_messages": "anthropic", "codex_responses": "responses"}
 # Header that must carry the key, per dialect (Anthropic Messages = x-api-key; OpenAI wire = Bearer).
-AUTH_HEADER_OF_DIALECT = {"chat": "authorization", "responses": "authorization", "anthropic": "x-api-key"}
+# Auth headers an inference request may carry its key in, per dialect. Anthropic-wire
+# providers send exactly one credential: x-api-key for Console-style keys, Authorization:
+# Bearer for MiniMax & co. (agent/anthropic_adapter.py ``_auth_style``) — so the anthropic
+# dialect accepts either header; chat/responses use authorization.
+AUTH_HEADERS_OF_DIALECT = {"chat": ("authorization",), "responses": ("authorization",),
+                           "anthropic": ("x-api-key", "authorization")}
+
+
+def carries_own_key(record: Recorded, own_key: str) -> bool:
+    """True when the inference request authenticates with the row's own key. The
+    no_foreign_key_on_wire cell separately proves no foreign key is anywhere, so accepting
+    either anthropic header here cannot mask a leak."""
+    headers = AUTH_HEADERS_OF_DIALECT.get(record.dialect, ("authorization",))
+    return any(own_key in record.headers.get(h, "") for h in headers)
 # Where the documented base-URL override points, per dialect (Anthropic needs a ``/anthropic``
 # path: the product only trusts an Anthropic-protocol override that looks like one).
 URL_SUFFIX_OF_DIALECT = {"chat": "/v1", "responses": "/v1", "anthropic": "/anthropic"}
@@ -460,8 +473,7 @@ def evaluate(t: TurnResult, catalog: list[Row]) -> dict[str, bool]:
         "reached_own_endpoint": bool(inference) and all(r.dialect != "unknown" for r in inference),
         "dialect_matches_transport": bool(main) and all(r.dialect in expected for r in main),
         "tool_round_trip": any(t.canary in json.dumps(r.body) for r in main),
-        "own_key_in_auth_header": bool(inference) and all(
-            t.own_key in r.headers.get(AUTH_HEADER_OF_DIALECT.get(r.dialect, "authorization"), "") for r in inference),
+        "own_key_in_auth_header": bool(inference) and all(carries_own_key(r, t.own_key) for r in inference),
         "no_foreign_key_on_wire": not any(s in v for r in t.requests for v in r.headers.values() for s in foreign),
         # Egress sentinel: nothing may leave for ANOTHER provider's host (CONNECT target).
         "no_egress_to_foreign_provider_hosts": not [h for h in t.egress if h in foreign_hosts],
