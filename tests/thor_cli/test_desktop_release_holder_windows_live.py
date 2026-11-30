@@ -20,6 +20,7 @@ from pathlib import Path
 import psutil
 import pytest
 
+from tests.waiting import wait_until
 from thor_cli import desktop_release_holders, main_desktop
 
 pytestmark = pytest.mark.platforms("windows")
@@ -61,6 +62,23 @@ def swap_fixture(tmp_path, monkeypatch):
         if helper.poll() is None:
             helper.kill()
             helper.wait(10)
+
+
+def _assert_tree_dead(tree, what: str) -> None:
+    """Wait for a consented holder's launcher/worker chain to finish exiting.
+
+    Terminating the folder holders cascades through the venv shim's
+    launcher/worker chain, and the cascade needs a moment after the launcher
+    itself exits: asserting the instant helper.wait() returns races it, so a
+    chain member still unwinding reads as 'still running' (rc.7 job
+    141954796101: `assert not [10972]` in the sibling test, while the
+    promotion itself had already succeeded -- the survivor held nothing,
+    or the rename would still have failed with WinError 32). Polling
+    changes no contract: a member that never exits still fails, on the
+    assertion below, naming its pid.
+    """
+    wait_until(lambda: not any(p.is_running() for p in tree), timeout=10, what=what)
+    assert not [p.pid for p in tree if p.is_running()]
 
 
 def _promote(desktop_dir: Path, staging: Path) -> tuple[Path | None, str]:
@@ -157,7 +175,7 @@ def test_consented_retry_closes_exactly_the_holder_and_promotes(swap_fixture, ca
     assert promoted == live_root / "Thor.exe"
     assert promoted.read_text(encoding="utf-8") == "new"
     assert helper.wait(10) is not None
-    assert not [p.pid for p in tree if p.is_running()]
+    _assert_tree_dead(tree, "the consented holder tree to exit")
     assert not consent.exists(), "a consent covers one retry only"
     assert "Closed with your consent: " in capsys.readouterr().out
 
@@ -221,7 +239,7 @@ def test_a_program_in_a_sibling_unpacked_folder_is_neither_named_nor_closed(swap
 
         assert error == "" and promoted == live_root / "Thor.exe"
         assert helper.wait(10) is not None
-        assert not [p.pid for p in tree if p.is_running()]
+        _assert_tree_dead(tree, "the helper tree to exit")
         assert all(p.is_running() for p in sibling_tree), "closed a program that never held the renamed folder"
         assert f"pid {sibling.pid}" not in capsys.readouterr().out
     finally:
