@@ -130,6 +130,12 @@ skills:
   creation_nudge_interval: 0
 updates:
   check: false
+# Decided, so the low-disk question never blocks a (re)launch: the first launch stores the
+# prune estimate in the background and the second asks it interactively (input() waits forever)
+# whenever the disk reads as low — /var/tmp is a 2 GB tmpfs on small runners. Deciding
+# sessions.auto_prune ends that prompt for good (thor_cli/prune_advisor).
+sessions:
+  auto_prune: false
 models_dev:
   url: http://127.0.0.1:9/api.json
 auxiliary:

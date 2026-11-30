@@ -6,6 +6,11 @@ its MAIN-vs-MAIN self-check was 15/15 identical. With the rewire merged there is
 diff, so each step here asserts what main's capture showed (the pre-rewire baseline) against the
 current checkout, where the gateway daemon runs the agent, tools and session writes.
 
+One baseline value has moved since the capture: the reply-box header is now the default skin's
+response label, "⚡ Thor" (``thor_cli/skin_engine.py`` ``_THOR_BRANDING``), where the capture
+showed the pre-skin "☤ Thor". The product rendering is deliberate; the three needles that pin
+the header (steps 02, 03b, 11a) pin the current skin's label.
+
 One real ``thor`` (``display.interface: cli``) session in a private tmux server, loopback
 ``FakeLLMServer`` keyed on the ``STEPn`` marker in the latest user message (zero spend):
 
@@ -124,7 +129,7 @@ def test_classic_cli_matches_main_baseline_across_fifteen_steps(tmp_path: Path) 
             pane.settle()
             md = s.capture("02_markdown")
             # Rendered through Rich inside main's reply box, not raw markdown.
-            s.expect("02_markdown", ["\u2624 Thor", "Heading Two", "- alpha item", "def hello():"], md)
+            s.expect("02_markdown", ["\u26a1 Thor", "Heading Two", "- alpha item", "def hello():"], md)
             assert "# Heading Two" not in md and "```" not in md, f"02_markdown: raw markdown:\n{md}"
 
             pane.submit("STEP3 please run echo hi in the terminal")
@@ -135,7 +140,7 @@ def test_classic_cli_matches_main_baseline_across_fifteen_steps(tmp_path: Path) 
             pane.keys("Enter")  # main's preselected first choice: Allow once
             assert pane.wait([STEP3_DONE], 60), pane.screen()
             pane.settle()
-            s.expect("03b_tool_reply", ["\u2192 allowed once", "\u2624 Thor", STEP3_DONE], s.capture("03b_tool_reply"))
+            s.expect("03b_tool_reply", ["\u2192 allowed once", "\u26a1 Thor", STEP3_DONE], s.capture("03b_tool_reply"))
 
             pane.submit("STEP4 please read notes.txt")
             assert pane.wait([STEP4_DONE], 60), pane.screen()
@@ -197,7 +202,7 @@ def test_classic_cli_matches_main_baseline_across_fifteen_steps(tmp_path: Path) 
             pane.launch("chat", "-q", "hello")
             assert pane.wait([HELLO_REPLY], 120), f"11a_q_tty:\n{pane.screen()}"
             pane.settle(quiet=3.0, timeout=30)
-            s.expect("11a_q_tty", ["\u2624 Thor", HELLO_REPLY, PROMPT], s.capture("11a_q_tty"))
+            s.expect("11a_q_tty", ["\u26a1 Thor", HELLO_REPLY, PROMPT], s.capture("11a_q_tty"))
             pane.kill()
 
             piped = ch.run("chat", "-q", "hello")
