@@ -123,13 +123,17 @@ _preset_cache: dict[tuple, Any] = {}
 
 def _resolve_preset_cached(preset_name: str) -> tuple[dict[str, Any], Any]:
     """``(preset, raw moa config)``; the resolved preset is cached per config file signature
-    (skips resolve_moa_preset's full validation of the moa block on every create())."""
+    (skips resolve_moa_preset's full validation of the moa block on every create()). The stamp
+    is :func:`config_stable_version_or_none`, NOT ``config_cache_version``: the latter's file
+    component is a racy content digest that turns into ``""`` once the file settles, so a preset
+    resolved right after a config write would re-resolve once the file aged past the window even
+    though nothing changed."""
     from thor_cli.config import get_config_path, load_config
     from thor_cli.moa_config import resolve_moa_preset
-    from thor_cli.config_backend import config_cache_version_or_none
+    from thor_cli.config_backend import config_stable_version_or_none
     from agent.safe_worker_policy import worker_config_snapshot
     # A safe worker's config is its frozen snapshot: never open the profile file (uncached there).
-    cfg_stamp = None if worker_config_snapshot() is not None else config_cache_version_or_none(get_config_path())
+    cfg_stamp = None if worker_config_snapshot() is not None else config_stable_version_or_none(get_config_path())
     moa_raw = load_config().get("moa") or {}
     key = (cfg_stamp, preset_name)
     with _preset_cache_lock:
