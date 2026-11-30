@@ -40,6 +40,8 @@ def test_default_start_is_the_newest_release_before_head():
 def test_a_generation_name_starts_from_the_newest_release_that_ships_it(generation, monkeypatch):
     monkeypatch.setenv("THOR_E2E_UPGRADE_BASE", generation)
     base = I.upgrade_base()
+    if base is None:
+        pytest.skip(f"no release before HEAD ships the {generation} updater")
     assert I.updater_generation(base.ref) == generation
     newer = I.release_tags(before=True)[: I.release_tags(before=True).index(base.ref)]
     assert all(I.updater_generation(t) != generation for t in newer)
@@ -64,4 +66,7 @@ def test_a_published_move_renames_the_file_in_the_new_release(tmp_path):
 
 def test_a_scenario_generation_wins_over_the_suite_override(monkeypatch):
     monkeypatch.setenv("THOR_E2E_UPGRADE_BASE", "by-path")
-    assert I.updater_generation(I.upgrade_base("handoff").ref) == "handoff"
+    base = I.upgrade_base("handoff")
+    if base is None:
+        pytest.skip("no release before HEAD ships the handoff updater")
+    assert I.updater_generation(base.ref) == "handoff"

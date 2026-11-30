@@ -98,3 +98,18 @@ def test_no_release_before_head_fails_on_ci_and_skips_locally(tmp_path, monkeypa
     with pytest.raises(AssertionError, match="no release tag reachable before HEAD"):
         I.upgrade_base()
     I.upgrade_base.cache_clear()
+
+
+def test_a_generation_no_release_ships_returns_none_even_on_ci(repo, monkeypatch):
+    """A generation whose markers landed together with a newer generation's (the handoff and
+    by-path markers both arrived in v0.23.2, so no release is ever the handoff generation) has
+    no start version: the suites skip, they do not fail. Only a checkout with no release at all
+    raises on CI (the test above). The fixture history has no marker file in any tree, so every
+    release is pre-handoff."""
+    monkeypatch.setenv("CI", "true")
+    assert I.upgrade_base("handoff") is None
+    I.upgrade_base.cache_clear()
+    assert I.upgrade_base("by-path") is None
+    I.upgrade_base.cache_clear()
+    assert I.upgrade_base("pre-handoff").ref == "v0.10.0"
+    I.upgrade_base.cache_clear()
