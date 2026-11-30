@@ -28,6 +28,15 @@ def _resp(*, status=200, body=b""):
 # ---------------------------------------------------------------------------
 
 class TestRequestUploadUrl:
+    # The diagnostics NAS lived on the retired Nous Portal: there is no default
+    # NAS_BASE anymore (9ee8e3d6), so point the module at a fake host first —
+    # otherwise request_upload_url posts to the relative "/api/..." URL.
+    @pytest.fixture(autouse=True)
+    def _fake_nas(self, monkeypatch):
+        import thor_cli.diagnostics_upload as mod
+
+        monkeypatch.setattr(mod, "NAS_BASE", "https://nas.example.com")
+
     def test_happy_path_posts_json_and_returns_dict(self):
         from thor_cli.diagnostics_upload import request_upload_url
 
@@ -139,6 +148,14 @@ class TestPutBundle:
 # ---------------------------------------------------------------------------
 
 class TestShareToNous:
+    # No default NAS_BASE since the Portal NAS retired (9ee8e3d6): share_to_internal
+    # refuses before reaching the mocked request/PUT unless a host is configured.
+    @pytest.fixture(autouse=True)
+    def _fake_nas(self, monkeypatch):
+        import thor_cli.diagnostics_upload as mod
+
+        monkeypatch.setattr(mod, "NAS_BASE", "https://nas.example.com")
+
     def test_orchestrates_request_then_put(self):
         from thor_cli import diagnostics_upload as mod
 
