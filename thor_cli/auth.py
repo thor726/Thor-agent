@@ -488,6 +488,11 @@ def _global_auth_file_path() -> Optional[Path]:
     return None if _same_path(get_thor_home(), global_root) else global_root / "auth.json"
 
 
+# mtime-memoised global-root auth store: (path, file-cache version, store);
+# None until the first load, or after invalidation by a write-through.
+_global_auth_store_cache: Optional[tuple[str, tuple[Any, ...], dict[str, Any]]] = None
+
+
 def _load_global_auth_store() -> dict[str, Any]:
     """Load the global-root auth store (read-only fallback, mtime-memoised); ``{}`` when absent or
     unreadable — a malformed global store must never break profile reads."""
