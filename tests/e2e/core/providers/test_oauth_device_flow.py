@@ -1,5 +1,11 @@
 """RFC 8628 device-code login: the real ``thor auth add nous`` CLI against a fake portal.
 
+RETIRED (rc.8): the ``nous`` provider is retired, so these device-code flows have no vendor
+left to log into — the whole file is skipped (see ``pytestmark``). The poll-cadence contract
+it pinned (#121163 device-code poll cap, #121254 slow_down +5s) retires with it; it was NOT
+rewritten for another provider. If a device-code provider ships again, revive this file
+against that provider instead of resurrecting ``nous``.
+
 The portal base URL override (``--portal-url``) is the product's documented
 channel; the fake portal is the only thing not ours. Poll arrival times are
 recorded SERVER-side, so the gaps are what the vendor would observe.
@@ -17,7 +23,14 @@ from tests.e2e.core._pending_fixes import known_gate
 from tests.e2e.core.providers._oauth_helpers import kill_tagged, make_home, run_thor
 from tests.fakes.providers.oauth_token_server import OAuthTokenServer, unsigned_jwt
 
-pytestmark = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="tagged-tree cleanup uses /proc")
+pytestmark = [
+    pytest.mark.skipif(not sys.platform.startswith("linux"), reason="tagged-tree cleanup uses /proc"),
+    # rc.8 decision: the nous provider is retired, so its device-code login has no vendor left
+    # to test against. Skip (do not delete) so the retired contract stays visible; revive for a
+    # future device-code provider instead of rewriting for one now. The live-system guard in
+    # tests/conftest.py that blocks os.kill stays untouched.
+    pytest.mark.skip(reason="nous provider retired (rc.8): device-code login has no vendor left"),
+]
 
 PENDING, SLOW_DOWN, APPROVE = "authorization_pending", "slow_down", "approve"
 # Scheduler/request latency only ever makes a gap LONGER; this absorbs clock granularity.
