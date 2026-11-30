@@ -83,6 +83,12 @@ def test_command_reaches_checkout_preparation_without_holder_gates(monkeypatch, 
     reached = []
     forbidden = Mock(side_effect=AssertionError("current update called a retired holder gate"))
     monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    # cmd_update retargets to the owning install when the test venv belongs to
+    # a checkout other than this temp dir, then re-execs with pytest's argv
+    # and dies with SystemExit 2; the retarget itself is covered by its own
+    # tests.
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
     monkeypatch.setattr(main, "_update_preflight_handled", lambda args: False)
     monkeypatch.setattr(main, "_install_hangup_protection", lambda **kwargs: None)
     monkeypatch.setattr(main, "_finalize_update_output", lambda token: None)

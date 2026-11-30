@@ -346,6 +346,12 @@ def _patch_update_flow(monkeypatch, repo, run_real_git=True):
     keeps REAL subprocess.run so the git plumbing runs against the fixture
     repo (the whole point of these regressions).
     """
+    # cmd_update retargets to the owning install when the test venv belongs to
+    # a checkout other than this temp repo, then re-execs with pytest's argv
+    # and dies with SystemExit 2; the retarget itself is covered by its own
+    # tests.
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
     monkeypatch.setattr(thor_main, "PROJECT_ROOT", repo)
     monkeypatch.setattr(thor_main, "_resolve_update_branch", lambda args: "main")
     monkeypatch.setattr(thor_main, "_is_windows", lambda: False)
