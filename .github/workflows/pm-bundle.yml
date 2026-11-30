@@ -72,8 +72,13 @@ jobs:
           #   runner: ubuntu-latest
           # - label: linux-arm64
           #   runner: ubuntu-latest-arm
+          # macos-15, not macos-latest: rc.7 run 46449070764, darwin-arm64
+          # queued 35.6 min and was cancelled with 0 steps / runner_id 0,
+          # annotated "The job was not acquired by Runner of type hosted
+          # even after multiple attempts" (macOS arm64 capacity) — same
+          # pool failure as the install/update macOS legs.
           - label: darwin-arm64
-            runner: macos-latest
+            runner: macos-15
           - label: win32-x64
             runner: windows-latest
           - label: win32-arm64

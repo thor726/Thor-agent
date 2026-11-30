@@ -101,7 +101,16 @@ jobs:
       update-ref: ${{ inputs.update-ref }}
       tag-has-desktop: ${{ inputs.tag-has-desktop }}
       leg-id: ${{ inputs.leg-id }}
-      runner: macos-latest
+      # macos-15, not macos-latest: in rc.7 run 46449070764 every macOS leg
+      # queued 109-143 min and was cancelled with 0 steps / runner_id 0,
+      # annotated "The job was not acquired by Runner of type hosted even
+      # after multiple attempts" (macOS arm64 capacity). The 60-min job
+      # timeout did NOT fire (legs lived past it), so raising the timeout
+      # would not have saved them; the pool is the fix. Precedent:
+      # .github/workflows/README.md § Runners (rc.5 dropped the starved
+      # 32-core Windows SKUs the same way); desktop-bundled-release.yml
+      # already pins macos-15.
+      runner: macos-15
       timeout-minutes: ${{ inputs.timeout-minutes }}
 
   # ---- arm 2: the published dmg, then Playwright drives the app ------------
@@ -113,6 +122,11 @@ jobs:
       inputs.install-method == 'desktop-installer@latest' && inputs.tag-has-desktop
       && contains(fromJSON('["open-app-update", "thor-desktop-app-update", "thor-update", "installer-script", "installer-script+desktop"]'), inputs.update-method)
       && inputs.dmg-url != ''
+    # Stays on macos-latest for now: this arm was skipped in rc.7 (no dmg
+    # configured), so there is no rc.7 evidence for it either way, and the
+    # dmg flow's app-update timing on macos-15 is unmeasured (cf. the
+    # Squirrel note on bundled-e2e below). If macos-latest acquisition
+    # fails for it too, move it with the script arm above.
     runs-on: macos-latest
     timeout-minutes: ${{ inputs.timeout-minutes }}
 
