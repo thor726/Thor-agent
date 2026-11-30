@@ -22,7 +22,7 @@ from tools import tool_backend_helpers as tbh
 
 
 MANAGED = SimpleNamespace(
-    nous_user_token="managed-token",
+    api_key="managed-token",
     gateway_origin="https://gateway.thor-agent.local",
 )
 
