@@ -152,10 +152,13 @@ describe('desktop slash command curation', () => {
     expect(isDesktopSlashCommand('/my-skill')).toBe(true)
   })
 
-  it('does not run /login on desktop before the catalog is loaded', () => {
+  it('treats /login as an extension command, not a blocked built-in', () => {
+    // /login was removed in 73ab5958; desktop treats unknown commands as
+    // extension commands by design, so it runs instead of being unavailable.
     rememberDesktopCommandsCatalog(undefined)
-    expect(isDesktopSlashCommand('/login')).toBe(false)
-    expect(desktopSlashUnavailableMessage('/login')).not.toBeNull()
+    expect(isDesktopSlashExtensionCommand('/login')).toBe(true)
+    expect(isDesktopSlashCommand('/login')).toBe(true)
+    expect(desktopSlashUnavailableMessage('/login')).toBeNull()
   })
 
   it('routes /compress through the session-compression action', () => {

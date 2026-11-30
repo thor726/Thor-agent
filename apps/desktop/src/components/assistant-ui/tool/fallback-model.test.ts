@@ -247,7 +247,7 @@ describe('buildToolView browser_navigate title', () => {
     )
 
     expect(view.status).toBe('error')
-    expect(view.title).toContain('thor-agent.thor-agent.local/docs')
+    expect(view.title).toContain('raw.githubusercontent.com/thor726/Thor-agent/main/website/docs')
   })
 
   it('shows opened title on success', () => {
@@ -265,7 +265,7 @@ describe('buildToolView browser_navigate title', () => {
     )
 
     expect(view.status).toBe('success')
-    expect(view.title).toContain('thor-agent.thor-agent.local/docs')
+    expect(view.title).toContain('raw.githubusercontent.com/thor726/Thor-agent/main/website/docs')
   })
 })
 
