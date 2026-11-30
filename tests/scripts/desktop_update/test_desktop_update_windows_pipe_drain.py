@@ -111,7 +111,13 @@ def test_update_step_survives_pipe_leak_flood_and_live_child_stall(
         # regression measurable rather than lucky.
         "THOR_UPDATE_PIPE_DRAIN_SECONDS": "3",
         # Cold PowerShell children can take more than three seconds to emit.
-        "THOR_UPDATE_STEP_IDLE_SECONDS": "15",
+        # The hosted images' own warm-up notes a cold child costs ~22 s on
+        # arm64, past the old 15 s ceiling: the watchdog would kill a healthy
+        # step before its first line (stall arm) or its first log growth
+        # (logstall arm). 30 s stays above a cold start while the stall arm is
+        # still killed by the watchdog (its budget is idle + 30 s) and the run
+        # stays far under the 300 s subprocess timeout.
+        "THOR_UPDATE_STEP_IDLE_SECONDS": "30",
         "THOR_SELFTEST_HOLD_SECONDS": "45",
     }
 

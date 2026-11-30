@@ -26,7 +26,12 @@ def _shell(name: str) -> str:
 @pytest.mark.parametrize("shell", ["powershell", "pwsh"])
 @pytest.mark.parametrize("suite", sorted(p.name for p in SUITES.glob("test-install-ps1-*.ps1")))
 def test_suite_passes(shell, suite):
+    # 600 s, not 300: test-install-ps1-utf8.ps1 under Windows PowerShell 5.1 runs
+    # its whole suite twice (once in a hidden child, once in the open host) over
+    # three code pages, and 5.1 starts cold on a loaded runner; at 300 s the run
+    # can be killed mid-suite although every assertion would have passed. A
+    # longer wait cannot turn a real assertion failure into a pass.
     result = subprocess.run([_shell(shell), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                              "-File", str(SUITES / suite)],
-                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=300, check=False)
+                            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600, check=False)
     assert result.returncode == 0, result.stdout + result.stderr
