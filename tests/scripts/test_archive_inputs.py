@@ -187,6 +187,38 @@ def test_all_digests_start_together_and_seed_every_reference(tmp_path, upstream,
             assert download_path(payload, label).read_bytes() == body
 
 
+def test_stage_inputs_caps_concurrent_archive_workers(tmp_path, upstream, archive_gh, monkeypatch):
+    from pm.store import Store
+
+    server, root = upstream
+    bodies = {f"input-{i}": f"distinct pinned bytes {i}".encode() for i in range(20)}
+    pins = []
+    for name, body in bodies.items():
+        (root / f"{name}.deb").write_bytes(body)
+        digest = hashlib.sha256(body).hexdigest()
+        pins.append(inputs.InputPin(name, f"{server.url}/{name}.deb", digest, "tool"))
+
+    # A 17-wide barrier inside the archive lookup trips only if 17 workers
+    # ever run at once: the rc.7 pre-build lanes staged ~100 digests each
+    # on unbounded threads, bursting the installation API quota within
+    # minutes. The staging burst must stay bounded.
+    barrier = threading.Barrier(17)
+    tripped = threading.Event()
+    original = gh_assets.asset_info
+    def counted(*args, **kwargs):
+        try:
+            barrier.wait(timeout=5)
+        except threading.BrokenBarrierError:
+            pass
+        else:
+            tripped.set()
+        return original(*args, **kwargs)
+    monkeypatch.setattr(gh_assets, "asset_info", counted)
+    store = Store(tmp_path / "tools")
+    assert inputs.stage_inputs(pins, archive=inputs.Archive(), store=store) == len(bodies)
+    assert not tripped.is_set()
+
+
 def test_parallel_readback_failure_reaches_cli_and_preserves_destination(tmp_path, upstream, archive_gh, monkeypatch, capsys):
     from pm import paths
     from scripts.termux.stage_runtime_libs import download_path
