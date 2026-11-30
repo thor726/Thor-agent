@@ -53,6 +53,12 @@ def test_validator_accepts_real_cli_refusal_for_installed_identity(artifact, mon
     monkeypatch.setattr(main, "PROJECT_ROOT", root)
     monkeypatch.setattr("thor_cli.image_provenance.IMAGE_PROVENANCE_PATH", tmp_path / "absent")
     monkeypatch.delenv("THOR_MANAGED", raising=False)
+    # cmd_update retargets to the owning install when the test venv belongs to
+    # a checkout other than this temp install, then re-execs with pytest's
+    # argv and dies with SystemExit 2; the retarget itself is covered by its
+    # own tests (the update_tree fixture stubs the same call).
+    monkeypatch.setattr(
+        "thor_cli.update_owning_install.retarget_to_owning_install", lambda *_: None)
 
     def unexpected_update(*args, **kwargs):
         pytest.fail("sealed package reached the mutation path")
