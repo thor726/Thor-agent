@@ -245,6 +245,7 @@ it('carries each install channel from Python publication checks into the source 
       git(['tag', '-a', tags[channel], sha, '-m', channel])
       const manifest: FixtureManifest = buildManifest(channel, sha, tags[channel], buildId(channel))
       const body: string = canonicalJson(manifest)
+
       const recordBody: string = JSON.stringify({
         ...channelRecord(channel, channel === 'stable' ? 1 : 2),
         head: {
@@ -254,6 +255,7 @@ it('carries each install channel from Python publication checks into the source 
           sha256: crypto.createHash('sha256').update(body, 'utf8').digest('hex')
         }
       })
+
       responses.set(`/releases/channels/${channel}.json`, recordBody)
       // The record is fetched through the Pages public base
       // (https://thor726.github.io/thor-agent-releases), so the loopback
