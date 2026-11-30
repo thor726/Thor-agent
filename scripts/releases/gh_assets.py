@@ -97,11 +97,44 @@ def ensure_release(tag: str | None = None, *, runner: Runner = subprocess.run,
     with _ensured_lock:
         if key in _ensured_releases:
             return name
-        view = runner(["gh", "release", "view", name], capture_output=True, text=True)
-        if view.returncode != 0:
-            _create_release_with_rate_limit_retry(runner, name, sleep)
+        _ensure_release_exists(runner, name, sleep)
         _ensured_releases.add(key)
     return name
+
+
+def _is_not_found_text(message: str) -> bool:
+    """True when `gh` failed because the release does not exist (HTTP 404)."""
+    text = message.lower()
+    return "404" in text or "not found" in text
+
+
+def _ensure_release_exists(runner: Runner, name: str,
+                           sleep: Callable[[float], None]) -> None:
+    """Re-check existence across a rate limit; create only on a 404.
+
+    rc.7-v0.23.6 (run 46449070764): termux-checks "Verify bionic runtime
+    tools" failed in `gh release create ci-archive` with HTTP 403 — the
+    lookup had failed on the rate limit, the old code read any lookup
+    failure as "release does not exist" and tried to create it, which hit
+    the same limit. A 403 waits and re-checks; only a 404 may create; any
+    other lookup failure (auth, bad tag) fails fast instead of adding a
+    second failing call.
+    """
+    for attempt in range(4):
+        view = runner(["gh", "release", "view", name], capture_output=True, text=True)
+        if view.returncode == 0:
+            return
+        stderr = view.stderr or ""
+        if _is_rate_limit_text(stderr):
+            if attempt == 3:
+                break
+            _rate_limit_delay(runner, attempt, sleep)
+            continue
+        if _is_not_found_text(stderr):
+            _create_release_with_rate_limit_retry(runner, name, sleep)
+            return
+        raise ArchiveError(f"gh release view {name} failed: {stderr.strip()}")
+    raise ArchiveError(f"gh release view {name} failed: API rate limit exceeded")
 
 
 def _create_release_with_rate_limit_retry(runner: Runner, name: str,
@@ -115,15 +148,14 @@ def _create_release_with_rate_limit_retry(runner: Runner, name: str,
     """
     args = ["release", "create", name, "--draft", "--title", f"CI archive {name}",
             "--notes", "Release staging archive (Fase 3 R2 migration). Not a product release."]
-    delays: tuple[float | None, ...] = (None, *_RATE_LIMIT_BACKOFF_SECONDS)
-    for attempt, delay in enumerate(delays):
-        if delay is not None:
-            sleep(delay + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
+    for attempt in range(4):
+        if attempt:
+            _rate_limit_delay(runner, attempt - 1, sleep)
         try:
             _run(runner, args)
             return
         except ArchiveError as error:
-            if not _is_rate_limit_error(error) or attempt == len(delays) - 1:
+            if not _is_rate_limit_error(error) or attempt == 3:
                 raise
 
 
@@ -136,17 +168,36 @@ _assets_cache: dict[tuple[Runner, str], dict[str, dict]] = {}
 _assets_lock = threading.Lock()
 
 
-def _assets(tag: str, runner: Runner) -> dict[str, dict]:
+def _assets(tag: str, runner: Runner,
+            sleep: Callable[[float], None] = time.sleep) -> dict[str, dict]:
     key = (runner, tag)
     with _assets_lock:
         cached = _assets_cache.get(key)
         if cached is None:
-            cached = _list_assets(tag, runner)
+            cached = _list_assets(tag, runner, sleep)
             _assets_cache[key] = cached
         return dict(cached)
 
 
-def _list_assets(tag: str, runner: Runner) -> dict[str, dict]:
+def _list_assets(tag: str, runner: Runner,
+                 sleep: Callable[[float], None] = time.sleep) -> dict[str, dict]:
+    """List release assets, waiting out a rate limit like the other calls.
+
+    rc.7-v0.23.6 (run 46449070764): the 403 could strike the listing
+    itself — the first API call put() makes — and the old code raised
+    ArchiveError immediately, before any upload retry could run.
+    """
+    for attempt in range(4):
+        try:
+            return _list_assets_once(tag, runner)
+        except ArchiveError as error:
+            if _is_rate_limit_error(error) and attempt < 3:
+                _rate_limit_delay(runner, attempt, sleep)
+                continue
+            raise
+
+
+def _list_assets_once(tag: str, runner: Runner) -> dict[str, dict]:
     result = runner(["gh", "api", f"repos/{{owner}}/{{repo}}/releases/tags/{tag}",
                      "--jq", ".assets"], capture_output=True, text=True)
     if result.returncode == 0:
@@ -189,7 +240,8 @@ def _digest(asset: dict) -> str | None:
 
 
 def _landed_by_concurrent_upload(tag: str, asset: str, source: Path,
-                                 runner: Runner) -> bool:
+                                 runner: Runner,
+                                 sleep: Callable[[float], None] = time.sleep) -> bool:
     """True when a fresh listing shows `asset` already holding our bytes.
 
     Bypasses the cached listing on purpose: the cache predates the race
@@ -198,7 +250,7 @@ def _landed_by_concurrent_upload(tag: str, asset: str, source: Path,
     falls back to its one retry instead of masking the upload error.
     """
     try:
-        fresh = _list_assets(tag, runner)
+        fresh = _list_assets(tag, runner, sleep)
     except ArchiveError:
         return False
     with _assets_lock:
@@ -209,9 +261,10 @@ def _landed_by_concurrent_upload(tag: str, asset: str, source: Path,
 
 
 def asset_info(key: str, *, tag: str | None = None,
-               runner: Runner = subprocess.run) -> dict | None:
+               runner: Runner = subprocess.run,
+               sleep: Callable[[float], None] = time.sleep) -> dict | None:
     """Return {"size": int, "sha256": str | None} for one object, or None."""
-    asset = _assets(release_tag(tag), runner).get(asset_name_for(key))
+    asset = _assets(release_tag(tag), runner, sleep).get(asset_name_for(key))
     if asset is None:
         return None
     return {"size": asset.get("size"), "sha256": _digest(asset)}
@@ -225,17 +278,68 @@ _RATE_LIMIT_BACKOFF_SECONDS = (30.0, 90.0, 240.0)
 _RATE_LIMIT_JITTER_SECONDS = 30.0
 
 
+def _is_rate_limit_text(message: str) -> bool:
+    """True when `gh` failed on the installation API rate limit (HTTP 403)."""
+    return "api rate limit exceeded" in message.lower()
+
+
 def _is_rate_limit_error(error: ArchiveError) -> bool:
     """True when `gh` failed on the installation API rate limit (HTTP 403)."""
-    return "api rate limit exceeded" in str(error).lower()
+    return _is_rate_limit_text(str(error))
+
+
+# Waiting out a rate limit: the quota resets at the top of the hour, so a
+# fixed backoff is the wrong clock — rc.7 (run 46449070764) exhausted
+# 30/90/240s of backoff ~6 minutes in while the reset was ~39 minutes
+# away. Sleep until the reset (+ buffer) when it is known and within one
+# window; anything further out falls back to the growing backoff and
+# re-checks on the next retry.
+_RATE_LIMIT_RESET_BUFFER_SECONDS = 10.0
+_RATE_LIMIT_MAX_WAIT_SECONDS = 3600.0
+
+
+def _seconds_until_rate_limit_reset(runner: Runner) -> float | None:
+    """Seconds until the core rate-limit window resets, or None.
+
+    `gh api rate_limit` does not consume quota, so it stays readable while
+    every other call 403s. Any failure (CLI error, unparseable output)
+    returns None and the caller falls back to the fixed backoff — the
+    probe must never break the retry it serves.
+    """
+    try:
+        result = runner(["gh", "api", "rate_limit", "--jq", ".resources.core.reset"],
+                        capture_output=True, text=True)
+    except Exception:
+        return None
+    if result.returncode != 0:
+        return None
+    try:
+        reset = int(str(result.stdout).strip())
+    except (TypeError, ValueError):
+        return None
+    return max(0.0, reset - time.time())
+
+
+def _rate_limit_delay(runner: Runner, attempt: int,
+                      sleep: Callable[[float], None]) -> float:
+    """Sleep before retrying a rate-limited call; return the delay slept."""
+    wait = _seconds_until_rate_limit_reset(runner)
+    if wait is not None and 0 < wait <= _RATE_LIMIT_MAX_WAIT_SECONDS:
+        delay = wait + _RATE_LIMIT_RESET_BUFFER_SECONDS
+        sleep(delay)
+        return delay
+    delay = (_RATE_LIMIT_BACKOFF_SECONDS[min(attempt, len(_RATE_LIMIT_BACKOFF_SECONDS) - 1)]
+             + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
+    sleep(delay)
+    return delay
 
 
 def _retry_upload_after_rate_limit(runner: Runner, name: str, staged: Path,
                                    asset: str,
                                    sleep: Callable[[float], None]) -> None:
-    """Retry an upload that died on the API rate limit, with growing backoff."""
-    for attempt, delay in enumerate(_RATE_LIMIT_BACKOFF_SECONDS):
-        sleep(delay + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
+    """Retry an upload that died on the API rate limit, waiting out the reset."""
+    for attempt in range(len(_RATE_LIMIT_BACKOFF_SECONDS)):
+        _rate_limit_delay(runner, attempt, sleep)
         try:
             _run(runner, ["release", "upload", name, f"{staged}#{asset}", "--clobber"])
             return
@@ -251,7 +355,7 @@ def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
     name = release_tag(tag)
     asset = asset_name_for(key)
     source = Path(file)
-    existing = _assets(name, runner).get(asset)
+    existing = _assets(name, runner, sleep).get(asset)
     if existing is not None:
         if _digest(existing) == file_sha256(source):
             return
@@ -283,7 +387,7 @@ def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
             # predates the race): if the asset is already there with our
             # digest, the other run landed identical bytes and this put
             # has succeeded. Otherwise one retry re-resolves it by name.
-            elif not _landed_by_concurrent_upload(name, asset, source, runner):
+            elif not _landed_by_concurrent_upload(name, asset, source, runner, sleep):
                 _run(runner, ["release", "upload", name, f"{staged}#{asset}", "--clobber"])
     with _assets_lock:
         cached = _assets_cache.get((runner, name))
@@ -325,9 +429,10 @@ def _download_asset(runner: Runner, name: str, asset: str, directory: str,
 
     The first retry is immediate (the pre-existing behaviour: a rival
     --clobber upload usually lands within a second, so the fast race
-    stays fast). Later retries wait with the same growing backoff put()
-    uses (30/90/240s plus jitter) and only run for transient failures
-    (see _is_transient_download_error); any other failure raises after
+    stays fast). Later retries wait before each further attempt: a
+    rate-limit failure waits until the quota reset (see
+    _rate_limit_delay), any other transient failure uses put()'s growing
+    backoff (30/90/240s plus jitter); any other failure raises after
     the immediate retry.
     """
     args = ["release", "download", name, "--pattern", asset, "--dir", directory,
@@ -336,21 +441,27 @@ def _download_asset(runner: Runner, name: str, asset: str, directory: str,
             # it gh refuses ("already exists"). The temp dir is fresh per
             # download() and size + sha256 still bind the bytes that land.
             "--clobber"]
-    # Sleep before each attempt after the first: no sleep before the
-    # initial attempt, no sleep before the immediate retry, then put()'s
-    # growing backoff before each further retry.
-    delays = (None, None, *_RATE_LIMIT_BACKOFF_SECONDS)
-    for attempt, delay in enumerate(delays):
-        if delay is not None:
-            sleep(delay + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
+    # Attempts: the initial try, the immediate retry, then one retry per
+    # backoff step.
+    attempts = 2 + len(_RATE_LIMIT_BACKOFF_SECONDS)
+    previous_error: ArchiveError | None = None
+    for attempt in range(attempts):
+        if attempt >= 2:
+            if previous_error is not None and _is_rate_limit_error(previous_error):
+                _rate_limit_delay(runner, attempt - 2, sleep)
+            else:
+                sleep(_RATE_LIMIT_BACKOFF_SECONDS[attempt - 2]
+                      + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
         try:
             _run(runner, args)
             return
         except ArchiveError as error:
             if attempt == 0:
+                previous_error = error
                 continue  # immediate retry, whatever the failure was
-            if not _is_transient_download_error(error) or attempt == len(delays) - 1:
+            if not _is_transient_download_error(error) or attempt == attempts - 1:
                 raise
+            previous_error = error
 
 
 def get_bytes(key: str, *, tag: str | None = None,
@@ -359,7 +470,7 @@ def get_bytes(key: str, *, tag: str | None = None,
     """Return the object bytes, or None when the asset does not exist."""
     name = release_tag(tag)
     asset = asset_name_for(key)
-    if asset not in _assets(name, runner):
+    if asset not in _assets(name, runner, sleep):
         return None
     with tempfile.TemporaryDirectory() as directory:
         _download_asset(runner, name, asset, directory, sleep)
