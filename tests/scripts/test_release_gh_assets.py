@@ -633,3 +633,214 @@ def test_download_does_not_backoff_on_non_transient_error(tmp_path, monkeypatch)
                            runner=gh, sleep=delays.append)
     assert gh.downloads == 2
     assert delays == []
+
+
+class ResetAwareRateLimitedUploadGh(RecordingGh):
+    """RecordingGh whose uploads die on the installation API rate limit,
+    while `gh api rate_limit` reports the core reset epoch — the rc.7
+    stable-release failure."""
+
+    def __init__(self, failures=2, reset_in_seconds=120.0):
+        super().__init__()
+        self.failures = failures
+        self.reset_in_seconds = reset_in_seconds
+        self.uploads = 0
+        self.rate_limit_calls = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        import time
+
+        if args[1:3] == ["release", "upload"]:
+            self.uploads += 1
+            if self.uploads <= self.failures:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+        if args[1:2] == ["api"] and "rate_limit" in args[2]:
+            self.rate_limit_calls += 1
+            if self.rate_limit_calls == 1:
+                reset = int(time.time()) + int(self.reset_in_seconds)
+            else:
+                reset = int(time.time()) - 10
+            return subprocess.CompletedProcess(args, 0, str(reset), "")
+        return super().__call__(args, capture_output=capture_output, text=text)
+
+
+def test_put_waits_until_rate_limit_reset_then_succeeds(tmp_path, monkeypatch):
+    # Regression (stable release rc.7-v0.23.6, run 46449070764, 2026-11-30):
+    # four pre-build lanes died uploading to ci-archive with HTTP 403 (API
+    # rate limit exceeded, request 15:21:10 UTC) even though put() already
+    # retried with 30/90/240s backoff — the quota only resets at the top of
+    # the hour, ~39 minutes later, so the fixed backoff was exhausted long
+    # before the reset. A rate-limit retry must read the reset epoch
+    # (`gh api rate_limit`, which does not consume quota) and wait until
+    # the reset instead of sleeping through a fixed backoff.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = ResetAwareRateLimitedUploadGh(failures=2, reset_in_seconds=120.0)
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    delays = []
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=delays.append)
+    assert gh.uploads == 3
+    assert gh.releases["ci-archive"] == {gh_assets.asset_name_for(key): b"pinned bytes"}
+    assert gh.rate_limit_calls == 2
+    assert len(delays) == 2
+    assert 120.0 <= delays[0] <= 140.0  # until reset (+10s buffer), not 30s backoff
+    assert 90.0 <= delays[1] <= 120.0  # reset already past: growing backoff
+
+
+class UnavailableRateLimitGh(RecordingGh):
+    """RecordingGh whose uploads die on the installation rate limit while
+    `gh api rate_limit` itself fails — the reset probe must never break
+    the retry."""
+
+    def __init__(self, failures=2):
+        super().__init__()
+        self.failures = failures
+        self.uploads = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        if args[1:3] == ["release", "upload"]:
+            self.uploads += 1
+            if self.uploads <= self.failures:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+        if args[1:2] == ["api"] and "rate_limit" in args[2]:
+            return subprocess.CompletedProcess(
+                args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+        return super().__call__(args, capture_output=capture_output, text=text)
+
+
+def test_put_falls_back_to_backoff_when_rate_limit_endpoint_fails(tmp_path, monkeypatch):
+    # The reset probe must never break the retry: when `gh api rate_limit`
+    # itself fails (it is exempt from the quota, but the CLI can still
+    # fail), the upload retry falls back to the growing backoff.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = UnavailableRateLimitGh(failures=2)
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    delays = []
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=delays.append)
+    assert gh.uploads == 3
+    assert gh.releases["ci-archive"] == {gh_assets.asset_name_for(key): b"pinned bytes"}
+    assert len(delays) == 2
+    assert 30.0 <= delays[0] <= 60.0
+    assert 90.0 <= delays[1] <= 120.0
+
+
+class RateLimitedViewGh:
+    """Fake `gh` whose release view dies on the installation rate limit,
+    then reports the release exists — the rc.7 termux-checks failure."""
+
+    def __init__(self, failures=2):
+        self.failures = failures
+        self.views = 0
+        self.creates = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "view"]:
+            self.views += 1
+            if self.views <= self.failures:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:2] == ["release", "create"]:
+            self.creates += 1
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:1] == ["api"] and "rate_limit" in cmd[1]:
+            return subprocess.CompletedProcess(
+                args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_ensure_release_retries_view_on_rate_limit_without_creating():
+    # Regression (stable release rc.7-v0.23.6, run 46449070764, 2026-11-30):
+    # termux-checks "Verify bionic runtime tools" failed in `gh release
+    # create ci-archive` with HTTP 403 — the lookup had failed on the rate
+    # limit, the code read that as "release does not exist" and tried to
+    # create it, which hit the same limit. A 403 on the lookup must wait
+    # and re-check existence; only a 404/not-found may create.
+    gh = RateLimitedViewGh(failures=2)
+    delays = []
+    assert gh_assets.ensure_release("ci-archive", runner=gh, sleep=delays.append) == "ci-archive"
+    assert gh.views == 3
+    assert gh.creates == 0
+    assert len(delays) == 2
+    assert 30.0 <= delays[0] <= 60.0
+    assert 90.0 <= delays[1] <= 120.0
+
+
+class FailingViewGh:
+    """Fake `gh` whose release view always fails with an auth error."""
+
+    def __init__(self):
+        self.views = 0
+        self.creates = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "view"]:
+            self.views += 1
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 401: Bad credentials")
+        if cmd[:2] == ["release", "create"]:
+            self.creates += 1
+            return subprocess.CompletedProcess(args, 0, "", "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_ensure_release_raises_without_creating_on_view_auth_failure():
+    # A lookup failure that is neither a rate limit nor a not-found must
+    # fail fast: creating a release on an auth failure (or any other
+    # unexpected lookup error) only adds a second failing call.
+    gh = FailingViewGh()
+    with pytest.raises(gh_assets.ArchiveError):
+        gh_assets.ensure_release("ci-archive", runner=gh, sleep=lambda _: None)
+    assert gh.views == 1
+    assert gh.creates == 0
+
+
+class RateLimitedListingGh:
+    """Fake `gh` whose by-tag asset listing dies on the installation rate
+    limit, then succeeds — the listing is the first API call put() makes,
+    so a 403 there used to raise before any upload retry could run."""
+
+    def __init__(self, data, failures=2):
+        self.data = data
+        self.failures = failures
+        self.listings = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:1] == ["api"]:
+            if "rate_limit" in cmd[1]:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+            self.listings += 1
+            if self.listings <= self.failures:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+            assets = [{"name": "upstream__sha256__aaaa", "size": len(self.data),
+                       "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
+            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_asset_listing_retries_on_rate_limit(tmp_path, monkeypatch):
+    # Regression (stable release rc.7-v0.23.6, run 46449070764): the 403
+    # could strike the asset listing itself, and _list_assets raised
+    # ArchiveError immediately — no retry, no backoff. A rate-limited
+    # listing must wait and retry like the upload and the create.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = RateLimitedListingGh(b"pinned bytes", failures=2)
+    delays = []
+    info = gh_assets.asset_info("upstream/sha256/aaaa", runner=gh, sleep=delays.append)
+    assert info == {"size": 12, "sha256": hashlib.sha256(b"pinned bytes").hexdigest()}
+    assert gh.listings == 3
+    assert len(delays) == 2
+    assert 30.0 <= delays[0] <= 60.0
+    assert 90.0 <= delays[1] <= 120.0
