@@ -270,7 +270,7 @@ jobs:
           UPDATE_METHOD: ${{ inputs.update-method }}
           INSTALL_REF: ${{ inputs.install-ref }}
           UPDATE_REF: ${{ inputs.update-ref }}
-          SETUP_EXE_URL: ${{ inputs.setup-exe-url }}
+          SETUP_EXE_URL: ${{ inputs.setup-exe-url != '' && inputs.setup-exe-url || 'none' }}
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\install\windows-e2e.ps1 -Phase stage -InstallMethod $env:INSTALL_METHOD -Route $env:UPDATE_METHOD -InstallRef $env:INSTALL_REF -UpdateRef $env:UPDATE_REF -SetupExeUrl $env:SETUP_EXE_URL
 
@@ -280,7 +280,7 @@ jobs:
           INSTALL_METHOD: ${{ inputs.install-method }}
           UPDATE_METHOD: ${{ inputs.update-method }}
           INSTALL_REF: ${{ inputs.install-ref }}
-          SETUP_EXE_URL: ${{ inputs.setup-exe-url }}
+          SETUP_EXE_URL: ${{ inputs.setup-exe-url != '' && inputs.setup-exe-url || 'none' }}
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\install\windows-e2e.ps1 -Phase install -InstallMethod $env:INSTALL_METHOD -Route $env:UPDATE_METHOD -InstallRef $env:INSTALL_REF -SetupExeUrl $env:SETUP_EXE_URL
 
@@ -291,7 +291,7 @@ jobs:
           INSTALL_METHOD: ${{ inputs.install-method }}
           UPDATE_METHOD: ${{ inputs.update-method }}
           INSTALL_REF: ${{ inputs.install-ref }}
-          SETUP_EXE_URL: ${{ inputs.setup-exe-url }}
+          SETUP_EXE_URL: ${{ inputs.setup-exe-url != '' && inputs.setup-exe-url || 'none' }}
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\install\windows-e2e.ps1 -Phase update -InstallMethod $env:INSTALL_METHOD -Route $env:UPDATE_METHOD -InstallRef $env:INSTALL_REF -SetupExeUrl $env:SETUP_EXE_URL
 
@@ -306,7 +306,7 @@ jobs:
           INSTALL_METHOD: ${{ inputs.install-method }}
           UPDATE_METHOD: ${{ inputs.update-method }}
           INSTALL_REF: ${{ inputs.install-ref }}
-          SETUP_EXE_URL: ${{ inputs.setup-exe-url }}
+          SETUP_EXE_URL: ${{ inputs.setup-exe-url != '' && inputs.setup-exe-url || 'none' }}
         run: |
           powershell -NoProfile -ExecutionPolicy Bypass -File tests\install\windows-e2e.ps1 -Phase verify-stamp -InstallMethod $env:INSTALL_METHOD -Route $env:UPDATE_METHOD -InstallRef $env:INSTALL_REF -SetupExeUrl $env:SETUP_EXE_URL
 

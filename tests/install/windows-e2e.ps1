@@ -109,6 +109,11 @@ param(
 
     [string]$WorkRoot = $(if ($env:THOR_E2E_WORKROOT) { $env:THOR_E2E_WORKROOT } else { Join-Path $env:TEMP "thor-desktop-gui-e2e" }),
 
+    # 'none' = no published installer configured: the workflow passes it
+    # instead of "" because `powershell -File` silently swallows an
+    # empty-string argument ('Missing an argument for parameter'), the
+    # same reason InstallRef uses "auto" above. Invoke-PhaseInstallGui
+    # treats 'none' as empty and throws a clear error.
     [string]$SetupExeUrl = "",
 
     # Driver dependencies come from the current checkout lockfile.
@@ -1005,7 +1010,7 @@ function Invoke-PhaseInstallGui {
 
     $setupExe = Join-Path $WorkRoot "Thor-Setup.exe"
     if (-not (Test-Path -LiteralPath $setupExe)) {
-        if ([string]::IsNullOrEmpty($SetupExeUrl)) { throw "no setup-exe-url configured: the published Thor-Setup.exe is not available" }
+        if ([string]::IsNullOrEmpty($SetupExeUrl) -or $SetupExeUrl -eq 'none') { throw "no setup-exe-url configured: the published Thor-Setup.exe is not available" }
         Write-Host "  downloading $SetupExeUrl"
         Invoke-WebRequest -Uri $SetupExeUrl -OutFile $setupExe
     }
