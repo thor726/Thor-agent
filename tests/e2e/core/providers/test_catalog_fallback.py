@@ -50,7 +50,11 @@ def _drive(primary: Row, fallback: Row, root: Path) -> dict:
         home = write_home(root, {"provider": primary.name, "base_url": dead.origin + primary.base_path}, {
             "fallback_providers": [{"provider": fallback.name, "model": "catalog-model-a",
                                     "base_url": alive.origin + fallback.base_path}]})
-        proc = run_thor(home, project, {**keys, **dead.proxy_env()}, "-z", "Read canary.txt and report.")
+        # ThorHub's live /v1/models refresh goes to the answering fake (loopback listing for a thor
+        # fallback, 404 otherwise — never the production portal; see _catalog_helpers seeds).
+        proc = run_thor(home, project, {**keys, **dead.proxy_env(),
+                                         "THORHUB_BASE_URL": alive.origin + "/thor/v1"},
+                        "-z", "Read canary.txt and report.")
         dead_reqs, alive_reqs = dead.inference(), alive.inference()
         egress = dead.egress_hosts()
     pk, fk = keys[primary.key_env or ""], keys[fallback.key_env or ""]

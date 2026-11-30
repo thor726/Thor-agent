@@ -8,6 +8,9 @@ real ``python -m thor_cli.main`` in a hermetic HOME against
 (``model.provider`` + ``model.base_url`` in config.yaml; ``/anthropic`` path for the Anthropic
 Messages dialect). Every other provider's key is present as a decoy, and all non-loopback egress
 goes through the fake's sentinel proxy, so a credential sent to the wrong host is observable.
+Every hermetic home is seeded with the disk catalog caches (models.dev registry, Thor manifest,
+ThorHub model list — see ``seed_catalog_caches``) and ThorHub's live refresh is pointed at the
+row's own fake, so a turn never fetches a live catalog: the matrix runs fully offline.
 """
 
 from __future__ import annotations
@@ -35,6 +38,8 @@ from tests.e2e.core._pm_dependencies import select_test_dependencies
 from tests.fakes.providers.catalog_fake import USAGE_IN, USAGE_OUT, CatalogFake, Recorded
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+# Fake model ids the loopback fake lists and answers for (CatalogFake default).
+SEED_MODEL_IDS = ("catalog-model-a", "catalog-model-b")
 # Hard bound per child. A row that talks to its vendor host instead of the fake ends on its own:
 # the sentinel refuses the CONNECT at once and ``auto_recovery_cycles: 0`` (see ``write_home``)
 # stops the retry ladder (xai: 7 refused CONNECTs, rc 2 after ~18 s). No earlier wall-clock
@@ -202,6 +207,11 @@ def hermetic_env(home: Path, extra: dict[str, str]) -> dict[str, str]:
         "PYTHONUNBUFFERED": "1", "NO_COLOR": "1", "TERM": "dumb",
         # The child's HOME is tmp_path; this is the state-db guard's documented child escape hatch.
         "THOR_STATE_DB_GUARD_BYPASS": "1",
+        # Like every gateway harness: opt out of lazy installs (PM downloads). It also stops the
+        # boot step that spawns the default-plugin installer child, one of the two live
+        # plugin-catalog fetch sources in a hermetic turn; the other (gateway-start left-core
+        # recovery) is stopped by the boot-maintenance stamp — see ``seed_catalog_caches``.
+        "THOR_DISABLE_LAZY_INSTALLS": "1",
     })
     env.update(extra)
     return env
@@ -217,7 +227,124 @@ def write_home(root: Path, model: dict[str, Any], extra_cfg: dict[str, Any] | No
            **(extra_cfg or {})}
     (home / ".thor" / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False), encoding="utf-8")
     select_test_dependencies(home / ".thor", REPO_ROOT)
+    seed_catalog_caches(home / ".thor", discover_catalog())
     return home
+
+
+# --- offline catalog seeds ----------------------------------------------------------------------
+#
+# A hermetic turn must never fetch a live catalog. Four of them are fetched on a cold home and
+# each has a disk cache the product serves fresh without touching the network, so the harness seeds
+# all four into every hermetic home (fresh mtime, so no stale-while-revalidate refresh spawns):
+#
+# * models.dev registry (``~/.thor/models_dev_cache.json``) — the provider/model metadata the turn
+#   resolves against. Built from DISCOVERY (never a hardcoded provider list): every discovered row
+#   contributes its models.dev id with the fake model ids, shaped like the product's own
+#   unknown-model fallback (``tool_call`` on, 128000-token context matching the harness config) and
+#   with no cost data, so pricing stays "unknown" exactly as an unseeded turn reports it. Rows with
+#   no models.dev id already miss the registry today and keep missing.
+# * Thor's remote model-catalog manifest (``~/.thor/cache/model_catalog.json``) — copied from the
+#   checkout's own ``website/static/api/model-catalog.json`` (the same file
+#   ``thor_cli.model_catalog.seed_cache_from_checkout`` seeds after ``thor update``).
+# * Thor's remote plugin catalog (``~/.thor/cache/plugin-catalog.json``) — copied from the
+#   checkout's own ``website/static/api/plugin-catalog.json``. Note the seed alone does NOT stop
+#   the boot-time live fetch: post-update maintenance drops this cache on first boot of a new
+#   revision (``step_drop_live_plugin_catalog``), and the gateway-start left-core recovery then
+#   re-fetches it live. That fetch is stopped by the boot-maintenance stamp in
+#   ``stamp_boot_maintenance`` (the child skips maintenance, so the seed survives and serves the
+#   recovery); ``THOR_DISABLE_LAZY_INSTALLS=1`` stops the second fetch source, the default-plugin
+#   installer child the boot step spawns.
+# * ThorHub live model list (``~/.thor/cache/thorhub_models.json``) — the ``fetched_at``/``models``
+#   shape ``_read_thorhub_models_cache`` serves for 24 h, holding the fake model ids.
+#
+# The copies are byte-equivalent to what the live fetches would return for this checkout, so the
+# seeded values are what the product falls back to in-tree anyway when a fetch fails.
+# One known hole the seeds do NOT close: the gateway's model-catalog refresh watcher force-refreshes
+# the manifest 30 s after warmup (``gateway/run_watchers.py``), bypassing every cache. It fires
+# after these turns end (a turn is ~35-45 s from child start, the watcher ~60 s), so it cannot leak
+# egress into a turn that finishes on time; a turn that runs past ~60 s would see it — that is a
+# timeout failure first, not a seeding gap.
+#
+# Seeding is behaviour-neutral by construction: every seeded value is what the corresponding live
+# fetch would have to resolve to for the fake turn to work at all (the fake's own model ids, the
+# checkout's own manifest), and a stale-cache refresh is never triggered because the seeds are fresh.
+# The live ThorHub fetch itself is redirected, not seeded: ``THORHUB_BASE_URL`` (the documented env
+# override) points at the row's own fake, so a blocking ``/v1/models`` refresh hits the loopback
+# listing for the thor row and 404s — never the production portal — for every other row. Callers
+# pass it in ``env_extra`` because the fake origin is only known per turn (see ``drive_turn``).
+
+_SEED_MODEL_ENTRY: dict[str, Any] = {"limit": {"context": 128000}, "tool_call": True}
+
+
+def _seeded_models_dev_registry(catalog: list[Row]) -> dict[str, Any]:
+    """Minimal models.dev registry: each discovered row's models.dev id -> the fake models."""
+    from agent.models_dev import models_dev_id_for
+
+    registry: dict[str, Any] = {}
+    for row in catalog:
+        mdev_id = models_dev_id_for(row.name)
+        if not mdev_id:
+            continue
+        entry = registry.setdefault(mdev_id, {"id": mdev_id, "models": {}})
+        for mid in SEED_MODEL_IDS:
+            entry["models"].setdefault(mid, {"id": mid, **_SEED_MODEL_ENTRY})
+    return registry
+
+
+def stamp_boot_maintenance(thor_home: Path) -> None:
+    """Pre-stamp the boot-maintenance record for this checkout (``installs/<key>/bootstrap/
+    default.json``), so the child's first boot sees its own revision as already bootstrapped and
+    skips the maintenance steps. Without this, the ``drop_live_plugin_catalog`` step deletes the
+    seeded plugin catalog on first boot and the gateway-start left-core recovery re-fetches it
+    live — the one remaining egress in an otherwise fully seeded turn. The stamp is honest for a
+    synthetic home: the steps it skips are no-ops here (config migration is below the support floor
+    for the harness-written config, there is no state.db to guard, the install is a git checkout
+    rather than a blessed root, and default-plugin install is already denied by
+    ``THOR_DISABLE_LAZY_INSTALLS``). An empty ``results`` means nothing is owed, so no step is
+    retried on later starts. When the checkout's HEAD cannot be resolved the stamp is skipped:
+    the child then computes no identity either and skips maintenance on its own.
+    """
+    from pm.environments import install_key
+
+    try:
+        proc = subprocess.run(["git", "rev-parse", "HEAD"], cwd=str(REPO_ROOT), capture_output=True,
+                              text=True, timeout=30, check=False)
+        identity = proc.stdout.strip()
+        if proc.returncode != 0 or len(identity) != 40 or not all(c in "0123456789abcdef" for c in identity):
+            return
+    except Exception:
+        return
+    record = thor_home / "installs" / install_key(REPO_ROOT) / "bootstrap" / "default.json"
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(json.dumps({
+        "schemaVersion": 1, "identity": identity,
+        "bootstrappedAt": time.strftime("%Y-%m-%dT%H:%M:%S+0000", time.gmtime()),
+        "results": {}}, indent=2) + "\n", encoding="utf-8")
+
+
+def seed_catalog_caches(thor_home: Path, catalog: list[Row]) -> None:
+    """Seed the three disk catalog caches into a hermetic ``.thor`` home (see above)."""
+    stamp_boot_maintenance(thor_home)
+    registry = _seeded_models_dev_registry(catalog)
+    assert registry, "seeded models.dev registry is empty: discovery found no models.dev ids"
+    (thor_home / "models_dev_cache.json").write_text(json.dumps(registry), encoding="utf-8")
+    manifest_src = REPO_ROOT / "website" / "static" / "api" / "model-catalog.json"
+    manifest = json.loads(manifest_src.read_text(encoding="utf-8-sig"))
+    assert isinstance(manifest, dict) and isinstance(manifest.get("providers"), dict), (
+        f"checkout model catalog is not a valid manifest: {manifest_src}")
+    cache_dir = thor_home / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / "model_catalog.json").write_text(
+        json.dumps(manifest), encoding="utf-8")
+    plugin_src = REPO_ROOT / "website" / "static" / "api" / "plugin-catalog.json"
+    plugin = json.loads(plugin_src.read_text(encoding="utf-8-sig"))
+    assert isinstance(plugin, dict) and isinstance(plugin.get("entries"), list), (
+        f"checkout plugin catalog is not a valid catalog: {plugin_src}")
+    (cache_dir / "plugin-catalog.json").write_text(
+        json.dumps(plugin), encoding="utf-8")
+    (cache_dir / "thorhub_models.json").write_text(
+        json.dumps({"fetched_at": time.time(), "models": list(SEED_MODEL_IDS)}, indent=2),
+        encoding="utf-8")
 
 
 def run_thor(home: Path, cwd: Path, env_extra: dict[str, str], *args: str,
@@ -293,7 +420,10 @@ def drive_turn(row: Row, root: Path, catalog: list[Row]) -> TurnResult:
     started = time.monotonic()
     with CatalogFake(tool_args={"path": str(project / "canary.txt")}, final_text=FINAL, routes=row.routes()) as fake:
         home = write_home(root, {"provider": row.name, "base_url": fake.origin + row.base_path})
-        proc = run_thor(home, project, {**keys, **fake.proxy_env()}, "-z", "Read canary.txt and report.")
+        # ThorHub's live /v1/models refresh goes to this row's own fake (see the seed block above).
+        proc = run_thor(home, project, {**keys, **fake.proxy_env(),
+                                         "THORHUB_BASE_URL": fake.origin + "/thor/v1"},
+                        "-z", "Read canary.txt and report.")
         requests = list(fake.requests)
         egress = fake.egress_hosts()
     return TurnResult(row=row, rc=proc.returncode, stdout=proc.stdout, stderr=proc.stderr, requests=requests,
