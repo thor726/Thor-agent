@@ -17,7 +17,7 @@ import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 
-import { type Browser, type BrowserContext, chromium, expect, type Page, test } from '@playwright/test'
+import { type Browser, type BrowserContext, chromium, expect, type Page, type Response, test } from '@playwright/test'
 
 import {
   backendProcesses,
@@ -195,26 +195,51 @@ async function phoneDiesMidTurn(browser: Browser, sandbox: CoreSandbox, provider
 
 /** A new tab on the phone opens the chat: its sign-in grant lives in the tab's own
  *  sessionStorage, so it signs in with a launch link first. `newestPage` is the body of the
- *  first newest-page transcript read the reopened renderer makes for the chat. */
+ *  first newest-page transcript read the reopened renderer makes for the chat.
+ *
+ *  The capture is armed BEFORE goto, not after the composer becomes visible:
+ *  the renderer restores the remembered session on cold start
+ *  (display.resume_last_session, use-desktop-integrations) and that restore's
+ *  first `order=latest` read can fire before the composer paints -- the tab
+ *  lands on the session while the test is still waiting for the composer, so
+ *  a waitForResponse armed afterwards never sees a request (the later hash
+ *  set is a no-op on an already-restored route) and times out to ''. That is
+ *  exactly the rc.7 failure (run 46449070764, job 141954796347: the viewport
+ *  already held the newest reply, but the captured page was '').
+ *  A persistent page listener cannot miss the read whichever side of the
+ *  composer paint it lands on. The 60 s bound is kept, but measured from
+ *  the navigation that must trigger the read, not from arming (goto +
+ *  sign-in can legitimately take longer than that). */
 async function phoneReopens(phone: Phone, sandbox: CoreSandbox): Promise<{ tab: Page; newestPage: Promise<string> }> {
   const tab = await phone.context.newPage()
+
+  let resolveNewest!: (text: string) => void
+  const newestPage = new Promise<string>(resolve => {
+    resolveNewest = resolve
+  })
+  const onResponse = (response: Response) => {
+    if (
+      response.url().includes(`/sessions/${encodeURIComponent(phone.sessionId)}/messages?`) &&
+      response.url().includes('order=latest')
+    ) {
+      tab.off('response', onResponse)
+      response.text().then(resolveNewest, () => resolveNewest(''))
+    }
+  }
+  tab.on('response', onResponse)
+
   await tab.goto(webappLaunchLink(sandbox))
   await expect(composer(tab)).toBeVisible({ timeout: 180_000 })
-
-  const newestPage = tab
-    .waitForResponse(
-      response =>
-        response.url().includes(`/sessions/${encodeURIComponent(phone.sessionId)}/messages?`) &&
-        response.url().includes('order=latest'),
-      { timeout: 60_000 }
-    )
-    .then(response => response.text())
-    .catch(() => '')
 
   await tab.evaluate(id => {
     window.location.hash = `#/${encodeURIComponent(id)}`
   }, phone.sessionId)
   await expect.poll(() => currentSessionId(tab)).toBe(phone.sessionId)
+
+  // The read follows the navigation promptly; if it never comes, resolve ''
+  // after 60 s instead of hanging until the test timeout. A first resolve
+  // wins, so a read that already arrived is never overwritten.
+  setTimeout(() => resolveNewest(''), 60_000)
 
   return { tab, newestPage }
 }
