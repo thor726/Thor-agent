@@ -1577,9 +1577,20 @@ exit 3
     # The grandchild still being alive at return is what makes this a proof
     # rather than a timing coincidence: the pipe was demonstrably still open.
     $budget = $script:StepDrainGraceSeconds + 30
-    # A sleep-per-chunk drain moves 16 KiB/150ms ~ 107 KB/s, so 8 MiB takes
-    # ~76s. Generous enough for a loaded CI runner, far under the trickle.
-    $floodBudget = 25
+    # rc.6 (run 46403960750, jobs 141797620797 + 141797620849) measured the
+    # flood arm at 35.4s on x64 and 36.3s on arm64 -- the same drain on both
+    # archs, after the workflow's warm step had already run, so this is the
+    # drain's own speed, not a cold start or a loaded runner. The reader
+    # StartAssigned builds uses StreamReader's default 1024-byte buffer
+    # (update-job.ps1) over CreatePipe's default-size buffer, so each drain
+    # pass moves ~1 KiB: 8 MiB is ~8192 passes at ~4.3ms each (~236 KB/s).
+    # 60s keeps ~65% headroom over the measured 36.3s while staying under
+    # the ~76s a sleep-per-chunk drain (16 KiB/150ms ~ 107 KB/s) would take,
+    # so a regression to the trickle still fails here. Widening the reader
+    # and pipe buffers is the real throughput fix; it touches the production
+    # drain in update-job.ps1 and needs a real-Windows verification loop, so
+    # it is deliberately not folded into this budget correction.
+    $floodBudget = 60
     $problems = @()
     if (-not $leakAlive) { $problems += "handle-holding grandchild was not alive on return (fixture did not reproduce the leak)" }
     if ($elapsed -ge $budget) { $problems += "leak arm returned in ${elapsed}s, over the ${budget}s budget" }
