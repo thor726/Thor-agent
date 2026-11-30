@@ -60,7 +60,7 @@ def reset_bundled_skill(name: str, restore: bool = False) -> dict:
     return {"ok": True, "action": action, "message": message, "synced": synced}
 
 
-_OWN_REPO_PREFIXES = ("nousresearch/thor-agent/skills/", "skills-sh/nousresearch/thor-agent/")
+_OWN_REPO_PREFIXES = ("thor726/thor-agent/skills/", "nousresearch/thor-agent/skills/", "skills-sh/nousresearch/thor-agent/")
 
 
 def bundled_skill_for_install(identifier: str) -> Optional[str]:
