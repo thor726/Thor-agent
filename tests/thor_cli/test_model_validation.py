@@ -639,9 +639,13 @@ class TestValidateOpenRouterVariantSuffixes:
 
 class TestValidateRequestedModelThorhubCatalog:
     """ThorHub serves no recommended-models feed, so per-message validation has
-    exactly two acceptance tiers: the live /v1/models listing and the curated
-    catalog. A model in neither is rejected (fail closed) — the old Portal-feed
-    fallback tier is gone with the Portal.
+    exactly one acceptance tier for ThorHub: the live /v1/models listing. A model
+    in neither the listing nor the curated catalog is rejected (fail closed) —
+    and since fc504d5a a model in the curated catalog but NOT in the live listing
+    is rejected too: the gateway bills an unregistered id as an abuse penalty,
+    so the live listing is authoritative and the old curated-catalog soft-accept
+    must never fire for ThorHub. The old Portal-feed fallback tier is gone with
+    the Portal.
     """
 
     def _validate_thor(self, model, api_models=None, in_catalog=False):
@@ -662,10 +666,14 @@ class TestValidateRequestedModelThorhubCatalog:
         result = self._validate_thor("inclusionai/ling-2.6-flash")
         assert result["accepted"] is True
 
-    def test_curated_catalog_model_accepted_with_note(self):
+    def test_curated_catalog_only_model_rejected_on_thorhub(self):
+        """A model in the curated catalog but NOT in the live listing is rejected
+        on ThorHub (fc504d5a): the live listing is authoritative because the
+        gateway bills an unregistered id as an abuse penalty — the curated
+        soft-accept that other providers keep must never fire here."""
         result = self._validate_thor("moonshotai/kimi-k2.6", in_catalog=True)
-        assert result["accepted"] is True
-        assert "curated catalog" in (result["message"] or "")
+        assert result["accepted"] is False
+        assert "live /v1/models listing" in (result["message"] or "")
 
     def test_model_absent_from_listing_and_catalog_rejected(self):
         result = self._validate_thor("totally-made-up-model-xyz")
