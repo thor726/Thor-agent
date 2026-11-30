@@ -493,16 +493,25 @@ async def hang():
 def test_hung_hosted_request_answers_504_and_the_host_serves_the_next(daemon, monkeypatch):
     from thor_cli import web_server_plugin_profiles
     monkeypatch.setattr(PluginHost, "asgi_request", _REAL_ASGI_REQUEST)
-    monkeypatch.setattr(web_server_plugin_profiles, "HOSTED_REQUEST_TIMEOUT_SECS", 1.0, raising=False)
     _beta_plugin(daemon)
     (daemon.beta / "plugins" / NAME / "dashboard" / "plugin_api.py").write_text(_HANG_API)
     selected = {"params": {"profile": "beta"}, "headers": daemon.owner}
     whoami, hang = f"/api/plugins/{NAME}/whoami", f"/api/plugins/{NAME}/hang"
 
+    async def warmup():
+        async with _asgi_client() as client:
+            return await client.get(whoami, **selected)
+
+    # Start the real child host under the default 60s budget first: a cold
+    # interpreter takes over a second to answer, so the 1s hang budget below
+    # must not be the one that pays for the startup.
+    before = asyncio.run(warmup())
+    assert before.status_code == 200, "the plugin host never started"
+    monkeypatch.setattr(web_server_plugin_profiles, "HOSTED_REQUEST_TIMEOUT_SECS", 1.0, raising=False)
+
     async def scenario():
         async with _asgi_client() as client:
             try:
-                before = await client.get(whoami, **selected)
                 try:
                     hung = await asyncio.wait_for(client.get(hang, **selected), 20)
                 except TimeoutError:
@@ -510,9 +519,9 @@ def test_hung_hosted_request_answers_504_and_the_host_serves_the_next(daemon, mo
                 after = await client.get(whoami, **selected)
             finally:
                 _shutdown_hosts()  # also frees a request still parked on the host
-        return before, hung, after
+        return hung, after
 
-    before, hung, after = asyncio.run(scenario())
+    hung, after = asyncio.run(scenario())
     assert hung is not None, "a hung plugin request never answered"
     assert hung.status_code == 504 and NAME in hung.json()["detail"]
     assert (before.status_code, after.status_code) == (200, 200)
