@@ -122,33 +122,9 @@ log_group() {
   printf '::endgroup::\n'
 }
 
-# True while the checkout's update lock is free. Probes with the installed
-# checkout's own `checkout_lock_held` under the system python3 (a stdlib-only
-# import); a probe that cannot run (an OLD tree predating the helper) fails
-# open — the update itself still refuses cleanly when the lock is held.
-update_lock_free() { # $1: install dir
-  PYTHONPATH="$1" python3 -c \
-    'import sys
-try:
-    from thor_cli.update_lock import checkout_lock_held
-    raise SystemExit(0 if not checkout_lock_held(sys.argv[1]) else 1)
-except Exception:
-    raise SystemExit(0)' \
-    "$1" 2>/dev/null
-}
-
-# Wait up to $2 seconds for the checkout's update lock to clear, polling
-# every 10 s. Returns 0 when free, 1 on timeout (the caller still runs the
-# update: its own refusal, now naming the holder, is the evidence).
-wait_for_update_lock_free() { # $1: install dir, $2: timeout seconds
-  local deadline=$((SECONDS + $2))
-  while [ "$SECONDS" -lt "$deadline" ]; do
-    update_lock_free "$1" && return 0
-    sleep 10
-  done
-  update_lock_free "$1"
-}
-
+# The update-lock probe/wait (update_lock_free, wait_for_update_lock_free)
+# lives in e2e-assets/installer-common.sh, shared with the script driver —
+# one implementation for every macOS update leg.
 # Every phase runs in its own process (separate CI steps), so the redirect
 # env is re-established here, not inherited.
 arm_redirect() {
@@ -393,9 +369,18 @@ phase_update() {
       ;;
     installer-script)
       # A dmg user re-running today's install one-liner.
+      # Same serialization as the thor-update leg above: the install phase's
+      # smoke launch leaves a detached backend that starts its own update
+      # when served main advances (rc.6: the script driver's install.sh
+      # (HEAD) died on exactly that holder). Wait for the lock before
+      # re-running the installer.
+      wait_for_update_lock_free "$INSTALL_DIR" 600 \
+        || step "update lock still held after 600s; running the installer anyway for the refusal evidence"
       source_build_env run_source_installer "$REPO_ROOT" "$WORK_ROOT" "$LOG_DIR" "$TARGET_SHA" head
       ;;
     installer-script+desktop)
+      wait_for_update_lock_free "$INSTALL_DIR" 600 \
+        || step "update lock still held after 600s; running the installer anyway for the refusal evidence"
       source_build_env run_source_installer "$REPO_ROOT" "$WORK_ROOT" "$LOG_DIR" "$TARGET_SHA" head desktop
       # The desktop stage is this leg's claim: the rebuilt app must exist.
       head_app=""
