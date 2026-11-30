@@ -1,8 +1,12 @@
-"""``GET /api/cloud/agents``: the Webapp lists the signed-in account's Thor Cloud agents through
-this install's own Nous sign-in, since a browser tab holds no portal session of its own.
+"""``GET /api/cloud/agents``: retired with the Thor Portal.
 
-A real HTTP server stands in for Nous Portal; the route, the token resolution and the HTTP client
-are the production ones.
+Cloud agents lived on the Portal (``GET /api/agents``); ThorHub has no cloud-agents API, so the
+route fails honestly with 409 ``portal_retired`` instead of hitting a dead host — signed in or
+not. The 409 (never 401) matters: every dashboard client reads a 401 as its own session being
+refused, which would send a no-auth Webapp user to the Webapp sign-in page instead of telling
+them the feature is retired (``thor_cli/cloud_agents.py``).
+
+A real HTTP server stands in for the Portal only as a tripwire: nothing may contact it.
 """
 
 import base64
@@ -28,14 +32,7 @@ def portal():
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
             seen.append({"path": self.path, "auth": self.headers.get("Authorization", "")})
-            if "org=" not in self.path and getattr(self.server, "multi_team", False):
-                self._send(409, {"error": "org_selection_required",
-                                 "orgs": [{"id": "o1", "slug": "a", "name": "A"}, {"id": "o2", "name": "B"}]})
-                return
-            self._send(200, {"org": {"id": "o1", "slug": "a", "name": "A"}, "agents": [
-                {"id": "ag1", "name": "work", "status": "RUNNING", "dashboardUrl": "https://work.example.test",
-                 "dashboardGatewayState": "active", "secretField": "never relayed"},
-                {"id": "ag2", "name": "new", "status": "PROVISIONING"}]})
+            self._send(200, {"agents": []})
 
         def _send(self, status, body):
             data = json.dumps(body).encode()
@@ -77,35 +74,37 @@ def client(tmp_path, monkeypatch, portal):
     return TestClient(app), token
 
 
-def test_lists_the_accounts_agents_with_the_installs_own_sign_in(client, portal):
-    http, token = client
-    response = http.get("/api/cloud/agents")
-    assert response.status_code == 200, response.text
-    body = response.json()
-    assert body["org"]["slug"] == "a"
-    assert body["agents"] == [
-        {"id": "ag1", "name": "work", "status": "RUNNING", "dashboardUrl": "https://work.example.test",
-         "dashboardGatewayState": "active"},
-        {"id": "ag2", "name": "new", "status": "PROVISIONING", "dashboardUrl": None, "dashboardGatewayState": "unknown"}]
-    assert portal[1][-1] == {"path": "/api/agents", "auth": f"Bearer {token}"}
+def _assert_retired(response, portal):
+    # Not 401: that status means "your dashboard session was refused" to every dashboard client.
+    assert response.status_code == 409, response.text
+    assert response.json()["detail"] == {
+        "code": "portal_retired",
+        "message": "Cloud agents are unavailable on ThorHub — the Thor Portal is retired.",
+    }
+    assert portal[1] == [], "the retired route must not contact the Portal at all"
 
 
-def test_a_multi_team_account_gets_the_team_picker_then_the_chosen_teams_agents(client, portal):
+def test_signed_in_install_gets_portal_retired_not_the_agent_list(client, portal):
     http, _token = client
-    portal[0].multi_team = True
-    picker = http.get("/api/cloud/agents").json()
-    assert picker == {"needsOrgSelection": True, "orgs": [
-        {"id": "o1", "slug": "a", "name": "A", "isPersonal": False, "role": "MEMBER"},
-        {"id": "o2", "slug": None, "name": "B", "isPersonal": False, "role": "MEMBER"}]}
-    assert [a["id"] for a in http.get("/api/cloud/agents?org=a").json()["agents"]] == ["ag1", "ag2"]
-    assert portal[1][-1]["path"] == "/api/agents?org=a"
+    _assert_retired(http.get("/api/cloud/agents"), portal)
 
 
-def test_signed_out_install_is_told_to_sign_in_not_a_server_error(client, tmp_path):
+def test_org_selection_is_gone_with_the_portal(client, portal):
+    http, _token = client
+    _assert_retired(http.get("/api/cloud/agents?org=a"), portal)
+
+
+def test_signed_out_install_gets_the_same_retirement_not_a_sign_in_prompt(client, tmp_path, portal):
     http, _token = client
     (tmp_path / "thor" / "auth.json").unlink()
-    response = http.get("/api/cloud/agents")
-    # Not 401: that status means "your dashboard session was refused" to every dashboard client.
-    assert response.status_code == 409
-    assert response.json()["detail"]["code"] == "portal_signin_required"
-    assert "Sign in to Nous Portal" in response.json()["detail"]["message"]
+    _assert_retired(http.get("/api/cloud/agents"), portal)
+
+
+def test_discover_raises_the_retirement_error():
+    from thor_cli.cloud_agents import PORTAL_SIGNIN_STATUS, CloudAgentsError, discover
+
+    with pytest.raises(CloudAgentsError) as excinfo:
+        discover()
+    assert excinfo.value.status == PORTAL_SIGNIN_STATUS == 409
+    assert excinfo.value.code == "portal_retired"
+    assert "Thor Portal is retired" in str(excinfo.value)
