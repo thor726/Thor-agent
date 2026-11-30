@@ -104,7 +104,16 @@ try {
     # 1. Same path for both: refused, before any download.
     $r = Invoke-ResolvedPaths @('-ThorHome', $home1, '-InstallDir', $home1)
     Assert-True ($r.ExitCode -ne 0) 'same ThorHome and InstallDir is refused (non-zero exit)'
-    Assert-True ($r.All -match 'tool store would land inside the checkout') 'refusal names the tool-store cause'
+    # PowerShell 7 renders a long thrown error wrapped at the console width
+    # (80 columns once redirected), so the refusal's phrase can straddle a
+    # line break that 5.1's rendering never produces. The assertion is about
+    # the words, not the line breaks, so collapse whitespace before matching.
+    # rc.6 (run 46403960750, jobs 141797620797 + 141797620849): this assertion
+    # failed under pwsh on both lanes while the refusal itself (non-zero
+    # exit) passed on both shells -- the thrown text is identical, only its
+    # rendering differs between editions.
+    $flatAll = $r.All -replace '\s+', ' '
+    Assert-True ($flatAll -match 'tool store would land inside the checkout') 'refusal names the tool-store cause'
 
     # 2. ThorHome nested inside InstallDir: refused for the same reason.
     $r = Invoke-ResolvedPaths @('-ThorHome', $insideHome, '-InstallDir', $insideDir)
