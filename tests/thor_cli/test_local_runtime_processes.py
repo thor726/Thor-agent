@@ -80,6 +80,42 @@ def _kill(identity):
         proc.wait(timeout=10)
 
 
+def _suspended_main_thread_count(job, proc):
+    """Suspend count of a CREATE_SUSPENDED child's main thread, via Win32.
+
+    psutil cannot prove this child is suspended: its main thread never ran,
+    so its kernel thread state is Initialized, not Waiting/Suspended, and
+    psutil reports the process 'running'. The kernel truth is the thread's
+    suspend count (>= 1 while suspended). SuspendThread returns the previous
+    count; one ResumeThread restores it, so the probe leaves the child
+    exactly as spawned.
+    """
+    import ctypes
+    from ctypes import wintypes
+
+    api = job._api
+    for name, args, result in (
+        ("OpenThread", [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD], wintypes.HANDLE),
+        ("SuspendThread", [wintypes.HANDLE], wintypes.DWORD),
+        ("ResumeThread", [wintypes.HANDLE], wintypes.DWORD),
+    ):
+        fn = getattr(api, name)
+        fn.argtypes = args
+        fn.restype = result
+    tids = [thread.id for thread in psutil.Process(proc.pid).threads()]
+    assert tids, "suspended child has no threads"
+    handle = api.OpenThread(0x0002, False, min(tids))  # THREAD_SUSPEND_RESUME; main thread is first
+    assert handle, "OpenThread on the suspended child failed"
+    try:
+        previous = api.SuspendThread(handle)
+        assert previous != 0xFFFFFFFF, "SuspendThread on the suspended child failed"
+        resumed = api.ResumeThread(handle)
+        assert resumed != 0xFFFFFFFF, "ResumeThread on the suspended child failed"
+        return previous
+    finally:
+        api.CloseHandle(handle)
+
+
 @pytest.mark.platforms("windows")
 @pytest.mark.parametrize('stop_mode', ['graceful', 'abrupt'])
 @pytest.mark.parametrize('nested', [False, True])
@@ -174,7 +210,8 @@ def test_failed_setup_never_runs_child_and_releases_handles(tmp_path, monkeypatc
 
     def assign(job, proc):
         children.append(proc)
-        assert psutil.Process(proc.pid).status() == psutil.STATUS_STOPPED
+        assert _suspended_main_thread_count(job, proc) >= 1, (
+            "child was resumed before job assignment")
         assert not marker.exists()
         # Query the actual kernel object, not implementation source/constants.
         limits = processes._ExtendedLimits()

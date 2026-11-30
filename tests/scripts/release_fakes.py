@@ -69,7 +69,18 @@ class DiskFakeGh:
         return sorted(out)
 
     def delete(self, key: str, tag: str = "ci-archive") -> None:
-        (self.state_dir / tag / gh_assets.asset_name_for(key)).unlink(missing_ok=True)
+        asset = gh_assets.asset_name_for(key)
+        (self.state_dir / tag / asset).unlink(missing_ok=True)
+        # Keep gh_assets' per-runner listing cache coherent with the delete:
+        # the real `gh` CLI re-lists from the server, so a deleted asset never
+        # survives in a later listing. put() already maintains the same cache
+        # after an upload; without the mirror here, a re-stage with different
+        # bytes is refused by put()'s immutability guard on the stale digest
+        # (test_channel_build_publication re-stages an admitted artifact).
+        with gh_assets._assets_lock:
+            cached = gh_assets._assets_cache.get((self, gh_assets.release_tag(tag)))
+            if cached is not None:
+                cached.pop(asset, None)
 
     def uploads(self) -> list[str]:
         """Object keys uploaded through the gh surface, in call order."""

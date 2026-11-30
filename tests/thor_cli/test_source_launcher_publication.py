@@ -266,6 +266,13 @@ def test_boot_migrates_legacy_conveniences_to_selected_runtime(tmp_path, monkeyp
         '#!/usr/bin/env bash\n# Thor Agent — ACP launcher (written by `thor update`).\n'
         f'exec "{out}/thor" acp "$@"\n', encoding="utf-8")
     # Mentions this install only in a comment and runs another checkout's venv.
+    # That checkout must really exist on disk: a wrapper whose exec target is
+    # gone is a dead foreign launcher, which expose_cli() rightfully takes
+    # over (see test_post_update_expose_cli's test_leaves_another_installs_wrapper_alone).
+    other = tmp_path / "other"
+    (other / "venv" / "bin").mkdir(parents=True)
+    (other / "venv" / "bin" / "python").write_text("#!fake\n", encoding="utf-8")
+    (other / "venv" / "bin" / "thor").write_text("# entrypoint\n", encoding="utf-8")
     foreign = f'#!/bin/sh\n# user note about {repo}/venv/bin/thor\nexec "{tmp_path}/other/venv/bin/thor" "$@"\n'
     (out / "thor-agent").write_text(foreign, encoding="utf-8")
 

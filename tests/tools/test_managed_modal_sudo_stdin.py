@@ -55,7 +55,7 @@ def _exec_payloads(monkeypatch, command, stdin_data):
     monkeypatch.setattr(credential_files, "get_credential_file_mounts", list)
     monkeypatch.setattr(managed_modal, "resolve_managed_tool_gateway", lambda vendor: types.SimpleNamespace(
         vendor=vendor, gateway_origin="https://modal-gateway.example.com",
-        nous_user_token="user-token", managed_mode=True))
+        api_key="user-token", managed_mode=True))
     payloads = []
 
     def fake_request(method, url, headers=None, json=None, timeout=None):

@@ -176,6 +176,23 @@ def launch_supervisor(identity: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _warm_code_identity() -> None:
+    """Best-effort fill of the per-process code-identity cache; never raises.
+
+    The first ``identify`` otherwise pays a live git walk (several git calls,
+    ~0.35s quiet, far more on a loaded runner) inside the request handler
+    while the client's timeout runs — a loaded Windows runner timed that
+    first answer out. Warming at server start moves the one-off cost to
+    before the listener is announced; later answers read the cache.
+    """
+    try:
+        from thor_cli.version_info import get_code_identity
+
+        get_code_identity()
+    except Exception:  # health: allow BLE001 -- best-effort cache warm; a failure leaves identify to pay the live lookup as before
+        pass
+
+
 def build_identify_payload() -> dict[str, Any]:
     """Default ``identify`` answer, built from gateway.status primitives."""
     from gateway.status import _build_pid_record, _get_code_identity_fields, _profile_label_for_home, read_runtime_status
@@ -230,6 +247,10 @@ class GatewayControlServer:
 
     async def start(self) -> bool:
         """Bind and start serving. Returns True on success, False otherwise."""
+        # Warm the code-identity cache before binding (see _warm_code_identity):
+        # off-loop, and a failure here leaves identify to pay the live lookup
+        # as before — it must never fail server start.
+        await asyncio.to_thread(_warm_code_identity)
         try:
             return await (self._start_windows() if _IS_WINDOWS else self._start_posix())
         except Exception as exc:
