@@ -310,7 +310,16 @@ def test_invalid_hot_profile_config_is_parked_and_unserved(mux):
         # into an invalid configuration.
         assert mux['boot'].resolve() in served_homes(desc)
         (mux['boot'] / 'config.yaml').write_text(json.dumps(invalid), encoding='utf-8')
-        result = control(root, 'rescan-profiles')
+        # Same `pending` contract as phase 1 above: a loaded host can answer
+        # a rescan `pending` (no `parked` key) when the reconcile outlasts
+        # its 5s bound, so poll until the rescan reports both profiles
+        # parked instead of asserting on a single rescan.
+        def _parked_both():
+            result = control(root, 'rescan-profiles')
+            return result if sorted(result.get('parked') or []) == ['boot', 'invalid-hot'] else None
+
+        result = wait_until(_parked_both, timeout=120, interval=2.0,
+                            what="boot and invalid-hot parked after rescan")
         desc = control(root, 'identify')
         # An explicit control-socket rescan retries parked profiles by design, so the still-invalid
         # 'invalid-hot' is re-parked alongside 'boot' (never served in between).
