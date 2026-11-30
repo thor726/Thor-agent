@@ -67,7 +67,10 @@ from tests.fakes.fake_llm_provider import write_thor_home
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 OPT_IN_ENV = "THOR_E2E_WINDOWS_INSTALL"
-INSTALL_TIMEOUT = 1500.0
+# rc.5: the install step hit this cap while ffmpeg was still downloading (83% of 161 MiB after
+# ~307 s on a slow runner). The job cap is 90 min, so 3000 s still leaves headroom for the
+# update leg; prefetching ffmpeg would mean changing the installer, not the harness.
+INSTALL_TIMEOUT = 3000.0
 UPDATE_TIMEOUT = 1200.0
 CMD_TIMEOUT = 300.0
 GATEWAY_READY_TIMEOUT = 240.0
