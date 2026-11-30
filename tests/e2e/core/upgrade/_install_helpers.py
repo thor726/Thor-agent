@@ -104,8 +104,13 @@ def upgrade_base(generation: str | None = None) -> UpgradeBase | None:
     it: a tag, a commit, or a generation name. Unset, it is N-1, the newest release before HEAD.
     ``THOR_E2E_N1_REF`` is an older name for the same variable.
 
-    No release on CI raises instead: the e2e-upgrade job checks out full history and tags, so an
-    empty answer there is a broken checkout, and returning None would skip every suite green.
+    None also when releases exist but none ships the requested generation: the generations are
+    classified by the newest marker file a release's tree contains, and a generation's markers
+    can land together with a newer generation's (both the handoff and the by-path markers arrived
+    in v0.23.2), so no release is ever that generation. There is then nothing to upgrade from and
+    the caller skips the suite. Only a checkout with no release at all raises on CI: the
+    e2e-upgrade job checks out full history and tags, so an empty answer there is a broken
+    checkout, and returning None would skip every suite green.
     """
     override = os.environ.get("THOR_E2E_UPGRADE_BASE") or os.environ.get("THOR_E2E_N1_REF") or ""
     chosen = generation or override
@@ -115,11 +120,11 @@ def upgrade_base(generation: str | None = None) -> UpgradeBase | None:
     releases = release_tags(before=True)
     tags = [t for t in releases if updater_generation(t) == chosen] if chosen else releases
     if not tags:
-        if releases:
-            raise AssertionError(f"{chosen}: no release before HEAD ships that updater")
-        if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
-            raise AssertionError(f"no release tag reachable before HEAD in {H.WORKTREE} on CI: "
-                                 "the e2e-upgrade job needs full history and tags (fetch-depth: 0)")
+        if not releases:
+            if os.environ.get("CI") or os.environ.get("GITHUB_ACTIONS"):
+                raise AssertionError(f"no release tag reachable before HEAD in {H.WORKTREE} on CI: "
+                                     "the e2e-upgrade job needs full history and tags (fetch-depth: 0)")
+            return None
         return None
     return UpgradeBase(tags[0], git("rev-parse", f"{tags[0]}^{{commit}}", cwd=H.WORKTREE))
 
