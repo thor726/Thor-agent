@@ -30,6 +30,10 @@ from scripts.releases import gh_assets
 
 TERMUX_TARGET = "linux-arm64-bionic"
 
+# Bound on concurrent staging workers (see stage_inputs): the rc.7
+# pre-build lanes staged ~100 digests each on unbounded threads.
+_MAX_STAGE_WORKERS = 16
+
 
 @dataclass(frozen=True)
 class InputPin:
@@ -181,7 +185,14 @@ def stage_inputs(pins: list[InputPin], *, archive: Archive, store: Store | None 
                     store.publish(staged, entry.name)
             print(f"  {references[0].name}: {origin} -> {object_key(digest)}", flush=True)
 
-    with ThreadPoolExecutor(max_workers=len(groups)) as pool:
+    # One worker per digest used to mean ~100 threads per pre-build lane
+    # hammering the same ci-archive release at once — rc.7 (run
+    # 46449070764) burst the installation API quota within minutes (HTTP
+    # 403) across four lanes. Staging is network-bound, so a bounded pool
+    # still overlaps; the retry-until-reset in gh_assets absorbs the rest.
+    # Floor: test_all_digests_start_together_and_seed_every_reference
+    # needs 9 digests to start together, so the cap stays above that.
+    with ThreadPoolExecutor(max_workers=min(len(groups), _MAX_STAGE_WORKERS)) as pool:
         futures = [pool.submit(stage_digest, digest, references) for digest, references in groups.items()]
         for future in as_completed(futures):
             future.result()
