@@ -15,6 +15,7 @@ from agent.subagent_lifecycle import (
     bind_subagent_parent,
     get_active_subagent_parent,
 )
+from tests.waiting import wait_until
 
 
 class FakeChild:
@@ -43,6 +44,25 @@ class FakeChild:
         self.interrupt_kind = "hard"
         self.interrupt_message = reason
         self.tool_reason = tool_reason
+
+
+def _await_succeeded(service, handle, timeout=30):
+    """Poll the public status until the child reaches SUCCEEDED, then join it.
+
+    The child run is nominally ~40 ms, but under CI shard load thread
+    scheduling stretched it past a single 2 s wait() budget (rc.6 run
+    46403960750, job 141797620791: six tests failed ``RUNNING is SUCCEEDED``
+    with timed_out=True). wait() correctly reports the in-flight state when
+    its budget expires, so asserting on one short wait() bets on a quiet
+    runner; poll with a generous deadline instead.
+    """
+    wait_until(
+        lambda: service.status(handle).state is SubagentState.SUCCEEDED,
+        timeout=timeout, what="subagent to reach SUCCEEDED",
+    )
+    terminal = service.wait(handle, timeout_seconds=5)
+    assert terminal.state is SubagentState.SUCCEEDED
+    return terminal
 
 
 @pytest.fixture
@@ -233,7 +253,7 @@ def test_steer_queues_to_running_child_and_rejects_invalid_calls(steer_lifecycle
     forged = {**(dict(handle) if wire else handle.to_dict()), "capability": "forged"}
     assert service.steer(forged, "forged") is False
     finish.set()
-    assert service.wait(handle, timeout_seconds=2).state is SubagentState.SUCCEEDED
+    assert _await_succeeded(service, handle).state is SubagentState.SUCCEEDED
     assert service.result(handle).summary == "done"
     assert service.steer(handle, "too late") is False
     assert child.steering == ["focus on correctness"]
@@ -269,7 +289,7 @@ def test_routing_delegation_provider_bundle(routing_lifecycle):
     service, build, config, resolve = routing_lifecycle
     config.return_value = {"provider": "openrouter", "model": "delegated-model"}
     handle = service.launch(SubagentLaunchRequest(goal="route"))
-    assert service.wait(handle, timeout_seconds=2).state is SubagentState.SUCCEEDED
+    assert _await_succeeded(service, handle).state is SubagentState.SUCCEEDED
     kwargs = build.call_args.kwargs
     assert kwargs["model"] == "delegated-model"
     assert kwargs["override_provider"] == "openrouter"
@@ -281,7 +301,7 @@ def test_routing_delegation_provider_bundle(routing_lifecycle):
     assert kwargs["override_acp_args"] == []
     resolve.assert_called_once_with(requested="openrouter", target_model="delegated-model")
     handle = service.launch(SubagentLaunchRequest(goal="route", model="request-model"))
-    assert service.wait(handle, timeout_seconds=2).state is SubagentState.SUCCEEDED
+    assert _await_succeeded(service, handle).state is SubagentState.SUCCEEDED
     assert build.call_args.kwargs["model"] == "request-model"
 
 
@@ -301,7 +321,7 @@ def test_routing_request_provider_wins_without_mixing_bundles(routing_lifecycle,
     if wire:
         assert request["provider"] == "openrouter"
     handle = service.launch(request)
-    assert service.wait(handle, timeout_seconds=2).state is SubagentState.SUCCEEDED
+    assert _await_succeeded(service, handle).state is SubagentState.SUCCEEDED
     kwargs = build.call_args.kwargs
     assert kwargs["model"] == "m"
     assert kwargs["override_provider"] == "openrouter"
@@ -339,12 +359,38 @@ def test_plugin_toolsets_are_known_toolsets(lifecycle, monkeypatch):
     parent = SimpleNamespace(session_id="parent-plugin", enabled_toolsets=["file", "plugin-tools"])
     service = SubagentLifecycleService(lambda: parent)
     handle = service.launch(SubagentLaunchRequest(goal="use the plugin", allowed_toolsets=("plugin-tools",)))
-    assert service.wait(handle, timeout_seconds=2).state is SubagentState.SUCCEEDED
+    assert _await_succeeded(service, handle).state is SubagentState.SUCCEEDED
     with pytest.raises(SubagentLifecycleError, match="Unknown toolsets: nope"):
         service.launch(SubagentLaunchRequest(goal="use the plugin", allowed_toolsets=("nope",)))
     narrow = SubagentLifecycleService(lambda: SimpleNamespace(session_id="parent-narrow", enabled_toolsets=["file"]))
     with pytest.raises(SubagentLifecycleError, match="broaden"):
         narrow.launch(SubagentLaunchRequest(goal="use the plugin", allowed_toolsets=("plugin-tools",)))
+
+
+def test_slow_child_still_succeeds_past_short_wait_budget(lifecycle, monkeypatch):
+    """Regression: a child slower than one short wait() budget still succeeds.
+
+    Under CI shard load the nominally ~40 ms child run stretched past the
+    2 s wait() budget (rc.6 run 46403960750, job 141797620791: six tests
+    failed ``RUNNING is SUCCEEDED`` with timed_out=True). The child below
+    is slow by construction — it blocks on an Event for 3 s, past the old
+    2 s budget — so asserting on one short wait() fails it while the
+    polling completion wait still observes SUCCEEDED.
+    """
+    gate = threading.Event()
+
+    def slow_run(_index, _goal, child, _parent):
+        gate.wait(3.0)
+        return {
+            "status": "completed",
+            "summary": "slow but done",
+            "api_calls": 1,
+            "duration_seconds": 3.0,
+        }
+
+    monkeypatch.setattr("tools.delegate_tool._run_single_child", slow_run)
+    handle = lifecycle.launch(SubagentLaunchRequest(goal="slow"))
+    assert _await_succeeded(lifecycle, handle).state is SubagentState.SUCCEEDED
 
 
 def test_provider_is_plugin_facing_only():
