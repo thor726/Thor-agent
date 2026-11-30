@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from tests.e2e.core.providers._catalog_helpers import (
-    AUTH_HEADER_OF_DIALECT, FINAL, Known, Row, decoy_keys, discover_catalog, gate, known_gate, run_thor, write_home,
+    FINAL, Known, Row, carries_own_key, decoy_keys, discover_catalog, gate, known_gate, run_thor, write_home,
 )
 from tests.fakes.providers.catalog_fake import CatalogFake
 
@@ -63,13 +63,13 @@ def _drive(primary: Row, fallback: Row, root: Path) -> dict:
         "alive_inference": len(alive_reqs), "dead_paths": [f"{r.path} [{r.dialect}]" for r in dead_reqs],
         "alive_paths": [f"{r.path} [{r.dialect}]" for r in alive_reqs],
         "cells": {
-            "primary_tried_first": bool(dead_reqs) and dead_reqs[0].dialect != "unknown" and pk in dead_reqs[0].headers.get(
-                AUTH_HEADER_OF_DIALECT[dead_reqs[0].dialect], ""),
+            "primary_tried_first": bool(dead_reqs) and dead_reqs[0].dialect != "unknown" and carries_own_key(
+                dead_reqs[0], pk),
             "fallback_answered": proc.returncode == 0 and FINAL in proc.stdout,
             "fallback_tool_round_trip": any(canary in json.dumps(r.body) for r in alive_reqs),
             # Every fallback call hit its exact configured route with ITS key in the dialect's header.
             "fallback_used_own_key": bool(alive_reqs) and all(
-                r.dialect != "unknown" and fk in r.headers.get(AUTH_HEADER_OF_DIALECT[r.dialect], "") for r in alive_reqs),
+                r.dialect != "unknown" and carries_own_key(r, fk) for r in alive_reqs),
             "primary_key_not_sent_to_fallback": pk == fk or not any(
                 pk in v for r in alive_reqs for v in r.headers.values()),
         },
