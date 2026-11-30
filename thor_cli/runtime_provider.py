@@ -619,7 +619,17 @@ def _pool_entry_mode_and_url(provider, entry, model_cfg, effective_model, base_u
     if provider == "anthropic":
         return "anthropic_messages", _anthropic_cfg_base_url(model_cfg) or base_url or _ANTHROPIC_DEFAULT_BASE_URL
     if provider in {"thor", "thorhub"}:
-        return thor_api_mode(effective_model), (thorhub_base_url_env_override() or "") or base_url
+        # A configured relay endpoint wins over the portal-base override: the override is a
+        # bare origin (no /v1), so using it as the inference base would 404 on /chat/completions;
+        # the portal calls (member/me, /v1/models) read it directly and are unaffected. Same rule
+        # as the xai branch above — only while the entry still carries the canonical URL — and
+        # when the config is still canonical the override keeps its old role as the fallback.
+        canonical = (PROVIDER_REGISTRY["thor"].inference_base_url or "").rstrip("/")
+        if base_url.rstrip("/") in ("", canonical):
+            base_url = _config_base_url_for_provider(model_cfg, provider) or base_url
+        if base_url.rstrip("/") in ("", canonical):
+            base_url = thorhub_base_url_env_override() or base_url
+        return thor_api_mode(effective_model), base_url
     if _per_model_profile(provider) is not None:
         api_mode = _profile_runtime_api_mode(provider, model_cfg, getattr(entry, "runtime_api_key", ""),
                                              target_model=effective_model)
