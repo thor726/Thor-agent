@@ -1445,6 +1445,7 @@ class TestSafeCopyDb:
         self, tmp_path, monkeypatch
     ):
         from thor_cli import backup as backup_mod
+        from thor_cli import backup_sqlite as backup_sqlite_mod
 
         src = tmp_path / "locked.db"
         dst = tmp_path / "copy.db"
@@ -1482,7 +1483,11 @@ class TestSafeCopyDb:
             connect_calls.append((args, kwargs))
             return next(connections)
 
-        monkeypatch.setattr(backup_mod.sqlite3, "connect", fake_connect)
+        # Patch the module that owns _safe_copy_db's sqlite3.connect calls: the copy moved
+        # from thor_cli.backup to thor_cli.backup_sqlite (1ece75d9), so backup.sqlite3 no
+        # longer exists — patching the facade would AttributeError. backup_mod.time still
+        # works because both modules share the stdlib time object.
+        monkeypatch.setattr(backup_sqlite_mod.sqlite3, "connect", fake_connect)
         monkeypatch.setattr(backup_mod.time, "monotonic", lambda: next(clock))
         monkeypatch.setattr(Path, "unlink", assert_closed_before_unlink)
 
