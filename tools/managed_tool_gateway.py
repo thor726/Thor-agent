@@ -10,6 +10,13 @@ The ThorHub LLM key itself is a static ``sk-thor-...`` key: read it with
 :func:`peek_thorhub_api_key` / :func:`read_thorhub_api_key` (``THORHUB_API_KEY``
 or the ``thor`` auth-store provider). There is no refresh: the key is static,
 and the guest connectors-token leg was removed with the guest tier.
+
+A vendor gateway origin comes from exactly two explicit user settings: a
+per-vendor ``{VENDOR}_GATEWAY_URL`` override, or the shared
+``TOOL_GATEWAY_DOMAIN`` the user configured (``{vendor}-gateway.<domain>``,
+scheme from ``TOOL_GATEWAY_SCHEME``, https by default). There is no default
+managed gateway anymore: with neither setting, the builder returns "" and
+the ``resolve_*`` helpers report "not available".
 """
 
 from __future__ import annotations
@@ -94,23 +101,41 @@ def read_thorhub_api_key() -> Optional[str]:
         return None
 
 
+_DEFAULT_TOOL_GATEWAY_SCHEME = "https"
+
+
+def get_tool_gateway_scheme() -> str:
+    """Configured shared gateway URL scheme (``TOOL_GATEWAY_SCHEME``, https by default)."""
+    scheme = os.getenv("TOOL_GATEWAY_SCHEME", "").strip().lower() or _DEFAULT_TOOL_GATEWAY_SCHEME
+    if scheme not in {"http", "https"}:
+        raise ValueError("TOOL_GATEWAY_SCHEME must be 'http' or 'https'")
+    return scheme
+
+
 def build_vendor_gateway_url(vendor: str) -> str:
-    """Explicit per-vendor gateway URL override (``{VENDOR}_GATEWAY_URL``), or "".
+    """Explicit per-vendor gateway URL override (``{VENDOR}_GATEWAY_URL``), or the
+    ``{vendor}-gateway.<TOOL_GATEWAY_DOMAIN>`` origin derived from the shared
+    domain the user configured — or "" when neither is set.
 
     There is no default managed gateway origin anymore: without an explicit
-    override there is nowhere to route a vendor call.
+    override or a configured domain there is nowhere to route a vendor call.
     """
     if explicit := os.getenv(f"{vendor.upper().replace('-', '_')}_GATEWAY_URL", "").strip().rstrip("/"):
         return explicit
-    return ""
+    shared_domain = os.getenv("TOOL_GATEWAY_DOMAIN", "").strip().strip("/")
+    if not shared_domain:
+        return ""
+    return f"{get_tool_gateway_scheme()}://{vendor}-gateway.{shared_domain}"
 
 
 def resolve_managed_tool_gateway(
     vendor: str, gateway_builder: Optional[Callable[[str], str]] = None,
     token_reader: Optional[Callable[[], Optional[str]]] = None) -> Optional[ManagedToolGatewayConfig]:
-    """Explicit override only: a config when ``{VENDOR}_GATEWAY_URL`` (or *gateway_builder*) names an
-    origin — a self-hosted gateway the user configured. There is no default managed gateway: without
-    an explicit override the answer is None, so vendor tools fall back to their direct-key paths.
+    """A config when ``{VENDOR}_GATEWAY_URL`` (or *gateway_builder*) names an
+    origin — a self-hosted gateway the user configured — or when the shared
+    ``TOOL_GATEWAY_DOMAIN`` derives one; otherwise None, so vendor tools fall
+    back to their direct-key paths. There is no default managed gateway: without
+    an explicit override or a configured domain there is nowhere to route.
     The bearer is the ThorHub key (or *token_reader*'s value); a self-hosted gateway that needs no
     auth simply gets an empty key.
     """
