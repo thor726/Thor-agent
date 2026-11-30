@@ -2284,7 +2284,7 @@ def _describe_openrouter_unavailable(model: str | None = None) -> str:
     return "no usable OpenRouter credentials found"
 
 
-def _try_thorhub(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]:
+def _try_thorhub(vision: bool = False, explicit_base_url: Optional[str] = None) -> tuple[Optional[OpenAI], Optional[str]]:
     thorhub = _read_thorhub_auth()
     runtime = _resolve_thorhub_runtime_api(force_refresh=False)
     if runtime is None and not thorhub:
@@ -2306,6 +2306,15 @@ def _try_thorhub(vision: bool = False) -> tuple[Optional[OpenAI], Optional[str]]
             (thorhub or {}).get("base_url") or (thorhub or {}).get("inference_base_url")
             or _scoped_key_env("THORHUB_BASE_URL") or _THORHUB_DEFAULT_BASE_URL
         ).rstrip("/")
+    # A configured relay endpoint wins over the portal-base override: the override is a bare
+    # origin (no /v1), so using it as the inference base 404s on /chat/completions and — worse —
+    # sends the turn to the portal instead of the configured relay. Same rule as
+    # runtime_provider._pool_entry_mode_and_url's thor branch (which the switch path uses);
+    # the portal calls (member/me, /v1/models) read the override directly and are unaffected.
+    # The caller supplies the configured base: a fallback entry's base_url, else model.base_url
+    # when the config's provider is thor (see _resolve_thorhub_branch).
+    if (explicit_base_url or "").strip():
+        base_url = str(explicit_base_url).strip().rstrip("/")
     with contextlib.suppress(Exception):
         from agent.thorhub_rate_guard import thorhub_rate_limit_remaining
         remaining = thorhub_rate_limit_remaining()
@@ -4762,9 +4771,28 @@ def _resolve_openrouter_branch(req: _ResolveRequest) -> _ResolveResult:
 def _resolve_thorhub_branch(req: _ResolveRequest) -> _ResolveResult:
     """ThorHub (static API key)."""
     model = req.model
+    # A configured relay endpoint wins over the portal-base override (see _try_thorhub): the
+    # fallback entry's base_url first, else model.base_url when the config's provider is thor.
+    # The main turn passes no explicit base, so without the config read its relay would be
+    # ignored and the turn would go to the portal instead.
+    configured = (req.explicit_base_url or "").strip().rstrip("/")
+    if not configured:
+        try:
+            from thor_cli.config import load_config_readonly
+            from thor_cli.runtime_provider import _config_base_url_for_provider
+
+            # _config_base_url_for_provider reads the model: SUBDICT (provider/base_url are
+            # its own keys), not the whole config.
+            cfg = load_config_readonly()
+            model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
+            configured = _config_base_url_for_provider(model_cfg, req.provider)
+        except Exception:
+            configured = ""
     # Vision: caller flag, _PROVIDER_VISION_MODELS override, or a known vision id.
-    client, default = _try_thorhub(vision=(req.is_vision or model in _PROVIDER_VISION_MODELS.values()
-                                        or (model or "").strip().lower() == "mimo-v2-omni"))
+    client, default = _try_thorhub(
+        vision=(req.is_vision or model in _PROVIDER_VISION_MODELS.values()
+                or (model or "").strip().lower() == "mimo-v2-omni"),
+        explicit_base_url=configured or None)
     if client is None:
         logger.warning("resolve_provider_client: thor requested but ThorHub not configured (run: thor auth add thor)")
         return None, None

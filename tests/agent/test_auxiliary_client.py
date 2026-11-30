@@ -1266,8 +1266,40 @@ class TestAuxiliaryPoolAwareness:
         assert mock_openai.call_args.kwargs["api_key"] == "sk-thor-static"
         assert mock_openai.call_args.kwargs["base_url"] == "https://inference.pool.example/v1"
 
+    def test_try_thorhub_explicit_base_url_wins_over_pool_base(self):
+        """A caller-supplied base (fallback entry / configured relay) wins over the pool
+        entry's base: the portal-base override is a bare origin, so using it as the
+        inference base 404s on /chat/completions and sends the turn to the portal."""
 
+        class _Entry:
+            def __init__(self, key):
+                self.access_token = key
+                self.agent_key = key
+                self.agent_key_expires_at = "2099-01-01T00:00:00+00:00"
+                self.scope = "inference:invoke"
+                self.inference_base_url = "https://inference.pool.example/v1"
 
+        class _Pool:
+            def has_credentials(self):
+                return True
+
+            def select(self):
+                return _Entry("sk-thor-static")
+
+        pool = _Pool()
+        with (
+            patch("agent.auxiliary_client.load_pool", return_value=pool),
+            patch("agent.auxiliary_client.OpenAI") as mock_openai,
+            patch("thor_cli.models.get_thorhub_recommended_aux_model", return_value=None),
+        ):
+            from agent.auxiliary_client import _try_thorhub
+
+            client, model = _try_thorhub(explicit_base_url="https://relay.example/thor/v1")
+
+        assert client is not None
+        assert model == _THORHUB_MODEL
+        assert mock_openai.call_args.kwargs["api_key"] == "sk-thor-static"
+        assert mock_openai.call_args.kwargs["base_url"] == "https://relay.example/thor/v1"
 
     def test_call_llm_retries_thorhub_after_401(self):
         class _Auth401(Exception):
