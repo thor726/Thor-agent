@@ -34,7 +34,10 @@ class TestMenuLabel:
 
     def test_sending_state_names_the_destination(self):
         label = _shared_metrics_menu_label(_config(enabled=True, send=True))
-        assert "(sending to Nous)" in label
+        # The label names the destination the metrics go to; the rebrand (commit
+        # adf074f4, Nous->Thor) renamed it from Nous to Thor in thor_cli/tools_config.py
+        # but this expectation was never updated — rc.6 shard 3/3 caught it.
+        assert "(sending to Thor)" in label
 
     def test_retired_collect_only_answer_is_named_rather_than_read_off(self):
         label = _shared_metrics_menu_label(_config(enabled=True, send=False))
