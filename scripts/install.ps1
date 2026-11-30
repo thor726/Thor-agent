@@ -349,7 +349,17 @@ function Initialize-ResolvedPaths {
     $storeInside = $cmpStore -eq $cmpDir -or
         $cmpStore.StartsWith($dirPrefix, [StringComparison]::OrdinalIgnoreCase)
     if ($storeInside) {
-        Fail "ThorHome ($resolvedHome) cannot be the install directory or live inside it ($resolvedDir): the tool store would land inside the checkout. Use a separate -ThorHome, or point THOR_RUNTIME_DIR outside -InstallDir."
+        # The refusal's cause must be observable, not host-rendered: PowerShell 7
+        # wraps (and may ANSI-colour) a thrown error once output is redirected, so
+        # the phrase in the thrown text alone is not reliably matchable by a
+        # caller (rc.6 + rc.7: the refusal fired, exit non-zero, but the
+        # 'tool store would land inside the checkout' phrase never matched under
+        # pwsh). Write the same reason as one plain stderr line first; it fires
+        # only on refusal, when no resolved-path JSON is printed, so the
+        # -ShowResolvedPaths stdout contract is untouched.
+        $refusal = "ThorHome ($resolvedHome) cannot be the install directory or live inside it ($resolvedDir): the tool store would land inside the checkout. Use a separate -ThorHome, or point THOR_RUNTIME_DIR outside -InstallDir."
+        [Console]::Error.WriteLine("[thor] $refusal")
+        Fail $refusal
     }
     # The param() variables live in the CALLER's scope, which is the script
     # scope only under -File. Under the documented
