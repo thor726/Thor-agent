@@ -89,7 +89,8 @@ _ensured_releases: set[tuple[Runner, str]] = set()
 _ensured_lock = threading.Lock()
 
 
-def ensure_release(tag: str | None = None, *, runner: Runner = subprocess.run) -> str:
+def ensure_release(tag: str | None = None, *, runner: Runner = subprocess.run,
+                   sleep: Callable[[float], None] = time.sleep) -> str:
     """Create the archive release as a draft when missing; return its tag."""
     name = release_tag(tag)
     key = (runner, name)
@@ -98,10 +99,32 @@ def ensure_release(tag: str | None = None, *, runner: Runner = subprocess.run) -
             return name
         view = runner(["gh", "release", "view", name], capture_output=True, text=True)
         if view.returncode != 0:
-            _run(runner, ["release", "create", name, "--draft", "--title", f"CI archive {name}",
-                          "--notes", "Release staging archive (Fase 3 R2 migration). Not a product release."])
+            _create_release_with_rate_limit_retry(runner, name, sleep)
         _ensured_releases.add(key)
     return name
+
+
+def _create_release_with_rate_limit_retry(runner: Runner, name: str,
+                                          sleep: Callable[[float], None]) -> None:
+    """Create the archive release, waiting out an installation rate limit.
+
+    rc.5-v0.23.6 (run 46152351081): three pre-build lanes died creating
+    ci-archive with HTTP 403 (API rate limit exceeded) — the create had
+    no retry while put()'s upload did. Same growing backoff (30/90/240s
+    plus jitter); a non-rate-limit failure raises immediately.
+    """
+    args = ["release", "create", name, "--draft", "--title", f"CI archive {name}",
+            "--notes", "Release staging archive (Fase 3 R2 migration). Not a product release."]
+    delays: tuple[float | None, ...] = (None, *_RATE_LIMIT_BACKOFF_SECONDS)
+    for attempt, delay in enumerate(delays):
+        if delay is not None:
+            sleep(delay + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
+        try:
+            _run(runner, args)
+            return
+        except ArchiveError as error:
+            if not _is_rate_limit_error(error) or attempt == len(delays) - 1:
+                raise
 
 
 # One asset listing per (runner, tag) serves a whole staging run: listing
@@ -234,7 +257,7 @@ def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
             return
         if immutable:
             raise ArchiveError(f"Refusing to replace immutable archive object: {key}")
-    ensure_release(name, runner=runner)
+    ensure_release(name, runner=runner, sleep=sleep)
     # `gh release upload` names the asset after the uploaded file's basename
     # (the part after `#` is only a label), so stage the bytes under the
     # key-encoded asset name first: callers may hand us any local filename
@@ -281,11 +304,19 @@ def _is_transient_download_error(error: ArchiveError) -> bool:
     three clear on their own within minutes; anything else (auth, a bad
     tag, a missing release) fails fast instead of sleeping through the
     backoff.
+
+    rc.5-v0.23.6 (run 46152351081) added a fourth: 'release not found'
+    when the release itself does not exist yet because the create in
+    another lane failed first (HTTP 403) or has not landed yet. The
+    create retries now (see _create_release_with_rate_limit_retry), so
+    the release appears within minutes; waiting it out beats failing
+    the whole lane.
     """
     message = str(error).lower()
     return ("api rate limit exceeded" in message
             or "no assets match the file pattern" in message
-            or "http 404" in message)
+            or "http 404" in message
+            or "release not found" in message)
 
 
 def _download_asset(runner: Runner, name: str, asset: str, directory: str,

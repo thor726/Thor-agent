@@ -224,6 +224,47 @@ def test_ensure_release_checks_existence_once_per_runner(tmp_path, monkeypatch):
     assert len(creates) == 1
 
 
+class RateLimitedCreateGh:
+    """Fake `gh` whose release creation dies on the installation API rate
+    limit (HTTP 403), then succeeds — the rc.5 stable-release failure."""
+
+    def __init__(self, failures=2):
+        self.failures = failures
+        self.creates = 0
+        self.views = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "view"]:
+            self.views += 1
+            return subprocess.CompletedProcess(args, 1, "", "not found")
+        if cmd[:2] == ["release", "create"]:
+            self.creates += 1
+            if self.creates <= self.failures:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+            return subprocess.CompletedProcess(args, 0, "", "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_ensure_release_retries_create_on_rate_limit():
+    # Regression (stable release rc.5-v0.23.6, run 46152351081, 2026-11-28):
+    # three pre-build lanes died creating ci-archive with HTTP 403 (API
+    # rate limit exceeded) — the create had no retry while put()'s upload
+    # did. A rate-limit failure creating the release must wait and retry
+    # with the same growing backoff instead of failing fast.
+    gh = RateLimitedCreateGh(failures=2)
+    delays = []
+    assert gh_assets.ensure_release("ci-archive", runner=gh, sleep=delays.append) == "ci-archive"
+    assert gh.views == 1
+    assert gh.creates == 3
+    assert len(delays) == 2
+    assert delays[0] < delays[1]
+    assert 30.0 <= delays[0] <= 60.0
+    assert 90.0 <= delays[1] <= 120.0
+
+
 class FlakyGh:
     """Fake `gh` whose first asset download fails transiently (a concurrent
     run's --clobber upload replaced the asset between listing and download)."""
@@ -518,6 +559,48 @@ def test_download_retries_rate_limit_with_growing_backoff(tmp_path, monkeypatch)
     assert delays[0] < delays[1]
     assert 30.0 <= delays[0] <= 60.0
     assert 90.0 <= delays[1] <= 120.0
+
+
+class NotFoundDownloadGh:
+    """Fake `gh` whose first downloads die with 'release not found', then
+    succeed — the release is created by a racing lane a moment later."""
+
+    def __init__(self, data, failures=2):
+        self.data = data
+        self.failures = failures
+        self.downloads = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "download"]:
+            self.downloads += 1
+            if self.downloads <= self.failures:
+                return subprocess.CompletedProcess(args, 1, "", "release not found")
+            directory = cmd[cmd.index("--dir") + 1]
+            open(f"{directory}/upstream__sha256__aaaa", "wb").write(self.data)
+            return subprocess.CompletedProcess(args, 0, "", "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_download_retries_when_release_not_found(tmp_path, monkeypatch):
+    # Regression (stable release rc.5-v0.23.6, run 46152351081, 2026-11-28):
+    # the win32-x64 pre-build lane died downloading from ci-archive with
+    # "release not found" — the create in another lane had failed first
+    # (HTTP 403), so the release did not exist yet. A download that cannot
+    # find the release yet must wait and retry like any transient failure,
+    # not fail after the one immediate retry.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = NotFoundDownloadGh(b"pinned bytes", failures=2)
+    target = tmp_path / "out"
+    delays = []
+    gh_assets.download("upstream/sha256/aaaa", target, expected_size=12,
+                       expected_sha256=hashlib.sha256(b"pinned bytes").hexdigest(),
+                       runner=gh, sleep=delays.append)
+    assert target.read_bytes() == b"pinned bytes"
+    assert gh.downloads == 3
+    assert len(delays) == 1
+    assert 30.0 <= delays[0] <= 60.0
 
 
 class Always401DownloadGh:
