@@ -615,9 +615,12 @@ def _start_gateway_resolve_terminal_cwd() -> None:
 # sqlite progress handler. Its integrity scan (which scales with file size) runs BEFORE the lock, so
 # a large store never extends this window. A gateway booting in it waits it out, with margin for lock
 # publication and the drift probes, instead of exiting as if another gateway owned the profile.
+# The margin is 5.0s, not 2.0s: interrupting the DDL, rolling back, releasing the lock and
+# re-checking it takes ~1-2s past the budget on a loaded runner, and a 2.0s margin lost that
+# race (OwnershipConflict on macOS) while the holder was already draining.
 def _browse_reconcile_reserve_wait_s() -> float:
     from thor_state_reconcile import BROWSE_RECONCILE_BUDGET_S
-    return BROWSE_RECONCILE_BUDGET_S + 2.0
+    return BROWSE_RECONCILE_BUDGET_S + 5.0
 
 
 def _reserve_waiting_out_browse_reconcile(ownership, homes, *, wait_s: float | None = None):

@@ -78,12 +78,19 @@ def test_activate_exports_the_sentinel_to_child_processes(tmp_path: Path):
 def test_deactivate_restores_the_prior_shell(tmp_path: Path):
     root = isolated_checkout(tmp_path)
     store, _ = fake_store(tmp_path)
+    # One step per line under `set -ex`, not a single `&&` chain: the chain
+    # named no step when it failed once (flaky, passed on retry), and xtrace
+    # prints each step as it runs so the failing one is visible. `set -e`
+    # keeps the chain's fail-fast behaviour (a failing step never reaches
+    # the `echo restored` below it).
     script = (
-        f'source "{posix(root / "activate")}" && deactivate && '
-        f'test -z "${{{CANARY}+set}}" && '
-        f'test -z "${{__THOR_ACTIVATED+set}}" && '
-        f"! declare -F deactivate >/dev/null && "
-        f'echo restored'
+        'set -ex\n'
+        f'source "{posix(root / "activate")}"\n'
+        'deactivate\n'
+        f'test -z "${{{CANARY}+set}}"\n'
+        f'test -z "${{__THOR_ACTIVATED+set}}"\n'
+        "! declare -F deactivate >/dev/null\n"
+        'echo restored\n'
     )
     result = subprocess.run(
         [bash(), "-c", script],
@@ -93,8 +100,8 @@ def test_deactivate_restores_the_prior_shell(tmp_path: Path):
         env=bash_env(store),
         check=False,
     )
-    assert result.returncode == 0, result.stderr
-    assert result.stdout.strip() == "restored"
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == "restored", result.stdout + result.stderr
 
 
 @pytest.mark.platforms("windows")

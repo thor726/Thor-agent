@@ -119,11 +119,34 @@ def _kill_tree(proc: subprocess.Popen) -> None:
         proc.wait()
 
 
+def _identify_live_server(home, *, timeout: float = 5.0, deadline: float = 15.0):
+    """``identify`` against a just-started server, retrying to *deadline*.
+
+    The first answer pays the server's live git walk for the code identity
+    (now warmed at server start, but a cold cache + loaded runner can still
+    push one attempt past the client's timeout), so a single attempt is a
+    flake, not a verdict. Each attempt keeps the caller's 5s timeout; the
+    deadline bounds the whole retry, not one exchange.
+    """
+    from gateway.control_socket import identify_gateway
+
+    seen: dict = {}
+
+    def _try() -> bool:
+        result = identify_gateway(home, timeout=timeout)
+        if result is None:
+            return False
+        seen.update(result)
+        return True
+
+    return dict(seen) if _wait_until(_try, timeout=deadline) else None
+
+
 def test_named_pipe_identify_status_and_fleet_consumer(live_server, monkeypatch):
     _proc, home, server_pid = live_server
     from gateway.control_socket import identify_gateway, query_gateway_control
 
-    ident = identify_gateway(home, timeout=5.0)
+    ident = _identify_live_server(home)
     assert ident is not None, "identify returned None against a live pipe server"
     # Compare against the server's SELF-reported pid, not Popen.pid — uv's
     # Windows trampoline makes the spawner's view wrong (see _CHILD_CODE).
@@ -158,7 +181,7 @@ def test_pipe_gone_after_kill_falls_back(live_server, monkeypatch):
     proc, home, _server_pid = live_server
     from gateway.control_socket import identify_gateway
 
-    assert identify_gateway(home, timeout=5.0) is not None
+    assert _identify_live_server(home) is not None
     _kill_tree(proc)
 
     # taskkill /T returns once the tree is signalled; the pipe disappears when

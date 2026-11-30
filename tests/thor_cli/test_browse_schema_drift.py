@@ -579,7 +579,7 @@ def test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out(
 
     budget_s = getattr(reconcile, "BROWSE_RECONCILE_BUDGET_S", 2.0)
     wait_s = getattr(bootstrap, "_browse_reconcile_reserve_wait_s", lambda: 5.0)()
-    assert wait_s > budget_s + 1
+    assert wait_s > budget_s + 4
     home = _profile_home(tmp_path)
     path = _lagging_store_with_history(home, rows=400)
     before = _file_state(path)

@@ -160,6 +160,17 @@ def staged_candidate(tmp_path, release_transport, https_origin, recorded_puts):
     assert all(key.startswith(f'releases/tag/{attempt}/') for key in release_transport.gh.keys())
     assert not any(key.startswith(f'releases/tag/{tag}/') for key in release_transport.gh.keys())
     assert not any(key.startswith(f'releases/tag/{tag}/') for key in page_keys(release_transport.worktree))
+    # The build legs publish their binaries into the Pages worktree under the
+    # attempt ref (what `pages.put` does in the real workflow); this fixture
+    # only staged them into the fake gh archive, so the render step's
+    # worktree listing found no table-shaped names and never wrote the
+    # channel page (KeyError 'releases/stable/index.html'). Stage the same
+    # bytes the handoff receipts bind. Direct worktree writes, not put():
+    # the fixture's recorded_puts assertions above must not see them.
+    for item in manifest['files']:
+        target = release_transport.worktree / 'releases' / 'tag' / attempt / item['path']
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((built / item['path']).read_bytes())
     return manifest, fetched, base
 
 
