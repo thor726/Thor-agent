@@ -522,6 +522,14 @@ def _launcher_script(name: str, repo_root: Path, dependencies: Path | None) -> s
         f"sys.{PIN_DEFAULT_HOME_FLAG} = True\n"
         "try:\n"
         "    import thor_bootstrap\n"
+        # An editable install visible to this interpreter makes the import succeed with a foreign
+        # module when the checkout's own bootstrap is missing (torn by a killed update): the
+        # foreign bootstrap then pins sys.path to the other checkout and its CLI runs instead of
+        # the closure repair. The import only counts when the module file lives under this root.
+        "    _bootstrap_file = getattr(thor_bootstrap, '__file__', None)\n"
+        "    _bootstrap_path = os.path.normcase(os.path.realpath(_bootstrap_file)) if _bootstrap_file else ''\n"
+        f"    if not _bootstrap_path.startswith(os.path.normcase(os.path.realpath({root!r})) + os.sep):\n"
+        "        raise ImportError('thor_bootstrap resolved outside the checkout: ' + (_bootstrap_file or ''))\n"
         "except Exception:\n"
         "    _thor_closure_repair()\n"
         "    raise\n"
