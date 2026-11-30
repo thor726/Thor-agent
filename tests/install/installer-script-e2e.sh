@@ -280,6 +280,42 @@ close_running_desktop() {
     "$THOR_DESKTOP_USER_DATA_DIR/SingletonCookie"
 }
 
+# Kill every Thor process the install phase's smoke launch left behind.
+# The checkpoint closes Electron, but the Desktop backend it spawned runs in
+# its own session on POSIX, so Electron's close does not kill it: the backend
+# (`python -m thor_cli.main serve`) survives as an orphan, and once the
+# checkout moves under it a Thor launch in its tree notices the stale install
+# and starts its own source completion through thor_bootstrap/venv_sync,
+# claiming the update lock the update leg's own tail needs. rc.6's macOS leg
+# died exactly there: install.sh (HEAD) refused on a holder started 5s
+# earlier, parented to that backend (job 141797986055). Match on THOR_HOME:
+# the app binary, the backend interpreter/launcher, and any relaunched child
+# all name it on their command line. The mock inference server is a node
+# process whose command line carries only the work root, never THOR_HOME, so
+# it survives — the post-update checkpoint still needs it.
+close_leftover_thor_processes() { # $1: thor home
+  local thor_home="$1"
+  [ -n "$thor_home" ] || fail "close_leftover_thor_processes needs a Thor home"
+  local pid waited=0
+  for pid in $(pgrep -f "$thor_home" 2>/dev/null); do
+    kill "$pid" 2>/dev/null || true
+  done
+  while [ "$waited" -lt 30 ]; do
+    pgrep -f "$thor_home" >/dev/null 2>&1 || break
+    sleep 0.5
+    waited=$((waited + 1))
+  done
+  if pgrep -f "$thor_home" >/dev/null 2>&1; then
+    for pid in $(pgrep -f "$thor_home" 2>/dev/null); do
+      kill -KILL "$pid" 2>/dev/null || true
+    done
+    sleep 1
+  fi
+  pgrep -f "$thor_home" >/dev/null 2>&1 \
+    && fail "a Thor process from this install survived termination"
+  ok "no leftover Thor process holds this install"
+}
+
 # The redirect must stay at TRANSPORT level. `thor update` resolves its
 # update channel from the release archive and validates the record against
 # `git config --get remote.origin.url`; if the configured URL ever looked like
@@ -397,9 +433,22 @@ env_verifier_view
 
 # --- update OLD -> HEAD ----------------------------------------------------------
 
+# Serialize the update leg against the install phase's leftover Thor
+# processes (see close_leftover_thor_processes): the smoke launch's backend
+# outlives Electron, and once served main advances it starts its own source
+# completion — rc.6's macOS leg died exactly there, install.sh (HEAD)
+# refusing on a holder started 5s earlier. Close it before the new target
+# exists, so no stale-tree trigger can fire while it dies.
+close_leftover_thor_processes "$THOR_HOME"
+
 step "advancing served main to $TARGET_LABEL ($TARGET_SHA)"
 git -C "$SERVE_REPO" update-ref refs/heads/main "$TARGET_SHA"
 ok "serve.git main = $TARGET_SHA"
+
+# The lock itself may still be held by a dying holder (flock releases on
+# process death); wait for it to clear before any update method runs.
+wait_for_update_lock_free "$INSTALL_DIR" 600 \
+  || step "update lock still held after 600s; running the update anyway for the refusal evidence"
 
 step "updating via $UPDATE_METHOD"
 
@@ -436,6 +485,12 @@ case "$UPDATE_METHOD" in
     build_source_update_command "$THOR" "$help"
     rc=0
     (cd "$INSTALL_DIR" && source_build_env "${update_cmd[@]}" < /dev/null 2>&1 | ts_prefix > "$LOG_DIR/update.log") || rc=$?
+    if [ "$rc" -ne 0 ] && grep -Fq "Another Thor update is already running" "$LOG_DIR/update.log"; then
+      step "thor update refused on a live holder; waiting for the lock, then retrying once"
+      wait_for_update_lock_free "$INSTALL_DIR" 600
+      rc=0
+      (cd "$INSTALL_DIR" && source_build_env "${update_cmd[@]}" < /dev/null 2>&1 | ts_prefix > "$LOG_DIR/update.log") || rc=$?
+    fi
     log_group "thor update transcript" "$LOG_DIR/update.log"
     [ "$rc" -eq 0 ] || fail "thor update exited $rc; transcript above, log at $LOG_DIR/update.log"
     ;;

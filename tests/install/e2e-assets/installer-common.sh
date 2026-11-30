@@ -70,6 +70,33 @@ resolve_update_ref() {
     git -C "$repo" commit-tree "$tree" -p "$parent" -m 'e2e: synthetic next commit'
 }
 
+# True while the checkout's update lock is free. Probes with the installed
+# checkout's own `checkout_lock_held` under the system python3 (a stdlib-only
+# import); a probe that cannot run (an OLD tree predating the helper) fails
+# open — the update itself still refuses cleanly when the lock is held.
+update_lock_free() { # $1: install dir
+  PYTHONPATH="$1" python3 -c \
+    'import sys
+try:
+    from thor_cli.update_lock import checkout_lock_held
+    raise SystemExit(0 if not checkout_lock_held(sys.argv[1]) else 1)
+except Exception:
+    raise SystemExit(0)' \
+    "$1" 2>/dev/null
+}
+
+# Wait up to $2 seconds for the checkout's update lock to clear, polling
+# every 10 s. Returns 0 when free, 1 on timeout (the caller still runs the
+# update: its own refusal, now naming the holder, is the evidence).
+wait_for_update_lock_free() { # $1: install dir, $2: timeout seconds
+  local deadline=$((SECONDS + $2))
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    update_lock_free "$1" && return 0
+    sleep 10
+  done
+  update_lock_free "$1"
+}
+
 run_source_installer() {
   local repo="$1" work="$2" logs="$3" ref="$4" label="$5" desktop="${6:-}"
   local script="$work/install-$label.sh" text help_text rc=0
