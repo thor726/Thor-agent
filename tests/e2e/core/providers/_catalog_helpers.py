@@ -246,16 +246,24 @@ def write_home(root: Path, model: dict[str, Any], extra_cfg: dict[str, Any] | No
 
 # --- offline catalog seeds ----------------------------------------------------------------------
 #
-# A hermetic turn must never fetch a live catalog. Four of them are fetched on a cold home and
+# A hermetic turn must never fetch a live catalog. Five of them are fetched on a cold home and
 # each has a disk cache the product serves fresh without touching the network, so the harness seeds
-# all four into every hermetic home (fresh mtime, so no stale-while-revalidate refresh spawns):
+# all five into every hermetic home (fresh mtime, so no stale-while-revalidate refresh spawns):
 #
 # * models.dev registry (``~/.thor/models_dev_cache.json``) — the provider/model metadata the turn
 #   resolves against. Built from DISCOVERY (never a hardcoded provider list): every discovered row
 #   contributes its models.dev id with the fake model ids, shaped like the product's own
 #   unknown-model fallback (``tool_call`` on, 128000-token context matching the harness config) and
 #   with no cost data, so pricing stays "unknown" exactly as an unseeded turn reports it. Rows with
-#   no models.dev id already miss the registry today and keep missing.
+#   no models.dev id already miss the registry today and keep missing. The entry also declares
+#   ``modalities.input`` text+image: the vision-capability probe
+#   (``agent.image_routing._probe_models_dev``) reads that field, and a seeded entry WITHOUT it
+#   resolves to "no vision" — which sends the vision auto-detect chain past the main provider to
+#   the DeepInfra live catalog (``agent.auxiliary_client`` falls through openrouter/thor to
+#   deepinfra; the openrouter row is the one that gets there, because for every other row the
+#   openrouter aggregator resolves first from the pool). The fake answers every request
+#   identically, so declaring the capability only keeps auto-detect on the fake; the turn sends no
+#   images, so no vision call is ever attempted.
 # * Thor's remote model-catalog manifest (``~/.thor/cache/model_catalog.json``) — copied from the
 #   checkout's own ``website/static/api/model-catalog.json`` (the same file
 #   ``thor_cli.model_catalog.seed_cache_from_checkout`` seeds after ``thor update``).
@@ -269,6 +277,12 @@ def write_home(root: Path, model: dict[str, Any], extra_cfg: dict[str, Any] | No
 #   installer child the boot step spawns.
 # * ThorHub live model list (``~/.thor/cache/thorhub_models.json``) — the ``fetched_at``/``models``
 #   shape ``_read_thorhub_models_cache`` serves for 24 h, holding the fake model ids.
+# * OpenRouter model metadata (``~/.thor/cache/openrouter_model_metadata.json``) — the list
+#   ``agent.model_metadata.fetch_model_metadata`` serves from disk for 1 h. Seeded with the fake
+#   model ids in the fetch's own entry shape (``context_length`` / ``max_completion_tokens`` /
+#   ``name`` / ``pricing``); without it the openrouter row fetches ``openrouter.ai/api/v1/models``
+#   live during the turn. Only the openrouter row consults this cache, but the seed is written for
+#   every home like the others — it is keyed by model id, so other rows never read it.
 #
 # The copies are byte-equivalent to what the live fetches would return for this checkout, so the
 # seeded values are what the product falls back to in-tree anyway when a fetch fails.
@@ -286,7 +300,13 @@ def write_home(root: Path, model: dict[str, Any], extra_cfg: dict[str, Any] | No
 # listing for the thor row and 404s — never the production portal — for every other row. Callers
 # pass it in ``env_extra`` because the fake origin is only known per turn (see ``drive_turn``).
 
-_SEED_MODEL_ENTRY: dict[str, Any] = {"limit": {"context": 128000}, "tool_call": True}
+# The fake models declare vision (modalities.input text+image): without it the models.dev vision
+# probe resolves "no vision" and the auto-detect chain falls through to the DeepInfra live catalog.
+# The fake answers every request identically, so this only keeps auto-detect on the fake — the turn
+# sends no images.
+_SEED_MODEL_ENTRY: dict[str, Any] = {
+    "limit": {"context": 128000}, "tool_call": True, "modalities": {"input": ["text", "image"]},
+}
 
 
 def _seeded_models_dev_registry(catalog: list[Row]) -> dict[str, Any]:
@@ -336,7 +356,7 @@ def stamp_boot_maintenance(thor_home: Path) -> None:
 
 
 def seed_catalog_caches(thor_home: Path, catalog: list[Row]) -> None:
-    """Seed the three disk catalog caches into a hermetic ``.thor`` home (see above)."""
+    """Seed the five disk catalog caches into a hermetic ``.thor`` home (see above)."""
     stamp_boot_maintenance(thor_home)
     registry = _seeded_models_dev_registry(catalog)
     assert registry, "seeded models.dev registry is empty: discovery found no models.dev ids"
@@ -357,6 +377,10 @@ def seed_catalog_caches(thor_home: Path, catalog: list[Row]) -> None:
         json.dumps(plugin), encoding="utf-8")
     (cache_dir / "thorhub_models.json").write_text(
         json.dumps({"fetched_at": time.time(), "models": list(SEED_MODEL_IDS)}, indent=2),
+        encoding="utf-8")
+    (cache_dir / "openrouter_model_metadata.json").write_text(
+        json.dumps({mid: {"context_length": 128000, "max_completion_tokens": 4096,
+                          "name": mid, "pricing": {}} for mid in SEED_MODEL_IDS}, indent=2),
         encoding="utf-8")
 
 
