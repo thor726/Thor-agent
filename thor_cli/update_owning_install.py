@@ -63,7 +63,19 @@ def _pm_environment_owner(venv: Path) -> Path | None:
 
 
 def retarget_to_owning_install(project_root: Path) -> None:
-    """Re-run this command with the owning install's code; returns only when nothing is redirected."""
+    """Re-run this command with the owning install's code; returns only when nothing is redirected.
+
+    A tree whose own install stamp names another updater (``updateMechanism``
+    present and not ``"self"`` — a sealed desktop payload, a store package, …)
+    never retargets: the spawn would run before the admission gate in
+    ``cmd_update`` gets to refuse it, so the update would escape to the owning
+    checkout instead of exiting 2 as refused-by-contract.
+    """
+    from thor_cli.steward import read_install_stamp
+
+    mechanism = read_install_stamp(Path(project_root)).get("updateMechanism")
+    if mechanism is not None and mechanism != "self":
+        return
     owner = owning_install_root(project_root)
     if owner is None:
         return
