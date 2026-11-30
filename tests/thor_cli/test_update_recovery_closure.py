@@ -249,3 +249,60 @@ def test_the_closure_is_pres_committed_bytes_read_in_one_cat_file_spawn(tmp_path
     for rel in RECOVERY_CLOSURE:
         assert (closure / rel).read_bytes() == f"# {rel} at pre\n".encode()
     assert spawns == ["ls-tree", "cat-file"]
+
+
+def _run_launcher_script(tmp_path, *, own_bootstrap):
+    """Run the generated launcher against a stub checkout whose bootstrap is missing.
+
+    The foreign ``thor_bootstrap`` stands in for the editable install that
+    shadows a torn checkout's missing bootstrap: it is importable, but it is
+    not this checkout's. (``python -I`` still processes .pth files, so the
+    editable install wins the import in production; here PYTHONPATH supplies
+    the same foreign module — the launcher's check is on the module's file,
+    not on how it got imported.)
+    """
+    root = tmp_path / "checkout"
+    (root / "thor_cli").mkdir(parents=True)
+    (root / "thor_cli" / "__init__.py").write_text("", encoding="utf-8")
+    (root / "thor_cli" / "main.py").write_text(
+        "def main():\n    print('APP_REACHED')\n    return 0\n", encoding="utf-8")
+    if own_bootstrap:
+        (root / "thor_bootstrap.py").write_text("", encoding="utf-8")
+    foreign = tmp_path / "foreign"
+    foreign.mkdir()
+    imported = tmp_path / "FOREIGN_IMPORTED"
+    (foreign / "thor_bootstrap.py").write_text(
+        f"from pathlib import Path\nPath({str(imported)!r}).write_text('imported', encoding='utf-8')\n",
+        encoding="utf-8")
+    home = tmp_path / "home"
+    home.mkdir()
+    env = {**os.environ, "THOR_HOME": str(home), "PYTHONPATH": str(foreign)}
+    script = _launchers._launcher_script("thor", root, None)
+    launch = subprocess.run([sys.executable, "-c", script], cwd=tmp_path, env=env,
+                            capture_output=True, text=True, encoding="utf-8",
+                            errors="replace", timeout=60, check=False)
+    return launch, imported
+
+
+@pytest.mark.live_system_guard_bypass
+def test_launcher_refuses_a_bootstrap_imported_from_outside_the_checkout(tmp_path):
+    """A torn checkout whose ``thor_bootstrap`` is missing must not run another install's code.
+
+    An editable install visible to the launcher's interpreter makes the import
+    succeed with a foreign module; the launcher then ran the foreign checkout's
+    CLI instead of the closure repair. The import counts as failed unless the
+    module file lives under this checkout.
+    """
+    launch, imported = _run_launcher_script(tmp_path, own_bootstrap=False)
+    assert imported.exists(), "the foreign bootstrap was never imported"
+    assert launch.returncode != 0, launch.stdout + launch.stderr
+    assert "APP_REACHED" not in launch.stdout, launch.stdout + launch.stderr
+    assert "outside the checkout" in launch.stderr, launch.stdout + launch.stderr
+
+
+@pytest.mark.live_system_guard_bypass
+def test_launcher_runs_the_checkout_own_bootstrap(tmp_path):
+    """The refusal above must not fire when the bootstrap really is this checkout's."""
+    launch, imported = _run_launcher_script(tmp_path, own_bootstrap=True)
+    assert not imported.exists(), "the foreign bootstrap shadowed the checkout's own"
+    assert launch.returncode == 0 and "APP_REACHED" in launch.stdout, launch.stderr
