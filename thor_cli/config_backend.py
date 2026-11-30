@@ -460,6 +460,33 @@ def config_cache_version_or_none(config_path: PathLike) -> Optional[tuple[Any, .
         return None
 
 
+def config_stable_version_or_none(config_path: PathLike) -> Optional[tuple[Any, ...]]:
+    """Time-stable signature of a config, or None when it cannot be read.
+
+    Unlike :func:`config_cache_version`, this only changes when the config itself changes, so it
+    is the stamp for caches that STORE the signature and compare it on a later tick: the file
+    backend's cache version appends a content digest while the file's mtime is racy (< 2 s) and
+    ``""`` once it settles, so a stamp taken right after a write differs from one taken moments
+    later even though nothing changed — a stored-and-compared cache would re-resolve for no
+    reason (MoA's preset cache did exactly that). The file backend therefore hashes the content
+    on every call here (``file_cache_version(..., always_digest=True)`` — the same rule
+    ``run_profile_reconcile`` uses for stored stamps); any other backend keeps its cache version
+    (the remote backend's is already exact: etag + generation). A safe worker's config is a
+    frozen snapshot that must never open the profile file, so its stamp stays stat-only.
+    """
+    try:
+        backend, home = _route(config_path)
+        if isinstance(backend, FileBackend):
+            from agent.safe_worker_policy import worker_config_snapshot
+            if worker_config_snapshot() is not None:
+                return config_version(config_path)
+            from utils import file_cache_version
+            return tuple(file_cache_version(backend.config_path(home), always_digest=True))
+        return config_cache_version(config_path)
+    except OSError:
+        return None
+
+
 def config_version_or_none(config_path: PathLike) -> Optional[tuple[Any, ...]]:
     """:func:`config_version`, or None when the config is absent or cannot be stat'ed."""
     try:
