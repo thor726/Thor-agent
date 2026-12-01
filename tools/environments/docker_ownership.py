@@ -105,6 +105,24 @@ def _runs_as_root(info: dict) -> bool:
     return ((info.get("Config") or {}).get("User") or "").split(":")[0] in ("", "root", "0")
 
 
+def _runs_as_host_user(info: dict) -> bool:
+    """The container's effective user is the host user ``--user`` was resolved from
+    (``docker._resolve_host_user_spec``: ``os.getuid():os.getgid()``), so its bind-mount
+    writes are already host-owned and no handback, reclaim-to-root or privilege strip
+    applies. An empty ``User`` is the image default, which inspect cannot resolve, so
+    it never counts; a username (not a uid) is unresolvable without pwd, so neither does it."""
+    parts = ((info.get("Config") or {}).get("User") or "").split(":")
+    if not parts[0]:
+        return False
+    try:
+        uid = 0 if parts[0] in ("root", "0") else int(parts[0])
+        gid = None if len(parts) < 2 or not parts[1] else (
+            0 if parts[1] in ("root", "0") else int(parts[1]))
+    except ValueError:
+        return False
+    return uid == os.getuid() and (gid is None or gid == os.getgid())
+
+
 def _may_set_file_caps(info: dict) -> bool:
     """Only a container granted SETFCAP (or privileged) can write file capabilities; the base
     args drop it. ``find`` cannot test xattrs, so then every regular file is re-chowned."""
@@ -197,7 +215,7 @@ def strip_sandbox_privileges(docker_exe: str, container_id: str, info: Optional[
     of creating it root-owned. A pass that cannot run warns once per sandbox dir."""
     if info is None:
         info = _inspect(docker_exe, container_id) if _handback_ids(docker_exe) else None
-    if not (mounts := _sandbox_binds(info) if info and _runs_as_root(info) else []):
+    if not (mounts := _sandbox_binds(info) if info and _runs_as_root(info) and not _runs_as_host_user(info) else []):
         return
     target = _throwaway(container_id, info, [a for src, dst in mounts
                                              for a in ("--mount", f"type=bind,src={src},dst={dst}")])
@@ -229,7 +247,7 @@ def hand_back_sandbox_files(docker_exe: str, container_id: str, mounts: list[tup
     record = _record_path(mounts)
     ids = _handback_ids(docker_exe) if record else None
     info = _inspect(docker_exe, container_id) if ids else None
-    if not info or not _runs_as_root(info):
+    if not info or not _runs_as_root(info) or _runs_as_host_user(info):
         return
     target = _throwaway(container_id, info, ["--volumes-from", container_id])
     deadline = time.monotonic() + _CHOWN_TIMEOUT_S
@@ -263,7 +281,7 @@ def _hand_back_media_file(docker_exe: str, host_path: str) -> bool:
     listing = run_capture([docker_exe, "ps", "-q", "--filter", "label=thor-agent=1"], timeout=10) if ids else None
     for container_id in (listing.stdout.split() if listing and listing.returncode == 0 else []):
         info = _inspect(docker_exe, container_id)
-        if not ids or not info or not _runs_as_root(info):
+        if not ids or not info or not _runs_as_root(info) or _runs_as_host_user(info):
             continue
         mounts = _sandbox_binds(info)
         nested = [m["Destination"].rstrip("/") for m in info.get("Mounts") or []]
@@ -296,7 +314,7 @@ def reclaim_sandbox_files(docker_exe: str, container_id: str, mounts: list[tuple
     info = _inspect(docker_exe, container_id) if sys.platform == "linux" else {}
     if info is None:
         return
-    if not info or not _runs_as_root(info):
+    if not info or not _runs_as_root(info) or _runs_as_host_user(info):
         record.unlink(missing_ok=True)
         return
     target = ["exec", "-i", "-u", "0:0", *_SAFE_ENV, container_id]
