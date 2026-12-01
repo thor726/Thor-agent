@@ -1569,6 +1569,22 @@ class TestThorHomeForTargetUser:
     def test_remaps_default_home(self, monkeypatch):
         monkeypatch.setattr(Path, "home", staticmethod(lambda: Path("/root")))
         monkeypatch.delenv("THOR_HOME", raising=False)
+        # get_thor_home() does not read Path.home() directly: conftest's
+        # autouse isolation remaps the platform default
+        # (thor_constants._get_platform_default_thor_home) into the test
+        # tmpdir whenever the patched home is the native parent, so on a
+        # root host the default resolves to tmp/.thor while
+        # _thor_home_for_target_user()'s own Path.home() reads /root/.thor
+        # and the remap misses (relative_to raises, the tmp path is kept).
+        # Pin the same seam the isolation owns so the default-home branch
+        # is exercised with home=/root. (Setting HOME has no effect here:
+        # both reads go through the patched Path.home, not the env var —
+        # verified with a probe under thorhub-like HOME=/root conditions.)
+        monkeypatch.setattr(
+            thor_constants,
+            "_get_platform_default_thor_home",
+            lambda: Path("/root/.thor"),
+        )
 
         result = gateway_cli._thor_home_for_target_user("/home/alice")
         assert result == "/home/alice/.thor"
