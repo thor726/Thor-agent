@@ -247,6 +247,14 @@ class TestSetChannelCLI:
             socket, "create_connection", _denied("socket.create_connection")
         )
         monkeypatch.setattr(socket.socket, "connect", _denied("socket.connect"))
+        # cmd_update() retargets to the owning install before the preflight
+        # handles channel flags; PROJECT_ROOT is patched to a tmp cell the
+        # running venv does not own, so the retarget would re-exec and exit
+        # 2 before the gate under test is reached. Stay inside the cell.
+        monkeypatch.setattr(
+            "thor_cli.update_owning_install.retarget_to_owning_install",
+            lambda *a, **k: None,
+        )
         # Real root, real filesystem — but a temp one, never the checkout.
         monkeypatch.setenv("THOR_INSTALL_ROOT", str(tmp_path))
 
