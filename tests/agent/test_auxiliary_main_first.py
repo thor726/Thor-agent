@@ -276,8 +276,9 @@ class TestResolveVisionMainFirst:
         thorhub_client.api_key = "sk-thor-test"
         thorhub_client.base_url = "https://llm.thormarket.site/v1"
 
-        def fake_try_thorhub(vision=False):
+        def fake_try_thorhub(vision=False, explicit_base_url=None):
             seen["vision"] = vision
+            seen["explicit_base_url"] = explicit_base_url
             return thorhub_client, (
                 "deepseek-v4-flash-vision-exp" if vision else "deepseek-v4-pro"
             )
