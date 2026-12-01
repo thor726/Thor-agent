@@ -1484,8 +1484,32 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
             # but leave the killed session's output as the kill reported it.
             self._ingest_output(session, text, unless_exited=True)
 
+        # The master read blocks until every slave holder is gone; a descendant
+        # that setsid()s past a kill keeps it open, so a blocking read would park
+        # this thread until the escapee exits (forever, for a long-lived one).
+        # Wait on the fd with a bounded interval instead (the same fd_waiter
+        # the pipe reader uses) and stop when the kill path asks for a finish:
+        # the kill already snapshots the output, and _finish_reader closes the
+        # master from this thread — closing it from the killer would block on
+        # the PTY file object's buffer lock until this read ends.
+        _waiter = None
+        if not _IS_WINDOWS:
+            try:
+                from tools.environments.fd_wait import open_fd_waiter
+
+                _waiter = open_fd_waiter(pty.fileno())
+            except Exception:
+                _waiter = None
         try:
             while pty.isalive():
+                if _waiter is not None:
+                    # Once a finish is requested, read only what is already
+                    # buffered; never wait on an escapee's future writes.
+                    ready = _waiter.wait(0 if session._reader_finish_requested.is_set() else 0.2)
+                    if not ready:
+                        if session._reader_finish_requested.is_set():
+                            break
+                        continue
                 try:
                     chunk = pty.read(4096)
                     if chunk:
@@ -1507,6 +1531,9 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
                     break
         except Exception as e:
             logger.debug("PTY stdout reader ended: %s", e)
+        finally:
+            if _waiter is not None:
+                _waiter.close()
         if responder is not None:
             # A query prefix split across the final reads is plain output after all.
             tail = decoder.decode(responder.flush())
@@ -2233,6 +2260,11 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
             except Exception:
                 if session.pid:
                     os.kill(session.pid, signal.SIGTERM)
+            # The PTY reader blocks in read() until every slave holder is gone;
+            # a setsid() escapee would park it past the kill. Ask it to stop:
+            # it drains only what is already readable, then closes the master
+            # from its own thread.
+            session._reader_finish_requested.set()
         elif session.process:
             # Tree kill: on Windows Popen.terminate() only kills the shell wrapper and
             # leaves Git Bash descendants behind.
