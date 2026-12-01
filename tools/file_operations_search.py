@@ -889,12 +889,19 @@ class SearchMixin:
 
     def _zero_match_probe(self, pattern: str, path: str, file_glob: Optional[str]) -> Optional[str]:
         """Steering hint for a 0-match content search, or None: a bare zero gives the
-        model nothing to act on, so run cheap count-only rg probes (case-insensitive,
-        hidden/ignored, fixed-string) and report the first that hits."""
+        model nothing to act on, so run cheap count-only probes (case-insensitive,
+        hidden/ignored, fixed-string) and report the first that hits. rg first;
+        a grep-only host runs the same three probes through ``grep -c`` — the
+        steering tier must not silently vanish where rg is absent (thorhub).
+        ``grep -c`` prints a ``file:0`` row for every file it searched, so
+        zero-count rows are skipped (rg --count-matches omits them)."""
         rg_executable = self._resolve_command('rg')
+        grep_engine = False
         if not rg_executable:
-            return None
-        rg = self._quote_executable(rg_executable)
+            if not self._has_command("grep"):
+                return None
+            grep_engine = True
+        rg = self._quote_executable(rg_executable) if rg_executable else "grep"
         has_meta = bool(re.search(r"[.\[\](){}?*+^$\\|]", pattern))
         glob_expr = f" --glob {self._escape_shell_arg(file_glob)}" if file_glob else ""
         for flags, template in self._ZERO_MATCH_PROBES:
@@ -906,20 +913,54 @@ class SearchMixin:
                 glob_expr_probe = f"{glob_expr} {self._search_prune_glob_args()}"
             else:
                 glob_expr_probe = glob_expr
-            probe_words = [rg, flags, "--count-matches", glob_expr_probe,
-                           "-e", self._escape_shell_arg(pattern, translate_path=False), "--", self._escape_native_tool_arg(path)]
+            if grep_engine:
+                probe_words = self._zero_match_grep_words(flags, file_glob, pattern, path)
+            else:
+                probe_words = [rg, flags, "--count-matches", glob_expr_probe,
+                               "-e", self._escape_shell_arg(pattern, translate_path=False), "--", self._escape_native_tool_arg(path)]
             probe = self._run_rg_bounded(probe_words, 50, timeout=30)
-            total, per_file = 0, []
+            hits = []
             for line in (probe.stdout or "").strip().splitlines():
                 p, _sep, n = line.rpartition(":")
-                if n.isdigit():
-                    total += int(n)
-                    per_file.append(p)
+                if n.isdigit() and int(n) > 0:
+                    hits.append((p, int(n)))
+            if grep_engine and hits and not flags.startswith("--hidden"):
+                # rg respects .gitignore on these probes; grep has no such notion,
+                # so judge the hits through git check-ignore before naming them.
+                hits = self._drop_gitignored_probe_hits(hits, path)
+            total = sum(n for _p, n in hits)
+            per_file = [p for p, _n in hits]
             if total > 0:
                 extra = len(per_file) - 5
                 paths = ", ".join(per_file[:5]) + (f" (+{extra} more)" if extra > 0 else "")
                 return template.format(total=total, n=len(per_file), paths=paths)
         return None
+
+    def _zero_match_grep_words(self, flags: str, file_glob: Optional[str], pattern: str, path: str) -> list[str]:
+        """Count-only grep words for one zero-match probe. ``-E`` mirrors the main
+        grep search's regex dialect; the hidden/ignored probe drops the dotdir
+        exclusion but keeps the heavyweight-tree prunes as --exclude-dir (which
+        also excludes an explicitly selected dependency root, like the rg globs)."""
+        include_arg = f" --include={self._escape_shell_arg(file_glob)}" if file_glob else ""
+        if flags.startswith("--hidden"):
+            exclude_args = "".join(
+                f" --exclude-dir={self._escape_shell_arg(name)}"
+                for name in sorted(SEARCH_PRUNE_DIR_NAMES))
+            head = f"grep -rE --count{exclude_args}{include_arg}"
+        elif flags == "-F":
+            head = f"grep -rF --count --exclude-dir='.*'{include_arg}"
+        else:  # "-i"
+            head = f"grep -riE --count --exclude-dir='.*'{include_arg}"
+        return [head, "-e", self._escape_shell_arg(pattern, translate_path=False),
+                "--", self._escape_native_tool_arg(path)]
+
+    def _drop_gitignored_probe_hits(self, hits: list[tuple[str, int]], root: str) -> list[tuple[str, int]]:
+        """Drop probe hits ignored by git. Paths are absolutized first: git
+        check-ignore reads its stdin relative to the repo, not the search cwd."""
+        cwd = getattr(self.env, "cwd", None) or self.cwd
+        absolute = [p if os.path.isabs(p) else os.path.join(cwd, p) for p, _n in hits]
+        kept = set(self._filter_gitignored_paths(absolute, root))
+        return [(p, n) for (p, n), ap in zip(hits, absolute) if ap in kept]
 
     def _is_broad_local_search_root(self, path: str) -> bool:
         """Whether a no-rg LOCAL root (filesystem root, $HOME or an ancestor of it) is
