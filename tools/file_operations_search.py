@@ -993,6 +993,27 @@ class SearchMixin:
         ignored = set(result.stdout.splitlines())
         return [item_path for item_path in paths if item_path not in ignored]
 
+    def _filter_gitignored_find_results(self, paths: list[str], roots: list[str]) -> list[str]:
+        """Drop git-ignored results from the find branch, judged per root.
+
+        find knows nothing about .gitignore: ``rg --files`` respects it natively
+        and the directory supplement already filters its own output, so the find
+        branch must filter explicitly — each result by the repo its own root
+        lives in (a root outside any worktree keeps its paths unchanged). The
+        input order is preserved exactly: with order=modified the find output
+        is one globally mtime-sorted scan, and regrouping by root would silently
+        re-sort it per root.
+        """
+        ignored: set[str] = set()
+        for root in roots:
+            prefix = root if root.endswith("/") else root + "/"
+            mine = [item_path for item_path in paths
+                    if item_path == root or item_path.startswith(prefix)]
+            if mine:
+                kept = set(self._filter_gitignored_paths(mine, root))
+                ignored.update(item_path for item_path in mine if item_path not in kept)
+        return [item_path for item_path in paths if item_path not in ignored]
+
     def _sort_paths_by_mtime(self, paths: list[str]) -> list[str]:
         """Sort paths newest-first using metadata from the active backend."""
         if len(paths) < 2:
@@ -1168,6 +1189,11 @@ class SearchMixin:
                                                       fetch_limit, order)
         if failure is not None:
             return failure
+
+        # find knows nothing about .gitignore (unlike rg --files): a directory
+        # matching the pattern leaks straight through unless filtered here.
+        # find echoes each operand verbatim, so group by the find spellings.
+        raw_files = self._filter_gitignored_find_results(raw_files, find_roots)
 
         from tools.environments.base import env_uses_host_filesystem
         from tools.environments.local import _IS_WINDOWS, _msys_to_windows_path
