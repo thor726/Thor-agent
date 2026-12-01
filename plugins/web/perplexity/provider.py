@@ -222,7 +222,7 @@ class PerplexityWebSearchProvider(WebSearchProvider):
                 from tools.tool_backend_helpers import MANAGED_PROVIDER, selection_error
 
                 raise ValueError(selection_error(
-                    "web", MANAGED_PROVIDER, "no Perplexity gateway is configured (set PERPLEXITY_GATEWAY_URL) and no PERPLEXITY_API_KEY is set"))
+                    "web", MANAGED_PROVIDER, "no usable managed identity is configured for the Perplexity gateway (set PERPLEXITY_GATEWAY_URL and TOOL_GATEWAY_USER_TOKEN)"))
             logger.info("Perplexity search: '%s' (limit=%d%s)", query, limit, ", managed" if gateway else "")
             payload = {
                 "query": query,
