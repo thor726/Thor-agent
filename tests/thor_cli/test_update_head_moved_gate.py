@@ -17,6 +17,7 @@ from thor_cli import main as thor_main
 from thor_cli import main_web_build
 from thor_cli import main_install_repair
 from thor_cli import update_cmd
+from thor_cli import update_owning_install
 
 def _make_head_pinned_side_effect(sha="abc123"):
     """Simulate a detached checkout pinned to ``sha``: HEAD never moves."""
@@ -47,6 +48,13 @@ def _patch_update_deps(monkeypatch, tmp_path, run_side_effect):
     monkeypatch.setattr(thor_main.subprocess, "run", run_side_effect)
     monkeypatch.setattr(thor_main, "PROJECT_ROOT", tmp_path)
     (tmp_path / ".git").mkdir()  # pass the "is a git repo" gate
+    # cmd_update() retargets to the owning install before the update runs;
+    # PROJECT_ROOT is patched to a tmp cell the running venv does not own,
+    # so the retarget would re-exec and exit 2 before the head-moved gate.
+    # Stay inside the cell: the gate itself is what this test exercises.
+    monkeypatch.setattr(
+        update_owning_install, "retarget_to_owning_install", lambda *a, **k: None
+    )
     monkeypatch.setattr(
         thor_main, "_resolve_update_branch", lambda args: "main"
     )

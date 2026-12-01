@@ -291,6 +291,12 @@ _ZIP_PARENT = textwrap.dedent('''
     calls = cell / "parent-resume-calls.jsonl"
     from thor_cli import main as thor_main, update_cmd, update_inventory, update_receipt
     thor_main.PROJECT_ROOT = cell / "source"
+    # Stay in the cell: cmd_update() retargets to the owning install first,
+    # and PROJECT_ROOT here is the tmp cell, not the checkout the running
+    # venv belongs to — the retarget would re-exec and exit 2 before the
+    # post-commit safety under test is reached.
+    import thor_cli.update_owning_install as update_owning_install
+    update_owning_install.retarget_to_owning_install = lambda *a, **k: None
     receipts = update_receipt._receipt_dir()
     receipts.mkdir(parents=True, exist_ok=True)
     os.environ["PROBE_RECEIPTS"] = str(receipts)
