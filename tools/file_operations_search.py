@@ -393,9 +393,36 @@ def _is_line_oriented_newline_error(error: Optional[str]) -> bool:
     return bool(error) and "literal \"\\n\" is not allowed" in error and "--multiline" in error
 
 
+# Shared tail of the "multiline was enabled" note, in both engines' wording
+# (rg -U and grep -Pzo): the line-oriented warning must not overwrite a result
+# that already ran multiline, only one that never did.
+_MULTILINE_ENABLED_TAIL = "was enabled automatically so the regex can match across line boundaries."
+
+# One grep -Pzo record: "file:byte-offset:match" (NUL-terminated); the match
+# itself may span lines, so the tail needs DOTALL.
+_MULTILINE_RECORD_RE = re.compile(r'^([A-Za-z]:)?(.*?):(\d+):([\s\S]*)$')
+
+
+def _grep_pcre_pattern(pattern: str) -> str:
+    """Rewrite literal newlines for grep -P: -P rejects a pattern containing a
+    real newline ("the -P option only supports a single pattern"), so spell
+    each one as the \\n escape, which matches the same newline. A newline
+    already escaped by an odd run of backslashes keeps its backslash and only
+    gains the ``n`` — ``\\<newline>`` is an escaped newline, not a backslash
+    plus a newline."""
+    def _spell(match: re.Match) -> str:
+        backslashes = match.group(1)
+        return backslashes + ("n" if len(backslashes) % 2 == 1 else "\\n")
+    return re.sub(r"(\\*)\n", _spell, pattern)
+
+
 def _maybe_warn_line_oriented_newline_pattern(result: SearchResult, pattern: str) -> SearchResult:
     """Attach a newline-regex warning only when search found no usable results."""
     if result.total_count != 0 or not _pattern_has_regex_newline(pattern):
+        return result
+    if result.warning and _MULTILINE_ENABLED_TAIL in result.warning:
+        # A multiline lane already ran (grep -Pzo) and found nothing; the
+        # line-oriented explanation below would be false.
         return result
     if result.error and not _is_line_oriented_newline_error(result.error):
         return result
@@ -1432,8 +1459,7 @@ class SearchMixin:
         # rg is a native Windows binary (winget/cargo/choco): needs C:/... not MSYS /c/...
         cmd_parts.append(self._escape_native_tool_arg(path))
         ml_note = (
-            "Pattern contains \\n — multiline mode (-U) was enabled automatically "
-            "so the regex can match across line boundaries."
+            f"Pattern contains \\n — multiline mode (-U) {_MULTILINE_ENABLED_TAIL}"
         ) if multiline else None
         return self._run_search_pipeline(cmd_parts, output_mode, limit, offset, context, warning=ml_note)
 
@@ -1454,6 +1480,14 @@ class SearchMixin:
     def _search_with_grep(self, pattern: str, path: str, file_glob: Optional[str],
                           limit: int, offset: int, output_mode: str, context: int) -> SearchResult:
         """Fallback search using grep."""
+        # A \n pattern is multiline: try the -Pzo lane first (content mode only;
+        # files_only/count have no match line to synthesize). None means the lane
+        # does not apply here — fall through to the line-oriented search below.
+        if _pattern_has_regex_newline(pattern) and output_mode == "content":
+            multiline = self._search_with_grep_multiline(
+                pattern, path, file_glob, limit, offset, output_mode, context)
+            if multiline is not None:
+                return multiline
         # grep's --exclude-dir matches BASENAMES anywhere, so it can't express "only
         # the home-level Downloads"; route pruning through find's path-scoped -prune.
         protected_paths = self._protected_prune_paths(path)
@@ -1478,6 +1512,123 @@ class SearchMixin:
                 search_root += f"/{self._escape_shell_arg(relative_path)}"
         cmd_parts.append(search_root)
         return self._run_search_pipeline(cmd_parts, output_mode, limit, offset, context, line_cap=True)
+
+    def _search_with_grep_multiline(self, pattern: str, path: str, file_glob: Optional[str],
+                                     limit: int, offset: int, output_mode: str,
+                                     context: int) -> Optional[SearchResult]:
+        """Multiline content search on the grep lane, for \\n patterns when rg is
+        absent. GNU grep -Pzo: -z makes \\n an ordinary char (the whole file is
+        one NUL-separated record), -P gives the \\n escape, -o prints only the
+        match, -b its byte offset; line numbers come from counting newlines
+        before each offset in the file itself, so this lane is host-local only
+        (a remote backend keeps the old line-oriented warning). BSD grep has no
+        -P/-z and BSD head no -z, so an option error returns None and the caller
+        falls back. Context lines are not emitted here — only each match's first
+        line is synthesized — so a context>0 caller still gets the matches
+        themselves, without their context rows."""
+        from tools.environments.base import env_uses_host_filesystem
+        from tools.environments.local import _IS_WINDOWS, _msys_to_windows_path
+        if not env_uses_host_filesystem(self.env):
+            return None
+        fetch_limit = limit + offset + (200 if context > 0 else 0)
+        # -P rejects a pattern with a real newline, so spell literal newlines
+        # as \\n escapes (same match); \\n escapes already in the pattern pass
+        # through untouched.
+        pcre_pattern = _grep_pcre_pattern(pattern)
+        # Mirror _search_with_grep's pruned/direct split, with -Pzo -b in place
+        # of the line-oriented -nHE.
+        protected_paths = self._protected_prune_paths(path)
+        if protected_paths or self._root_under_hidden_dir(path):
+            grep_parts = ["grep", "-Pzo", "-b", "-H"]
+            q_root = self._escape_shell_arg(path or ".")
+            find_parts = ["find", "-H", q_root]
+            if protected_paths:
+                find_parts.extend([self._prune_expr(protected_paths), "-o"])
+            find_parts.extend([self._hidden_prune_expr([q_root]), "-o", "-type f"])
+            if file_glob:
+                find_parts.extend(["-name", self._escape_shell_arg(file_glob)])
+            find_parts.extend(["-exec", *grep_parts, "-e",
+                               self._escape_shell_arg(pcre_pattern, translate_path=False),
+                               "--", "{}", "+"])
+            cmd_parts = find_parts
+        else:
+            cmd_parts = ["grep", "-rPzo", "-b", "-H", "--exclude-dir='.*'"]
+            if file_glob:
+                cmd_parts.extend(["--include", self._escape_shell_arg(file_glob)])
+            cmd_parts.extend(["-e", self._escape_shell_arg(pcre_pattern, translate_path=False), "--"])
+            # --exclude-dir applies to the root too, so "." would be excluded by '.*';
+            # anchor relative paths at the shell's live $PWD (as _search_with_grep does).
+            is_absolute = path.startswith(("/", "\\\\")) or bool(re.match(r"^[A-Za-z]:[\\/]", path))
+            if is_absolute:
+                search_root = self._escape_shell_arg(path)
+            else:
+                relative_path = path.removeprefix("./")
+                search_root = '"$PWD"'
+                if relative_path not in {"", "."}:
+                    search_root += f"/{self._escape_shell_arg(relative_path)}"
+            cmd_parts.append(search_root)
+        # cut -c1-2000 is the same giant-line containment as the line-oriented
+        # grep lane: it truncates each physical line of a record, never its
+        # NUL terminator, so records stay parseable.
+        result = self._exec(
+            f"set -o pipefail; {' '.join(cmd_parts)} | head -z -n {fetch_limit} | cut -c1-2000",
+            timeout=60)
+        raw = result.stdout or ""
+        diagnostics: list[str] = []
+        records: list[tuple[str, int, str]] = []
+        for chunk in raw.split("\0"):
+            if not chunk:
+                continue
+            lines = chunk.split("\n")
+            # A diagnostic line can only lead a chunk: diagnostics are
+            # \n-terminated lines written before the next record starts.
+            while lines and lines[0].lstrip().startswith(("rg: ", "grep: ", "find: ")):
+                diagnostics.append(lines.pop(0))
+            if not lines:
+                continue
+            text = "\n".join(lines)
+            record = _MULTILINE_RECORD_RE.match(text)
+            if not record:
+                diagnostics.append(text)
+                continue
+            _drive, file_path, offset_text, matched = record.groups()
+            records.append((file_path, int(offset_text), matched))
+        if not records and any("invalid option" in ln or "illegal option" in ln
+                               for ln in diagnostics):
+            return None  # BSD grep/head: no -P/-z — fall back to the line-oriented lane.
+        ml_note = (f"Pattern contains \\n — multiline mode (grep -Pzo) {_MULTILINE_ENABLED_TAIL}")
+        # One pass per file: offsets ascending, count newlines up to each one.
+        by_file: dict[str, list[tuple[int, str]]] = {}
+        for file_path, byte_offset, matched in records:
+            by_file.setdefault(file_path, []).append((byte_offset, matched))
+        cwd = getattr(self.env, "cwd", None) or self.cwd
+        synthesized: list[str] = []
+        for file_path, hits in by_file.items():
+            read_path = file_path
+            if _IS_WINDOWS:
+                read_path = _msys_to_windows_path(read_path)
+            if not os.path.isabs(read_path):
+                read_path = os.path.join(cwd, read_path)
+            hits.sort()
+            try:
+                handle = open(read_path, "rb")
+            except OSError:
+                continue
+            with handle:
+                line_number = 1
+                position = 0
+                for byte_offset, matched in hits:
+                    while position < byte_offset:
+                        chunk = handle.read(min(65536, byte_offset - position))
+                        if not chunk:
+                            break
+                        line_number += chunk.count(b"\n")
+                        position += len(chunk)
+                    first_line = matched.split("\n", 1)[0]
+                    synthesized.append(f"{file_path}:{line_number}:{first_line}")
+        synthetic_stdout = "\n".join(diagnostics + synthesized)
+        synthetic = ExecuteResult(stdout=synthetic_stdout, exit_code=result.exit_code)
+        return _parse_search_output(synthetic, output_mode, limit, offset, context, warning=ml_note)
 
     def _search_with_grep_pruned(self, pattern: str, path: str, file_glob: Optional[str],
                                  limit: int, offset: int, output_mode: str, context: int,
