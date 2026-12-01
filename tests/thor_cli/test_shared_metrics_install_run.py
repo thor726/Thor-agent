@@ -78,8 +78,14 @@ def test_schema_and_installers_match_the_contract_exactly():
     sh, ps1 = INSTALL_SH.read_text(encoding="utf-8-sig"), INSTALL_PS1.read_text(encoding="utf-8-sig")
     # Initialize-ResolvedPaths runs before the ladder's try, so its Fail can never write a receipt and
     # carries no class (a class there would be dead); every ladder call site must carry one.
+    # The refusal message lives in a $refusal variable (5f464262: the literal
+    # Fail "...-InstallDir." became `$refusal = "...-InstallDir."` + `Fail $refusal`
+    # so the reason is also written to stderr verbatim before the throw, where
+    # pwsh's ANSI-wrapped rendering of a thrown error cannot hide it) and is
+    # passed to Fail unquoted — match the variable, not a literal.
     pre_ladder = re.search(r"\nfunction Initialize-ResolvedPaths \{\r?\n.*?\r?\n\}\r?\n", ps1, re.DOTALL).group(0)
-    assert re.search(r'Fail "[^\n]*-InstallDir\."\r?\n', pre_ladder)
+    assert re.search(r'\$refusal = "[^\n]*-InstallDir\."', pre_ladder)
+    assert re.search(r'Fail \$refusal\r?\n', pre_ladder)
     ps1 = ps1.replace(pre_ladder, "\n")
     # Every fail()/Fail call site passes a class from the contract, and every class is used somewhere.
     sh_sites = re.findall(r'(?<![-\w])fail "(?:[^"\\$]|\\.|\$\([^)]*\)|\$)*" ?([a-z_]*)', sh)
