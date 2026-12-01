@@ -9,6 +9,11 @@ on a timeout. The process has the subprocess.Popen surface the runner uses:
   fork server, which imports pytest and the common third-party modules once
   for the whole run (see run_tests_fork_child for what each child resets).
 
+A backgrounded runner (``nohup ... &``) inherits SIGINT/SIGHUP/SIGQUIT ignored,
+and ignored dispositions survive fork AND exec — so without the preexec_fn reset
+below, every pytest child (and every process a signal test spawns) would ignore
+the signal the test sends. The Popen child resets the three to SIG_DFL first.
+
 Stdlib only, like the runner: it runs before any test environment exists.
 """
 
@@ -16,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -140,6 +146,19 @@ class _ForkedPytest:
             pass
 
 
+def _reset_signals_to_default() -> None:
+    """preexec_fn for the Popen pytest child: reset SIGINT/SIGHUP/SIGQUIT to SIG_DFL.
+
+    Only signal.signal calls — async-signal-safe, so it cannot deadlock the
+    forked child the way a locking or allocating preexec_fn could. POSIX only;
+    the caller passes it solely on non-Windows (preexec_fn is unsupported there
+    and SIGQUIT does not exist)."""
+    for _name in ("SIGINT", "SIGHUP", "SIGQUIT"):
+        _signum = getattr(signal, _name, None)
+        if _signum is not None:
+            signal.signal(_signum, signal.SIG_DFL)
+
+
 def start_pytest(
     file: Path, pytest_args: list[str], repo_root: Path, env: dict[str, str], scratch_dir: str,
 ) -> tuple[Any, int | None]:
@@ -164,6 +183,12 @@ def start_pytest(
         stderr=subprocess.STDOUT,
         text=True, encoding="utf-8", errors="replace",
         env=env,
+        # POSIX: reset the signals a backgrounded runner inherited ignored
+        # (``nohup ... &``) to SIG_DFL before exec — ignored dispositions
+        # survive fork and exec, so without this every pytest child (and every
+        # process a signal test spawns) would ignore the signal under test.
+        # Windows: preexec_fn is unsupported, so no reset there.
+        preexec_fn=_reset_signals_to_default if sys.platform != "win32" else None,
         # POSIX: place the child at the head of its own process group so
         # _kill_tree can SIGKILL the group atomically.
         # Windows: this maps to CREATE_NEW_PROCESS_GROUP in CPython 3.12+;
