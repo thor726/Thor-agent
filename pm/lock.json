@@ -782,8 +782,8 @@
           "url": "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-aarch64-unknown-linux-gnu.tar.gz"
         },
         "linux-arm64-bionic": {
-          "sha256": "391cfdf9b1c5d1c7510769c63a9973286000a2fc0e55e9d5fe11b59daff1ce3c",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.10_aarch64.deb"
+          "sha256": "6fc7ec66fab7169ac8bddc4b5c5e4739245ea9a588a1a9e87a12bbe7652c12d9",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.12_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "7906c79adb21c81abd559841ba76bb1d9af9d791acac7a041b2972e03ae16538",
