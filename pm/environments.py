@@ -413,6 +413,39 @@ def venv_python_version(venv: Path) -> tuple[int, int] | None:
     return None
 
 
+def gateway_venv_overlay_candidates(project_root, *, virtual_env, boot_prefix):
+    """Venvs the Windows gateway may overlay its imports from (pure: no platform gate).
+
+    Only a venv the process booted from counts: on a PM tree the store Python
+    booted and ``activate_dependencies`` already selected the committed
+    generation, so a scanned ``<root>/venv`` or ``VIRTUAL_ENV`` naming any
+    other venv is stale (a leftover pre-update tree) or foreign by definition
+    — overlaying it loads a foreign ABI (#122183) or stale packages. On a
+    genuine pre-PM install the gateway boots FROM its venv python, so the
+    boot venv is the only candidate that can ever be legitimate. Returns at
+    most one directory, resolved.
+    """
+    candidates = [Path(v) for v in (virtual_env,) if v] + [project_root / "venv"]
+    try:
+        boot = Path(boot_prefix).resolve()
+    except OSError:
+        return []
+    boot_key = os.path.normcase(str(boot))
+    seen: set[str] = set()
+    for venv_dir in candidates:
+        try:
+            resolved = venv_dir.resolve()
+        except OSError:
+            continue
+        key = os.path.normcase(str(resolved))
+        if key in seen:
+            continue
+        seen.add(key)
+        if key == boot_key:
+            return [resolved]
+    return []
+
+
 def site_packages(venv: Path) -> Path:
     import sys
 

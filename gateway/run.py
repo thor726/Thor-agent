@@ -421,31 +421,23 @@ def _ensure_windows_gateway_venv_imports() -> None:
         return
 
     project_root = Path(project_root_str())
-    from pm.environments import committed_venv, venv_python_version
+    from pm.environments import committed_venv, gateway_venv_overlay_candidates, venv_python_version
 
     # A PM install's store Python was already activated onto the committed generation by
     # thor_bootstrap; overlaying the leftover pre-PM venv loads a foreign ABI (#122183).
     if committed_venv(project_root) is not None:
         return
-    candidates = [Path(v) for v in (os.environ.get("VIRTUAL_ENV"),) if v] + [project_root / "venv"]
-
-    seen: set[str] = set()
-    for venv_dir in candidates:
-        try:
-            resolved_venv = venv_dir.resolve()
-        except OSError:
-            resolved_venv = venv_dir
-        venv_key = str(resolved_venv).lower()
-        if venv_key in seen:
-            continue
-        seen.add(venv_key)
-
-        site_packages = resolved_venv / "Lib" / "site-packages"
+    # Only the venv this process booted from may be overlaid; a scanned venv the
+    # process did not boot from is stale or foreign by definition (see
+    # pm.environments.gateway_venv_overlay_candidates).
+    for venv_dir in gateway_venv_overlay_candidates(
+            project_root, virtual_env=os.environ.get("VIRTUAL_ENV"), boot_prefix=sys.prefix):
+        site_packages = venv_dir / "Lib" / "site-packages"
         if not site_packages.exists():
             continue
         # Built for another (or an unreadable) Python: its compiled modules crash this one (#139085).
-        if (found := venv_python_version(resolved_venv)) != sys.version_info[:2]:
-            logger.debug("Skipping venv overlay %s: Python %s, gateway %s", resolved_venv, found or "unknown", sys.version_info[:2])
+        if (found := venv_python_version(venv_dir)) != sys.version_info[:2]:
+            logger.debug("Skipping venv overlay %s: Python %s, gateway %s", venv_dir, found or "unknown", sys.version_info[:2])
             continue
         project_entry = str(project_root)
         site_entry = str(site_packages)
@@ -458,7 +450,7 @@ def _ensure_windows_gateway_venv_imports() -> None:
         insert_at = 1 if sys.path and sys.path[0] == project_entry else 0
         sys.path.insert(insert_at, site_entry)
 
-        os.environ["VIRTUAL_ENV"] = str(resolved_venv)
+        os.environ["VIRTUAL_ENV"] = str(venv_dir)
         return
 
 
