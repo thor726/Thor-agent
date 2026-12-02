@@ -192,9 +192,15 @@ def test_admit_emits_the_same_lanes_and_jobs_the_gate_reads(tmp_path):
                 "lanes": lane_set.select(only=["windows", "docker"])}
     env = {"GITHUB_OUTPUT": str(output), "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_REPOSITORY": "o/r"}
     from unittest import mock
+    # admit() resolves the claim draft through the releases list now
+    # (83014e26), so stub that lookup the same way check_claim is stubbed
+    # instead of the old by-tag `output` call: admit's `run` default is
+    # bound at definition time, so patching `output` never reaches it and
+    # the test would shell out to the real `gh` against the fake repo.
     with mock.patch.object(stable, "check_claim", return_value=admitted), \
-            mock.patch.object(stable, "output", return_value=json.dumps(
-                {"tagName": "rc.1-v1.2.3", "isDraft": True, "isPrerelease": False, "databaseId": 7})):
+            mock.patch.object(stable, "_find_claim_release", return_value={
+                "databaseId": 7, "tagName": "rc.1-v1.2.3",
+                "isDraft": True, "isPrerelease": False}):
         stable.admit(env)
     emitted = dict(line.split("=", 1) for line in output.read_text(encoding="utf-8").splitlines())
     assert lane_set.from_flags(json.loads(emitted["lanes"])) == admitted["lanes"]
