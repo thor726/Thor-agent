@@ -51,7 +51,16 @@ jobs:
     name: Windows install.ps1 + thor update E2E
     runs-on: windows-latest
     # A typical run is ~17 min; one slow runner took 28 min for the same work (run 36295230146).
-    timeout-minutes: 75
+    # rc.8 run 46798858870, job 143180045183: the 75 min timeout fired
+    # while "Run Windows install + update E2E" was still running journeys
+    # (02:58:45Z -> 04:13:22Z, annotation "The job has exceeded the
+    # maximum execution time of 1h15m0s"). NOT fail-fast -- a single job
+    # with no matrix, and the teardown/leftover-process failures in that
+    # job are consequences of the mid-run kill, not real failures.
+    # 120 min covers the observed >75 min under a loaded release run
+    # (one crash journey alone budgets ~2,100 s); if rc.9 still exceeds
+    # it, investigate journey duration instead of raising it again.
+    timeout-minutes: 120
     steps:
       - name: Checkout code
         uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
