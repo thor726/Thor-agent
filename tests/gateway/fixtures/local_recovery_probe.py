@@ -13,8 +13,67 @@ import threading
 import time
 
 from websockets.asyncio.client import connect
+from websockets.exceptions import ConnectionClosedError, InvalidHandshake
 from tests.gateway.test_normal_runtime_boot import control
 from tests.waiting import async_wait_until
+
+
+#: Re-dials of one gateway WebSocket handshake (rc.9 §3). In CI run 46798858870
+#: 121 gateway-live tests failed with ``TimeoutError: timed out during opening
+#: handshake``: the websockets ``open_timeout`` default (10 s) fired on the
+#: FIRST dial after the daemon reported ``ready``. Measured locally (VM under
+#: load): spawn->ready 32.7/39.4/33.9 s, first WS dial 5.81/7.02/4.49 s, warm
+#: dials 0.11-0.29 s. The daemon is alive; the first handshake is just slow
+#: while it warms up, so one 10 s attempt leaves almost no headroom on a
+#: loaded runner. Three attempts keep the per-attempt signal fast (a dead
+#: daemon still fails, just after ~30 s + backoff) while a slow-but-live one
+#: gets its warm-up window. Only handshake-phase failures retry: a bad URL
+#: (InvalidURI) or a protocol refusal after a completed upgrade must not.
+_WS_DIAL_ATTEMPTS = 3
+_WS_DIAL_BACKOFF_S = (0.5, 1.0)
+
+
+class _RetryingWebSocketConnect:
+    """A websockets ``connect()`` that re-dials a live-but-slow gateway.
+
+    Same surface as the ``connect`` object it wraps (``await`` it or use it
+    as ``async with``), so every ``websocket()`` caller is unchanged.
+    """
+
+    def __init__(self, make_connect):
+        self._make_connect = make_connect
+        self._ws = None
+
+    def __await__(self):
+        return self._open().__await__()
+
+    async def _open(self):
+        last_error = None
+        for attempt in range(_WS_DIAL_ATTEMPTS):
+            try:
+                self._ws = await self._make_connect()
+                return self._ws
+            except (OSError, TimeoutError, InvalidHandshake, ConnectionClosedError) as exc:
+                last_error = exc
+                if attempt + 1 < _WS_DIAL_ATTEMPTS:
+                    # health: allow HX013 -- the retry backoff IS the dial policy under test
+                    await asyncio.sleep(_WS_DIAL_BACKOFF_S[attempt])
+        raise last_error
+
+    async def __aenter__(self):
+        return await self._open()
+
+    async def __aexit__(self, *exc):
+        if self._ws is not None:
+            await self._ws.close()
+        return False
+
+
+def websocket(home, desc, **kw):
+    grant = control(home, 'session-ticket', {'profile_id': str(home), 'instance_id': desc['instance_id'], 'purpose': 'interactive'})
+    url = desc['api_origin'].replace('http:', 'ws:') + '/api/ws'
+    subprotocols = ['thor-gateway-v1', 'thor-gateway-ticket.' + grant['ticket']]
+    return _RetryingWebSocketConnect(lambda: connect(url, subprotocols=subprotocols, **kw))
 
 
 class Model(BaseHTTPRequestHandler):
@@ -62,12 +121,6 @@ async def rpc(ws, method, **params):
             reply = json.loads(await ws.recv())
             if reply.get('id') == method:
                 return reply
-
-
-def websocket(home, desc, **kw):
-    grant = control(home, 'session-ticket', {'profile_id': str(home), 'instance_id': desc['instance_id'], 'purpose': 'interactive'})
-    return connect(desc['api_origin'].replace('http:', 'ws:') + '/api/ws',
-                   subprotocols=['thor-gateway-v1', 'thor-gateway-ticket.' + grant['ticket']], **kw)
 
 
 def seed_offline_models_dev(home):
