@@ -149,6 +149,13 @@ jobs:
       release: true
       route: all
       tag-count: '3'
+      # macOS release sampling (rc.8 run 46798858870: 11 of 32 runnable
+      # macOS legs acquired a runner in ~2.5 h, 21 cancelled for capacity;
+      # the same run's pm-bundle darwin-arm64 and both macOS-only test
+      # lanes died the same way). 1 newest tag x the 2 updater surfaces =
+      # 8 runnable macOS legs, inside proven capacity; linux/windows keep
+      # tag-count 3. macos-15 pin unchanged -- this is capacity, not label.
+      macos-tag-count: '1'
       exclude-ref: ${{ inputs.tag }}
 
   candidates-darwin-arm64:
