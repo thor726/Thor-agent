@@ -98,8 +98,11 @@ jobs:
           THOR_E2E_ARTIFACTS: ${{ runner.temp }}\win-update-e2e
           # One journey per file, all in parallel (each is mostly network + subprocess wait).
           THOR_TEST_WORKERS: '6'
-          # test_crash_cells.py runs its whole journey (install, gateway phase, six crash cells)
-          # inside one file: ~2,100 s on a normal runner, past 2,400 s on a slow one.
+          # The crash cells are split three per file (test_crash_cells.py +
+          # test_crash_cells_mid_git.py); each file's own cap comes from
+          # _FILE_TIMEOUT_OVERRIDES in scripts/run_tests_parallel.py (6000 s,
+          # measured on rc.10 run 46863234956). The 3600 s flat cap still bounds
+          # every other file; the 120-min job timeout bounds the job.
           THOR_TEST_FILE_TIMEOUT: '3600'
           THOR_TEST_FILE_RETRIES: '0'
           OPENROUTER_API_KEY: ''
@@ -108,17 +111,20 @@ jobs:
 
       - name: Every crash cell ran
         # run_tests.sh passes a file whose tests were all deselected (pytest exit 5) or skipped,
-        # so a lost marker or opt-in would run zero crash cells green. The crash journey writes
-        # this manifest only when it ran (tests/e2e/core/windows_update/test_crash_cells.py).
+        # so a lost marker or opt-in would run zero crash cells green. Each crash journey writes
+        # its manifest only when it ran: test_crash_cells.py writes crash-cells-ran.txt,
+        # test_crash_cells_mid_git.py writes crash-cells-ran-mid-git.txt.
         shell: pwsh
         env:
           THOR_E2E_ARTIFACTS: ${{ runner.temp }}\win-update-e2e
         run: |
-          $manifest = Join-Path $env:THOR_E2E_ARTIFACTS 'crash-cells-ran.txt'
-          if (-not (Test-Path -LiteralPath $manifest)) {
-            throw "test_crash_cells.py ran no crash cells: $manifest is missing"
+          foreach ($name in 'crash-cells-ran.txt', 'crash-cells-ran-mid-git.txt') {
+            $manifest = Join-Path $env:THOR_E2E_ARTIFACTS $name
+            if (-not (Test-Path -LiteralPath $manifest)) {
+              throw "a crash-cells file ran no crash cells: $manifest is missing"
+            }
+            Get-Content -LiteralPath $manifest
           }
-          Get-Content -LiteralPath $manifest
 
       - name: No machine install left behind
         if: always()
