@@ -134,6 +134,7 @@ jobs:
         shell: pwsh
         run: |
           node --test tests/install/e2e-assets/windows-bundled-helpers.test.mjs
+          node --test tests/install/e2e-assets/bundle-smoke-metadata.test.mjs
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           powershell -NoProfile -ExecutionPolicy Bypass -File tests/install/e2e-assets/windows-bundled-processes.test.ps1
           if ($LASTEXITCODE) { exit $LASTEXITCODE }

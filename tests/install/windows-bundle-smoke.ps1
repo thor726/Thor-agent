@@ -31,6 +31,11 @@ if ($nodeArch -cne $Arch) { throw 'Driver Node must also use the native architec
 $identityArgs = @('--commit', $Commit)
 if ($Tag) { $identityArgs += @('--tag', $Tag) }
 if ($ChannelRequest) { $identityArgs += @('--channel-request', $ChannelRequest) }
+# Unsigned candidates stamp the Unsigned Publisher OID into the manifest
+# Publisher (see scripts/msix-shared.mjs), so the expected identity must
+# carry it too -- otherwise the installed-package check below compares the
+# OID publisher against the bare one and fails a good install.
+if ($AllowUnsigned) { $identityArgs += @('--unsigned') }
 $Expected = (Run-Node (@($Metadata, 'identity') + $identityArgs)) | ConvertFrom-Json
 Run-Node @($Metadata, 'prepare', '--work', $Work, '--out', $Out)
 . (Join-Path $Assets 'windows-bundle-metadata.ps1')

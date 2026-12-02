@@ -51,7 +51,7 @@ function mustStoreMsix(value) {
 // The out-of-store MSIX publisher (ATS cert subject) — single source, shared
 // with the .appinstaller generator so the manifest and the App Installer can
 // never drift (see scripts/msix-shared.mjs).
-const { OUT_OF_STORE_PUBLISHER, channelBuildRequest, stageChannelManifest } = require('../../scripts/msix-shared.mjs')
+const { channelBuildRequest, stageChannelManifest, outOfStorePublisher } = require('../../scripts/msix-shared.mjs')
 const { macIconResource } = require('./scripts/mac-icon.cjs')
 const channelRequest = channelBuildRequest()
 
@@ -245,11 +245,16 @@ module.exports = {
   msix: {
     // A store build uses the Partner Center packaging identity (the Store
     // re-signs + rewrites the publisher on submission); everything else uses
-    // the out-of-store ATS-cert identity.
+    // the out-of-store ATS-cert identity — plus the Unsigned Publisher OID
+    // when the build does not sign (Microsoft Learn, "Create an unsigned
+    // MSIX package": an unsigned package "must include a special OID value
+    // in its Identity element in the manifest file, otherwise it won't be
+    // allowed to register"). Signed builds keep the byte-identical bare
+    // publisher; the OID never rides a signed package.
     identityName: store ? mustStoreMsix(storeMsixWhenStore).identityName : msixAppIdWithOrg,
     applicationId: appNamePascal,
     displayName,
-    publisher: store ? mustStoreMsix(storeMsixWhenStore).publisher : OUT_OF_STORE_PUBLISHER,
+    publisher: store ? mustStoreMsix(storeMsixWhenStore).publisher : outOfStorePublisher(),
     publisherDisplayName: store ? mustStoreMsix(storeMsixWhenStore).publisherDisplayName : 'Thor Labs',
     // The native quad is the build time (scripts/msix-shared.mjs::nativeQuad),
     // baked into the manifest template, so the builder's own build-number
