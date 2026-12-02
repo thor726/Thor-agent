@@ -33,7 +33,12 @@ async def test_removed_sessions_keep_profile_idle_watermark(tmp_path, monkeypatc
                 gateway._sessions["watermark"] = {
                     "last_active": recent, "running": False, "profile_home": str(tmp_path)}
             assert gateway._close_session_by_id("watermark", end_reason=reason)
-            assert _skill_maintenance_idle_for(recent - 3600) < 2
+            # The removed session keeps its idle watermark: the idle clock reads from
+            # the session's last activity, not from the close. The old `< 2` bound
+            # also measured how fast the teardown itself ran, so a loaded runner
+            # (2.8 s local, 5.9 s in rc.10 CI) failed it while the watermark was fine.
+            closed_at = time.time()
+            assert abs(_skill_maintenance_idle_for(recent - 3600) - (closed_at - recent)) < 0.5
         # An active sibling profile must not hold this profile's idle clock.
         with gateway._sessions_lock:
             gateway._sessions["other-profile"] = {
