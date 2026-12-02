@@ -43,6 +43,59 @@ export function channelBuildRequest(env = process.env) {
 export const OUT_OF_STORE_PUBLISHER =
   'CN=Thor Labs Inc., O=Thor Labs Inc., L=Austin, S=Texas, C=US'
 
+// The Unsigned Publisher OID (Microsoft Learn, "Create an unsigned MSIX
+// package"): an unsigned package "must include a special OID (organization
+// ID) value in its Identity element in the manifest file, otherwise it
+// won't be allowed to register". It is one fixed well-known value for every
+// unsigned package — the same value in every Microsoft example — not a
+// per-app identifier, so an unsigned package can never spoof the identity
+// of a signed one. "An overview of Package Identity" adds that the marker
+// "must be the last field in the Publisher string".
+export const UNSIGNED_PUBLISHER_OID =
+  'OID.2.25.311729368913984317654407730594956997722=1'
+
+/**
+ * The Identity Publisher of an unsigned out-of-store package: the ATS cert
+ * subject plus the Unsigned Publisher OID as the last field. Idempotent —
+ * a publisher that already ends in the marker is returned unchanged.
+ * @param {string} [publisher]
+ * @returns {string}
+ */
+export function unsignedPublisher(publisher = OUT_OF_STORE_PUBLISHER) {
+  const marker = `, ${UNSIGNED_PUBLISHER_OID}`
+  const value = String(publisher)
+  return value.endsWith(marker) ? value : `${value}${marker}`
+}
+
+/**
+ * Whether this build will Azure-sign its MSIX packages: the same
+ * ENDPOINT+ACCOUNT+PROFILE predicate the packager
+ * (apps/desktop/scripts/batch-sign-binaries.mjs::azureSigningConfigured),
+ * the bundler (scripts/stage-msixbundle.mjs) and the release receipt
+ * (scripts/releases/handoff.py::azure_signing_configured) use. The
+ * desktop-bundled-release.yml guard rejects a partial AZURE_SIGN_* set, so
+ * in any build that reaches staging this agrees with
+ * electron-builder.config.cjs::windowsSigning (ENDPOINT+CLIENT_ID).
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {boolean}
+ */
+export function azureSigningConfigured(env = process.env) {
+  return Boolean(env.AZURE_SIGN_ENDPOINT && env.AZURE_SIGN_ACCOUNT && env.AZURE_SIGN_PROFILE)
+}
+
+/**
+ * The out-of-store MSIX Identity Publisher for this build: the bare ATS
+ * cert subject when the build signs, the same subject plus the Unsigned
+ * Publisher OID when it does not. Store builds never call this — Partner
+ * Center re-signs the submission package, so its publisher stays the
+ * Partner Center publisher ID.
+ * @param {NodeJS.ProcessEnv} [env]
+ * @returns {string}
+ */
+export function outOfStorePublisher(env = process.env) {
+  return azureSigningConfigured(env) ? OUT_OF_STORE_PUBLISHER : unsignedPublisher(OUT_OF_STORE_PUBLISHER)
+}
+
 // Content-Type for MSIX / App Installer artifacts. Without the right MIME the
 // browser cannot hand a clicked .appinstaller / .msixbundle to the OS App
 // Installer (it would download as octet-stream instead). Everything else

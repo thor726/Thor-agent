@@ -65,3 +65,34 @@ test('stable and canary use their own native build-time quads', () => {
     fs.rmSync(desktop, { recursive: true, force: true })
   }
 })
+
+test('unsigned packages carry the Unsigned Publisher OID as the last Publisher field', () => {
+  // Microsoft Learn, "Create an unsigned MSIX package": an unsigned package
+  // "must include a special OID (organization ID) value in its Identity
+  // element in the manifest file, otherwise it won't be allowed to
+  // register" — and "An overview of Package Identity" adds that the marker
+  // "must be the last field in the Publisher string". The OID is one fixed
+  // well-known value for every unsigned package, not a per-app identifier.
+  const oid = 'OID.2.25.311729368913984317654407730594956997722=1'
+  assert.equal(msix.UNSIGNED_PUBLISHER_OID, oid)
+  const unsigned = msix.unsignedPublisher(msix.OUT_OF_STORE_PUBLISHER)
+  assert.equal(unsigned, `${msix.OUT_OF_STORE_PUBLISHER}, ${oid}`)
+  assert.ok(unsigned.endsWith(`, ${oid}`))
+  assert.equal(msix.unsignedPublisher(unsigned), unsigned)
+})
+
+test('the out-of-store publisher stays bare only when Azure signing is configured', () => {
+  const signedEnv = { AZURE_SIGN_ENDPOINT: 'https://example.invalid/',
+    AZURE_SIGN_ACCOUNT: 'thor', AZURE_SIGN_PROFILE: 'thor' }
+  assert.equal(msix.azureSigningConfigured(signedEnv), true)
+  assert.equal(msix.outOfStorePublisher(signedEnv), msix.OUT_OF_STORE_PUBLISHER)
+  // Any missing leg means the packager leaves the package unsigned, so the
+  // OID must be present — including the partial sets the workflow guard
+  // rejects before staging.
+  for (const env of [{}, { AZURE_SIGN_ENDPOINT: 'https://example.invalid/' },
+    { AZURE_SIGN_ENDPOINT: 'https://example.invalid/', AZURE_SIGN_ACCOUNT: 'thor' }]) {
+    assert.equal(msix.azureSigningConfigured(env), false)
+    assert.equal(msix.outOfStorePublisher(env),
+      `${msix.OUT_OF_STORE_PUBLISHER}, ${msix.UNSIGNED_PUBLISHER_OID}`)
+  }
+})

@@ -4,8 +4,22 @@ import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
-import { OUT_OF_STORE_PUBLISHER, channelBuildRequest } from '../../../scripts/msix-shared.mjs'
+import { OUT_OF_STORE_PUBLISHER, unsignedPublisher, channelBuildRequest } from '../../../scripts/msix-shared.mjs'
 import { codesignTeam, channelStampAssertions } from './mac-bundled-manifest.cjs'
+
+/**
+ * The Identity Publisher smoke expects the installed package to carry:
+ * the bare out-of-store publisher for a signed candidate, the same
+ * publisher plus the Unsigned Publisher OID for an unsigned one (the OID
+ * the build stamps into the manifest for unsigned builds — see
+ * scripts/msix-shared.mjs::outOfStorePublisher). The smoke script passes
+ * --unsigned exactly when the receipt recorded signed=false.
+ * @param {boolean} [unsigned]
+ * @returns {string}
+ */
+export function expectedPublisher(unsigned = false) {
+  return unsigned ? unsignedPublisher(OUT_OF_STORE_PUBLISHER) : OUT_OF_STORE_PUBLISHER
+}
 
 const identityModule = fileURLToPath(new URL('../../../apps/desktop/product-identity.cjs', import.meta.url))
 
@@ -16,13 +30,13 @@ function admitChannelRequest(request, commit, tag) {
     _THOR_CHANNEL_REQUEST_JSON: JSON.stringify(request) })
 }
 
-export function bundleIdentity(commit, tag = '', channelRequest = null) {
+export function bundleIdentity(commit, tag = '', channelRequest = null, { unsigned = false } = {}) {
   if (!/^[a-f0-9]{40}$/.test(commit)) throw new Error('Expected exact full lowercase commit SHA')
   if (tag && !/^v\d+\.\d+\.\d+(?:\+canary\.20\d{6}T\d{6}Z)?$/.test(tag)) throw new Error('Invalid release tag')
   if (channelRequest !== null) {
     const request = admitChannelRequest(channelRequest, commit, tag)
     return { appId: request.identity.appId, msixIdentity: request.identity.msixAppIdWithOrg,
-      applicationId: request.identity.appNamePascal, publisher: OUT_OF_STORE_PUBLISHER,
+      applicationId: request.identity.appNamePascal, publisher: expectedPublisher(unsigned),
       windowsVersion: request.windowsVersion }
   }
   // The production module reads build flags at require-time. A child avoids
@@ -33,7 +47,7 @@ export function bundleIdentity(commit, tag = '', channelRequest = null) {
       THOR_PAYLOAD_TAG: tag, THOR_BUILD_COMMIT: tag ? '' : commit, _THOR_CHANNEL_REQUEST_JSON: '' },
   }))
   return { appId: identity.appId, msixIdentity: identity.msixAppIdWithOrg,
-    applicationId: identity.appNamePascal, publisher: OUT_OF_STORE_PUBLISHER }
+    applicationId: identity.appNamePascal, publisher: expectedPublisher(unsigned) }
 }
 
 /** @param {object} stamp
@@ -131,8 +145,9 @@ function prepareDirectories(work, out) {
 
 function main() {
   const [command, ...args] = process.argv.slice(2)
-  const { values } = parseArgs({ args, options: Object.fromEntries(
-    ['commit', 'tag', 'platform', 'stamp', 'app', 'arch', 'out', 'work', 'channel-request'].map(key => [key, { type: 'string' }])) })
+  const { values } = parseArgs({ args, options: { ...Object.fromEntries(
+    ['commit', 'tag', 'platform', 'stamp', 'app', 'arch', 'out', 'work', 'channel-request'].map(key => [key, { type: 'string' }])),
+  unsigned: { type: 'boolean' } } })
   if (values['channel-request'] !== undefined) {
     // Preserve the raw JSON for the protocol decoder's duplicate-key checks.
     const raw = fs.readFileSync(values['channel-request'], 'utf8')
@@ -141,7 +156,8 @@ function main() {
       THOR_BUILD_COMMIT: '', THOR_PAYLOAD_TAG: '', THOR_PAYLOAD_VERSION: '', _THOR_CHANNEL_REQUEST_JSON: raw })
   }
   const commands = {
-    identity: () => bundleIdentity(values.commit, values.tag, values.channelRequest),
+    identity: () => bundleIdentity(values.commit, values.tag, values.channelRequest,
+      { unsigned: values.unsigned === true }),
     stamp: () => verifyBundleStamp(JSON.parse(fs.readFileSync(values.stamp, 'utf8')), values),
     'verify-mac': () => verifyMac(values.app, values.commit, values.tag, values.arch, values.channelRequest),
     prepare: () => prepareDirectories(values.work, values.out),
