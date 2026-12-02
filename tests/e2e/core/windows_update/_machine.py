@@ -536,8 +536,18 @@ class Machine:
             try:
                 if proc.pid == me or proc.create_time() < self.started - 1.0:
                     continue
+            except (psutil.Error, OSError):
+                continue
+            try:
                 env = {k.upper(): v for k, v in proc.environ().items()}
                 hh = os.path.normcase(os.path.normpath(env.get("THOR_HOME", "") or "-"))
+            except (psutil.Error, OSError):
+                # An unreadable environ (AccessDenied on a protected or
+                # elevated peer) is not "not ours": fall through to the
+                # exe/cwd/argv match, or a gateway respawned by the restart
+                # watcher hides from the kill pass (rc.10 leftover pid 6384).
+                hh = None
+            try:
                 blob = os.path.normcase(" ".join([proc.exe() or "", proc.cwd() or "", *proc.cmdline()]))
             except (psutil.Error, OSError):
                 continue
@@ -566,11 +576,25 @@ class Machine:
         return "\n".join(parts)
 
     def kill_owned(self) -> None:
-        """Hard-stop every live process of this machine (end of a gateway phase, teardown)."""
+        """Hard-stop every live process of this machine (end of a gateway phase, teardown).
+
+        Verified: after the first pass, re-scan and kill survivors — a detached
+        restart watcher respawns the gateway once the old PID exits, so a single
+        pass can leave one running (rc.10 leftover pid 6384). The retry kills by
+        PID without ``/T``: a survivor is reparented or detached, its tree is
+        not the one the first pass saw.
+        """
         kill_tree(self.owned_processes())
         for proc in self._spawned:
             if proc.poll() is None:
                 subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"], capture_output=True, timeout=60, check=False)
+        for _ in range(3):
+            survivors = self.owned_processes()
+            if not survivors:
+                return
+            for proc in survivors:
+                subprocess.run(["taskkill", "/PID", str(proc.pid), "/F"], capture_output=True, timeout=60, check=False)
+            time.sleep(3)
 
     def teardown(self) -> None:
         self.kill_owned()
@@ -595,6 +619,9 @@ class Machine:
             # the runner's only drive; kept, they add up past its free space before the last file
             # runs. A failed artifact copy (a full disk) must not keep the install. The transcripts
             # stay (small, and the only record when no artifacts dir is set).
+            # A second kill pass before the removal: the restart watcher can
+            # respawn the gateway while the artifacts above were being copied.
+            self.kill_owned()
             leftovers = [note for tree in (self.profile, self.serve) if (note := _remove_tree(tree))]
             if leftovers:  # the job's "No machine install left behind" step names these
                 dest = Path(artifacts) / self.root.name if artifacts else self.logs
