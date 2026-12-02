@@ -26,25 +26,35 @@ from websockets.asyncio.server import serve as ws_serve
 from tests.gateway.fixtures.local_recovery_probe import websocket
 
 
-class _ControlServer:
+class ControlServer:
     """AF_UNIX ``session-ticket`` server for one home (what ``control()`` dials).
 
     The socket itself lives in a short ``/tmp`` dir (AF_UNIX paths cap at
     ~107 chars and the pytest tmp path alone is longer); the home carries
-    the ``gateway.sock.path`` pointer at it, exactly like a real daemon.
+    the ``gateway.sock.path`` pointer at it, exactly like a real daemon:
+    ``<tmp>/thor-gw-<home-hash>/control.sock``, pointer and socket both
+    0600 so the product client's private-node checks accept them.
     """
 
     def __init__(self, home: Path):
+        import os
         import shutil
         import tempfile
 
+        from gateway.control_socket import _home_hash
+
         self._home = home
-        self._dir = tempfile.mkdtemp(prefix="rc9-ctl-")
         self._shutil = shutil
-        self._path = Path(self._dir) / "gateway.sock"
-        (home / "gateway.sock.path").write_text(str(self._path), encoding="utf-8")
+        parent = tempfile.mkdtemp(prefix="rc9-ctl-")
+        self._dir = os.path.join(parent, f"thor-gw-{_home_hash(home)}")
+        os.mkdir(self._dir, 0o700)
+        self._path = Path(self._dir) / "control.sock"
+        pointer = home / "gateway.sock.path"
+        pointer.write_text(str(self._path), encoding="utf-8")
+        os.chmod(pointer, 0o600)
         self._sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self._sock.bind(str(self._path))
+        os.chmod(self._path, 0o600)
         self._sock.listen(8)
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -62,7 +72,9 @@ class _ControlServer:
             pass
         self._thread.join(timeout=5)
         self._sock.close()
-        self._shutil.rmtree(self._dir, ignore_errors=True)
+        import os
+
+        self._shutil.rmtree(os.path.dirname(self._dir), ignore_errors=True)
         return False
 
     def _run(self):
@@ -79,14 +91,25 @@ class _ControlServer:
                     continue
                 if not data:
                     continue
-                reply = json.dumps({"ok": True, "result": {"ticket": "test-ticket"}}).encode() + b"\n"
+                try:
+                    request = json.loads(data.split(b"\n", 1)[0])
+                except (ValueError, UnicodeDecodeError):
+                    request = {}
+                params = request.get("params", {}) if isinstance(request, dict) else {}
+                # Echo the ticket grant the product client checks: profile_id,
+                # instance_id, runtime_protocol and the protocol/id envelope.
+                result = {"ticket": "test-ticket", "runtime_protocol": 1,
+                          "profile_id": params.get("profile_id", "test-profile"),
+                          "instance_id": params.get("instance_id", "test-instance")}
+                reply = json.dumps({"ok": True, "protocol": 1, "id": request.get("id", 1),
+                                    "result": result}).encode() + b"\n"
                 try:
                     conn.sendall(reply)
                 except OSError:
                     pass
 
 
-class _StallingProxy:
+class StallingProxy:
     """TCP proxy to a real WS server that holds the first *stall* connections
     open without answering (so the client's open_timeout fires), then relays."""
 
@@ -139,7 +162,7 @@ class _StallingProxy:
         await asyncio.gather(_pump(reader, backend_writer), _pump(backend_reader, writer))
 
 
-async def _backend():
+async def stub_ws_backend():
     async def _handler(ws):
         try:
             async for _ in ws:
@@ -155,10 +178,10 @@ async def test_websocket_redials_after_a_stalled_first_handshake(tmp_path):
     """First dial stalls past open_timeout; the helper's retry reaches the gateway."""
     home = tmp_path / "state"
     home.mkdir(mode=0o700)
-    backend, backend_port = await _backend()
+    backend, backend_port = await stub_ws_backend()
     try:
-        async with _StallingProxy(backend_port, stall=1) as proxy:
-            with _ControlServer(home):
+        async with StallingProxy(backend_port, stall=1) as proxy:
+            with ControlServer(home):
                 desc = {"api_origin": f"http://127.0.0.1:{proxy.port}", "instance_id": "test-instance"}
                 ws = await websocket(home, desc, open_timeout=0.5)
                 try:
@@ -176,10 +199,10 @@ async def test_websocket_redials_as_an_async_context_manager(tmp_path):
     """Same retry contract via ``async with`` (the style ``probe()`` uses)."""
     home = tmp_path / "state"
     home.mkdir(mode=0o700)
-    backend, backend_port = await _backend()
+    backend, backend_port = await stub_ws_backend()
     try:
-        async with _StallingProxy(backend_port, stall=1) as proxy:
-            with _ControlServer(home):
+        async with StallingProxy(backend_port, stall=1) as proxy:
+            with ControlServer(home):
                 desc = {"api_origin": f"http://127.0.0.1:{proxy.port}", "instance_id": "test-instance"}
                 async with websocket(home, desc, open_timeout=0.5) as ws:
                     assert ws.subprotocol == "thor-gateway-v1"
@@ -194,10 +217,10 @@ async def test_websocket_still_fails_when_every_handshake_stalls(tmp_path):
     """A dead/silent gateway must still fail (retry must not mask it)."""
     home = tmp_path / "state"
     home.mkdir(mode=0o700)
-    backend, backend_port = await _backend()
+    backend, backend_port = await stub_ws_backend()
     try:
-        async with _StallingProxy(backend_port, stall=99) as proxy:
-            with _ControlServer(home):
+        async with StallingProxy(backend_port, stall=99) as proxy:
+            with ControlServer(home):
                 desc = {"api_origin": f"http://127.0.0.1:{proxy.port}", "instance_id": "test-instance"}
                 with pytest.raises(TimeoutError):
                     await websocket(home, desc, open_timeout=0.5)
