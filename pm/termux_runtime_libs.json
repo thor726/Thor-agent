@@ -52,9 +52,9 @@
       "version": "2.90.2"
     },
     "glslang": {
-      "sha256": "c5b5d6cb57d5841966c4b07033d319ebf6a3df61347a484b9dc5e332d29cd721",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/g/glslang/glslang_16.6.0_aarch64.deb",
-      "version": "16.6.0"
+      "sha256": "e21e2252c118718d9d44b060fda5eefc4c9401546b8d8461927ecba1ba4dda54",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/g/glslang/glslang_16.7.0_aarch64.deb",
+      "version": "16.7.0"
     },
     "harfbuzz": {
       "sha256": "956483c3f898fe522d10a494b2c33c221c0c9e9a4c8fc218c142e004f4e4385d",
