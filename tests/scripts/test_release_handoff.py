@@ -253,3 +253,67 @@ def test_public_handoff_rejects_unsafe_origins_paths_and_redirects(tmp_path, rel
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
+
+
+AZURE_SIGN_VARS = {
+    'AZURE_SIGN_ENDPOINT': 'https://example.invalid',
+    'AZURE_SIGN_ACCOUNT': 'signing-account',
+    'AZURE_SIGN_PROFILE': 'signing-profile',
+}
+
+
+def _clear_signing_env(monkeypatch):
+    for name in AZURE_SIGN_VARS:
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.mark.parametrize('identity', ['tag', 'commit'])
+@pytest.mark.parametrize('signing_vars,expected', [
+    ({}, False),
+    (AZURE_SIGN_VARS, True),
+    ({'AZURE_SIGN_ENDPOINT': 'https://example.invalid'}, False),
+])
+def test_stage_records_windows_signing_from_build_env(tmp_path, monkeypatch, release_transport,
+                                                      identity, signing_vars, expected):
+    """The receipt records whether the build Authenticode-signed its Windows
+    packages, from the same three vars the packager's own gate reads
+    (batch-sign-binaries.mjs azureSigningConfigured, stage-msixbundle.mjs).
+    Native smoke trusts this field: signed=false is what lets an unsigned
+    candidate past the Authenticode check, while signed=true keeps it strict."""
+    _clear_signing_env(monkeypatch)
+    for name, value in signing_vars.items():
+        monkeypatch.setenv(name, value)
+    gh = release_transport.gh
+    commit = 'a' * 40
+    (tmp_path / 'app.msix').write_bytes(b'windows package fixture')
+    if identity == 'tag':
+        tag = 'v1.2.3'
+        handoff.stage(tag, commit, 'win32-x64', tmp_path, ['*.msix'])
+        receipt_key = f'releases/tag/{tag}/handoff-win32-x64.json'
+    else:
+        handoff.stage_commit_build(commit, 'win32-x64', tmp_path, ['*.msix'])
+        receipt_key = f'releases/commit/{commit}/handoff-win32-x64.json'
+    receipt = json.loads(gh.get_bytes(receipt_key))
+    assert receipt['signed'] == expected
+
+
+def test_stage_records_no_signing_claim_for_other_platforms_and_store_only(
+        tmp_path, monkeypatch, release_transport):
+    """macOS/Termux signing is not Azure, and a Store-only receipt carries no
+    sideloadable package: neither records a `signed` claim, so smoke keeps
+    its strict default for them."""
+    _clear_signing_env(monkeypatch)
+    for name, value in AZURE_SIGN_VARS.items():
+        monkeypatch.setenv(name, value)
+    gh = release_transport.gh
+    commit = 'a' * 40
+    (tmp_path / 'app.msix').write_bytes(b'package fixture')
+    handoff.stage('v1.2.3', commit, 'darwin-arm64', tmp_path, ['*.msix'])
+    receipt = json.loads(gh.get_bytes('releases/tag/v1.2.3/handoff-darwin-arm64.json'))
+    assert 'signed' not in receipt
+    store = tmp_path / 'store-only'
+    store.mkdir()
+    (store / 'Store-app.msix').write_bytes(b'store package fixture')
+    handoff.stage('v1.2.3', commit, 'win32-x64', store, ['*.msix'])
+    receipt = json.loads(gh.get_bytes('releases/tag/v1.2.3/handoff-win32-x64.json'))
+    assert 'signed' not in receipt

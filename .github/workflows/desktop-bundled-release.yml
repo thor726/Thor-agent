@@ -710,6 +710,12 @@ jobs:
         env:
           TARGET: ${{ matrix.target.label }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
+          # The receipt records whether this leg signed its packages
+          # (scripts/releases/handoff.py reads these at stage time); same
+          # gating as the build step, so a Store-only leg records unsigned.
+          AZURE_SIGN_ENDPOINT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ENDPOINT || '' }}
+          AZURE_SIGN_ACCOUNT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ACCOUNT || '' }}
+          AZURE_SIGN_PROFILE: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_PROFILE || '' }}
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
           python -m scripts.bundles.release_artifacts record --platform windows --arch "${TARGET##*-}" \
@@ -731,6 +737,12 @@ jobs:
           RELEASE_PHASE: ${{ inputs.release-phase }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
           SKIP_SIGNED: ${{ inputs.skip-signed }}
+          # The receipt records whether this leg signed its packages
+          # (scripts/releases/handoff.py reads these at stage time); same
+          # gating as the build step, so a Store-only leg records unsigned.
+          AZURE_SIGN_ENDPOINT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ENDPOINT || '' }}
+          AZURE_SIGN_ACCOUNT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ACCOUNT || '' }}
+          AZURE_SIGN_PROFILE: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_PROFILE || '' }}
         # The tag archive is the handoff, never an update feed. The receipt
         # appears after the selected packages (including Store on stable) upload.
         # A Store-only candidate has no signed package to describe, so no metadata.

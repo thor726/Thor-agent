@@ -65,6 +65,35 @@ def receipt_name(name: str) -> str:
     return f"handoff-{name}.json"
 
 
+# Windows signing facts: the packager signs a Windows package exactly when
+# the Azure Trusted Signing vars are set (batch-sign-binaries.mjs
+# azureSigningConfigured, stage-msixbundle.mjs). The guard in
+# desktop-bundled-release.yml rejects a partial set before any build stages,
+# so a staged receipt only ever sees all set or all empty — and a receipt
+# staged without the vars is an unsigned build by policy, not a guess.
+def azure_signing_configured(env=os.environ) -> bool:
+    return bool(
+        env.get("AZURE_SIGN_ENDPOINT")
+        and env.get("AZURE_SIGN_ACCOUNT")
+        and env.get("AZURE_SIGN_PROFILE")
+    )
+
+
+def _windows_signed_field(name: str, selected: dict[str, Path]) -> bool | None:
+    """`signed` for a Windows receipt: whether the receipt's non-Store
+    packages were Authenticode-signed by the build. None when the receipt is
+    not Windows (macOS/Termux signing is not Azure, so no claim is recorded
+    for them), or when it carries no signable Windows package — a Store-only
+    receipt describes no sideloadable bytes, so it records no claim."""
+    if not (name.startswith("win32-") or name.startswith("windows-")):
+        return None
+    if not any(path.endswith((".msix", ".msixbundle"))
+               and not PurePosixPath(path).name.startswith("Store-")
+               for path in selected):
+        return None
+    return azure_signing_configured()
+
+
 def validate_receipt(receipt: dict, tag: str, commit: str, name: str) -> list[dict]:
     validate_identity(tag, commit, name)
     if (not isinstance(receipt, dict) or receipt.get("schema") != 1
@@ -153,6 +182,8 @@ def stage_channel_build(request: dict, name: str, root: Path, includes: list[str
     selected = _select_files(root, includes)
     receipt = {"schema": 3, "request": request, "commit": request["commit"], "name": name,
                "files": _receipt_file_rows(selected)}
+    if (signed := _windows_signed_field(name, selected)) is not None:
+        receipt["signed"] = signed
     validate_channel_receipt(receipt, request, name)
     return _stage(receipt, selected)
 
@@ -197,6 +228,8 @@ def stage(tag: str, commit: str, name: str, root: Path, includes: list[str]) -> 
     selected = _select_files(root, includes)
     receipt = {"schema": 1, "tag": tag, "commit": commit, "name": name,
                "files": _receipt_file_rows(selected)}
+    if (signed := _windows_signed_field(name, selected)) is not None:
+        receipt["signed"] = signed
     validate_receipt(receipt, tag, commit, name)
     return _stage(receipt, selected)
 
@@ -207,6 +240,8 @@ def stage_commit_build(commit: str, name: str, root: Path, includes: list[str]) 
     selected = _select_files(root, includes)
     receipt = {"schema": 2, "commit": commit, "name": name,
                "files": _receipt_file_rows(selected)}
+    if (signed := _windows_signed_field(name, selected)) is not None:
+        receipt["signed"] = signed
     validate_commit_receipt(receipt, commit, name)
     return _stage(receipt, selected)
 

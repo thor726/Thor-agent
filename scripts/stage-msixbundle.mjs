@@ -170,5 +170,6 @@ if (signing) {
 }
 
 // Local assembly may be unsigned. CI's native smoke requires a valid signature
-// on the receipt-bound download before any release publication can proceed.
+// on the receipt-bound download unless the receipt records signed=false (the
+// unsigned release policy); see tests/install/windows-bundle-smoke.ps1.
 console.log(`[stage-msixbundle] bundle ready (no upload): ${bundle}`)
