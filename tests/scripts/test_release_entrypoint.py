@@ -69,12 +69,28 @@ def _publish_tag(repo, version, commit):
     git(repo, "push", "--quiet", "origin", f"refs/tags/v{version}")
 
 
+def _draft_list(*tags):
+    """A releases-list answer carrying a draft for each tag."""
+    return json.dumps([
+        {"databaseId": index + 1, "tagName": tag, "isDraft": True, "isPrerelease": False}
+        for index, tag in enumerate(tags)
+    ])
+
+
 def _release(repo, commit, **overrides):
     from scripts.releases.entrypoint import release
 
+    def execute(command):
+        if command[:2] == ["gh", "api"]:
+            # Every claimed attempt carries a draft, so the pre-dispatch
+            # check finds the one being cut.
+            tags = git(repo, "tag", "--list", "rc.*").splitlines()
+            return _draft_list(*tags)
+        return None
+
     # Fixtures pin their own published head so they do not track the production seed.
     arguments = {"bump": "patch", "repo": repo, "remote": "origin",
-                 "repository": "example/thor-agent", "execute": lambda _command: None,
+                 "repository": "example/thor-agent", "execute": execute,
                  "published": ("0.21.4", None)}
     return release(commit, **{**arguments, **overrides})
 
@@ -97,6 +113,8 @@ def test_release_claims_the_first_attempt_creates_a_draft_and_dispatches(source)
                                 "status": "queued"}])
         if command[:3] == ["gh", "release", "create"]:
             return "https://github.com/example/thor-agent/releases/tag/untagged-0123abcd\n"
+        if command[:2] == ["gh", "api"]:
+            return _draft_list("rc.1-v0.21.5")
         return ""
 
     result = _release(source, commit, execute=execute, autopublish=True,
@@ -129,6 +147,10 @@ def test_release_claims_the_first_attempt_creates_a_draft_and_dispatches(source)
     assert "--notes-file" in create
     assert create[-2:] == ["--title", "Thor Agent v0.21.5"]
     assert calls[1:] == [
+        # The pre-dispatch check finds the draft through the releases list,
+        # the way admit() does; the by-tag endpoint never returns drafts.
+        ["gh", "api", "repos/example/thor-agent/releases?per_page=100",
+         "--jq", "[.[] | {databaseId: .id, tagName: .tag_name, isDraft: .draft, isPrerelease: .prerelease}]"],
         # Stable dispatches the default-branch workflow. The tag is an input.
         ["gh", "workflow", "run", "stable-release.yml", "--ref", "main",
          "--repo", "example/thor-agent", "--raw-field", "tag=rc.1-v0.21.5"],
@@ -224,6 +246,8 @@ def test_release_looks_for_the_dispatched_run_only_within_its_wait(source, lists
         if command[:3] == ["gh", "run", "list"]:
             lists.append(command)
             return listed if len(lists) == lists_on else "[]"
+        if command[:2] == ["gh", "api"]:
+            return _draft_list("rc.1-v0.21.5")
         return ""
 
     result = _release(source, git(source, "rev-parse", "HEAD"), execute=execute,
@@ -259,7 +283,13 @@ def test_a_confirmed_abandon_clears_the_blocking_attempt_and_cuts_the_next(sourc
             return "[]"
         raise ReleaseRefused("release not found")
 
-    result = _release(source, _advance(source, "fix"), execute=calls.append, inspect=inspect,
+    def execute(command):
+        calls.append(command)
+        if command[:2] == ["gh", "api"]:
+            return _draft_list("rc.2-v0.21.5")
+        return None
+
+    result = _release(source, _advance(source, "fix"), execute=execute, inspect=inspect,
                       confirm_abandon=lambda ref: asked.append(ref) or True)
 
     assert asked == ["rc.1-v0.21.5"]
@@ -491,6 +521,8 @@ def test_release_draft_lists_the_commits_since_the_stable_base(source, published
             return json.dumps([{"databaseId": 7, "url": "https://github.com/example/thor-agent/actions/runs/7",
                                 "headBranch": "main", "displayTitle": "Stable release rc.1-v0.21.5",
                                 "status": "queued"}])
+        if command[:2] == ["gh", "api"]:
+            return _draft_list("rc.1-v0.21.5")
         return ""
 
     result = _release(source, commit, execute=execute, published=published)
@@ -514,11 +546,33 @@ def test_a_dispatch_that_never_starts_is_an_error(source):
     from scripts.releases.entrypoint import ReleaseRefused
 
     def refuse(command):
+        if command[:2] == ["gh", "api"]:
+            return _draft_list("rc.1-v0.21.5")
         if command[1:3] == ["workflow", "run"]:
             raise RuntimeError("workflow dispatch rejected")
 
     with pytest.raises(ReleaseRefused, match="never started"):
         _release(source, git(source, "rev-parse", "HEAD"), execute=refuse)
+    # The attempt stands outstanding until someone abandons it.
+    assert "rc.1-v0.21.5" in git(source, "tag", "--list")
+
+
+def test_a_cut_whose_draft_admit_cannot_see_is_refused_before_dispatch(source):
+    """The pre-dispatch check finds the draft the way admit() does (the
+    releases list); a draft the list does not return must never be
+    dispatched. The by-tag endpoint never returns drafts, so it cannot be
+    the check."""
+    from scripts.releases.entrypoint import ReleaseRefused
+
+    def execute(command):
+        if command[:2] == ["gh", "api"]:
+            return "[]"
+        if command[1:3] == ["workflow", "run"]:
+            pytest.fail("a cut with no findable draft must not dispatch")
+        return ""
+
+    with pytest.raises(ReleaseRefused, match="must already own one non-prerelease draft"):
+        _release(source, git(source, "rev-parse", "HEAD"), execute=execute)
     # The attempt stands outstanding until someone abandons it.
     assert "rc.1-v0.21.5" in git(source, "tag", "--list")
 
@@ -564,6 +618,8 @@ def test_no_changelog_releases_what_the_full_changelog_could_not(source, tmp_pat
         if command[:3] == ["gh", "release", "create"]:
             with open(command[command.index("--notes-file") + 1], encoding="utf-8") as file:
                 seen["body"] = file.read()
+        if command[:2] == ["gh", "api"]:
+            return _draft_list("rc.1-v0.21.5")
         return ""
 
     result = _release(source, commit, execute=execute, no_changelog=True)
