@@ -110,7 +110,9 @@ def _runs_as_host_user(info: dict) -> bool:
     (``docker._resolve_host_user_spec``: ``os.getuid():os.getgid()``), so its bind-mount
     writes are already host-owned and no handback, reclaim-to-root or privilege strip
     applies. An empty ``User`` is the image default, which inspect cannot resolve, so
-    it never counts; a username (not a uid) is unresolvable without pwd, so neither does it."""
+    it never counts; a username (not a uid) is unresolvable without pwd, so neither does it.
+    Without POSIX ids (no ``os.getuid``/``os.getgid``, as on Windows) it never counts
+    instead of raising AttributeError."""
     parts = ((info.get("Config") or {}).get("User") or "").split(":")
     if not parts[0]:
         return False
@@ -120,7 +122,17 @@ def _runs_as_host_user(info: dict) -> bool:
             0 if parts[1] in ("root", "0") else int(parts[1]))
     except ValueError:
         return False
-    return uid == os.getuid() and (gid is None or gid == os.getgid())
+    # Deferred import: tools.environments.docker imports this module at its top, so a
+    # top-level import here would cycle. The helper resolves the host ids through
+    # getattr(os, "getuid") — no bare os.getuid, so the Windows-footgun checker stays
+    # quiet — and returns None without POSIX ids.
+    from tools.environments.docker import _resolve_host_user_spec
+
+    spec = _resolve_host_user_spec()
+    if spec is None:
+        return False
+    host_uid, _, host_gid = spec.partition(":")
+    return uid == int(host_uid) and (gid is None or gid == int(host_gid))
 
 
 def _may_set_file_caps(info: dict) -> bool:

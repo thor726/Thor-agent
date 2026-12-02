@@ -231,3 +231,40 @@ def test_root_container_teardown_hands_every_sandbox_mount_back_before_removal(
     pruned = [walk[i + 1] for i, a in enumerate(walk) if a == "-path"]
     assert {"/root/.thor/skills", "/workspace/shared"} <= set(pruned)  # docker_volumes and extra-args binds
     assert "1000:1000" in chown and stdin == _ROOT_OWNED
+
+
+# ── _runs_as_host_user resolves the host ids through the Docker helper ─────────
+
+@pytest.mark.platforms("posix")
+def test_runs_as_host_user_matches_resolved_host_spec() -> None:
+    """The container's ``--user`` counts as the host user exactly when it matches the
+    ``uid:gid`` ``docker._resolve_host_user_spec`` resolves (a uid alone counts: the
+    gid is optional in the spec)."""
+    from tools.environments.docker import _resolve_host_user_spec
+    from tools.environments.docker_ownership import _runs_as_host_user
+
+    spec = _resolve_host_user_spec()
+    assert spec is not None  # POSIX always resolves
+    host_uid, _, host_gid = spec.partition(":")
+    uid, gid = int(host_uid), int(host_gid)
+
+    def info(user: str) -> dict:
+        return {"Config": {"User": user}}
+
+    assert _runs_as_host_user(info(f"{uid}:{gid}"))
+    assert _runs_as_host_user(info(str(uid)))  # gid omitted: any gid counts
+    assert not _runs_as_host_user(info(f"{uid + 1}:{gid}"))
+    assert not _runs_as_host_user(info(f"{uid}:{gid + 1}"))
+    assert not _runs_as_host_user(info(""))
+    assert not _runs_as_host_user(info("someuser"))
+    assert _runs_as_host_user(info("root")) is (uid == 0)  # "root" is uid 0
+
+
+def test_runs_as_host_user_without_posix_ids_returns_false(monkeypatch) -> None:
+    """Without POSIX ids (no os.getuid/getgid, as on Windows) the container never
+    counts as the host user — it returns False instead of raising AttributeError."""
+    from tools.environments.docker_ownership import _runs_as_host_user
+
+    monkeypatch.delattr(os, "getuid", raising=False)
+    monkeypatch.delattr(os, "getgid", raising=False)
+    assert _runs_as_host_user({"Config": {"User": "1000:1000"}}) is False
