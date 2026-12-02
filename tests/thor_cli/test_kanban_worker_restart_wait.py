@@ -158,24 +158,44 @@ def _owner_rig(tmp_path, monkeypatch, *, old_owner=False):
     monkeypatch.setattr(web_server_chat, "_ws_request_is_allowed", lambda ws: True)
     api = GatewayRuntimeAPI(fallback, runner, web.app)
 
-    @asynccontextmanager
-    async def dial(url, *, subprotocols, **_):
-        closed = []
+    class _Dial:
+        """Stand-in for ``websockets.asyncio.client.connect``.
 
-        async def receive():
-            return {"type": "websocket.connect"}
+        The real ``connect`` is both awaitable (returns the bare connection) and an async
+        context manager; ``_dial_gateway_ws`` awaits it, so a bare ``@asynccontextmanager``
+        stub raises ``TypeError: '_AsyncGeneratorContextManager' object can't be awaited``
+        instead of dialing. Mirror both call protocols here.
+        """
 
-        async def send(message):
-            closed.append(message)
-        scope = {"type": "websocket", "path": "/api/ws", "scheme": "ws", "query_string": b"",
-                 "client": ("127.0.0.1", 1234), "server": ("127.0.0.1", 1),
-                 "headers": [(b"sec-websocket-protocol", ", ".join(subprotocols).encode())],
-                 "subprotocols": subprotocols}
-        await api(scope, receive, send)
-        assert [(m["type"], m.get("code")) for m in closed] == [("websocket.close", 1013)], closed
-        raise OSError("owner refused the upgrade (1013)")
-        yield
-    monkeypatch.setattr("websockets.asyncio.client.connect", dial)
+        def __init__(self, url, *, subprotocols, **_):
+            self._subprotocols = subprotocols
+
+        def __await__(self):
+            return self._run().__await__()
+
+        async def __aenter__(self):
+            return await self._run()
+
+        async def __aexit__(self, *exc):
+            return False
+
+        async def _run(self):
+            closed = []
+
+            async def receive():
+                return {"type": "websocket.connect"}
+
+            async def send(message):
+                closed.append(message)
+            scope = {"type": "websocket", "path": "/api/ws", "scheme": "ws", "query_string": b"",
+                     "client": ("127.0.0.1", 1234), "server": ("127.0.0.1", 1),
+                     "headers": [(b"sec-websocket-protocol", ", ".join(self._subprotocols).encode())],
+                     "subprotocols": self._subprotocols}
+            await api(scope, receive, send)
+            assert [(m["type"], m.get("code")) for m in closed] == [("websocket.close", 1013)], closed
+            raise OSError("owner refused the upgrade (1013)")
+
+    monkeypatch.setattr("websockets.asyncio.client.connect", _Dial)
 
 
 @pytest.mark.asyncio
