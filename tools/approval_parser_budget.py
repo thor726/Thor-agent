@@ -121,7 +121,8 @@ _HEREDOC_RE = re.compile(r"""<<(-?)[ \t]*((?:'[^'\n]*'|"[^"\n]*"|\\.|[^\s;&|<>()
 
 
 def _quoted_heredoc_body_spans(
-    command: str, newline: int, pending: list[tuple[str, bool, bool]]
+    command: str, newline: int, pending: list[tuple[str, bool, bool]],
+    eof_known: set[tuple[str, bool, bool]] | None = None,
 ) -> list[tuple[int, int]]:
     """Bodies of quoted-delimiter heredocs, even after earlier unquoted bodies.
 
@@ -130,11 +131,24 @@ def _quoted_heredoc_body_spans(
     body bash joins a backslash-newline before it compares a line with the delimiter, so `a\\`
     then `D` is the body line `aD`, not the end of a `<<D` body: matching physical lines would
     end that body early and skip the rest of it, expanding nesting included, as a quoted one.
+
+    ``eof_known`` (owned by the caller, one set per :func:`substitution_depth` call) holds
+    delimiters a previous walk already proved unterminated to the end of the command: a later
+    body for the same delimiter starts further on, so it cannot have a terminator either, and
+    its walk is skipped. Without it every line opening an unterminated heredoc re-walked the
+    whole rest of the command (quadratic: 2000 repeated ``<<E`` openers cost ~5 s).
     """
     spans: list[tuple[int, int]] = []
     for delimiter, strip_tabs, quoted in pending:
+        key = (delimiter, strip_tabs, quoted)
         body_start = newline + 1
+        if eof_known is not None and key in eof_known:
+            if quoted:
+                spans.append((body_start, len(command)))
+            newline = len(command)
+            break
         line = ""
+        terminated = False
         while newline < len(command):
             end = command.find("\n", newline + 1)
             end = len(command) if end < 0 else end
@@ -144,11 +158,14 @@ def _quoted_heredoc_body_spans(
                 line = line[:-1]  # a continuation: the next physical line belongs to this one
                 continue
             if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                terminated = True
                 break
             line = ""
         if quoted:
             spans.append((body_start, newline))
         if newline == len(command):
+            if not terminated and eof_known is not None:
+                eof_known.add(key)
             break
     return spans
 
@@ -162,6 +179,7 @@ def substitution_depth(command: str) -> int:
     unquoted-delimiter body expands ``$(`` and is counted."""
     frames = [[None, 0, False]]  # per open `$(`: [quote state, unquoted `(` count, is `$((`]
     heredocs: list[tuple[str, bool, bool]] = []  # delimiter, strip-tabs flag, quoted flag
+    heredoc_eof: set[tuple[str, bool, bool]] = set()  # delimiters already proven unterminated to EOF
     skip_spans: list[tuple[int, int]] = []
     deepest, i, n = 0, 0, len(command)
     while i < n:
@@ -191,7 +209,7 @@ def substitution_depth(command: str) -> int:
             continue
         if char == "\n" and frame[0] is None and heredocs:
             # A quoted body stays inert even if an earlier heredoc delimiter was unquoted.
-            skip_spans.extend(_quoted_heredoc_body_spans(command, i, heredocs))
+            skip_spans.extend(_quoted_heredoc_body_spans(command, i, heredocs, heredoc_eof))
             heredocs.clear()
         if char == "'" and frame[0] is None:
             end = command.find("'", i + 1)
