@@ -185,9 +185,14 @@ jobs:
           (root / 'out' / 'download.json').write_text(json.dumps({
               'commit': data['commit'], 'tag': data.get('tag'), 'receipt': receipt.name,
               'receiptSha256': file_sha256(receipt), 'artifact': row, 'request': data.get('request'),
+              # The receipt records whether the build signed this artifact
+              # (scripts/releases/handoff.py); a receipt staged before that
+              # claim existed is treated as signed, keeping the strict smoke.
+              'signed': data.get('signed', True),
           }, indent=2) + '\n', encoding='utf-8')
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
               output.write(f'path={artifact.resolve().as_posix()}\n')
+              output.write(f'signed={"true" if data.get("signed", True) else "false"}\n')
           PY
 
       - name: Start screen recording
@@ -220,7 +225,13 @@ jobs:
           $tagArgs = @()
           if ($env:RELEASE_TAG) { $tagArgs = @('-Tag', $env:RELEASE_TAG) }
           if ($env:CHANNEL_BUILD) { $tagArgs = @('-ChannelRequest', "$env:SMOKE_ROOT/request.json") }
-          powershell -NoProfile -ExecutionPolicy Bypass -File tests/install/windows-bundle-smoke.ps1 -Artifact $env:ARTIFACT -Arch $env:ARCH -Commit $env:RELEASE_COMMIT @tagArgs -Work "$env:SMOKE_ROOT/work" -Out "$env:SMOKE_ROOT/out"
+          # An unsigned candidate (receipt signed=false: the build ran without
+          # Azure signing vars) smokes without Authenticode validation; a
+          # signed candidate keeps the strict check. See
+          # tests/install/windows-bundle-smoke.ps1 -AllowUnsigned.
+          $unsignedArgs = @()
+          if ('${{ steps.artifact.outputs.signed }}' -eq 'false') { $unsignedArgs = @('-AllowUnsigned') }
+          powershell -NoProfile -ExecutionPolicy Bypass -File tests/install/windows-bundle-smoke.ps1 -Artifact $env:ARTIFACT -Arch $env:ARCH -Commit $env:RELEASE_COMMIT @tagArgs @unsignedArgs -Work "$env:SMOKE_ROOT/work" -Out "$env:SMOKE_ROOT/out"
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Stop screen recording

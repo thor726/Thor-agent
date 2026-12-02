@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory=$true)][string]$Commit,
     [string]$Tag = '',
     [string]$ChannelRequest = '',
+    [switch]$AllowUnsigned,
     [Parameter(Mandatory=$true)][string]$Work,
     [Parameter(Mandatory=$true)][string]$Out
 )
@@ -47,13 +48,28 @@ try {
     $beforeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $Artifact).Hash.ToLowerInvariant()
     @{ path=$Artifact; sha256=$beforeHash } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'artifact.json')
     $signature = Get-AuthenticodeSignature -LiteralPath $Artifact
-    if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
-        $signature.SignerCertificate.Subject -cne $Expected.publisher) { throw 'Artifact signature/publisher invalid' }
+    if ($signature.Status -eq 'NotSigned' -and $AllowUnsigned) {
+        # Unsigned candidate: the build ran without Azure signing vars (the
+        # receipt that bound these bytes recorded signed=false, and the caller
+        # passed -AllowUnsigned for exactly that case). Skip Authenticode
+        # validation LOUDLY; every manifest/identity/version/arch/install
+        # check below still applies, and a present-but-invalid signature
+        # still fails. Never self-sign here: smoke tests the shipped bytes.
+        Write-Warning "Artifact is UNSIGNED (receipt signed=false); skipping Authenticode validation — install uses -AllowUnsigned"
+        @{ signed=$false; status="$($signature.Status)"; publisher=$null } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'artifact-signature.json')
+    } else {
+        if ($signature.Status -ne 'Valid' -or -not $signature.SignerCertificate -or
+            $signature.SignerCertificate.Subject -cne $Expected.publisher) { throw 'Artifact signature/publisher invalid' }
+        @{ signed=$true; status="$($signature.Status)"; publisher=$signature.SignerCertificate.Subject } |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'artifact-signature.json')
+    }
     $inputMetadata = Read-BundleSmokeMetadata $Artifact $Arch $Expected
     $inputMetadata | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'artifact-metadata.json')
     if (@(Get-AppxPackage -AllUsers -Name $Expected.msixIdentity).Count) { throw 'Package identity already exists; refusing to replace it' }
     $attempted = $true
-    Add-AppxPackage -Path $Artifact -ErrorAction Stop
+    if ($AllowUnsigned) { Add-AppxPackage -Path $Artifact -AllowUnsigned -ErrorAction Stop }
+    else { Add-AppxPackage -Path $Artifact -ErrorAction Stop }
     $packages = @(Get-AppxPackage -Name $Expected.msixIdentity)
     if ($packages.Count -ne 1) { throw 'Expected exactly one deployed package' }
     $pkg = $packages[0]

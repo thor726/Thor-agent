@@ -86,7 +86,9 @@ def test_public_smoke_fetches_the_receipt_bound_native_format(tmp_path, release_
     release_transport.origin.requests.clear()
     result = shell_step(tmp_path, release_transport, '', '', public_env, script=script)
     assert result.returncode == 0, result.stdout + result.stderr
-    selected = Path((tmp_path / 'output').read_text(encoding='utf-8-sig').strip().removeprefix('path='))
+    selected = Path(dict(line.split('=', 1) for line in
+                         (tmp_path / 'output').read_text(encoding='utf-8-sig').splitlines()
+                         if '=' in line)['path'])
     assert selected.name == filename and selected.read_bytes() == payload
     witness = json.loads((tmp_path / 'smoke/out/download.json').read_text(encoding='utf-8-sig'))
     assert witness['commit'] == SHA and witness['artifact']['sha256'] == hashlib.sha256(payload).hexdigest()
@@ -277,3 +279,112 @@ def test_canary_publisher_consumes_staged_bytes_and_writes_pointer_last(tmp_path
         assert refused.returncode != 0, wrong
         assert dict(release_transport.store) == published
         renamed.rename(staged_bundle)
+
+AZURE_SIGN_VARS = {
+    'AZURE_SIGN_ENDPOINT': 'https://example.invalid',
+    'AZURE_SIGN_ACCOUNT': 'signing-account',
+    'AZURE_SIGN_PROFILE': 'signing-profile',
+}
+
+
+def _stage_and_fetch_win32_x64(tmp_path, release_transport, *, signing_vars):
+    """Stage a win32-x64 commit receipt with the real stage step, then run the
+    shared smoke fetch step; returns (download.json, step outputs)."""
+    env = transport_env(tmp_path, release_transport, commit=True)
+    release = tmp_path / 'apps/desktop/release'
+    release.mkdir(parents=True)
+    filename = 'ThorBundled-0.28.0-win-x64.msix'
+    payload = b'signing-state transport fixture'
+    (release / filename).write_bytes(payload)
+    jobs = _workflow()['jobs']
+    producer = native_builds(jobs)[('win32-x64', 'commit')]
+    staged = shell_step(tmp_path, release_transport, '', '',
+                        {**env, 'TARGET': 'win32-x64', **signing_vars},
+                        script=stage_step(jobs[producer])['run'])
+    assert staged.returncode == 0, staged.stdout + staged.stderr
+    script = smoke_fetch_script()
+    public_env = {key: '' if key in ('THOR_ARCHIVE_RELEASE', 'PAGES_REPO_DIR', 'THOR_FAKE_GH_STATE')
+                  else value for key, value in env.items()}
+    public_env.update(PLATFORM='win32', ARCH='x64', FORMAT='msix')
+    release_transport.origin.requests.clear()
+    result = shell_step(tmp_path, release_transport, '', '', public_env, script=script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    witness = json.loads((tmp_path / 'smoke/out/download.json').read_text(encoding='utf-8-sig'))
+    outputs = dict(line.split('=', 1) for line in
+                   (tmp_path / 'output').read_text(encoding='utf-8-sig').splitlines() if '=' in line)
+    return witness, outputs
+
+
+@pytest.mark.parametrize('signing_vars,signed', [
+    ({}, False),
+    (AZURE_SIGN_VARS, True),
+])
+def test_smoke_fetch_reports_receipt_signing_state(tmp_path, release_transport, signing_vars, signed):
+    """The fetch step carries the receipt's signing claim into download.json
+    and the step outputs, so the Windows smoke can relax the Authenticode
+    check for exactly the unsigned candidates the build recorded — and keep
+    it strict for signed ones."""
+    witness, outputs = _stage_and_fetch_win32_x64(tmp_path, release_transport, signing_vars=signing_vars)
+    assert witness['signed'] is signed
+    assert outputs['signed'] == ('true' if signed else 'false')
+
+
+def test_smoke_fetch_defaults_receipts_without_signing_claim_to_signed(tmp_path, release_transport):
+    """A receipt staged before the signing claim existed must keep the strict
+    smoke: fetch reports signed=true when the field is absent."""
+    env = transport_env(tmp_path, release_transport, commit=True)
+    release = tmp_path / 'apps/desktop/release'
+    release.mkdir(parents=True)
+    (release / 'ThorBundled-0.28.0-win-x64.msix').write_bytes(b'pre-claim transport fixture')
+    jobs = _workflow()['jobs']
+    producer = native_builds(jobs)[('win32-x64', 'commit')]
+    staged = shell_step(tmp_path, release_transport, '', '',
+                        {**env, 'TARGET': 'win32-x64'},
+                        script=stage_step(jobs[producer])['run'])
+    assert staged.returncode == 0, staged.stdout + staged.stderr
+    key = f'releases/commit/{SHA}/handoff-win32-x64.json'
+    stored = json.loads(release_transport.gh.get_bytes(key))
+    del stored['signed']
+    release_transport.gh.put_bytes(key, json.dumps(stored).encode())
+    script = smoke_fetch_script()
+    public_env = {k: '' if k in ('THOR_ARCHIVE_RELEASE', 'PAGES_REPO_DIR', 'THOR_FAKE_GH_STATE')
+                  else v for k, v in env.items()}
+    public_env.update(PLATFORM='win32', ARCH='x64', FORMAT='msix')
+    result = shell_step(tmp_path, release_transport, '', '', public_env, script=script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    witness = json.loads((tmp_path / 'smoke/out/download.json').read_text(encoding='utf-8-sig'))
+    outputs = dict(line.split('=', 1) for line in
+                   (tmp_path / 'output').read_text(encoding='utf-8-sig').splitlines() if '=' in line)
+    assert witness['signed'] is True
+    assert outputs['signed'] == 'true'
+
+
+def test_windows_smoke_passes_allow_unsigned_only_for_unsigned_artifacts():
+    """The Windows chat step hands -AllowUnsigned to the smoke script exactly
+    when the fetch reported the receipt unsigned. The script's own unsigned
+    branch (loud warning + -AllowUnsigned install) needs a real Windows
+    runner; this pins the wiring that selects it."""
+    jobs = smoke_workflow()['jobs']
+    (step,) = [step for step in jobs['windows']['steps'] if step.get('id') == 'windows-chat']
+    run = step['run']
+    assert "steps.artifact.outputs.signed" in run
+    # The flag reaches the script only through the conditional splat: it is
+    # built when the fetch reported signed=false, and splatted into the call.
+    assert "$unsignedArgs = @('-AllowUnsigned')" in run
+    assert "'${{ steps.artifact.outputs.signed }}' -eq 'false'" in run
+    invocation = next(line for line in run.splitlines() if line.strip().startswith('powershell '))
+    assert '@unsignedArgs' in invocation
+
+
+def test_windows_stage_steps_receive_signing_vars():
+    """The Windows build legs hand the Azure signing vars to the receipt stage
+    step, so the staged receipt can record whether the leg signed its
+    packages. Without this the receipt cannot tell smoke the candidate is
+    unsigned, and the strict check would fail every unsigned candidate."""
+    jobs = _workflow()['jobs']
+    leg = jobs[native_builds(jobs)[('win32-x64', 'commit')]]
+    for channel in (False, True):
+        step = stage_step(leg, channel=channel)
+        env = step.get('env') or {}
+        for var in ('AZURE_SIGN_ENDPOINT', 'AZURE_SIGN_ACCOUNT', 'AZURE_SIGN_PROFILE'):
+            assert f'vars.{var}' in env.get(var, '') and 'skip-signed' in env[var]
