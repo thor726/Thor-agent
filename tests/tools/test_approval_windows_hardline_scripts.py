@@ -1,7 +1,5 @@
 """Windows hardline rules inside PowerShell -Command scripts and around attached redirects (#87419)."""
 
-import time
-
 import pytest
 
 from tools.approval import detect_dangerous_command, detect_hardline_command
@@ -253,18 +251,24 @@ def test_later_list_element_below_the_root_stays_approvable(cmd):
     assert detect_dangerous_command(cmd)[0], cmd
 
 
-@pytest.mark.parametrize("command", [
-    "Get-Date" + "\r" * 8000 + "; x",
-    "Get-Date" + " \r" * 4000 + "; x",
-    "Get-Date" + "\rri -r" * 14000 + "; x",
-    "Get-Date" + "\rri x" * 16000 + "; x",
-    "Get-Date" + "\rpwsh -a" * 1500 + "; x",
+@pytest.mark.parametrize(("unit", "count"), [
+    ("\r", 8000),
+    (" \r", 4000),
+    ("\rri -r", 14000),
+    ("\rri x", 16000),
+    ("\rpwsh -a", 1500),
 ], ids=["cr", "space-cr", "cr-delete-verb", "cr-delete-operand", "cr-launcher"])
-def test_bare_cr_runs_scan_in_linear_time(command):
+def test_bare_cr_runs_scan_in_linear_time(unit, count):
     # A bare CR starts a PowerShell statement; a run of them must not make each CR rescan the rest of the run.
-    start = time.perf_counter()
-    assert not detect_hardline_command(command)[0]
-    assert time.perf_counter() - start < 2
+    # Scaling, not a wall clock: linear when quiet (e.g. 0.77/1.52/2.22 s at 3.5/7/14k
+    # delete-verbs) but an absolute 2 s bound flakes on a loaded runner (11.8 s in rc.10 CI).
+    from tests.linear_time import assert_scans_linearly
+
+    result = assert_scans_linearly(
+        lambda k: "Get-Date" + unit * (count // 4 * k) + "; x",
+        detect_hardline_command,
+    )
+    assert not result[0]
 
 
 @pytest.mark.parametrize("cmd", [
