@@ -58,6 +58,11 @@ on:
         required: false
         type: string
         default: '3'
+      macos-tag-count:
+        description: 'How many release tags to sample for the macOS matrix only (newest first). Empty (default) keeps the full macOS matrix. A release run sets 1: rc.8 run 46798858870 served only 11 of 32 runnable macOS legs on the shared macOS arm64 pool, so the full matrix cannot complete; sampling keeps 8 runnable legs (both script installers x thor-update / thor-desktop-app-update x newest tag -> HEAD + HEAD -> NEXT). Linux and Windows are untouched.'
+        required: false
+        type: string
+        default: ''
       install-ref:
         description: 'Optional exact release tag for a focused reproduction; overrides tag-count.'
         required: false
@@ -102,6 +107,11 @@ on:
         required: false
         type: string
         default: '3'
+      macos-tag-count:
+        description: 'How many release tags to sample for the macOS matrix only (newest first). Empty (default) keeps the full macOS matrix. A release run sets 1: rc.8 run 46798858870 served only 11 of 32 runnable macOS legs on the shared macOS arm64 pool, so the full matrix cannot complete; sampling keeps 8 runnable legs (both script installers x thor-update / thor-desktop-app-update x newest tag -> HEAD + HEAD -> NEXT). Linux and Windows are untouched.'
+        required: false
+        type: string
+        default: ''
       install-ref:
         description: 'Optional exact release tag for a focused reproduction; overrides tag-count.'
         required: false
@@ -214,10 +224,36 @@ jobs:
         env:
           # Free text on dispatch, so it reaches the script as data, never as script.
           ROUTE: ${{ inputs.route || 'all' }}
+          # macOS release sampling: empty keeps the full macOS matrix.
+          MACOS_TAG_COUNT: ${{ inputs.macos-tag-count || '' }}
+          MACOS_TAGS: ${{ needs.pick-releases.outputs.tags }}
         run: |
           set -euo pipefail
           matrices="$(node scripts/sandbox/generate-e2e-matrix.mjs \
             --tags '${{ needs.pick-releases.outputs.tags }}' --route "$ROUTE")"
+          # macOS arm64 runner capacity (rc.8 run 46798858870: 11 of 32
+          # runnable macOS legs acquired a runner in ~2.5 h, 21 cancelled
+          # "The job was not acquired by Runner of type hosted even after
+          # multiple attempts"; the same run's pm-bundle darwin-arm64 and
+          # both macOS-only test lanes died the same way). A release run
+          # therefore samples the macOS matrix down to what the pool
+          # provably serves: the newest $MACOS_TAG_COUNT sampled tags
+          # (pick_tags orders oldest-first, so the tail is the newest)
+          # crossed with the two updater surfaces that are macOS-specific
+          # -- `thor update` (the updater CLI) and
+          # `thor-desktop-app-update` (the in-app Update button). Both
+          # script installers stay, each from the newest tag -> HEAD and
+          # from HEAD -> NEXT; the installer-as-update legs are the same
+          # shared script driver Linux still runs in full, and every
+          # sampled leg still installs through it first. The generator
+          # itself is untouched: this only narrows its macOS output.
+          # Linux and Windows matrices are untouched.
+          if [ -n "$MACOS_TAG_COUNT" ]; then
+            [[ "$MACOS_TAG_COUNT" =~ ^(10|[1-9])$ ]] || { echo "macos-tag-count must be 1-10, got: $MACOS_TAG_COUNT" >&2; exit 1; }
+            matrices="$(printf '%s' "$matrices" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>{const m=JSON.parse(d);const tags=JSON.parse(process.env.MACOS_TAGS);const n=parseInt(process.env.MACOS_TAG_COUNT,10);const refs=new Set(tags.slice(-n).map(t=>t.ref));refs.add("HEAD");const updates=new Set(["thor-update","thor-desktop-app-update"]);m.macos.include=m.macos.include.filter(e=>refs.has(e.install_ref)&&updates.has(e.update_method));process.stdout.write(JSON.stringify(m));})')"
+            sampled="$(printf '%s' "$matrices" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.parse(d).macos.include.length))')"
+            echo "macOS matrix sampled to $sampled legs (macos-tag-count=$MACOS_TAG_COUNT)"
+          fi
           echo "$matrices"
           for key in linux windows macos; do
             echo "$key=$(echo "$matrices" | node -e 'let d="";process.stdin.on("data",c=>d+=c).on("end",()=>console.log(JSON.stringify(JSON.parse(d)[process.argv[1]])))' "$key")" >> "$GITHUB_OUTPUT"
@@ -228,6 +264,12 @@ jobs:
           node scripts/sandbox/generate-e2e-matrix.mjs \
             --tags '${{ needs.pick-releases.outputs.tags }}' \
             --format markdown >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "${sampled:-}" ]; then
+            {
+              echo
+              echo "macOS matrix sampled to $sampled legs for this run (macos-tag-count=$MACOS_TAG_COUNT) -- rc.8 run 46798858870 served only 11 of 32 runnable macOS legs on the shared macOS arm64 pool, so the full matrix cannot complete."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   bundle-inputs:
     name: Validate pinned bundle transitions
