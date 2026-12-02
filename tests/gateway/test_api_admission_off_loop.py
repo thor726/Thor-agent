@@ -39,6 +39,11 @@ async def test_admission_waits_for_the_writer_off_the_owner_loop(api, owner, mon
     app.router.add_post(path, getattr(api, {'chat': '_handle_chat_completions', 'responses': '_handle_responses',
                                             'runs': '_handle_runs'}[name]))
     async with TestClient(TestServer(app)) as client:
+        # Warm the admission wrapper's lazy `gateway.run` import outside the measured window:
+        # production always has it imported (the gateway entry point), but this standalone
+        # adapter pays the whole httpx/rich import tree on its first request (~0.5-1.1 s on
+        # the owner loop) — first-request setup, not the held-writer wait under test.
+        api._gateway_is_draining()
         # Another process holds the profile's state.db writer for HOLD_S (a long transaction).
         holder = sqlite3.connect(owner.db.db_path, timeout=0, isolation_level=None, check_same_thread=False)
         holder.execute('BEGIN IMMEDIATE')
