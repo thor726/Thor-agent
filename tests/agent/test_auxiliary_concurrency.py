@@ -123,19 +123,30 @@ class TestSyncCallEnforcesLimit:
                 return_value={"max_concurrency": limit},
             ),
         ):
-            threads = [
-                threading.Thread(
-                    target=lambda: call_llm(
+            # A thread that raises (or never returns) must fail loudly: the old bare
+            # lambda swallowed thread exceptions, so one lost call only showed up as a
+            # short ``call_count``. Join until the threads finish instead of a fixed
+            # 5 s wall clock: the first ``call_llm`` in a process pays one-time
+            # plugin-discovery/import costs (cold: seconds on a loaded runner), so a
+            # short join can expire while a healthy call is still warming up.
+            errors: list[str] = []
+
+            def _run():
+                try:
+                    call_llm(
                         task="title_generation",
                         messages=[{"role": "user", "content": "hi"}],
                     )
-                )
-                for _ in range(n_callers)
-            ]
+                except BaseException as exc:  # noqa: BLE001 - surfaced below
+                    errors.append(repr(exc))
+
+            threads = [threading.Thread(target=_run) for _ in range(n_callers)]
             for t in threads:
                 t.start()
             for t in threads:
-                t.join(timeout=5)
+                t.join(timeout=30)
+            assert not any(t.is_alive() for t in threads), "a call_llm thread did not finish within 30s"
+            assert not errors, errors
 
         assert max_active <= limit, f"observed {max_active} > limit {limit}"
         assert client.chat.completions.create.call_count == n_callers
