@@ -16,7 +16,8 @@ import psutil
 import pytest
 from _pytest.mark.expression import Expression
 
-import tests.e2e.core.windows_update.test_crash_cells as crash
+import tests.e2e.core.windows_update._crash_cells as crash
+from tests.e2e.core.windows_update import test_crash_cells_mid_git as crash_mid_git
 from thor_cli import update_lock
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -167,10 +168,10 @@ def test_orphan_cell_accepts_exit_120_only_with_a_success_receipt(tmp_path, monk
             "dead_while_running": None, "marker_after_orphan": None}
     journey = _Journey(_Machine(tmp_path), {"orphaned_update": cell})
     if completed:
-        crash.test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_update_ends(journey)
+        crash_mid_git.test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_update_ends(journey)
     else:
         with pytest.raises(AssertionError, match="did not finish the update"):
-            crash.test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_update_ends(journey)
+            crash_mid_git.test_desktop_handoff_script_killed_alone_keeps_the_marker_live_until_its_update_ends(journey)
 
 
 def test_orphan_receipt_is_the_newest_one_written_after_the_baseline(tmp_path):

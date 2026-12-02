@@ -49,6 +49,20 @@ def test_slow_file_gets_proportional_headroom() -> None:
     assert mod._effective_file_timeout(f, REPO_ROOT, 300.0, durations) == 615.0
 
 
+def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
+    """rc.10 run 46863234956: the crash-cells file was SIGKILL'd at the 3600 s flat
+    cap mid-fixture and the interpreter file at 3603 s; the split files and the
+    interpreter file carry measured per-file caps in _FILE_TIMEOUT_OVERRIDES."""
+    mod = _load_runner()
+    expected = {
+        "tests/e2e/core/windows_update/test_crash_cells.py": 6000.0,
+        "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 6000.0,
+        "tests/e2e/core/windows_update/test_interpreter.py": 5400.0,
+    }
+    for rel, bound in expected.items():
+        assert mod._effective_file_timeout(REPO_ROOT / rel, REPO_ROOT, 3600.0, None) == bound
+
+
 def test_only_first_attempt_clean_durations_feed_the_cache() -> None:
     """A timed-out or retried file must not raise its own future bound."""
     mod = _load_runner()

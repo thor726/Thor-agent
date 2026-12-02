@@ -178,6 +178,22 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # git-remote-https to prove the restore). Its own subprocess bound is
     # 1800s; 900s covers two download+extract cycles with headroom.
     "tests/scripts/install/test_install_ps1_pinned_git_extract.py": 900.0,
+    # rc.10 run 46863234956, Windows install + update E2E job: the six-cell file
+    # was SIGKILL'd at the 3600 s flat cap mid-fixture (only ~2-4 cells done)
+    # after installs of 496-1705 s on the loaded release runner and gateway-phase
+    # lock waits to 1451 s; the slowest passing sibling took 3511 s. The cells
+    # are split three per file (test_crash_cells_mid_git.py holds the held-write
+    # cells), so each file is a ~1700 s install + three cells; 6000 s is the
+    # measured ~5500 s journey plus headroom, and the 120-min job timeout still
+    # bounds it (~120 s setup + 6000 s + post-run steps ≈ 103 min).
+    "tests/e2e/core/windows_update/test_crash_cells.py": 6000.0,
+    "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 6000.0,
+    # Same run: test_interpreter.py was SIGKILL'd at 3603 s without ever reaching
+    # its update step — its install took 1700 s, then the update waited on the
+    # job-wide gateway-phase lock (30-min cap) until the cap fired. Worst case
+    # install 1700 s + lock cap 1800 s + update ~650 s + gateway/turn ~100 s
+    # ≈ 4200 s; 5400 s headroom.
+    "tests/e2e/core/windows_update/test_interpreter.py": 5400.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
