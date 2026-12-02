@@ -604,10 +604,14 @@ jobs:
             payload-signatures-v1-${{ runner.os }}-
 
       # Downloadable artifacts (commit builds, candidates, published tags,
-      # channels) must be Authenticode-signed. Without the Azure Trusted
-      # Signing vars the build only warns and ships UNSIGNED binaries, which
-      # is right for a fork or a local build and wrong for a release.
-      - name: Require Azure signing when publishing
+      # channels) are Authenticode-signed when the Azure Trusted Signing vars
+      # exist. With none of them set the build only warns and ships UNSIGNED
+      # binaries (unsigned-first release decision, 27 Nov 2026) — the signer
+      # warns the same way for a fork or a local build. A partial set is a
+      # misconfiguration, not a policy, so it still fails here. If signing
+      # ever becomes mandatory again, restore the hard fail for the empty
+      # case too.
+      - name: Check Azure signing configuration
         if: inputs.skip-signed != true && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
         shell: bash
         env:
@@ -622,7 +626,9 @@ jobs:
           for name in AZURE_SIGN_ENDPOINT AZURE_SIGN_ACCOUNT AZURE_SIGN_PROFILE AZURE_SIGN_PUBLISHER AZURE_CLIENT_ID AZURE_TENANT_ID; do
             [ -z "${!name}" ] && missing+=("$name")
           done
-          if [ ${#missing[@]} -gt 0 ]; then
+          if [ ${#missing[@]} -eq 6 ]; then
+            echo "::warning::no Azure Trusted Signing vars are set (${missing[*]}) — building UNSIGNED binaries"
+          elif [ ${#missing[@]} -gt 0 ]; then
             echo "::error::required Azure Trusted Signing vars are missing from release-signing: ${missing[*]}"
             exit 1
           fi
@@ -1471,7 +1477,7 @@ jobs:
           fi
 
       - name: Azure login (OIDC)
-        if: inputs.skip-signed != true
+        if: vars.AZURE_CLIENT_ID != '' && inputs.skip-signed != true
         uses: azure/login@f5d393ae46f8fde4be8b75f32e3fc50e654ad0ca # v3.0.1
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
@@ -1479,7 +1485,7 @@ jobs:
           allow-no-subscriptions: true
 
       - name: Mint federated token for the signing dlib
-        if: inputs.skip-signed != true
+        if: vars.AZURE_CLIENT_ID != '' && inputs.skip-signed != true
         shell: bash
         run: |
           file="$RUNNER_TEMP/azure-federated-token"

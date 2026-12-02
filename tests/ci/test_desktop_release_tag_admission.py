@@ -24,7 +24,7 @@ import pytest
 
 from tests.ci.desktop_release_roles import (
     DOWNLOADABLE_DISPATCHES, DRY_DISPATCH, SHA, admitted, credential_gate, evaluate, gate,
-    native_builds, needs_of,
+    native_builds, needs_of, universal_assembler,
 )
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -286,10 +286,12 @@ def _builds(step: dict) -> bool:
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
-def test_downloadable_native_builds_refuse_to_ship_unsigned(tmp_path: Path):
-    """The Windows signer only warns without AZURE_SIGN_*; every native build
-    leg whose artifacts are downloadable must therefore fail before building,
-    under one gate shared with the macOS signing-credential check."""
+def test_missing_azure_vars_warn_and_ship_unsigned_partial_config_refused(tmp_path: Path):
+    """The Windows signer only warns without AZURE_SIGN_*; with no signing vars
+    configured at all a downloadable build therefore warns and ships UNSIGNED
+    (unsigned-first release decision, 27 Nov 2026). A partial set is a
+    misconfiguration, not a policy, so the same gate still fails before
+    building, under one gate shared with the macOS signing-credential check."""
     jobs = _workflow()["jobs"]
     legs = native_builds(jobs)
     for name in legs.values():
@@ -316,7 +318,30 @@ def test_downloadable_native_builds_refuse_to_ship_unsigned(tmp_path: Path):
                                   capture_output=True, text=True, timeout=60, check=False)
 
         proc = run()
-        assert proc.returncode != 0 and "::error::" in proc.stdout and "AZURE_SIGN_ENDPOINT" in proc.stdout
-        assert run(**{name: "x" for name in names}).returncode == 0
+        assert proc.returncode == 0 and "::warning::" in proc.stdout
+        assert "::error::" not in proc.stdout and "AZURE_SIGN_ENDPOINT" in proc.stdout
+        configured = run(**{name: "x" for name in names})
+        assert configured.returncode == 0
+        assert "::warning::" not in configured.stdout and "::error::" not in configured.stdout
         partial = run(**{name: "x" for name in names if name != "AZURE_CLIENT_ID"})
-        assert partial.returncode != 0 and "AZURE_CLIENT_ID" in partial.stdout
+        assert partial.returncode != 0 and "::error::" in partial.stdout
+        assert "AZURE_CLIENT_ID" in partial.stdout
+        only_one = run(AZURE_CLIENT_ID="x")
+        assert only_one.returncode != 0 and "::error::" in only_one.stdout
+        assert "AZURE_SIGN_ENDPOINT" in only_one.stdout
+
+
+def test_universal_assembler_skips_azure_login_without_signing_vars():
+    """Assembly signs only when the release-signing vars exist: its Azure login
+    and federated-token mint must skip without them, like the build legs', or
+    an unsigned candidate dies at assembly on an empty azure/login."""
+    jobs = _workflow()["jobs"]
+    assembler = jobs[universal_assembler(jobs)]
+    steps = [step for step in assembler["steps"]
+             if step.get("name") in ("Azure login (OIDC)", "Mint federated token for the signing dlib")]
+    assert len(steps) == 2, "walk broken: assembler Azure steps renamed or removed"
+    inputs = {**DOWNLOADABLE_DISPATCHES["candidate"], "skip-signed": False}
+    needs = admitted(needs_of(assembler))
+    for step in steps:
+        assert not gate(step["if"], inputs, needs, vars={"AZURE_CLIENT_ID": ""}, job_if=False), step["name"]
+        assert gate(step["if"], inputs, needs, vars={"AZURE_CLIENT_ID": "x"}, job_if=False), step["name"]
