@@ -54,11 +54,11 @@ _OTHER_MINOR = 11 if sys.version_info.minor != 11 else 12
     pytest.param(None, id="no-version-metadata"),
 ])
 def test_legacy_venv_of_unknown_or_foreign_abi_is_never_overlaid(tmp_path, monkeypatch, caplog, version_line):
-    """#139085: with nothing committed and VIRTUAL_ENV unset (PM launchers and
-    ``activate_dependencies`` pop it), the overlay fell back to ``<root>/venv`` and
-    ``addsitedir``-ed a cp311 tree into a 3.14 gateway, which then died importing
-    ``pydantic_core`` when the Group Chat worker imported ``tui_gateway.server``.
-    A venv whose Python version can't be read fails closed the same way; both skips are logged."""
+    """#139085: with nothing committed and the gateway booted from a venv built for
+    another Python, the overlay refuses it — ``addsitedir``-ing a cp311 tree into
+    a 3.14 gateway died importing ``pydantic_core`` when the Group Chat worker
+    imported ``tui_gateway.server``. A venv whose Python version can't be read
+    fails closed the same way; both skips are logged."""
     import gateway.run as gateway_run
 
     root = tmp_path / "root"
@@ -71,6 +71,7 @@ def test_legacy_venv_of_unknown_or_foreign_abi_is_never_overlaid(tmp_path, monke
     monkeypatch.setattr("pm.environments.committed_venv", lambda _root: None)
     monkeypatch.setattr(gateway_run, "project_root_str", lambda: str(root))
     monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(sys, "prefix", str(legacy))
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
 
     with caplog.at_level(logging.DEBUG, logger="gateway.run"):
@@ -85,7 +86,7 @@ def test_legacy_venv_of_unknown_or_foreign_abi_is_never_overlaid(tmp_path, monke
 
 @pytest.mark.platforms("windows")
 def test_same_abi_venv_is_still_overlaid(tmp_path, monkeypatch):
-    """A pre-PM venv built for the running interpreter keeps its overlay."""
+    """A pre-PM venv the gateway booted from keeps its overlay."""
     import gateway.run as gateway_run
 
     root = tmp_path / "root"
@@ -95,6 +96,7 @@ def test_same_abi_venv_is_still_overlaid(tmp_path, monkeypatch):
     monkeypatch.setattr("pm.environments.committed_venv", lambda _root: None)
     monkeypatch.setattr(gateway_run, "project_root_str", lambda: str(root))
     monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(sys, "prefix", str(venv))
     monkeypatch.delenv("VIRTUAL_ENV", raising=False)
 
     gateway_run._ensure_windows_gateway_venv_imports()
@@ -124,6 +126,7 @@ def test_venv_import_setup_scopes_to_sys_path_not_global_environ(
     monkeypatch.setattr("pm.environments.committed_venv", lambda _root: None)
     monkeypatch.setattr(gateway_run, "project_root_str", lambda: str(root))
     monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(sys, "prefix", str(venv))
     monkeypatch.setenv("VIRTUAL_ENV", str(venv))
     monkeypatch.setenv("PYTHONPATH", "already-there")
 
@@ -138,3 +141,41 @@ def test_venv_import_setup_scopes_to_sys_path_not_global_environ(
     assert os.environ["PYTHONPATH"] == "already-there"
     assert str(site_packages) not in os.environ["PYTHONPATH"]
     assert str(root) not in os.environ["PYTHONPATH"]
+
+
+def test_overlay_candidates_ignore_a_venv_the_process_did_not_boot_from(tmp_path):
+    """The stale-venv rule (rc.11): a scanned ``<root>/venv`` or ``VIRTUAL_ENV``
+    naming any venv but the one the process booted from is never an overlay
+    candidate — that shape is exactly the stale pre-update tree
+    ``test_interpreter.py`` seeds."""
+    from pm import environments as pm_env
+
+    root = tmp_path / "root"
+    stale = root / "venv"
+    (stale / "Lib" / "site-packages").mkdir(parents=True)
+    other = tmp_path / "other-venv"
+    (other / "Lib" / "site-packages").mkdir(parents=True)
+    boot = tmp_path / "boot"
+    boot.mkdir()
+
+    assert pm_env.gateway_venv_overlay_candidates(
+        root, virtual_env=None, boot_prefix=str(boot)) == []
+    assert pm_env.gateway_venv_overlay_candidates(
+        root, virtual_env=str(other), boot_prefix=str(boot)) == []
+
+
+def test_overlay_candidates_return_the_venv_the_process_booted_from(tmp_path):
+    """The only legitimate overlay: the venv the gateway booted from, whether
+    reached through ``<root>/venv`` or through ``VIRTUAL_ENV``."""
+    from pm import environments as pm_env
+
+    root = tmp_path / "root"
+    venv = root / "venv"
+    (venv / "Lib" / "site-packages").mkdir(parents=True)
+
+    assert pm_env.gateway_venv_overlay_candidates(
+        root, virtual_env=None, boot_prefix=str(venv)) == [venv.resolve()]
+    assert pm_env.gateway_venv_overlay_candidates(
+        root, virtual_env=str(venv), boot_prefix=str(venv)) == [venv.resolve()]
+    assert pm_env.gateway_venv_overlay_candidates(
+        tmp_path / "no-venv", virtual_env=None, boot_prefix=str(venv)) == []
