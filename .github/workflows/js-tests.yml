@@ -20,7 +20,15 @@ jobs:
     # One larger runner installs one time. vitest, tsc and eslint each size
     # their own worker pool from the core count.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # rc.8 run 46798858870, job 143180043743: the 30 min timeout fired
+    # while "Run all workspace checks" was still executing tests
+    # (02:59:01Z -> 03:29:20Z, annotation "The job has exceeded the
+    # maximum execution time of 30m0s"). This was NOT fail-fast -- this
+    # is a single job with no matrix, and every matrix in the repo
+    # already sets fail-fast: false. 60 min covers the observed >30 min
+    # of real check execution with headroom; if rc.9 still exceeds it,
+    # investigate why the checks are slow instead of raising it again.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
