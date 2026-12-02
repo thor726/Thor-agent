@@ -19,6 +19,7 @@ import contextlib
 import hashlib
 import json
 import os
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -46,7 +47,13 @@ SEED_MODEL_IDS = ("catalog-model-a", "catalog-model-b")
 # "vendor CONNECT then silence" kill: healthy rows CONNECT their own vendor host during startup
 # (deepinfra's catalog fetch) and then do seconds of CPU-bound init before the first inference,
 # which a loaded CI runner stretches past any fixed grace (it killed a healthy deepinfra turn).
-TURN_TIMEOUT = 75.0
+# 120 s, not 75: a healthy turn is mostly WAITING on its gateway subprocess to become ready
+# (~1.5 s of the child's own CPU in 40 s of wall time), and on a loaded runner that wait
+# stretches past 75 s — rc.10 (run 46863234956) killed 17 healthy turns at exactly 75.0 s,
+# several with the turn's work already done (fake_inference=2, usage exact, final text printed),
+# and the slowest healthy turn observed took 81 s. The bound still kills a runaway row: a
+# vendor-CONNECT row dies in seconds via the sentinel, far below this bound.
+TURN_TIMEOUT = 120.0
 SHARDS = 3
 FINAL = "CATALOG-TURN-COMPLETE"
 
@@ -287,10 +294,13 @@ def write_home(root: Path, model: dict[str, Any], extra_cfg: dict[str, Any] | No
 # The copies are byte-equivalent to what the live fetches would return for this checkout, so the
 # seeded values are what the product falls back to in-tree anyway when a fetch fails.
 # One known hole the seeds do NOT close: the gateway's model-catalog refresh watcher force-refreshes
-# the manifest 30 s after warmup (``gateway/run_watchers.py``), bypassing every cache. It fires
-# after these turns end (a turn is ~35-45 s from child start, the watcher ~60 s), so it cannot leak
-# egress into a turn that finishes on time; a turn that runs past ~60 s would see it — that is a
-# timeout failure first, not a seeding gap.
+# the manifest 30 s after warmup (``gateway/run_watchers.py``), bypassing every cache. On a quiet
+# runner it fires after these turns end (a turn is ~35-45 s from child start, the watcher ~60 s),
+# so it cannot leak egress into a turn that finishes on time; on a loaded runner a turn runs past
+# ~60 s and the watcher fires mid-turn — rc.10 showed exactly that (egress to the manifest hosts
+# plus openrouter.ai on rows whose turn otherwise completed). That is a slowness failure first,
+# not a seeding gap: keeping turns fast (bounded concurrency below) and bounded (TURN_TIMEOUT)
+# is what keeps the watcher out of the turn.
 #
 # Seeding is behaviour-neutral by construction: every seeded value is what the corresponding live
 # fetch would have to resolve to for the fake turn to work at all (the fake's own model ids, the
@@ -384,6 +394,52 @@ def seed_catalog_caches(thor_home: Path, catalog: list[Row]) -> None:
         encoding="utf-8")
 
 
+def _descendant_pids(pid: int) -> list[int]:
+    """Live descendant pids of ``pid`` (Linux /proc walk; [] elsewhere).
+
+    Snapshot BEFORE killing ``pid``: once it dies its children are reparented
+    and no longer findable through it. Pure observation — never kills anything.
+    """
+    if sys.platform == "win32":
+        return []
+    try:
+        children: dict[int, list[int]] = {}
+        for entry in Path("/proc").iterdir():
+            if not entry.name.isdigit():
+                continue
+            try:
+                # ``pid (comm) state ppid ...`` — split after the closing paren,
+                # because comm itself may contain spaces.
+                ppid = int((entry / "stat").read_text().rsplit(")", 1)[1].split()[1])
+            except (OSError, ValueError, IndexError):
+                continue
+            children.setdefault(ppid, []).append(int(entry.name))
+    except OSError:
+        return []
+    out: list[int] = []
+    stack = list(children.get(pid, ()))
+    while stack:
+        p = stack.pop()
+        out.append(p)
+        stack.extend(children.get(p, ()))
+    return out
+
+
+def _reap_pids(pids: list[int]) -> None:
+    """SIGKILL each pid, best-effort: a pid that already exited is not an error.
+
+    ``RuntimeError`` is the test live-system guard refusing a kill (a pid whose
+    parent chain no longer reaches the test process); reaping is best-effort,
+    so a refusal must never fail the harness — the orphan simply survives,
+    exactly as it did before this helper existed.
+    """
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError, OSError, RuntimeError):
+            continue
+
+
 def run_thor(home: Path, cwd: Path, env_extra: dict[str, str], *args: str,
                timeout: float = TURN_TIMEOUT) -> subprocess.CompletedProcess:
     """Run the real CLI; a child that outlives ``timeout`` is killed (rc -9, reason in stderr)."""
@@ -394,6 +450,16 @@ def run_thor(home: Path, cwd: Path, env_extra: dict[str, str], *args: str,
         try:
             rc, why = proc.wait(timeout=timeout), ""
         except subprocess.TimeoutExpired:
+            # Reap the tree BEFORE killing the child: a turn spawns a gateway
+            # subprocess, and killing only the CLI child orphans it — the
+            # orphan keeps burning CPU (observed ~10-20% each, alive 9+ min)
+            # and starves the rows still running, so one timeout breeds the
+            # next. Descendants must go first for a second reason: once the
+            # child dies they are reparented to init, and the test
+            # live-system guard then refuses the kill (their parent chain no
+            # longer reaches the test process). Killing the backend first is
+            # also the standard tree-kill order; the child follows at once.
+            _reap_pids(_descendant_pids(proc.pid))
             proc.kill()
             proc.wait()
             rc, why = -9, f"\nTIMEOUT after {timeout}s"
@@ -516,13 +582,11 @@ def evaluate(t: TurnResult, catalog: list[Row]) -> dict[str, bool]:
 
 # Open bugs per provider row: the listed cells may be red ONLY while the gated message carries the
 # bug's own signature; any other red cell fails the row, and a fixed bug simply passes.
-MATRIX_KNOWN: dict[str, Known] = {
-    "xai": Known(
-        pattern=r"fake_inference=0 egress=\[[^\]]*'api\.x\.ai:443'",
-        reason="#121347 xai ignores model.base_url; request + key go to api.x.ai",
-        cells=frozenset({"turn_completed", "reached_own_endpoint", "dialect_matches_transport", "tool_round_trip",
-                         "own_key_in_auth_header", "usage_matches_wire"})),
-}
+# (Was: xai #121347 — deleted: the fix landed (``test_xai_pool_honors_model_base_url_when_row_is_
+# registry_host`` pins it) and the old signature no longer occurs — rc.10's xai row reached the
+# fake (fake_inference=1, egress=[]) and a solo re-drive passes every cell, so the entry only
+# ever mis-gated a slow row. When a fix has landed, delete its entry; do not keep it as a spare.)
+MATRIX_KNOWN: dict[str, Known] = {}
 
 
 def shard_rows(shard: int) -> list[Row]:
@@ -540,7 +604,12 @@ def drive_shard(shard: int, tmp_path_factory: pytest.TempPathFactory) -> dict[st
     catalog = discover_catalog()
     runnable = [r for r in shard_rows(shard) if r.skip_reason() is None and r.dialect]
     roots = {r.name: Path(tmp_path_factory.mktemp(f"cat-{r.name}")) for r in runnable}
-    with ThreadPoolExecutor(max_workers=8, thread_name_prefix="catalog") as pool:
+    # 4, not 8: each row is a process tree (CLI child + gateway subprocess) that mostly waits
+    # on gateway readiness, so the trees contend for the runner rather than the CPU — 8 rows/file
+    # x 3 files (the e2e job's THOR_TEST_WORKERS) starved healthy turns past the old 75 s bound
+    # in rc.10. This bounds the trees the way tests.yml already bounds file workers; at 4 the
+    # slowest file still fits the 900 s file timeout (~5 waves x ~60 s for a 19-row shard).
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="catalog") as pool:
         futs = {r.name: pool.submit(drive_turn, r, roots[r.name], catalog) for r in runnable}
         return {name: f.result() for name, f in futs.items()}
 
