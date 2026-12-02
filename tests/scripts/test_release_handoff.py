@@ -273,7 +273,7 @@ def _clear_signing_env(monkeypatch):
     (AZURE_SIGN_VARS, True),
     ({'AZURE_SIGN_ENDPOINT': 'https://example.invalid'}, False),
 ])
-def test_stage_records_windows_signing_from_build_env(tmp_path, monkeypatch, release_transport,
+def test_stage_records_windows_signing_from_build_env(tmp_path, monkeypatch, release_transport,  # health: allow F811 -- fixture param shadows its own import, which registers the fixture
                                                       identity, signing_vars, expected):
     """The receipt records whether the build Authenticode-signed its Windows
     packages, from the same three vars the packager's own gate reads
@@ -298,7 +298,7 @@ def test_stage_records_windows_signing_from_build_env(tmp_path, monkeypatch, rel
 
 
 def test_stage_records_no_signing_claim_for_other_platforms_and_store_only(
-        tmp_path, monkeypatch, release_transport):
+        tmp_path, monkeypatch, release_transport):  # health: allow F811 -- fixture param shadows its own import, which registers the fixture
     """macOS/Termux signing is not Azure, and a Store-only receipt carries no
     sideloadable package: neither records a `signed` claim, so smoke keeps
     its strict default for them."""
