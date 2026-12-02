@@ -203,19 +203,23 @@ class TestQuotedHomePrefixHardline:
         monkeypatch.setenv("HOME", "/root")
         assert detect_hardline_command(command) == (False, None), command
 
-    @pytest.mark.parametrize("command", [
-        "rm -rf \"$HOME\"" + "'/'" * 1300 + "x",
-        "rm -rf \"/\"" + "'./" * 1300 + "x",
-        "rm -rf \"/root\"" + "\"/." * 1300 + "x",
+    @pytest.mark.parametrize(("prefix", "unit", "count", "suffix"), [
+        ("rm -rf \"$HOME\"", "'/'", 1300, "x"),
+        ("rm -rf \"/\"", "'./", 1300, "x"),
+        ("rm -rf \"/root\"", "\"/.", 1300, "x"),
         # `"'"` survives normalization as a quote run; the `; true` keeps it under the parser limit.
-        "rm -rf \"/\"etc" + "\"'\"" * 12000 + "x; true",
+        ("rm -rf \"/\"etc", "\"'\"", 12000, "x; true"),
     ])
-    def test_quoted_collapse_tail_scans_in_linear_time(self, command):
+    def test_quoted_collapse_tail_scans_in_linear_time(self, prefix, unit, count, suffix):
+        # Scaling, not a wall clock: linear when quiet (0.16/0.45/0.82 s at 3/6/12k
+        # quote runs) but an absolute 2 s bound flakes on a loaded runner.
+        from tests.linear_time import assert_scans_linearly
         from tools.approval import detect_hardline_command
 
-        start = time.monotonic()
-        assert detect_hardline_command(command) == (False, None)
-        assert time.monotonic() - start < 2.0, command[:30]
+        assert assert_scans_linearly(
+            lambda k: prefix + unit * (count // 4 * k) + suffix,
+            detect_hardline_command,
+        ) == (False, None)
 
 
 class TestFileToolShellRcGate:

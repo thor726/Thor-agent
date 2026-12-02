@@ -4,8 +4,6 @@ The file tools already refuse to write these stores (agent.file_safety); the ter
 auto-approve deleting, moving, truncating, or SQL-wiping them. Reads and copies OUT stay clean.
 """
 
-import time
-
 import pytest
 
 from tools.approval_detection import detect_dangerous_command
@@ -110,19 +108,27 @@ def test_reads_and_unprotected_paths_stay_clean(home, template):
 
 def test_repeated_verb_words_stay_linear(home):
     # The unanchored store rules rescanned from every repeated verb word (quadratic); anchored at a
-    # command position they are tried only at command starts.
-    command = "sqlite3 " * 8000 + home + "/state.db;x"
-    started = time.monotonic()
-    detect_dangerous_command(command)
-    assert time.monotonic() - started < 6
+    # command position they are tried only at command starts. Scaling, not a wall clock:
+    # linear when quiet (1.06/1.55/3.31 s at 2/4/8k words) but an absolute 6 s bound
+    # flakes on a loaded runner (14.2 s in rc.10 CI).
+    from tests.linear_time import assert_scans_linearly
+
+    assert_scans_linearly(
+        lambda k: "sqlite3 " * (2_000 * k) + str(home) + "/state.db;x",
+        detect_dangerous_command,
+    )
 
 
 def test_repeated_heredoc_lines_stay_linear(home):
     # The heredoc clause must not let the verb lookahead cross newlines (quadratic per line).
-    command = "sqlite3 ~/.thor/state.db <<E\n" * 1990
-    started = time.monotonic()
-    assert detect_dangerous_command(command)[0] is True
-    assert time.monotonic() - started < 6
+    # Scaling, not a wall clock: an absolute 6 s bound flakes on a loaded runner (6.7 s in rc.10 CI).
+    from tests.linear_time import assert_scans_linearly
+
+    result = assert_scans_linearly(
+        lambda k: "sqlite3 ~/.thor/state.db <<E\n" * (500 * k),
+        detect_dangerous_command,
+    )
+    assert result[0] is True
 
 
 @pytest.mark.parametrize("template", (

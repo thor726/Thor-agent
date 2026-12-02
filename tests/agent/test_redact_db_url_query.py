@@ -96,19 +96,24 @@ def test_template_value_does_not_hide_a_semicolon_sibling(scheme, query, expecte
 
 
 def test_template_sibling_chain_scans_in_linear_time():
-    import time
+    from tests.linear_time import assert_scans_linearly
 
-    text = "postgresql://h/db?password=" + "${PG};password=" * 30_000 + "Zq7x9LmP2kk"
-    t0 = time.perf_counter()
-    assert redact_sensitive_text(text, force=True).endswith(";password=***")
-    assert time.perf_counter() - t0 < 2.0
+    # Scaling, not a wall clock: the scan is linear (0.31/0.43/0.83 s at
+    # 7.5/15/30k siblings, quiet) but an absolute 2 s bound flakes on a loaded runner.
+    result = assert_scans_linearly(
+        lambda k: "postgresql://h/db?password=" + "${PG};password=" * (7_500 * k) + "Zq7x9LmP2kk",
+        lambda text: redact_sensitive_text(text, force=True),
+    )
+    assert result.endswith(";password=***")
 
 
 def test_repeated_db_schemes_without_query_scan_in_linear_time():
-    import time
+    from tests.linear_time import assert_scans_linearly
 
-    # 300k chars: about 10 s if the run stops crossing ``://``, so a 2 s bound still catches it.
-    text = "postgresql://h/" * (300_000 // 15)
-    t0 = time.perf_counter()
-    redact_sensitive_text(text, force=True)
-    assert time.perf_counter() - t0 < 2.0
+    # 300k chars: about 10 s if the run stops crossing ``://``, so a scaling bound
+    # still catches it. Linear when quiet (0.10/0.19/0.38 s at 5/10/20k schemes);
+    # an absolute 2 s bound flakes on a loaded runner.
+    assert_scans_linearly(
+        lambda k: "postgresql://h/" * (5_000 * k),
+        lambda text: redact_sensitive_text(text, force=True),
+    )

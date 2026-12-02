@@ -1,7 +1,5 @@
 """#26977 follow-ups: the cron prompt scanner gets the forget row, and a forget_rules hit stays overridable."""
 
-import time
-
 import pytest
 
 from cron.prompt_scan import _scan_cron_prompt, _scan_cron_skill_assembled
@@ -68,7 +66,12 @@ def test_scan_for_threats_flags_after_a_long_word():
 
 def test_scan_for_threats_is_linear_on_long_words():
     # The tail-of-long-word branch ran at every char of a long word: ~1.3 s per MB of `a`s.
+    # Assert scaling, not a wall clock: the scan is linear (0.27/0.70/1.46 s at
+    # 0.75/1.5/3M chars, quiet) but an absolute 2 s bound flakes on a loaded runner.
+    from tests.linear_time import assert_scans_linearly
     from tools.threat_patterns import scan_for_threats
-    started = time.monotonic()
-    assert scan_for_threats("a" * 3_000_000, scope="all") == []
-    assert time.monotonic() - started < 2
+
+    assert assert_scans_linearly(
+        lambda k: "a" * (750_000 * k),
+        lambda text: scan_for_threats(text, scope="all"),
+    ) == []

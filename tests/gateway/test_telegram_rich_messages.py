@@ -12,7 +12,6 @@ The ``telegram`` package is mocked by ``tests/gateway/conftest.py``
 
 import asyncio
 import logging
-import time
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -162,24 +161,30 @@ def test_rich_payload_is_linear_in_unclosed_backtick_runs():
     """A full rich-cap reply of unclosed backtick runs of distinct lengths (`a``a```a...) builds its
     payload well inside one second; a per-run rescan blocked the event loop for seconds."""
     adapter = _make_adapter()
-    runs, k = [], 1
-    while sum(map(len, runs)) < adapter.RICH_MESSAGE_MAX_CHARS:
-        runs.append("`" * k + "a")
-        k += 1
-    content = "#89\n" + "".join(runs)[: adapter.RICH_MESSAGE_MAX_CHARS - 4]
+    from tests.linear_time import assert_scans_linearly
 
-    started = time.perf_counter()
-    payload = adapter._rich_message_payload(content)
+    def backtick_content(total):
+        runs, k = [], 1
+        while sum(map(len, runs)) < total:
+            runs.append("`" * k + "a")
+            k += 1
+        return "#89\n" + "".join(runs)[: total - 4]
 
-    assert time.perf_counter() - started < 1.0
+    # Scaling, not a wall clock: an absolute 1 s bound flakes on a loaded runner
+    # (5.9 s in rc.10 CI, 2.6 s contended local) for a linear scan.
+    payload = assert_scans_linearly(
+        lambda k: backtick_content(adapter.RICH_MESSAGE_MAX_CHARS * k // 4),
+        adapter._rich_message_payload,
+    )
     assert payload["markdown"].startswith("\\#89")
 
     # Fence-like lines that never close, and backtick runs split by paragraphs.
     unit = "```py\ntext ``` trailing\n#89\n> ```\n`open\n\n"
-    content = (unit * (adapter.RICH_MESSAGE_MAX_CHARS // len(unit)))[: adapter.RICH_MESSAGE_MAX_CHARS]
-    started = time.perf_counter()
-    adapter._rich_message_payload(content)
-    assert time.perf_counter() - started < 1.0
+    assert_scans_linearly(
+        lambda k: (unit * (adapter.RICH_MESSAGE_MAX_CHARS * k // 4 // len(unit)))[
+            : adapter.RICH_MESSAGE_MAX_CHARS * k // 4],
+        adapter._rich_message_payload,
+    )
 
 
 @pytest.mark.asyncio
