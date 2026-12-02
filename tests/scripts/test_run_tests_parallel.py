@@ -275,6 +275,48 @@ def test_detached_grandchild_is_killed_by_runner(tmp_path: Path) -> None:
         pytest.fail(f"detached child {pid} survived the runner; output:\n{proc.stdout}")
     assert proc.returncode == 0, proc.stdout
 
+
+@pytest.mark.platforms("posix")
+@pytest.mark.live_system_guard_bypass
+def test_pytest_child_resets_ignored_signals_to_default(tmp_path: Path) -> None:
+    """A pytest child spawned from a backgrounded runner (``nohup ... &``) must see
+    SIGINT/SIGHUP/SIGQUIT as SIG_DFL, not ignored: ignored dispositions survive fork
+    AND exec, so without the launcher's reset every signal test in the file under test
+    would observe the signal ignored (rc.8 launcher fix, 201cb279). The probe file
+    asserts the dispositions; this test ignores the signals in this process first, so
+    the runner — and its pytest child — inherit them ignored, exactly like a
+    backgrounded run."""
+    import signal
+
+    probe_dir = tmp_path / "probe"
+    probe_dir.mkdir()
+    (probe_dir / "test_probe_signals.py").write_text(textwrap.dedent("""
+        import signal
+
+        def test_child_sees_default_signal_dispositions():
+            # Not ignored: that is the contract — ignored dispositions survive fork
+            # and exec, while a default disposition is what a fresh interpreter
+            # shows. (SIGINT reads back as default_int_handler, the handler the
+            # interpreter installs at startup for a non-ignored SIGINT, not
+            # SIG_DFL; SIGHUP/SIGQUIT read back as SIG_DFL.)
+            for name in ("SIGINT", "SIGHUP", "SIGQUIT"):
+                signum = getattr(signal, name, None)
+                if signum is not None:
+                    assert signal.getsignal(signum) != signal.SIG_IGN, name
+    """).lstrip(), encoding="utf-8")
+    ignored = {}
+    for name in ("SIGINT", "SIGHUP", "SIGQUIT"):
+        signum = getattr(signal, name, None)
+        if signum is not None:
+            ignored[signum] = signal.getsignal(signum)
+            signal.signal(signum, signal.SIG_IGN)
+    try:
+        proc = _run_runner(probe_dir, "--file-retries", "0")
+    finally:
+        for signum, handler in ignored.items():
+            signal.signal(signum, handler)
+    assert proc.returncode == 0, proc.stdout
+
 # ── Bare pytest-flag passthrough ─────────────────────────────────────────────
 #
 # The runner routes any token starting with ``-`` that isn't one of its own
