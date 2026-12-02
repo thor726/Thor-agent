@@ -333,6 +333,11 @@ def release(commit: str, *, bump: str, repo: Path, remote: str, repository: str,
             ]) or "").strip()
         finally:
             os.unlink(file.name)
+        # The draft must be findable the way admit() finds it before the
+        # gate is dispatched: a draft admit cannot see wastes the whole run
+        # at its first job. The by-tag endpoint never returns drafts, so the
+        # check reads the releases list, exactly as admit() does.
+        stable._find_claim_release(repository, tag, run=execute)
         execute([
             "gh", "workflow", "run", WORKFLOW, "--ref", stable.CONTROLLER_BRANCH, "--repo", repository,
             "--raw-field", f"tag={tag}",
