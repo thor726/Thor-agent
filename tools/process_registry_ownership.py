@@ -46,9 +46,9 @@ class ProcessOwnershipMixin:
         # not inherit the TUI gateway's JSON-RPC stdin, and the stdin guard cannot
         # see through **popen_kwargs, so the exemption comment that used to sit here
         # no longer applies. spawn_local passes stdin=DEVNULL in popen_kwargs.
-        return subprocess.Popen(argv, start_new_session=True,
+        return subprocess.Popen(argv, start_new_session=True,  # detached-spawn: ok — see _owns_job
                                 stdin=popen_kwargs.pop("stdin", subprocess.DEVNULL),
-                                **popen_kwargs)  # detached-spawn: ok — see _owns_job
+                                **popen_kwargs)
 
     def _own_pty_job(self, session: Any, pty_proc: Any) -> None:
         """The PTY child leads its own session and group (pty.fork). Its hangup reaches only jobs that
