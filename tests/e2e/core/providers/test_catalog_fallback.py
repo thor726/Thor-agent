@@ -79,7 +79,11 @@ def _drive(primary: Row, fallback: Row, root: Path) -> dict:
 @pytest.fixture(scope="module")
 def results(tmp_path_factory: pytest.TempPathFactory) -> dict[str, dict]:
     pairs = {r.name: (r, ROWS[(i + 1) % len(ROWS)]) for i, r in enumerate(ROWS)}
-    with ThreadPoolExecutor(max_workers=8, thread_name_prefix="fallback") as pool:
+    # 4, not 8 — same bound as drive_shard (see _catalog_helpers): each pair is a process tree
+    # (CLI child + gateway subprocess) that mostly waits on gateway readiness, and 8 pairs/file
+    # x 3 files starved healthy turns past the turn timeout in rc.10. At 4 the 40 pairs still
+    # fit the 900 s file timeout (~10 waves x ~55 s).
+    with ThreadPoolExecutor(max_workers=4, thread_name_prefix="fallback") as pool:
         futs = {n: pool.submit(_drive, p, f, Path(tmp_path_factory.mktemp(f"fb-{n}"))) for n, (p, f) in pairs.items()}
         out = {n: f.result() for n, f in futs.items()}
     for n, (_p, f) in pairs.items():
