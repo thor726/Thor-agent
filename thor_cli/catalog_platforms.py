@@ -66,7 +66,10 @@ def pending_entries(home: Path) -> list:
     from thor_cli.plugin_catalog import load_catalog_live
     owned = {feature.plugin for feature in LEFT_CORE}
     done = _recorded(home)
-    candidates = [entry for entry in load_catalog_live()
+    # Platform entries only: the full catalog is ~2,700 YAMLs, and a gateway start must not pay a
+    # ~3.5 s parse of all of them just to learn an empty home has nothing pending (see
+    # :func:`thor_cli.plugin_catalog._catalog_file_may_be_category`).
+    candidates = [entry for entry in load_catalog_live(categories=frozenset({"platform"}))
                   if entry.category == "platform" and entry.name not in owned and entry.name not in done
                   and _configured(entry, home) and _installed_dir(home, entry) is None
                   and not _plugins_listed(home, (entry.name,))[1]]

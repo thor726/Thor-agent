@@ -52,6 +52,68 @@ def test_category_defaults_to_other_and_unknown_category_is_rejected(tmp_path):
     assert entries["mem"].to_dict()["category"] == "memory"
 
 
+def test_load_catalog_categories_matches_filtering_the_unfiltered_load(tmp_path, monkeypatch):
+    """``load_catalog(categories=...)`` returns exactly the unfiltered load filtered by parsed
+    category — the cheap pre-filter must never change the result. The trap file proves the scan
+    stays conservative: a ``category: desktop`` line buried in a quoted multi-line scalar must not
+    hide the file's real ``category: platform`` key (any platform line wins, so it is parsed)."""
+    (tmp_path / "a.yaml").write_text(yaml.safe_dump(_entry("plat-a", category="platform")))
+    (tmp_path / "b.yaml").write_text(yaml.safe_dump(_entry("desk-b", category="desktop")))
+    (tmp_path / "c.yaml").write_text(yaml.safe_dump(_entry("mem-c", category="memory")))
+    (tmp_path / "d.yaml").write_text(yaml.safe_dump(_entry("nocat-d")))
+    (tmp_path / "e.yaml").write_text(yaml.safe_dump(_entry("typo-e", category="memmory")))
+    (tmp_path / "f.yaml").write_text(
+        yaml.safe_dump(_entry("plat-f", category="platform")).replace(
+            "category: platform", 'category: "platform"'))
+    (tmp_path / "g.yaml").write_text(
+        yaml.safe_dump(_entry("plat-g", category="platform")).replace(
+            "category: platform", "category: platform  # the messaging shelf"))
+    (tmp_path / "trap.yaml").write_text(
+        "name: trap-plat\nrepo: https://github.com/owner/repo\nsha: " + SHA + "\n"
+        "description: \"first line\ncategory: desktop\nlast line\"\n"
+        "maintainer: owner\ntier: community\ncategory: platform\n"
+        "capabilities: {provides_tools: [t1]}\n")
+    parsed: list[str] = []
+    real_read = pc._read_yaml
+
+    def counting_read(path):
+        parsed.append(path.name)
+        return real_read(path)
+
+    monkeypatch.setattr(pc, "_read_yaml", counting_read)
+    full = pc.load_catalog(tmp_path)
+    assert [e.name for e in full] == ["plat-a", "desk-b", "mem-c", "nocat-d", "plat-f", "plat-g",
+                                      "trap-plat"]
+    parsed.clear()
+    assert pc.load_catalog(tmp_path, categories=frozenset({"platform"})) == [
+        e for e in full if e.category == "platform"]
+    assert set(parsed) == {"a.yaml", "d.yaml", "e.yaml", "f.yaml", "g.yaml", "trap.yaml"}
+    parsed.clear()
+    assert pc.load_catalog(tmp_path, categories=frozenset({"desktop"})) == [
+        e for e in full if e.category == "desktop"]
+    assert set(parsed) == {"b.yaml", "d.yaml", "e.yaml", "trap.yaml"}
+
+
+def test_pending_entries_on_an_empty_home_parses_only_platform_files(tmp_path, monkeypatch):
+    """Gateway start must not re-parse all ~2,700 catalog YAMLs to learn an empty home has nothing
+    pending: the recovery runs beside the start with a 5 s head start, and a full parse (~3.5 s
+    quiet) already missed it under load, so the start served a stale platform config."""
+    from thor_cli.catalog_platforms import pending_entries
+    parsed: list[str] = []
+    real_read = pc._read_yaml
+
+    def counting_read(path):
+        parsed.append(path.name)
+        return real_read(path)
+
+    monkeypatch.setattr(pc, "_read_yaml", counting_read)
+    assert pending_entries(tmp_path) == []
+    # An order of magnitude below the full parse (~112 of ~2,700 files today): the bound guards
+    # the parse, not the exact count, so the catalog may grow without touching this test.
+    total = len([p for p in pc.get_catalog_dir().glob("*.yaml") if p.name != "removed.yaml"])
+    assert len(parsed) * 10 < total
+
+
 def test_version_and_image_are_cosmetic_and_offhost_images_are_dropped(tmp_path):
     """``version``/``image`` label the pin, they never gate it: a bad value is dropped with a warning and
     the entry survives; an image off GitHub is dropped because the Desktop browser must never fetch

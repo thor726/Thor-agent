@@ -231,9 +231,45 @@ def _removed_from_list(raw_list: Any) -> list[RemovedEntry]:
 
 # ── In-tree catalog ──────────────────────────────────────────────────────────
 
-def load_catalog(catalog_dir: Optional[Path] = None) -> list[PluginCatalogEntry]:
+# Top-level ``category:`` line of a catalog YAML, for the cheap pre-filter in
+# :func:`load_catalog`: the value is the raw rest of the line (quotes/comments
+# stripped by :func:`_catalog_file_may_be_category`).
+_CATEGORY_LINE_RE = re.compile(r"^category:[ \t]*([^\r\n]*)", re.M)
+
+
+def _catalog_file_may_be_category(path: Path, categories: frozenset[str]) -> bool:
+    """True when *path* may hold an entry of one of *categories* — the cheap pre-filter for
+    :func:`load_catalog`. A file is skipped only when EVERY top-level ``category:`` line names a
+    known category outside *categories*: no line, an empty/comment-only line, or a value outside
+    the known taxonomy (anchor, tag, odd spelling) all mean "parse it and let the validator
+    decide". A column-0 line is always a real top-level key — a block scalar's content must be
+    indented past its key — so a ``category: platform`` inside a quoted multi-line scalar can
+    only cause a false positive (parse), never a false negative. Without this the gateway-start
+    recovery (:func:`thor_cli.catalog_platforms.pending_entries`) re-parsed all ~2,700 catalog
+    YAMLs (~3.5 s quiet, past the 5 s recovery head start under load) just to learn an empty
+    home has nothing pending, so the start served a stale platform config."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return True
+    values = _CATEGORY_LINE_RE.findall(text)
+    if not values:
+        return True  # no top-level key: parse it; the validator defaults it to "desktop"
+    for raw in values:
+        value = raw.split("#", 1)[0].strip().strip("\"'").strip()
+        if not value or value in categories or value not in CATALOG_CATEGORIES:
+            return True
+    return False  # every line names a known category outside `categories`: skip the parse
+
+
+def load_catalog(catalog_dir: Optional[Path] = None,
+                 categories: Optional[frozenset[str]] = None) -> list[PluginCatalogEntry]:
     """Every valid ``*.yaml`` entry in the catalog dir (``removed.yaml`` excluded), sorted by file name.
-    Malformed entries are skipped with a warning — never raises."""
+    Malformed entries are skipped with a warning — never raises. With *categories*, only files
+    whose top-level ``category:`` line may name one of them are parsed (see
+    :func:`_catalog_file_may_be_category`); entries whose parsed category is outside *categories*
+    are still dropped, so the result is identical to filtering the unfiltered load by
+    ``entry.category``."""
     root = catalog_dir or get_catalog_dir()
     if not root.is_dir():
         return []
@@ -241,9 +277,11 @@ def load_catalog(catalog_dir: Optional[Path] = None) -> list[PluginCatalogEntry]
     for path in sorted(root.glob("*.yaml")):
         if path.name == "removed.yaml":
             continue
+        if categories is not None and not _catalog_file_may_be_category(path, categories):
+            continue
         data = _read_yaml(path)
         entry = entry_from_mapping(data, str(path)) if data is not None else None
-        if entry is not None:
+        if entry is not None and (categories is None or entry.category in categories):
             entries.append(entry)
     return entries
 
@@ -544,18 +582,26 @@ def _prefer_in_tree_entry(tree: PluginCatalogEntry, live: PluginCatalogEntry, tr
     return False
 
 
-def load_catalog_live() -> list[PluginCatalogEntry]:
+def load_catalog_live(categories: Optional[frozenset[str]] = None) -> list[PluginCatalogEntry]:
     """Entries from the live (or cached) catalog, else the in-tree catalog. When both name an entry at
     different pins the NEWER source supplies it — right after ``thor update`` bumps an in-tree pin,
-    a cache fetched before the bump must not re-install the old one (see :func:`_prefer_in_tree_entry`)."""
+    a cache fetched before the bump must not re-install the old one (see :func:`_prefer_in_tree_entry`).
+    With *categories*, the in-tree side is pre-filtered the same way :func:`load_catalog` is (the live
+    JSON side is one cheap parse, so it is filtered by the caller); the merge for an entry of a wanted
+    category is unchanged, and any other live entry keeps its live form."""
+    def _load_tree() -> list[PluginCatalogEntry]:
+        # Keep the bare call shape when no filter is set: tests stub load_catalog as
+        # ``lambda catalog_dir=None: ...`` and must keep working.
+        return load_catalog(categories=categories) if categories is not None else load_catalog()
+
     data = fetch_live_catalog()
     if data is None:
-        return load_catalog()
+        return _load_tree()
     entries = [e for i, raw in enumerate(data["entries"])
                if (e := entry_from_mapping(raw, f"{LIVE_CATALOG_URL}#{i}")) is not None]
     if not entries:
-        return load_catalog()
-    in_tree = {e.name: e for e in load_catalog()}
+        return _load_tree()
+    in_tree = {e.name: e for e in _load_tree()}
     live_t, tree_t = _live_generated_time(data), in_tree_catalog_time()
     tree_is_newer = (tree_t > live_t) if (live_t is not None and tree_t is not None) else None
     raw_by_name = {str(raw.get("name")): raw for raw in data["entries"] if isinstance(raw, dict)}
