@@ -137,7 +137,7 @@ class TestSyncCallEnforcesLimit:
                         task="title_generation",
                         messages=[{"role": "user", "content": "hi"}],
                     )
-                except BaseException as exc:  # noqa: BLE001 - surfaced below
+                except BaseException as exc:
                     errors.append(repr(exc))
 
             threads = [threading.Thread(target=_run) for _ in range(n_callers)]

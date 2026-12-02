@@ -234,7 +234,7 @@ def _removed_from_list(raw_list: Any) -> list[RemovedEntry]:
 # Top-level ``category:`` line of a catalog YAML, for the cheap pre-filter in
 # :func:`load_catalog`: the value is the raw rest of the line (quotes/comments
 # stripped by :func:`_catalog_file_may_be_category`).
-_CATEGORY_LINE_RE = re.compile(r"^category:[ \t]*([^\r\n]*)", re.M)
+_CATEGORY_LINE_RE = re.compile(r"^category:[ \t]*([^\r\n]*)", re.MULTILINE)
 
 
 def _catalog_file_may_be_category(path: Path, categories: frozenset[str]) -> bool:
@@ -249,7 +249,7 @@ def _catalog_file_may_be_category(path: Path, categories: frozenset[str]) -> boo
     YAMLs (~3.5 s quiet, past the 5 s recovery head start under load) just to learn an empty
     home has nothing pending, so the start served a stale platform config."""
     try:
-        text = path.read_text(encoding="utf-8", errors="replace")
+        text = path.read_text(encoding="utf-8-sig", errors="replace")
     except OSError:
         return True
     values = _CATEGORY_LINE_RE.findall(text)
