@@ -102,9 +102,9 @@
       "version": "0.17.5"
     },
     "libbluray": {
-      "sha256": "fbe931e6a7d9604fe865bd24b8012ad3b7f04c6bbb6cf9b277760db1b4a8df7e",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libb/libbluray/libbluray_1.5.1_aarch64.deb",
-      "version": "1.5.1"
+      "sha256": "f006e86346abd08c71d0c2ad7867892cf3a021ceb31b416e139021a7e7283cf2",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libb/libbluray/libbluray_1.5.2_aarch64.deb",
+      "version": "1.5.2"
     },
     "libbs2b": {
       "sha256": "c71660d99e4baa064ba93f0ef750b6b2ea0d1d494a754cf1c67b550bb4baa91d",
