@@ -720,17 +720,33 @@ def summary(text: str, env: dict) -> None:
         file.write(text + "\n")
 
 
-def admit(env: dict) -> None:
-    """Admit the claim. The checkout carries 0.0.0, so the tag is the version."""
-    admitted = check_claim(env)
-    repository = env["GITHUB_REPOSITORY"]
-    release = json.loads(output([
-        "gh", "release", "view", admitted["claim_tag"], "--repo", repository,
-        "--json", "databaseId,tagName,isDraft,isPrerelease",
+def _find_claim_release(repository: str, claim_tag: str, run=output) -> dict:
+    """Find the claim draft by tag through the releases list.
+
+    The by-tag endpoint never returns draft releases (it only serves
+    published ones), and ``gh release view`` finds a draft only through
+    a version-dependent GraphQL fallback — rc.9 admit failed with
+    "release not found" on the same runner image and code where rc.8
+    passed. The list endpoint always returns drafts, so match
+    ``tag_name`` here instead.
+    """
+    releases = json.loads(run([
+        "gh", "api", f"repos/{repository}/releases?per_page=100",
+        "--jq", "[.[] | {databaseId: .id, tagName: .tag_name, isDraft: .draft, isPrerelease: .prerelease}]",
     ]))
-    if (release.get("tagName") != admitted["claim_tag"] or release.get("isDraft") is not True
-            or release.get("isPrerelease") is not False or not isinstance(release.get("databaseId"), int)):
+    drafts = [release for release in releases
+              if release.get("tagName") == claim_tag and release.get("isDraft") is True
+              and release.get("isPrerelease") is False and isinstance(release.get("databaseId"), int)]
+    if len(drafts) != 1:
         raise ValueError("Stable claim must already own one non-prerelease draft")
+    return drafts[0]
+
+
+def admit(env: dict, run=output) -> None:
+    """Admit the claim. The checkout carries 0.0.0, so the tag is the version."""
+    admitted = check_claim(env, run=run)
+    repository = env["GITHUB_REPOSITORY"]
+    release = _find_claim_release(repository, admitted["claim_tag"], run=run)
     emit({
         "claim-tag": admitted["claim_tag"], "claim-object": admitted["claim_object"],
         "tag": admitted["tag"], "commit": admitted["commit"], "version": admitted["version"],

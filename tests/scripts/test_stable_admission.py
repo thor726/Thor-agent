@@ -78,3 +78,51 @@ def test_a_signed_claim_tag_is_read_through_the_jobs_own_git_read(tmp_path, monk
     # The record predates lanes: skipTests=true reads as the build lanes alone.
     assert _claim_metadata(raw, version="0.21.5", attempt=19, commit="3" * 40) == {
         **record, "lanes": frozenset({"docker", "windows", "windows-store", "macos-arm64"})}
+
+
+def test_claim_release_is_found_through_the_releases_list_not_by_tag():
+    """The by-tag endpoint never returns a draft (rc.9: admit failed with
+    "release not found" on the same runner image where rc.8 passed), so the
+    lookup matches tag_name in the releases list, which always returns drafts."""
+    from scripts.releases.stable import _find_claim_release
+
+    seen = []
+
+    def run(argv):
+        seen.append(argv)
+        return json.dumps([
+            {"databaseId": 1, "tagName": "v0.23.5", "isDraft": False, "isPrerelease": False},
+            {"databaseId": 466129153, "tagName": "rc.9-v0.23.6", "isDraft": True, "isPrerelease": False},
+            {"databaseId": 2, "tagName": "v0.23.5+canary.20261201T091122Z", "isDraft": True, "isPrerelease": False},
+        ])
+
+    release = _find_claim_release("thor726/Thor-agent", "rc.9-v0.23.6", run=run)
+    assert release == {"databaseId": 466129153, "tagName": "rc.9-v0.23.6",
+                       "isDraft": True, "isPrerelease": False}
+    assert len(seen) == 1
+    assert "releases/tags" not in " ".join(seen[0])
+    assert "repos/thor726/Thor-agent/releases" in " ".join(seen[0])
+
+
+def test_claim_release_is_missing_when_no_draft_owns_the_tag():
+    from scripts.releases.stable import _find_claim_release
+
+    def run(argv):
+        return json.dumps([
+            {"databaseId": 1, "tagName": "v0.23.5", "isDraft": False, "isPrerelease": False},
+        ])
+
+    with pytest.raises(ValueError, match="must already own one non-prerelease draft"):
+        _find_claim_release("thor726/Thor-agent", "rc.9-v0.23.6", run=run)
+
+
+def test_claim_release_refuses_a_published_release_for_the_tag():
+    from scripts.releases.stable import _find_claim_release
+
+    def run(argv):
+        return json.dumps([
+            {"databaseId": 1, "tagName": "rc.9-v0.23.6", "isDraft": False, "isPrerelease": False},
+        ])
+
+    with pytest.raises(ValueError, match="must already own one non-prerelease draft"):
+        _find_claim_release("thor726/Thor-agent", "rc.9-v0.23.6", run=run)
