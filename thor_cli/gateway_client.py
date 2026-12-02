@@ -326,6 +326,37 @@ def outside_restart_wait():
         _REFUSE_RESTART_WAIT.reset(token)
 
 
+#: Re-dials of one gateway WebSocket handshake (rc.9 §3). In CI run 46798858870
+#: the tests that dial through ``connect_gateway`` failed with
+#: ``GatewayClientError: Gateway connection failed; no local fallback`` — the
+#: single 10 s ``open_timeout`` fired while the just-started daemon was still
+#: warming up (measured first-dial latency 4.5-7.0 s under moderate load; warm
+#: dials 0.1-0.3 s). The owner was verified ``ready`` before the dial, so a
+#: stalled handshake means busy-not-dead; three attempts keep the per-attempt
+#: signal fast while a slow-but-live owner gets its warm-up window. Only
+#: handshake-phase failures retry: a bad URL (InvalidURI) or a protocol
+#: refusal after a completed upgrade must not.
+_GATEWAY_DIAL_ATTEMPTS = 3
+_GATEWAY_DIAL_BACKOFF_S = (0.5, 1.0)
+
+
+async def _dial_gateway_ws(url, protocols, max_size):
+    """Open the gateway WebSocket, re-dialling a live-but-slow owner."""
+    from websockets.asyncio.client import connect
+    from websockets.exceptions import ConnectionClosedError, InvalidHandshake
+
+    last_error = None
+    for attempt in range(_GATEWAY_DIAL_ATTEMPTS):
+        try:
+            return await connect(url, subprotocols=protocols, open_timeout=10,
+                                 max_size=max_size, proxy=None)
+        except (OSError, TimeoutError, InvalidHandshake, ConnectionClosedError) as exc:
+            last_error = exc
+            if attempt + 1 < _GATEWAY_DIAL_ATTEMPTS:
+                await asyncio.sleep(_GATEWAY_DIAL_BACKOFF_S[attempt])
+    raise last_error
+
+
 @asynccontextmanager
 async def connect_gateway(endpoint=None, subject=None, *, max_size=8 * 1024 * 1024):
     """Attach to this home's owner. ``endpoint``: an already-discovered ready owner to dial as-is
@@ -381,12 +412,14 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=8 * 1024 * 10
         # The gateway is a loopback (or explicitly named) peer, never something to route through the
         # user's HTTP(S) proxy; websockets>=14 reads HTTP_PROXY/HTTPS_PROXY by default and a proxy that
         # cannot reach 127.0.0.1 turns every launch into a 10 s open timeout.
-        async with connect(url, subprotocols=protocols, open_timeout=10, max_size=max_size,
-                           proxy=None) as ws:
+        ws = await _dial_gateway_ws(url, protocols, max_size)
+        try:
             if protocols and ws.subprotocol != GATEWAY_WS_PROTOCOL:
                 raise GatewayClientError("Gateway protocol mismatch; update/restart required")
             async with GatewayClient(ws) as client:
                 yield client
+        finally:
+            await ws.close()
     except GatewayClientError:
         raise
     except (OSError, TimeoutError) as exc:
