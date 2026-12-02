@@ -6,9 +6,8 @@ import sys
 import time
 
 import pytest
-from websockets.asyncio.client import connect
 
-from thor_cli.gateway_client import GatewayClient
+from thor_cli.gateway_client import GatewayClient, _dial_gateway_ws
 from tests.gateway.test_normal_runtime_boot import control
 from tests.waiting import async_wait_until
 
@@ -19,9 +18,16 @@ async def viewer(daemon):
     grant = control(home, "session-ticket", {"profile_id": str(home),
                     "instance_id": descriptor["instance_id"], "purpose": "interactive"})
     url = descriptor["api_origin"].replace("http:", "ws:") + "/api/ws"
-    async with connect(url, subprotocols=["thor-gateway-v1", "thor-gateway-ticket." + grant["ticket"]]) as ws:
+    # The first handshake after the daemon reports ready is slow while it warms up
+    # (rc.9 §3: measured 4.5-7.0 s under moderate load vs the 10 s open_timeout);
+    # dial through the product retry helper instead of failing on the first stall.
+    ws = await _dial_gateway_ws(url, ["thor-gateway-v1", "thor-gateway-ticket." + grant["ticket"]],
+                                1024 * 1024)
+    try:
         async with GatewayClient(ws) as client:
             yield client
+    finally:
+        await ws.close()
 
 
 class ACPPeer:
