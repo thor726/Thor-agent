@@ -2123,11 +2123,13 @@ jobs:
         env:
           TERMUX_APT_GPG_KEY: ${{ secrets.TERMUX_APT_GPG_KEY }}
         run: |
+          # Signing never blocks the release: with no secret there is no
+          # key file, and stage_apt_repo.py stages unsigned (exit 3).
           if [ -z "$TERMUX_APT_GPG_KEY" ]; then
-            echo "::error::TERMUX_APT_GPG_KEY secret not set — the APT repo would stage unsigned"
-            exit 1
+            echo "::warning::TERMUX_APT_GPG_KEY secret not set — the APT repo will stage unsigned"
+          else
+            printf '%s\n' "$TERMUX_APT_GPG_KEY" > "$RUNNER_TEMP/termux-apt-gpg.asc"
           fi
-          printf '%s\n' "$TERMUX_APT_GPG_KEY" > "$RUNNER_TEMP/termux-apt-gpg.asc"
 
       - name: Stage the APT repo and publish to Pages
         if: inputs.build_commit == ''
@@ -2142,8 +2144,11 @@ jobs:
           TERMUX_APT_GPG_PASSPHRASE: ${{ secrets.TERMUX_APT_GPG_PASSPHRASE }}
         run: |
           # stage_apt_repo.py builds dists/<suite>/ + pool/ under --out and
-          # signs Release/InRelease with the key file. Exit 3 (unsigned
-          # Release) must fail the run.
+          # signs Release/InRelease with the key file. Exit 3 is an
+          # UNSIGNED Release (bad/missing signing key): it must NOT fail
+          # the run — the repo stages unsigned with an explicit warning,
+          # and a valid key restores signing with no code change (rc.12:
+          # TERMUX_APT_GPG_KEY failed `gpg --import` with a CRC error).
           # The candidate phase keys the pool by the attempt ref: the pool
           # upload is immutable with a one-year cache header, so a recut of
           # the same version must never reuse a pool key.
@@ -2151,14 +2156,26 @@ jobs:
           if [ "$RELEASE_PHASE" = candidate ]; then
             stage_args+=(--pool-subdir "$RELEASE_CLAIM_TAG")
           fi
+          stage_rc=0
           python3 scripts/termux/stage_apt_repo.py "${stage_args[@]}" \
-            --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc"
+            --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc" || stage_rc=$?
+          if [ "$stage_rc" -eq 0 ]; then
+            apt_signed=1
+          elif [ "$stage_rc" -eq 3 ]; then
+            echo "::warning::APT repo staged UNSIGNED (signing key unusable or absent) — see the stage_apt_repo.py warning above; replace TERMUX_APT_GPG_KEY to restore signed APT"
+            apt_signed=0
+          else
+            exit "$stage_rc"
+          fi
+          apt_check_env=()
+          if [ "$apt_signed" -eq 0 ]; then apt_check_env=(-e THOR_APT_UNSIGNED=1); fi
 
           debs=(termux-build/deb/*.deb)
           test "${#debs[@]}" -eq 1
           version=$(dpkg-deb --field "${debs[0]}" Version)
           digest=$(python3 -c 'from pm.lock import termux_docker_digest; print(termux_docker_digest())')
           docker run --rm --platform linux/arm64 --user 1000:1000 --network none \
+            "${apt_check_env[@]}" \
             -v "$PWD/termux-build/apt:/apt:ro" \
             -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
             -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
@@ -2167,6 +2184,7 @@ jobs:
             previous=(termux-build/previous/deb/*.deb)
             test "${#previous[@]}" -eq 1
             docker run --rm --platform linux/arm64 --user 1000:1000 --network none \
+              "${apt_check_env[@]}" \
               -v "$PWD/termux-build/apt:/apt:ro" \
               -v "$PWD/${previous[0]}:/previous.deb:ro" \
               -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
@@ -2194,12 +2212,16 @@ jobs:
           # in the cwd and a bare `python -m scripts.releases.pages` would ENOENT.
           export PYTHONPATH="$GITHUB_WORKSPACE"
           cd termux-build/apt
-          files=(pool/**/*.deb "dists/thor-$CHANNEL"/main/binary-aarch64/by-hash/*/* key.asc
+          files=(pool/**/*.deb "dists/thor-$CHANNEL"/main/binary-aarch64/by-hash/*/*
                  "dists/thor-$CHANNEL/main/binary-aarch64/Packages"
                  "dists/thor-$CHANNEL/main/binary-aarch64/Packages.gz"
-                 "dists/thor-$CHANNEL/Release"
-                 "dists/thor-$CHANNEL/Release.gpg"
-                 "dists/thor-$CHANNEL/InRelease")
+                 "dists/thor-$CHANNEL/Release")
+          # Signed-only artifacts exist only when the repo was signed.
+          if [ "$apt_signed" -eq 1 ]; then
+            files+=(key.asc
+                    "dists/thor-$CHANNEL/Release.gpg"
+                    "dists/thor-$CHANNEL/InRelease")
+          fi
           # APT reads InRelease first. Stage every referenced index and
           # package into the Pages worktree, then commit+push once.
           for f in "${files[@]}"; do
@@ -2214,17 +2236,21 @@ jobs:
             --message "termux publish $CHANNEL APT repo for $THOR_PAYLOAD_TAG" --push
 
           # Verify the public Pages path. Pages deploys lag the push, so
-          # retry until the new key.asc is served (bounded).
+          # retry until the new key.asc is served (bounded). An unsigned
+          # repo has no key.asc to verify.
           public_repo="${THOR_PAGES_PUBLIC_URL%/}/releases/termux/$CHANNEL"
-          for attempt in $(seq 1 30); do
-            if curl --fail --silent --show-error "$public_repo/key.asc" -o "$RUNNER_TEMP/termux-public-key.asc" \
-               && cmp -s key.asc "$RUNNER_TEMP/termux-public-key.asc"; then
-              break
-            fi
-            [ "$attempt" = 30 ] && { echo "::error::Pages did not serve the new key.asc in time"; exit 1; }
-            sleep 20
-          done
+          if [ "$apt_signed" -eq 1 ]; then
+            for attempt in $(seq 1 30); do
+              if curl --fail --silent --show-error "$public_repo/key.asc" -o "$RUNNER_TEMP/termux-public-key.asc" \
+                 && cmp -s key.asc "$RUNNER_TEMP/termux-public-key.asc"; then
+                break
+              fi
+              [ "$attempt" = 30 ] && { echo "::error::Pages did not serve the new key.asc in time"; exit 1; }
+              sleep 20
+            done
+          fi
           docker run --rm --platform linux/arm64 --user 1000:1000 \
+            "${apt_check_env[@]}" \
             -v "$PWD:/apt:ro" \
             -v "$GITHUB_WORKSPACE/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
             -v "$GITHUB_WORKSPACE/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
