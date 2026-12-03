@@ -89,8 +89,11 @@ def _release(repo, commit, **overrides):
         return None
 
     # Fixtures pin their own published head so they do not track the production seed.
+    # Sleeps are faked unless a test records them: the pre-dispatch draft
+    # lookup retries with backoff, and a real sleep would stall the suite.
     arguments = {"bump": "patch", "repo": repo, "remote": "origin",
                  "repository": "example/thor-agent", "execute": execute,
+                 "sleep": lambda _seconds: None,
                  "published": ("0.21.4", None)}
     return release(commit, **{**arguments, **overrides})
 
@@ -564,17 +567,46 @@ def test_a_cut_whose_draft_admit_cannot_see_is_refused_before_dispatch(source):
     the check."""
     from scripts.releases.entrypoint import ReleaseRefused
 
+    lists, slept = [], []
+
     def execute(command):
         if command[:2] == ["gh", "api"]:
+            lists.append(command)
             return "[]"
         if command[1:3] == ["workflow", "run"]:
             pytest.fail("a cut with no findable draft must not dispatch")
         return ""
 
     with pytest.raises(ReleaseRefused, match="must already own one non-prerelease draft"):
-        _release(source, git(source, "rev-parse", "HEAD"), execute=execute)
+        _release(source, git(source, "rev-parse", "HEAD"), execute=execute, sleep=slept.append)
+    # The retry only waits out list indexing: after every lookup attempt
+    # with doubling backoff, a draft that never lists is still refused.
+    assert len(lists) == 4
+    assert slept == [5.0, 10.0, 20.0]
     # The attempt stands outstanding until someone abandons it.
     assert "rc.1-v0.21.5" in git(source, "tag", "--list")
+
+
+def test_a_cut_whose_draft_lists_late_is_dispatched_after_a_retry(source):
+    """The releases list is eventually indexed: a draft created moments ago
+    may be missing from the first reads (rc.11's first cut attempt refused
+    on exactly that). The pre-dispatch check retries with backoff and the
+    cut dispatches once the draft lists."""
+    lists, slept = [], []
+
+    def execute(command):
+        if command[:2] == ["gh", "api"]:
+            lists.append(command)
+            # The first two reads predate the draft's list indexing.
+            return "[]" if len(lists) < 3 else _draft_list("rc.1-v0.21.5")
+        return ""
+
+    result = _release(source, git(source, "rev-parse", "HEAD"), execute=execute,
+                      sleep=slept.append)
+
+    assert result["tag"] == "rc.1-v0.21.5"
+    assert len(lists) == 3
+    assert slept == [5.0, 10.0]
 
 
 def _oversized_commit(repo, tmp_path):

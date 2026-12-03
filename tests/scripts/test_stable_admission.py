@@ -107,13 +107,60 @@ def test_claim_release_is_found_through_the_releases_list_not_by_tag():
 def test_claim_release_is_missing_when_no_draft_owns_the_tag():
     from scripts.releases.stable import _find_claim_release
 
+    seen = []
+
     def run(argv):
+        seen.append(argv)
         return json.dumps([
             {"databaseId": 1, "tagName": "v0.23.5", "isDraft": False, "isPrerelease": False},
         ])
 
     with pytest.raises(ValueError, match="must already own one non-prerelease draft"):
         _find_claim_release("thor726/Thor-agent", "rc.9-v0.23.6", run=run)
+    # admit() runs in a CI job that starts well after the cut, past the
+    # list-indexing window, so the default lookup stays single-shot.
+    assert len(seen) == 1
+
+
+def test_claim_release_retries_while_list_indexing_lags_behind_the_cut():
+    """The releases list is eventually indexed: a draft created moments ago
+    may be missing from the first reads (rc.11's first cut attempt refused
+    on exactly that, with the tag and draft already correct). The lookup
+    retries with doubling backoff and finds the draft once it lists."""
+    from scripts.releases.stable import _find_claim_release
+
+    draft = {"databaseId": 466129153, "tagName": "rc.11-v0.23.6",
+             "isDraft": True, "isPrerelease": False}
+    seen, slept = [], []
+
+    def run(argv):
+        seen.append(argv)
+        # The first two reads predate the draft's list indexing.
+        return "[]" if len(seen) < 3 else json.dumps([draft])
+
+    release = _find_claim_release("thor726/Thor-agent", "rc.11-v0.23.6", run=run,
+                                  tries=4, delay=5.0, sleep=slept.append)
+    assert release == draft
+    assert len(seen) == 3
+    assert slept == [5.0, 10.0]
+
+
+def test_claim_release_still_refuses_when_the_draft_never_lists():
+    """The retry only waits out list indexing: a draft that never appears
+    is still refused, after every lookup attempt."""
+    from scripts.releases.stable import _find_claim_release
+
+    seen, slept = [], []
+
+    def run(argv):
+        seen.append(argv)
+        return "[]"
+
+    with pytest.raises(ValueError, match="must already own one non-prerelease draft"):
+        _find_claim_release("thor726/Thor-agent", "rc.11-v0.23.6", run=run,
+                            tries=4, delay=5.0, sleep=slept.append)
+    assert len(seen) == 4
+    assert slept == [5.0, 10.0, 20.0]
 
 
 def test_claim_release_refuses_a_published_release_for_the_tag():

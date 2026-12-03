@@ -336,8 +336,12 @@ def release(commit: str, *, bump: str, repo: Path, remote: str, repository: str,
         # The draft must be findable the way admit() finds it before the
         # gate is dispatched: a draft admit cannot see wastes the whole run
         # at its first job. The by-tag endpoint never returns drafts, so the
-        # check reads the releases list, exactly as admit() does.
-        stable._find_claim_release(repository, tag, run=execute)
+        # check reads the releases list, exactly as admit() does. The list
+        # is eventually indexed, so the check retries with backoff instead
+        # of refusing on a first read that predates the draft.
+        stable._find_claim_release(repository, tag, run=execute,
+                                   tries=PRE_DISPATCH_DRAFT_TRIES,
+                                   delay=PRE_DISPATCH_DRAFT_DELAY_SECONDS, sleep=sleep)
         execute([
             "gh", "workflow", "run", WORKFLOW, "--ref", stable.CONTROLLER_BRANCH, "--repo", repository,
             "--raw-field", f"tag={tag}",
@@ -353,6 +357,13 @@ def release(commit: str, *, bump: str, repo: Path, remote: str, repository: str,
 
 RUN_POLL_SECONDS = 2
 RUN_WAIT_SECONDS = 30
+# The releases list is eventually indexed: a draft created moments ago may
+# be missing from the first read, so the pre-dispatch check retries the
+# lookup before refusing (rc.11's first cut attempt refused on exactly
+# that, with the tag and draft already correct). Four lookups with
+# doubling sleeps from 5s wait ~35s in total.
+PRE_DISPATCH_DRAFT_TRIES = 4
+PRE_DISPATCH_DRAFT_DELAY_SECONDS = 5.0
 
 
 def _await_run(execute, repository: str, tag: str, *, wait: float, sleep) -> str:
