@@ -125,19 +125,24 @@ def test_nesting_minted_by_the_escape_strip_finishes_quickly():
     # cannot tell this from an ordinary `\\"` line; the scan budget stops it, and what the scan could
     # not read is an approval prompt. A line continuation (`$\\<newline>(`) and a fullwidth `$（`
     # are real nesting to bash, and refuse.
+    # No wall-clock bound here: the scan budget is 4M steps, ~1 s on a fast machine but 5-15 s
+    # per call on slow hardware (measured rc.12), so the old 8 s per-call bound failed while the
+    # code was correct. What this pins is that the budget stops the scan: the budget cases come
+    # back scan-incomplete and the real nesting refuses, and the whole probe finishes inside the
+    # subprocess timeout. The old 20 s timeout was arithmetically impossible (4 commands x 2 calls
+    # x 8 s = 64 s), and 60 s still expired under parallel-worker contention on a slow machine
+    # (probe ~40 s isolated, >60 s contended); a return to the pre-budget >40 s per command
+    # would still time the probe out (>320 s for the 8 calls).
     budget = ["echo " + "\\$\\(" * 120 + "x" + ")" * 120, "echo " + '$(printf \\")\\"; ' * 120 + "true" + ")" * 120]
     nested = ["echo " + "$\\\n(" * 120 + "x" + ")" * 120, "echo " + "`\") \\')$\uff08" * 40 + "x" + ")" * 40]
     _run_bounded(f'''
-import time
 from tools.approval_detection import (
     _PARSER_LIMIT_DESCRIPTION, _SCAN_INCOMPLETE_DESCRIPTION, detect_dangerous_command, detect_hardline_command)
 for command, verdict, finding in [(c, (False, None), _SCAN_INCOMPLETE_DESCRIPTION) for c in {budget!r}] + [
         (c, (True, _PARSER_LIMIT_DESCRIPTION), _PARSER_LIMIT_DESCRIPTION) for c in {nested!r}]:
-    started = time.perf_counter()
     assert detect_hardline_command(command) == verdict, command[:40]
     assert detect_dangerous_command(command)[1] == finding, command[:40]
-    assert time.perf_counter() - started < 8.0, command[:40]
-''')
+''', timeout=180)
 
 
 def test_shallow_and_sequential_substitutions_are_still_scanned():
@@ -157,19 +162,33 @@ def test_blank_line_heredoc_finishes_end_to_end():
     # re-split every _CMDPOS whitespace run (400 lines ~1.4 s, cubic beyond that), and every other
     # rule that may start at any newline rescans the rest of the run from each one (quadratic:
     # 24000 lines ~20 s, indented ~107 s). The sizes stay under the parser limit on purpose.
-    # The linear scan takes ~2.4 s on the indented run, so the bound sits well above that (a loaded
-    # CI runner tipped a 3.0 s bound over) and well below the quadratic times above.
+    # Scaling, not a wall clock: the linear scan takes ~2.4 s on the indented run on a fast
+    # machine but 12-21 s on a loaded runner or a slow one (rc.11 CI: 12.7 s vs the old 10 s
+    # bound), so an absolute bound fails while the code is linear. Interleaved best-of-2 per
+    # size, judged per rep, like test_hardline_cmdpos_backtracking.py (2 reps, not 3: each
+    # scan costs seconds at these sizes, and the file must stay inside its 300 s limit).
     _run_bounded('''
 import time
 from tools.approval_detection import detect_dangerous_command
 detect_dangerous_command("ls")
 # Harmless on purpose: a dangerous match short-circuits before every rule has scanned the run.
-for run in ("\\n" * 24000, "\\n    " * 24000):
-    command = "cat <<EOF > notes.txt" + run + "\\nEOF"
-    started = time.perf_counter()
-    assert detect_dangerous_command(command) == (False, None, None)
-    assert time.perf_counter() - started < 10.0
-''', timeout=60)
+for run in ("\\n" * 3000, "\\n    " * 3000):
+    small = "cat <<EOF > notes.txt" + run + "\\nEOF"
+    big = "cat <<EOF > notes.txt" + run * 4 + "\\nEOF"
+    assert detect_dangerous_command(big) == (False, None, None)
+    best = None
+    for _ in range(2):
+        t0 = time.perf_counter()
+        detect_dangerous_command(small)
+        t_small = time.perf_counter() - t0
+        t0 = time.perf_counter()
+        detect_dangerous_command(big)
+        t_big = time.perf_counter() - t0
+        margin = t_big - 8.0 * t_small
+        if best is None or margin < best[0]:
+            best = (margin, t_small, t_big)
+    assert best[0] < 0.5, best
+''', timeout=180)
 
 
 def test_substitution_openers_in_comments_and_quoted_heredocs_are_data():

@@ -9,8 +9,6 @@ must match regardless of host OS (a Linux-hosted Thor can still drive a
 Windows box over SSH).
 """
 
-import time
-
 import pytest
 
 from tools import approval
@@ -219,16 +217,19 @@ class TestPowerShellPositionalScriptAndAbbreviatedSwitches:
         assert not _is_dangerous(cmd), cmd
 
 
-    @pytest.mark.parametrize("command", [
-        'echo "' + "wmic shadowcopy " * 2000 + 'list"; echo ok',
-        'echo "' + "ssh -x " * 2000 + 'cat"; echo ok',
-        "; ssh -x" * 3000,
-        "\n ssh -x" * 3000,
+    @pytest.mark.parametrize("build", [
+        lambda k: 'echo "' + "wmic shadowcopy " * (500 * k) + 'list"; echo ok',
+        lambda k: 'echo "' + "ssh -x " * (500 * k) + 'cat"; echo ok',
+        lambda k: "; ssh -x" * (750 * k),
+        lambda k: "\n ssh -x" * (750 * k),
     ])
-    def test_repeated_launcher_words_scan_in_linear_time(self, command):
-        start = time.perf_counter()
-        assert not _is_dangerous(command)
-        assert time.perf_counter() - start < 2, command[:30]
+    def test_repeated_launcher_words_scan_in_linear_time(self, build):
+        # Scaling, not a wall clock: the scan is linear but slow, so the old
+        # <2 s bound failed on a loaded runner (13-17 s in rc.11 CI) and on a
+        # quiet slow machine alike (3-7 s locally). See tests/linear_time.py.
+        from tests.linear_time import assert_scans_linearly
+
+        assert not assert_scans_linearly(build, _is_dangerous)
 
 
 class TestDriveLetterRoots:
@@ -315,15 +316,17 @@ class TestDriveLetterRoots:
     def test_quoted_subdirectory_segments_are_not_hardline(self, cmd):
         assert detect_hardline_command(cmd) == (False, None), cmd
 
-    @pytest.mark.parametrize("cmd", [
-        "rm -rf \"/\"" + "'/'" * 1300 + "x",
-        "rm -rf \"/\"" + "'./" * 1300 + "x",
-        "rm -rf \"C:\"" + "\"/." * 1300 + "x",
+    @pytest.mark.parametrize("build", [
+        lambda k: "rm -rf \"/\"" + "'/'" * (325 * k) + "x",
+        lambda k: "rm -rf \"/\"" + "'./" * (325 * k) + "x",
+        lambda k: "rm -rf \"C:\"" + "\"/." * (325 * k) + "x",
     ])
-    def test_quoted_collapse_tail_scans_in_linear_time(self, cmd):
-        start = time.perf_counter()
-        assert detect_hardline_command(cmd) == (False, None)
-        assert time.perf_counter() - start < 2, cmd[:30]
+    def test_quoted_collapse_tail_scans_in_linear_time(self, build):
+        # Scaling, not a wall clock: same slow-but-linear scan as
+        # test_repeated_launcher_words_scan_in_linear_time above.
+        from tests.linear_time import assert_scans_linearly
+
+        assert assert_scans_linearly(build, detect_hardline_command) == (False, None)
 
     @pytest.mark.parametrize("cmd", ["rm -r C:\\* -Include *.tmp", "rm -r C:/ -Include:*.log -Force"])
     def test_rm_alias_with_narrowing_include_stays_approvable(self, cmd):
