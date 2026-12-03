@@ -232,6 +232,7 @@ _CONSUMERS: dict[str, tuple[tuple[str, ...], ...]] = {
         ("tests", "e2e-upgrade-plan"),
         ("tests", "e2e-upgrade"),
         ("tests-os", "install-update-e2e", "install-update"),
+        ("tests-os", "install-update-e2e", "crash-cells"),
     ),
     "e2e": (("tests", "e2e"), ("tests-os", "e2e-windows")),
     "e2e_desktop_update": (("e2e-desktop-update", "update"),),
@@ -483,6 +484,7 @@ _REQUIRED_STEP_CASES = (
     ("e2e_desktop_update", ".github/workflows/e2e-desktop-update.yml", "update", "Run the update suite under xvfb"),
     ("e2e_upgrade", ".github/workflows/tests.yml", "e2e-upgrade", "Run upgrade e2e tests"),
     ("e2e_upgrade", ".github/workflows/windows-install-update-e2e.yml", "install-update", "Run Windows install + update E2E"),
+    ("e2e_upgrade", ".github/workflows/windows-install-update-e2e.yml", "crash-cells", "Run Windows install crash cells E2E"),
     ("desktop_updater", ".github/workflows/tests-os.yml", "os-tests", "Run ${{ matrix.marker }} tests"),
     ("e2e", ".github/workflows/tests.yml", "e2e", "Run e2e tests"),
     ("e2e", ".github/workflows/tests-os.yml", "e2e-windows", "Run Windows E2E suite"),
@@ -800,6 +802,8 @@ _STRICT_STEPS = (
     (("tests-os", "e2e-windows"), ".github/workflows/tests-os.yml", "e2e-windows", "Run Windows E2E suite"),
     (("tests-os", "install-update-e2e", "install-update"), ".github/workflows/windows-install-update-e2e.yml",
      "install-update", "Run Windows install + update E2E"),
+    (("tests-os", "install-update-e2e", "crash-cells"), ".github/workflows/windows-install-update-e2e.yml",
+     "crash-cells", "Run Windows install crash cells E2E"),
 )
 
 
@@ -839,6 +843,22 @@ def test_windows_install_update_dispatch_alone_sets_strict():
                        ".github/workflows/windows-install-update-e2e.yml", "install-update",
                        "Run Windows install + update E2E") == "upd-txn"
     assert "workflow_dispatch" in _on(_yaml(".github/workflows/windows-install-update-e2e.yml"))
+
+
+def test_windows_install_update_jobs_partition_the_suite():
+    """rc.11 run 47096746988, job 144222668228: one 120-min job ran all 15 files and was
+    cancelled with test_update_lock_tree.py (4 tests) unrun. The suite is split across
+    two jobs; every file must run in exactly one of them — a file in neither job is
+    silently never run (green without coverage), a file in both is double-run."""
+    jobs = _run_workflow(".github/workflows/windows-install-update-e2e.yml",
+                         inputs={"commit": "", "strict_acceptance": ""})
+    main = _selected_test_files(_reached(jobs, "install-update"), "Run Windows install + update E2E")
+    crash = _selected_test_files(_reached(jobs, "crash-cells"), "Run Windows install crash cells E2E")
+    suite = {p.relative_to(_REPO).as_posix()
+             for p in (_REPO / "tests/e2e/core/windows_update").glob("test_*.py")}
+    assert suite, "no windows_update test files found"
+    assert not main & crash, f"files run in both jobs: {sorted(main & crash)}"
+    assert main | crash == suite, f"files run in neither job: {sorted(suite - main - crash)}"
 
 
 def test_run_tests_forwards_the_strict_switch():
