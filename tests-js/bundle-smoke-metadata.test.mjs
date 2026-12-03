@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { bundleIdentity, verifyBundleStamp, verifyMacMetadata } from '../tests/install/e2e-assets/bundle-smoke-metadata.mjs'
+import { channelBuildRequest } from '../scripts/msix-shared.mjs'
 import { stampAssertions } from '../tests/install/e2e-assets/mac-bundled-manifest.cjs'
 import { randomBytes } from 'node:crypto'
 import { buildStampPayload } from '../apps/desktop/scripts/write-build-stamp.mjs'
@@ -110,6 +111,26 @@ test('channel smoke binds the complete admitted request, not a commit-build iden
     }
   } finally { fs.rmSync(temp, { recursive: true, force: true }) }
 }, 15_000)
+
+test('admitting the same channel request twice returns the same validated request, not a second validator spawn', () => {
+  const token = randomBytes(8).toString('hex')
+  const request = { schema: 1, buildId: randomBytes(16).toString('hex'), channel: `smoke-${token}`,
+    repository: 'thor726/thor-agent', publicBase: 'https://releases.example.test', commit,
+    sourceVersion: '1.2.3', sequence: 65537, version: '0.0.65537', windowsVersion: '0.1.1.0', bundleEnv: {},
+    identity: { token, displayName: 'Smoke Channel', appId: `com.example.preview-${token}`,
+      appNamePascal: `Smoke${token}`, artifactNamePascal: `Artifact${token}`,
+      msixAppIdWithOrg: `Example.Smoke${token}`, cliName: `smoke-${token}`, windowsExecutableName: `smoke-${token}` } }
+  const env = { ...process.env, THOR_DESKTOP_VARIANT: 'bundled', THOR_BUILD_COMMIT: '',
+    THOR_PAYLOAD_TAG: '', THOR_PAYLOAD_VERSION: '', _THOR_CHANNEL_REQUEST_JSON: JSON.stringify(request) }
+  const first = channelBuildRequest(env)
+  const second = channelBuildRequest({ ...env })
+  expect(second).toBe(first)
+  const other = { ...request, channel: `smoke-${randomBytes(8).toString('hex')}`,
+    identity: { ...request.identity, token: randomBytes(8).toString('hex') } }
+  const distinct = channelBuildRequest({ ...env, _THOR_CHANNEL_REQUEST_JSON: JSON.stringify(other) })
+  expect(distinct).not.toBe(first)
+  expect(distinct.channel).toBe(other.channel)
+})
 
 test('workspace admission rejects reuse and symlink escapes before creating anything outside runner temp', () => {
   const temp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'smoke-paths-')))
