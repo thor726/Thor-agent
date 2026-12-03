@@ -451,8 +451,17 @@ class Machine:
                     msvcrt.locking(fh.fileno(), msvcrt.LK_NBLCK, 1)
                     break
                 except OSError:
-                    if time.monotonic() - waited > 1800:
-                        raise RuntimeError("harness: gateway-phase lock not acquired within 30 min") from None
+                    # rc.11 run 47096746988, job 144222668228: the 30-min cap was below one
+                    # holder's legitimate hold — pause_custody holds the lock across its whole
+                    # six-cell sequence (~2200 s), a crash cell across kill + turn + follow-up
+                    # update (~2700 s worst case) — so a waiter behind one holder could never
+                    # acquire it. test_interpreter.py waited the full 1800 s and its update
+                    # never started (no update transcript in its artifact); pause_custody
+                    # waited 1528 s, one holder from the same failure. 3600 s covers one
+                    # worst-case holder plus margin; the job split (crash cells on their own
+                    # runner) keeps the queue short so a waiter rarely sits behind two.
+                    if time.monotonic() - waited > 3600:
+                        raise RuntimeError("harness: gateway-phase lock not acquired within 60 min") from None
                     time.sleep(0.5)
             self.timings.append(("(waited for gateway phase)", round(time.monotonic() - waited, 1)))
             self._lock_depth = 1
