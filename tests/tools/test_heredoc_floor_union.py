@@ -150,16 +150,26 @@ def _elapsed(fn, command):
 
 
 def test_long_benign_heredoc_write_is_linear():
-    body = "\n".join(f"line {i}: it's a plain sentence with words" for i in range(300))
-    command = f"cat > notes.md <<'EOF'\n{body}\nEOF"
+    # Scaling, not a wall clock: the scan is linear but slow, so the old <2 s
+    # bound failed in rc.11 CI (2.53 s) and on a quiet slow machine alike
+    # (2.62 s locally). See tests/linear_time.py.
+    from tests.linear_time import assert_scans_linearly
 
-    assert _elapsed(detect_dangerous_command, command) + _elapsed(detect_hardline_command, command) < 2
+    def build(k):
+        body = "\n".join(f"line {i}: it's a plain sentence with words" for i in range(75 * k))
+        return f"cat > notes.md <<'EOF'\n{body}\nEOF"
+
+    assert_scans_linearly(build, lambda c: (detect_dangerous_command(c), detect_hardline_command(c)))
 
 
 def test_unterminated_heredoc_spam_is_linear():
-    command = "cat <<EOF\n" * 200
+    # Scaling, not a wall clock: same slow-but-linear scan as above.
+    from tests.linear_time import assert_scans_linearly
 
-    assert _elapsed(detect_dangerous_command, command) + _elapsed(detect_hardline_command, command) < 2
+    assert_scans_linearly(
+        lambda k: "cat <<EOF\n" * (50 * k),
+        lambda c: (detect_dangerous_command(c), detect_hardline_command(c)),
+    )
 
 
 @pytest.mark.parametrize("command", [
