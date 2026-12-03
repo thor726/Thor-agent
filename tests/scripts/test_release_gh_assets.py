@@ -999,13 +999,19 @@ class ByIdGh:
     """
 
     def __init__(self, tag="ci-archive", release_id=458580629, assets=None,
-                 post_failures=(), delete_failures=()):
+                 post_failures=(), delete_failures=(), list_delay=0):
         self.tag = tag
         self.release_id = release_id
         # asset name -> [id, bytes]
         self.assets = {name: [aid, data] for name, (aid, data) in dict(assets or {}).items()}
         self.post_failures = list(post_failures)
         self.delete_failures = list(delete_failures)
+        # The releases list is eventually indexed: the first `list_delay`
+        # list reads return no rows, then the draft appears — the rc.12
+        # win32-x64 failure, where the archive draft was created one
+        # second before the first list read.
+        self.list_delay = list_delay
+        self.list_calls = 0
         self.uploads = 0
         self.upload_calls = []
         self.calls = []
@@ -1041,6 +1047,9 @@ class ByIdGh:
             if f"/releases/{self.release_id}/assets" in endpoint:
                 return subprocess.CompletedProcess(args, 0, json.dumps(self._asset_rows()), "")
             if endpoint.rstrip("/").endswith("/releases") or "/releases?" in endpoint:
+                self.list_calls += 1
+                if self.list_calls <= self.list_delay:
+                    return subprocess.CompletedProcess(args, 0, json.dumps([]), "")
                 return subprocess.CompletedProcess(args, 0, json.dumps(self._release_rows()), "")
             if "rate_limit" in endpoint:
                 return subprocess.CompletedProcess(args, 1, "", "HTTP 403: API rate limit exceeded")
@@ -1109,6 +1118,40 @@ def test_put_uploads_by_release_id_never_by_tag(tmp_path, monkeypatch):
     assert call[4].endswith("?name=" + gh_assets.asset_name_for(key))
     assert gh.assets[gh_assets.asset_name_for(key)][1] == b"pinned bytes"
     assert not [c for c in gh.calls if c[1:3] == ["release", "upload"]]
+
+
+def test_put_retries_release_id_lookup_while_draft_indexes(tmp_path, monkeypatch):
+    # Regression (stable release rc.12-v0.23.6, run 47161995973): win32-x64
+    # staged one second after the archive draft was created and died on
+    # "archive release not found" — the releases list had not indexed the
+    # draft yet. A list read that finds nothing must wait and retry
+    # (same shape as the pre-dispatch draft check) instead of raising.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "archive-rc.12-v0.23.6")
+    gh = ByIdGh(tag="archive-rc.12-v0.23.6", release_id=468157711, list_delay=2)
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    delays = []
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=delays.append)
+    assert gh.uploads == 1
+    assert gh.assets[gh_assets.asset_name_for(key)][1] == b"pinned bytes"
+    assert delays == [5.0]
+
+
+def test_put_still_raises_when_archive_release_never_lists(tmp_path, monkeypatch):
+    # The retry is bounded: a draft that never appears in the releases
+    # list still raises "archive release not found" after the last try,
+    # instead of waiting forever or uploading against a guessed id.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "archive-rc.12-v0.23.6")
+    gh = ByIdGh(tag="archive-rc.12-v0.23.6", release_id=468157711, list_delay=99)
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    delays = []
+    with pytest.raises(gh_assets.ArchiveError, match="archive release not found"):
+        gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True,
+                      runner=gh, sleep=delays.append)
+    assert gh.uploads == 0
+    assert delays == [5.0, 10.0, 20.0]
 
 
 def test_put_retries_transient_upload_404_with_short_backoff(tmp_path, monkeypatch):
