@@ -3,6 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 import subprocess
+import zlib
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
@@ -10,10 +12,41 @@ from scripts.releases import gh_assets
 
 
 class FakeGh:
-    """In-memory `gh` stand-in: releases dict tag -> {asset: bytes}."""
+    """In-memory `gh` stand-in: releases dict tag -> {asset: bytes}.
+
+    Release ids are allocated in creation order; asset ids derive from
+    the (tag, asset) pair so a fresh instance over the same state agrees.
+    The by-tag endpoint is not modelled — drafts 404 there in real life
+    — listings go through the release list + by-id assets, like the
+    production code.
+    """
 
     def __init__(self):
         self.releases = {}
+        self._ids = {}
+
+    def _id_for(self, tag):
+        if tag not in self._ids:
+            self._ids[tag] = 1000 + len(self._ids)
+        return self._ids[tag]
+
+    def _tag_for(self, release_id):
+        for tag, rid in self._ids.items():
+            if rid == release_id:
+                return tag
+        return None
+
+    def _asset_id(self, tag, name):
+        return 10000 + zlib.crc32(f"{tag}/{name}".encode()) % 100000
+
+    def _rows(self, tag):
+        return [{"id": self._asset_id(tag, name), "name": name, "size": len(data),
+                 "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
+                for name, data in self.releases.get(tag, {}).items()]
+
+    def _release_rows(self):
+        return [{"id": self._id_for(tag), "tag_name": tag, "draft": True}
+                for tag in self.releases]
 
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
@@ -23,11 +56,6 @@ class FakeGh:
             return subprocess.CompletedProcess(args, 0 if ok else 1, "", "" if ok else "not found")
         if cmd[:2] == ["release", "create"]:
             self.releases.setdefault(cmd[2], {})
-            return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:2] == ["release", "upload"]:
-            tag, spec = cmd[2], cmd[3]
-            path, _, asset = spec.partition("#")
-            self.releases.setdefault(tag, {})[asset] = open(path, "rb").read()
             return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:2] == ["release", "download"]:
             tag = cmd[2]
@@ -39,21 +67,86 @@ class FakeGh:
             open(f"{directory}/{asset}", "wb").write(data)
             return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
-            tag = cmd[1].rsplit("/", 1)[-1]
-            assets = [{"name": name, "size": len(data),
-                       "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
-                      for name, data in self.releases.get(tag, {}).items()]
-            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
+            if cmd[1:3] == ["--method", "POST"]:
+                url = cmd[3]
+                name = parse_qs(urlsplit(url).query)["name"][0]
+                source = Path(cmd[cmd.index("--input") + 1])
+                tag = self._tag_for(int(urlsplit(url).path.split("/releases/")[1].split("/")[0]))
+                if name in self.releases.setdefault(tag, {}):
+                    return subprocess.CompletedProcess(
+                        args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
+                self.releases[tag][name] = source.read_bytes()
+                return subprocess.CompletedProcess(args, 0, json.dumps({"id": 1, "name": name}), "")
+            endpoint = cmd[1]
+            if "/releases/tags/" in endpoint:
+                tag = endpoint.rsplit("/", 1)[-1]
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._rows(tag)), "")
+            if "/releases?" in endpoint:
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._release_rows()), "")
+            if "/assets" in endpoint:
+                release_id = int(endpoint.split("/releases/")[1].split("/")[0])
+                tag = self._tag_for(release_id)
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps(self._rows(tag) if tag else []), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
 class RecordingGh:
     """Fake `gh` modelling real CLI naming: an uploaded asset takes the
-    basename of the file argument; the part after `#` is only its label."""
+    name in the upload URL's query string, not the uploaded file's
+    basename — archive_inputs stages every input as "input"."""
 
     def __init__(self):
         self.calls = []
         self.releases = {}  # tag -> {asset name: bytes}
+        self._ids = {}
+
+    def _id_for(self, tag):
+        if tag not in self._ids:
+            self._ids[tag] = 1000 + len(self._ids)
+        return self._ids[tag]
+
+    def _tag_for(self, release_id):
+        for tag, rid in self._ids.items():
+            if rid == release_id:
+                return tag
+        return None
+
+    def _asset_id(self, tag, name):
+        return 10000 + zlib.crc32(f"{tag}/{name}".encode()) % 100000
+
+    def _rows(self, tag):
+        return [{"id": self._asset_id(tag, name), "name": name, "size": len(data),
+                 "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
+                for name, data in self.releases.get(tag, {}).items()]
+
+    def _release_rows(self):
+        return [{"id": self._id_for(tag), "tag_name": tag, "draft": True}
+                for tag in self.releases]
+
+    def _upload(self, args):
+        """Store the POSTed bytes under the upload URL's ?name=."""
+        cmd = args[1:]
+        url = cmd[3]
+        name = parse_qs(urlsplit(url).query)["name"][0]
+        source = Path(cmd[cmd.index("--input") + 1])
+        release_id = int(urlsplit(url).path.split("/releases/")[1].split("/")[0])
+        tag = self._tag_for(release_id)
+        if name in self.releases.setdefault(tag, {}):
+            return subprocess.CompletedProcess(
+                args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
+        self.releases[tag][name] = source.read_bytes()
+        return subprocess.CompletedProcess(args, 0, json.dumps({"id": 1, "name": name}), "")
+
+    def _delete(self, args):
+        cmd = args[1:]
+        asset_id = int(cmd[3].rsplit("/", 1)[-1])
+        for tag, assets in self.releases.items():
+            for name in list(assets):
+                if self._asset_id(tag, name) == asset_id:
+                    del assets[name]
+                    return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
 
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
@@ -65,21 +158,30 @@ class RecordingGh:
         if cmd[:2] == ["release", "create"]:
             self.releases.setdefault(cmd[2], {})
             return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:2] == ["release", "upload"]:
-            tag, spec = cmd[2], cmd[3]
-            path = spec.partition("#")[0]
-            self.releases.setdefault(tag, {})[Path(path).name] = open(path, "rb").read()
-            return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
-            tag = cmd[1].rsplit("/", 1)[-1]
-            assets = [{"name": name, "size": len(data),
-                       "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
-                      for name, data in self.releases.get(tag, {}).items()]
-            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
+            if cmd[1:3] == ["--method", "POST"]:
+                return self._upload(args)
+            if cmd[1:3] == ["--method", "DELETE"]:
+                return self._delete(args)
+            endpoint = cmd[1]
+            if "rate_limit" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 403: API rate limit exceeded")
+            if "/releases/tags/" in endpoint:
+                tag = endpoint.rsplit("/", 1)[-1]
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._rows(tag)), "")
+            if "/releases?" in endpoint:
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._release_rows()), "")
+            if "/assets" in endpoint:
+                release_id = int(endpoint.split("/releases/")[1].split("/")[0])
+                tag = self._tag_for(release_id)
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps(self._rows(tag) if tag else []), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
     def upload_specs(self):
-        return [c[4] for c in self.calls if c[1:3] == ["release", "upload"]]
+        return [parse_qs(urlsplit(c[4]).query)["name"][0]
+                for c in self.calls
+                if c[1:3] == ["api", "--method"] and c[3] == "POST"]
 
 
 def test_put_uploads_under_key_encoded_name_not_source_basename(tmp_path, monkeypatch):
@@ -93,7 +195,7 @@ def test_put_uploads_under_key_encoded_name_not_source_basename(tmp_path, monkey
     key = "upstream/sha256/23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d"
     gh_assets.put(key, str(source), immutable=True, runner=gh)
     (spec,) = gh.upload_specs()
-    assert Path(spec.partition("#")[0]).name == gh_assets.asset_name_for(key)
+    assert spec == gh_assets.asset_name_for(key)
     assert list(gh.releases["ci-archive"]) == [gh_assets.asset_name_for(key)]
 
 
@@ -106,7 +208,7 @@ def test_put_two_keys_same_source_name_do_not_collide(tmp_path, monkeypatch):
         source.parent.mkdir()
         source.write_bytes(f"bytes {i}".encode())
         gh_assets.put(key, str(source), immutable=True, runner=gh)
-    names = [Path(spec.partition("#")[0]).name for spec in gh.upload_specs()]
+    names = gh.upload_specs()
     assert names == [gh_assets.asset_name_for(k) for k in keys]
     assert set(gh.releases["ci-archive"]) == set(names)
 
@@ -154,10 +256,14 @@ class DraftGh:
         cmd = args[1:]
         if cmd[:2] == ["release", "view"]:
             return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:2] == ["release", "upload"]:
-            self.uploads.append(cmd[3])
-            return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
+            if cmd[1:3] == ["--method", "POST"]:
+                url = cmd[3]
+                name = parse_qs(urlsplit(url).query)["name"][0]
+                source = Path(cmd[cmd.index("--input") + 1])
+                self.uploads.append(name)
+                self.assets[name] = source.read_bytes()
+                return subprocess.CompletedProcess(args, 0, json.dumps({"id": 1, "name": name}), "")
             endpoint = cmd[1]
             if "/releases/tags/" in endpoint:
                 return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
@@ -165,9 +271,9 @@ class DraftGh:
                 listing = [{"id": 42, "tag_name": self.tag, "draft": True}]
                 return subprocess.CompletedProcess(args, 0, json.dumps(listing), "")
             if "/releases/42/assets" in endpoint:
-                assets = [{"name": name, "size": len(data),
+                assets = [{"id": index + 1, "name": name, "size": len(data),
                            "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
-                          for name, data in self.assets.items()]
+                          for index, (name, data) in enumerate(self.assets.items())]
                 return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
@@ -202,8 +308,10 @@ def test_asset_listing_is_cached_per_runner(tmp_path, monkeypatch):
     gh_assets.put(key, str(source), immutable=True, runner=gh)
     assert gh_assets.asset_info(key, runner=gh)["size"] == 12
     assert gh_assets.asset_info(key, runner=gh)["size"] == 12
-    api_calls = [c for c in gh.calls if c[1:2] == ["api"]]
-    assert len(api_calls) == 1
+    asset_listings = [c for c in gh.calls if c[1:2] == ["api"] and "/releases/tags/" in c[2]]
+    assert len(asset_listings) == 1
+    release_lookups = [c for c in gh.calls if c[1:2] == ["api"] and "/releases?" in c[2]]
+    assert len(release_lookups) == 1
 
 
 def test_ensure_release_checks_existence_once_per_runner(tmp_path, monkeypatch):
@@ -364,7 +472,7 @@ class FlakyUploadGh(RecordingGh):
         self.uploads = 0
 
     def __call__(self, args, capture_output=True, text=True):
-        if args[1:3] == ["release", "upload"]:
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
             self.uploads += 1
             if self.uploads == 1:
                 return subprocess.CompletedProcess(
@@ -376,17 +484,21 @@ def test_put_retries_once_on_transient_upload_failure(tmp_path, monkeypatch):
     # Regression (stable release v0.23.6 run 45834643789, 2026-11-26): five
     # jobs staged pinned inputs into the same ci-archive release at once;
     # one job's --clobber upload replaced an asset another job was still
-    # uploading, and the loser died with HTTP 404 on the old asset id. One
-    # retry re-resolves the asset by name; keys are content-addressed, so
-    # the retried upload lands identical bytes.
+    # uploading, and the loser died with HTTP 404 on the old asset id. The
+    # by-id upload retries a transient 404 with a short backoff instead of
+    # the one immediate retry; keys are content-addressed, so the retried
+    # upload lands identical bytes.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = FlakyUploadGh()
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
-    gh_assets.put(key, str(source), immutable=True, runner=gh)
+    delays = []
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=delays.append)
     assert gh.uploads == 2
     assert gh.releases["ci-archive"] == {gh_assets.asset_name_for(key): b"pinned bytes"}
+    assert len(delays) == 1
+    assert 2.0 <= delays[0] <= 4.0
 
 
 class RacingUploadGh(RecordingGh):
@@ -401,11 +513,12 @@ class RacingUploadGh(RecordingGh):
         self.uploads = 0
 
     def __call__(self, args, capture_output=True, text=True):
-        if args[1:3] == ["release", "upload"]:
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
             self.uploads += 1
             if self.uploads == 1:
-                tag, spec = args[3], args[4]
-                asset = Path(spec.partition("#")[0]).name
+                url = args[4]
+                asset = parse_qs(urlsplit(url).query)["name"][0]
+                tag = self._tag_for(int(urlsplit(url).path.split("/releases/")[1].split("/")[0]))
                 self.releases.setdefault(tag, {})[asset] = self.rival_bytes
                 return subprocess.CompletedProcess(
                     args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
@@ -415,9 +528,9 @@ class RacingUploadGh(RecordingGh):
 def test_put_treats_existing_same_digest_asset_as_success(tmp_path, monkeypatch):
     # Regression (stable release run, 2026-11-27): many jobs upload the
     # same content-addressed asset into the ci-archive draft at once; the
-    # loser's --clobber upload dies with HTTP 422 "already exists" even
-    # though the winner landed identical bytes. A fresh listing showing
-    # the asset with a matching digest is success — no retry needed.
+    # loser's upload dies with HTTP 422 "already exists" even though the
+    # winner landed identical bytes. A fresh listing showing the asset
+    # with a matching digest is success — no retry needed.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = RacingUploadGh(b"pinned bytes")
     source = tmp_path / "input"
@@ -430,16 +543,35 @@ def test_put_treats_existing_same_digest_asset_as_success(tmp_path, monkeypatch)
 
 def test_put_retries_when_existing_asset_digest_differs(tmp_path, monkeypatch):
     # Same race, but the asset that landed first is NOT our bytes: the
-    # fresh-listing check must not claim success — fall back to the one
-    # retry from fix #4 so our bytes land.
+    # fresh-listing check must not claim success — the stale asset is
+    # deleted by id and the upload retried, so our bytes land.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = RacingUploadGh(b"rival bytes!")
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
-    gh_assets.put(key, str(source), immutable=True, runner=gh)
+    gh_assets.put(key, str(source), immutable=False, runner=gh)
     assert gh.uploads == 2
+    deletes = [c for c in gh.calls if c[1:3] == ["api", "--method"] and c[3] == "DELETE"]
+    assert len(deletes) == 1
     assert gh.releases["ci-archive"] == {gh_assets.asset_name_for(key): b"pinned bytes"}
+
+
+def test_put_refuses_to_replace_immutable_asset_after_422(tmp_path, monkeypatch):
+    # The immutability guard holds on the race path too: a rival asset
+    # with different bytes under an immutable key is refused, never
+    # deleted-and-replaced.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = RacingUploadGh(b"rival bytes!")
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    with pytest.raises(gh_assets.ArchiveError, match="Refusing to replace immutable"):
+        gh_assets.put(key, str(source), immutable=True, runner=gh)
+    assert gh.uploads == 1
+    deletes = [c for c in gh.calls if c[1:3] == ["api", "--method"] and c[3] == "DELETE"]
+    assert deletes == []
+    assert gh.releases["ci-archive"] == {gh_assets.asset_name_for(key): b"rival bytes!"}
 
 
 class RateLimitedUploadGh(RecordingGh):
@@ -452,7 +584,7 @@ class RateLimitedUploadGh(RecordingGh):
         self.uploads = 0
 
     def __call__(self, args, capture_output=True, text=True):
-        if args[1:3] == ["release", "upload"]:
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
             self.uploads += 1
             if self.uploads <= self.failures:
                 return subprocess.CompletedProcess(
@@ -484,24 +616,27 @@ def test_put_retries_rate_limit_with_growing_backoff(tmp_path, monkeypatch):
 
 class Always422UploadGh(RecordingGh):
     """RecordingGh whose uploads always die with HTTP 422 — a rival's
-    --clobber upload landed first every time."""
+    upload landed first every time, but the asset never shows up in the
+    listing (the release index has not caught up)."""
 
     def __init__(self):
         super().__init__()
         self.uploads = 0
 
     def __call__(self, args, capture_output=True, text=True):
-        if args[1:3] == ["release", "upload"]:
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
             self.uploads += 1
             return subprocess.CompletedProcess(
                 args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
         return super().__call__(args, capture_output=capture_output, text=text)
 
 
-def test_put_does_not_backoff_on_non_rate_limit_error(tmp_path, monkeypatch):
-    # A 422 "already exists" is a lost --clobber race, not a rate limit:
-    # it must keep the existing path (fresh listing, then one retry) and
-    # still raise — no sleeping, no extra retries.
+def test_put_retries_persistent_upload_conflict_with_short_backoff(tmp_path, monkeypatch):
+    # A 422 "already exists" whose asset never appears in the listing is
+    # an indexing lag, not a rate limit: it is retried with the SHORT
+    # backoff (2/5/10s), not the rate-limit clock — and still raises after
+    # the attempts run out, without sleeping through a quota reset for an
+    # error waiting cannot fix.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = Always422UploadGh()
     source = tmp_path / "input"
@@ -510,8 +645,11 @@ def test_put_does_not_backoff_on_non_rate_limit_error(tmp_path, monkeypatch):
     delays = []
     with pytest.raises(gh_assets.ArchiveError):
         gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=delays.append)
-    assert gh.uploads == 2
-    assert delays == []
+    assert gh.uploads == 4
+    assert len(delays) == 3
+    assert 2.0 <= delays[0] <= 4.0
+    assert 5.0 <= delays[1] <= 7.0
+    assert 10.0 <= delays[2] <= 12.0
 
 
 class RateLimitedDownloadGh:
@@ -650,7 +788,7 @@ class ResetAwareRateLimitedUploadGh(RecordingGh):
     def __call__(self, args, capture_output=True, text=True):
         import time
 
-        if args[1:3] == ["release", "upload"]:
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
             self.uploads += 1
             if self.uploads <= self.failures:
                 return subprocess.CompletedProcess(
@@ -700,7 +838,7 @@ class UnavailableRateLimitGh(RecordingGh):
         self.uploads = 0
 
     def __call__(self, args, capture_output=True, text=True):
-        if args[1:3] == ["release", "upload"]:
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
             self.uploads += 1
             if self.uploads <= self.failures:
                 return subprocess.CompletedProcess(
@@ -844,3 +982,211 @@ def test_asset_listing_retries_on_rate_limit(tmp_path, monkeypatch):
     assert len(delays) == 2
     assert 30.0 <= delays[0] <= 60.0
     assert 90.0 <= delays[1] <= 120.0
+
+# ---------------------------------------------------------------------------
+# rc.12 pre-build race: upload by release id, no --clobber, short retry
+# ---------------------------------------------------------------------------
+
+
+class ByIdGh:
+    """Fake `gh` modelling the real CLI against a DRAFT archive release.
+
+    The by-tag endpoint 404s (a draft has no tag ref — proven live against
+    draft 458580629), the release list carries the draft with its numeric
+    id, assets upload by id through uploads.github.com, and `release
+    upload` fails with "release not found": the CLI resolves the release
+    by tag, which is the rc.11 darwin-arm64 failure.
+    """
+
+    def __init__(self, tag="ci-archive", release_id=458580629, assets=None,
+                 post_failures=(), delete_failures=()):
+        self.tag = tag
+        self.release_id = release_id
+        # asset name -> [id, bytes]
+        self.assets = {name: [aid, data] for name, (aid, data) in dict(assets or {}).items()}
+        self.post_failures = list(post_failures)
+        self.delete_failures = list(delete_failures)
+        self.uploads = 0
+        self.upload_calls = []
+        self.calls = []
+        self.deletes = []
+        self._next_asset_id = 900000
+
+    def _asset_rows(self):
+        return [{"id": aid, "name": name, "size": len(data),
+                 "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
+                for name, (aid, data) in self.assets.items()]
+
+    def _release_rows(self):
+        return [{"id": self.release_id, "tag_name": self.tag, "draft": True}]
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        self.calls.append(list(args))
+        cmd = args[1:]
+        if cmd[:2] == ["release", "view"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:2] == ["release", "create"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:2] == ["release", "upload"]:
+            return subprocess.CompletedProcess(args, 1, "", "release not found")
+        if cmd[:1] == ["api"]:
+            if cmd[1:3] == ["--method", "POST"]:
+                return self._upload(args)
+            if cmd[1:3] == ["--method", "DELETE"]:
+                return self._delete(args)
+            endpoint = cmd[1]
+            if "/releases/tags/" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+            if f"/releases/{self.release_id}/assets" in endpoint:
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._asset_rows()), "")
+            if endpoint.rstrip("/").endswith("/releases") or "/releases?" in endpoint:
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._release_rows()), "")
+            if "rate_limit" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 403: API rate limit exceeded")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+    def _upload(self, args):
+        from urllib.parse import parse_qs, urlsplit
+
+        cmd = args[1:]
+        self.uploads += 1
+        self.upload_calls.append(list(args))
+        if self.post_failures:
+            rc, err = self.post_failures.pop(0)
+            return subprocess.CompletedProcess(args, rc, "", err)
+        url = cmd[3]
+        name = parse_qs(urlsplit(url).query)["name"][0]
+        source = Path(cmd[cmd.index("--input") + 1])
+        if name in self.assets:
+            return subprocess.CompletedProcess(
+                args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
+        self._next_asset_id += 1
+        self.assets[name] = [self._next_asset_id, source.read_bytes()]
+        return subprocess.CompletedProcess(
+            args, 0, json.dumps({"id": self._next_asset_id, "name": name}), "")
+
+    def _delete(self, args):
+        cmd = args[1:]
+        asset_id = int(cmd[3].rsplit("/", 1)[-1])
+        self.deletes.append(asset_id)
+        if self.delete_failures:
+            rc, err = self.delete_failures.pop(0)
+            if rc == 1 and "404" in err:
+                # A 404 means the asset is already gone — a rival deleted
+                # it first — so the name is free for the re-upload.
+                for name, (aid, _data) in list(self.assets.items()):
+                    if aid == asset_id:
+                        del self.assets[name]
+            return subprocess.CompletedProcess(args, rc, "", err)
+        for name, (aid, _data) in list(self.assets.items()):
+            if aid == asset_id:
+                del self.assets[name]
+                return subprocess.CompletedProcess(args, 0, "", "")
+        return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+
+
+def test_put_uploads_by_release_id_never_by_tag(tmp_path, monkeypatch):
+    # Regression (stable release rc.11-v0.23.6, run 47096746988): four
+    # pre-build lanes staged into the ci-archive draft with `gh release
+    # upload ci-archive --clobber`; darwin-arm64 died with "release not
+    # found" while draft 458580629 existed — the CLI resolves the release
+    # by tag, and the by-tag endpoint 404s on drafts. Uploads must resolve
+    # the draft by release id and POST to uploads.github.com, never through
+    # `gh release upload` and never with --clobber.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = ByIdGh()
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    gh_assets.put(key, str(source), immutable=True, runner=gh)
+    assert gh.uploads == 1
+    (call,) = gh.upload_calls
+    assert call[1:3] == ["api", "--method"]
+    assert call[3] == "POST"
+    assert call[4].startswith(
+        "https://uploads.github.com/repos/{owner}/{repo}/releases/458580629/assets?name=")
+    assert call[4].endswith("?name=" + gh_assets.asset_name_for(key))
+    assert gh.assets[gh_assets.asset_name_for(key)][1] == b"pinned bytes"
+    assert not [c for c in gh.calls if c[1:3] == ["release", "upload"]]
+
+
+def test_put_retries_transient_upload_404_with_short_backoff(tmp_path, monkeypatch):
+    # Regression (stable release rc.11-v0.23.6, run 47096746988): win32-x64
+    # died with HTTP 404 uploading one asset to the draft, and the one
+    # immediate retry died the same way — the release index is eventually
+    # consistent. A transient 404 on the by-id upload must wait a short
+    # backoff and retry instead of failing the lane.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = ByIdGh(post_failures=[(1, "HTTP 404: Not Found")])
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    delays = []
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=delays.append)
+    assert gh.uploads == 2
+    assert gh.assets[gh_assets.asset_name_for(key)][1] == b"pinned bytes"
+    assert len(delays) == 1
+    assert 2.0 <= delays[0] <= 4.0
+
+
+def test_put_replaces_stale_asset_by_id_after_422(tmp_path, monkeypatch):
+    # Regression (stable release rc.11-v0.23.6, run 47096746988): termux
+    # died with HTTP 404 deleting asset 826932810 — the --clobber
+    # delete-then-upload of four parallel lanes raced, and the loser
+    # deleted an asset id a rival had already replaced. A 422 "already
+    # exists" must resolve the stale asset by id, delete it by id (a 404
+    # there means a rival already deleted it), then upload the new bytes.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    asset = gh_assets.asset_name_for("upstream/sha256/aaaa")
+    gh = ByIdGh(assets={asset: (826932810, b"stale bytes......")},
+                delete_failures=[(1, "HTTP 404: Not Found")])
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    delays = []
+    gh_assets.put(key, str(source), immutable=False, runner=gh, sleep=delays.append)
+    assert gh.deletes == [826932810]
+    assert gh.uploads == 2
+    assert gh.assets[asset][1] == b"pinned bytes"
+    assert delays == []
+
+
+class PagedListGh:
+    """Fake `gh` whose releases list carries the draft only on page 2."""
+
+    def __init__(self, tag="ci-archive", release_id=458580629):
+        self.tag = tag
+        self.release_id = release_id
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases/tags/" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+            if "/releases?" in endpoint:
+                page = 2 if "page=2" in endpoint else 1
+                if page == 1:
+                    rows = [{"id": 1000 + i, "tag_name": f"other-{i}", "draft": False}
+                            for i in range(100)]
+                else:
+                    rows = [{"id": self.release_id, "tag_name": self.tag, "draft": True}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+            if f"/releases/{self.release_id}/assets" in endpoint:
+                rows = [{"id": 7, "name": "upstream__sha256__aaaa", "size": 12,
+                         "digest": "sha256:" + hashlib.sha256(b"pinned bytes").hexdigest()}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_asset_listing_finds_draft_beyond_first_page(tmp_path, monkeypatch):
+    # Regression: the by-tag fallback listed releases with per_page=100
+    # and read only the first page — once the repo holds more than 100
+    # releases, the draft falls off page 1 and every archived input looks
+    # missing. The list must be paginated until the tag is found.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = PagedListGh()
+    info = gh_assets.asset_info("upstream/sha256/aaaa", runner=gh)
+    assert info == {"size": 12, "sha256": hashlib.sha256(b"pinned bytes").hexdigest()}
