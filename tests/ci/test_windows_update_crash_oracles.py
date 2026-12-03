@@ -228,15 +228,18 @@ def test_orphan_marker_guard_fires_once_the_fix_lands(monkeypatch):
 
 # Review 5411223855 (F52): a runtime proof the crash file ran, beside the static selection check
 # above: a lost opt-in env or any other zero-execution path also exits 0 per file.
+# rc.12: the crash files run in their own job (windows-install-update-e2e.yml's
+# crash-cells, split off install-update after rc.11's single 120-min job was cancelled
+# with 4 tests unrun), so the manifest check lives in that job, after its run step.
 def test_workflow_requires_the_crash_journey_manifest(tmp_path, monkeypatch):
     from tests.ci import workflow_steps
 
     yaml = pytest.importorskip("thor_yaml")
     wf = yaml.safe_load((_REPO / ".github/workflows/windows-install-update-e2e.yml").read_text(encoding="utf-8-sig"))
-    steps = wf["jobs"]["install-update"]["steps"]
+    steps = wf["jobs"]["crash-cells"]["steps"]
     names = [s.get("name") for s in steps]
-    run, check = steps[names.index("Run Windows install + update E2E")], steps[names.index("Every crash cell ran")]
-    assert names.index("Every crash cell ran") > names.index("Run Windows install + update E2E")
+    run, check = steps[names.index("Run Windows install crash cells E2E")], steps[names.index("Every crash cell ran")]
+    assert names.index("Every crash cell ran") > names.index("Run Windows install crash cells E2E")
     workflow_steps.required(check, {"inputs": {}})  # neither disabled nor advisory
     assert check["env"]["THOR_E2E_ARTIFACTS"] == run["env"]["THOR_E2E_ARTIFACTS"]
     assert f"'{crash.CELLS_RAN_MANIFEST}'" in check["run"] and "throw" in check["run"]

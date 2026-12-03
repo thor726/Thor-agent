@@ -52,12 +52,20 @@ def test_slow_file_gets_proportional_headroom() -> None:
 def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
     """rc.10 run 46863234956: the crash-cells file was SIGKILL'd at the 3600 s flat
     cap mid-fixture and the interpreter file at 3603 s; the split files and the
-    interpreter file carry measured per-file caps in _FILE_TIMEOUT_OVERRIDES."""
+    interpreter file carry measured per-file caps in _FILE_TIMEOUT_OVERRIDES.
+
+    rc.11 run 47096746988, job 144222668228: the caps still did not fit the loaded
+    release runner — both crash files hit 6000 s mid-fixture, damaged_checkout and
+    fresh_install_update hit the 3600 s flat cap with zero tests done (their fixtures
+    run one to two full installs plus gateway-phase updates), and the interpreter
+    file's worst case grew with the gateway-phase lock cap (see _machine.py)."""
     mod = _load_runner()
     expected = {
-        "tests/e2e/core/windows_update/test_crash_cells.py": 6000.0,
-        "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 6000.0,
-        "tests/e2e/core/windows_update/test_interpreter.py": 5400.0,
+        "tests/e2e/core/windows_update/test_crash_cells.py": 7200.0,
+        "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 7200.0,
+        "tests/e2e/core/windows_update/test_damaged_checkout.py": 5400.0,
+        "tests/e2e/core/windows_update/test_fresh_install_update.py": 5400.0,
+        "tests/e2e/core/windows_update/test_interpreter.py": 7200.0,
     }
     for rel, bound in expected.items():
         assert mod._effective_file_timeout(REPO_ROOT / rel, REPO_ROOT, 3600.0, None) == bound
