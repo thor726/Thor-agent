@@ -1,7 +1,9 @@
 """Behavior contract for the `jobs` input parser (no workflow YAML is read)."""
 import pytest
 
-from scripts.releases.job_groups import ALL_JOBS, JOB_GROUPS, parse_jobs, phase_jobs, selects_all
+from scripts.releases.job_groups import (
+    ALL_JOBS, JOB_GROUPS, excuse_starved_phase_smoke, parse_jobs, phase_jobs, selects_all,
+)
 
 
 def test_the_default_selects_every_group():
@@ -85,6 +87,23 @@ def test_windows_smokes_with_bundle_move_the_msix_smokes_to_the_bundle_call():
             "validate", "assemble-win32-bundle"], skip
     # Callers that build everything in one call keep the smokes on the per-arch groups.
     assert phase_jobs(bundle, "candidate") == ["validate", "assemble-win32-bundle"]
+
+
+def test_excuse_starved_phase_smoke_drops_only_a_skipped_darwin_smoke():
+    every = {group: True for group in JOB_GROUPS}
+    required = phase_jobs(every, "candidate")
+    skipped = {"smoke-darwin-arm64": {"result": "skipped"}}
+    for starved in ({"build_starved": True}, {"smoke_starved": True},
+                    {"build_starved": True, "smoke_starved": True}):
+        excused = excuse_starved_phase_smoke(required, skipped, **starved)
+        assert excused == [job for job in required if job != "smoke-darwin-arm64"], starved
+    # Without starvation, or with a smoke that ran and failed, nothing is excused.
+    assert excuse_starved_phase_smoke(required, skipped) == required
+    with pytest.raises(ValueError, match="smoke-darwin-arm64 did not skip"):
+        excuse_starved_phase_smoke(required, {"smoke-darwin-arm64": {"result": "failure"}},
+                                   build_starved=True)
+    # Other jobs are untouched by the excuse.
+    assert "build-darwin-arm64" in excuse_starved_phase_smoke(required, skipped, build_starved=True)
 
 
 @pytest.mark.parametrize("jobs, expected", [(None, "true"), ("termux", "false"),
