@@ -64,6 +64,41 @@ QUARANTINED: dict[str, str] = {
     # locally (solo 1/1). Daemon handshake under runner load.
     "tests/gateway/test_static_token_session_mutations.py::test_static_token_http_mutations_reuse_ws_owner":
         "quarantined rc.13: rc.12 opening-handshake timeout; passes locally 1/1",
+    # rc.12 (1/3, job 144452234808) + (2/3, job 144452235498): httpx.ReadTimeout
+    # on a live-daemon request — httpx's default 5s read timeout, each time the
+    # first request after a (re)start or the first request of the test (cold:
+    # 2nd daemon 1st PATCH; retirement: 2nd daemon retry DELETE; import_owner:
+    # 1st import POST; native_http_auth: 1st GET /api/config; used_delete:
+    # 2nd daemon retry DELETE). No deterministic bug: the daemon answers the
+    # same requests fast locally; the 5s default is a test-side bound the CI
+    # shard load (40 parallel files) breaches. Passes locally 2/2 each.
+    "tests/gateway/test_session_mutation_cold.py::test_cold_import_mutation_binds_owner_across_restart":
+        "quarantined rc.13: rc.12 httpx.ReadTimeout (2nd daemon 1st PATCH); passes locally 2/2",
+    "tests/gateway/test_session_mutation_retirement.py::test_native_delete_exact_retry_survives_owner_restart":
+        "quarantined rc.13: rc.12 httpx.ReadTimeout (2nd daemon retry DELETE); passes locally 2/2",
+    "tests/gateway/test_session_mutation_import_owner.py::test_import_atomically_binds_each_new_history_to_its_importer":
+        "quarantined rc.13: rc.12 httpx.ReadTimeout (1st import POST); passes locally 2/2",
+    "tests/gateway/test_native_http_auth.py::test_native_http_grants_are_single_use_and_bound_to_daemon":
+        "quarantined rc.13: rc.12 httpx.ReadTimeout (1st GET /api/config); passes locally 2/2",
+    "tests/gateway/test_used_delete_restart.py::test_used_api_and_native_delete_restart_exact_retry":
+        "quarantined rc.13: rc.12 httpx.ReadTimeout (2nd daemon retry DELETE); passes locally 2/2",
+    # rc.12 (1/3): "subprocess.TimeoutExpired: authority_clarify_peer.py
+    # timed out after 60 seconds". The probe runs the whole clarify turn
+    # through a real gateway; locally the file (2 tests) takes 26-27s.
+    # Passes locally 2/2. Probe wall time under runner load.
+    "tests/gateway/test_shared_clarify.py::test_real_shared_clarify_survives_detach":
+        "quarantined rc.13: rc.12 60s peer-subprocess timeout; passes locally 2/2 (26-27s file)",
+    # rc.12 (2/3): "subprocess.TimeoutExpired: local_automation_peer.py
+    # 'restart' timed out after 150 seconds". The probe boots the daemon
+    # three times (cold boot measured 20-46s on a loaded runner) plus fixed
+    # 8s sleeps. Passes locally 2/2 (77.5s, 65.7s). Probe wall time under load.
+    "tests/gateway/test_local_automation.py::test_local_completion_survives_owner_kill_without_duplicate":
+        "quarantined rc.13: rc.12 150s peer-subprocess timeout; passes locally 2/2 (66-78s)",
+    # rc.12 (2/3): "assert 1822.39278626 < 1822.382992461" — the 40s
+    # per-turn settle deadline for pressure-3 missed by ~10ms; the sibling
+    # [kill] row passed. Passes locally 2/2 (57.6s, 57.9s). Settle time under load.
+    "tests/gateway/test_worker_compression_admission.py::test_automatic_worker_rotation_retains_retry_identity_and_fifo[finish]":
+        "quarantined rc.13: rc.12 40s settle deadline missed by ~10ms; passes locally 2/2",
 }
 
 
