@@ -720,7 +720,8 @@ def summary(text: str, env: dict) -> None:
         file.write(text + "\n")
 
 
-def _find_claim_release(repository: str, claim_tag: str, run=output) -> dict:
+def _find_claim_release(repository: str, claim_tag: str, run=output, *, tries: int = 1,
+                        delay: float = 5.0, sleep=None) -> dict:
     """Find the claim draft by tag through the releases list.
 
     The by-tag endpoint never returns draft releases (it only serves
@@ -729,17 +730,32 @@ def _find_claim_release(repository: str, claim_tag: str, run=output) -> dict:
     "release not found" on the same runner image and code where rc.8
     passed. The list endpoint always returns drafts, so match
     ``tag_name`` here instead.
+
+    The list is eventually indexed: a draft created moments ago may be
+    missing from the first read, so ``tries`` repeats the lookup with
+    doubling backoff from ``delay`` seconds. Only a list that parses
+    without the draft is retried; a ``run`` failure or an unparsable
+    answer raises at once. The default is one read: admit() runs in a
+    CI job that starts well after the cut, past the indexing window.
     """
-    releases = json.loads(run([
-        "gh", "api", f"repos/{repository}/releases?per_page=100",
-        "--jq", "[.[] | {databaseId: .id, tagName: .tag_name, isDraft: .draft, isPrerelease: .prerelease}]",
-    ]))
-    drafts = [release for release in releases
-              if release.get("tagName") == claim_tag and release.get("isDraft") is True
-              and release.get("isPrerelease") is False and isinstance(release.get("databaseId"), int)]
-    if len(drafts) != 1:
-        raise ValueError("Stable claim must already own one non-prerelease draft")
-    return drafts[0]
+    import time
+
+    sleeper = sleep if sleep is not None else time.sleep
+    wait = delay
+    for attempt in range(max(1, tries)):
+        releases = json.loads(run([
+            "gh", "api", f"repos/{repository}/releases?per_page=100",
+            "--jq", "[.[] | {databaseId: .id, tagName: .tag_name, isDraft: .draft, isPrerelease: .prerelease}]",
+        ]))
+        drafts = [release for release in releases
+                  if release.get("tagName") == claim_tag and release.get("isDraft") is True
+                  and release.get("isPrerelease") is False and isinstance(release.get("databaseId"), int)]
+        if len(drafts) == 1:
+            return drafts[0]
+        if attempt + 1 < max(1, tries):
+            sleeper(wait)
+            wait *= 2
+    raise ValueError("Stable claim must already own one non-prerelease draft")
 
 
 def admit(env: dict, run=output) -> None:
