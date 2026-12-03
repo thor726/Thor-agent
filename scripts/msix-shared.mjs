@@ -12,8 +12,19 @@ const require = createRequire(import.meta.url)
  * @param {NodeJS.ProcessEnv} [env]
  * @returns {import('../apps/desktop/electron/install-stamp.js').ChannelBuildRequest | null}
  */
+const admittedChannelRequests = new Map()
 export function channelBuildRequest(env = process.env) {
   if (!env._THOR_CHANNEL_REQUEST_JSON) return null
+  // Admission is pure in its inputs: the same request JSON under the same
+  // build flags always validates to the same frozen request. Callers re-admit
+  // on every stamp/identity check (one smoke test admitted a single request
+  // ~50 times), and each admission spawns the Python validator (~0.4s), so
+  // a repeated admission must not pay for a new process. Only successes are
+  // cached; a rejected request re-runs the validator on every attempt.
+  const cacheKey = JSON.stringify([env._THOR_CHANNEL_REQUEST_JSON, env.THOR_DESKTOP_VARIANT,
+    env.THOR_BUILD_COMMIT, env.THOR_PAYLOAD_TAG, env.THOR_PAYLOAD_VERSION, env.THOR_PYTHON])
+  const cached = admittedChannelRequests.get(cacheKey)
+  if (cached) return cached
   const value = JSON.parse(env._THOR_CHANNEL_REQUEST_JSON)
   if (env.THOR_DESKTOP_VARIANT !== 'bundled') throw new Error('Channel builds support only bundled packaging')
   if (env.THOR_BUILD_COMMIT || env.THOR_PAYLOAD_TAG) throw new Error('Channel request conflicts with commit or tag identity')
@@ -32,7 +43,9 @@ export function channelBuildRequest(env = process.env) {
   if (env.THOR_PAYLOAD_VERSION && env.THOR_PAYLOAD_VERSION !== value.version) throw new Error('Channel package version conflicts with prepared request')
   Object.freeze(value.identity)
   Object.freeze(value.bundleEnv)
-  return Object.freeze(value)
+  const admitted = Object.freeze(value)
+  admittedChannelRequests.set(cacheKey, admitted)
+  return admitted
 }
 
 
