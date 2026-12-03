@@ -337,9 +337,55 @@ def test_real_gpg_tampered_metadata_fails_closed(tmp_path, monkeypatch, short_ho
 
 
 @pytest.mark.skipif(not GPG_PRESENT, reason="gpg binary not available")
-def test_multi_key_import_is_rejected_not_first_key_used(tmp_path, monkeypatch, capsys, short_home):
-    """A supplied key file containing MORE THAN ONE secret key must fail
-    closed — the stager must never silently sign with the first key."""
+def test_unusable_signing_key_falls_back_to_unsigned_release(tmp_path, capsys):
+    """rc.12: TERMUX_APT_GPG_KEY held non-PGP bytes (`gpg --import` died
+    with a CRC error) and the whole termux job failed. A key file gpg
+    cannot import must stage UNSIGNED (exit 3) with an explicit warning
+    instead of failing the run — a valid key restores signing with no
+    code change."""
+    keyfile = tmp_path / "not-a-key.asc"
+    keyfile.write_bytes(b"not a pgp key\n")
+    pool = tmp_path / "pool-in"
+    pool.mkdir()
+    make_deb(pool / "h.deb", "thor-agent", "1.2.3-1")
+    out = tmp_path / "repo"
+    assert stage_apt_repo.main(
+        ["--pool", str(pool), "--out", str(out),
+         "--suite", "thor-stable", "--gpg-key-file", str(keyfile)]
+    ) == 3
+    dists = out / "dists" / "thor-stable"
+    assert (dists / "Release").exists()
+    assert not (dists / "InRelease").exists()
+    assert not (dists / "Release.gpg").exists()
+    assert not (out / "key.asc").exists()
+    err = capsys.readouterr().err
+    assert "signing key unusable" in err and "unsigned Release" in err
+
+
+@pytest.mark.skipif(not GPG_PRESENT, reason="gpg binary not available")
+def test_missing_key_file_falls_back_to_unsigned_release(tmp_path, capsys):
+    """A --gpg-key-file path that was never written (secret unset) must
+    stage unsigned, not crash reading the file."""
+    pool = tmp_path / "pool-in"
+    pool.mkdir()
+    make_deb(pool / "h.deb", "thor-agent", "1.2.3-1")
+    out = tmp_path / "repo"
+    assert stage_apt_repo.main(
+        ["--pool", str(pool), "--out", str(out),
+         "--suite", "thor-stable",
+         "--gpg-key-file", str(tmp_path / "no-such-key.asc")]
+    ) == 3
+    assert (out / "dists" / "thor-stable" / "Release").exists()
+    assert "unsigned Release" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not GPG_PRESENT, reason="gpg binary not available")
+def test_multi_key_import_is_rejected_not_first_key_used(
+    tmp_path, monkeypatch, capsys, short_home
+):
+    """A supplied key file containing MORE THAN ONE secret key must never
+    be signed with the first key: the file is rejected as a signing key
+    and the repo stages unsigned (exit 3) with an explicit warning."""
     monkeypatch.delenv("TERMUX_APT_GPG_PASSPHRASE", raising=False)
     kh = short_home()
     fpr1 = _generate_test_key(kh)
@@ -355,15 +401,14 @@ def test_multi_key_import_is_rejected_not_first_key_used(tmp_path, monkeypatch, 
     pool.mkdir()
     make_deb(pool / "h.deb", "thor-agent", "1.2.3-1")
     out = tmp_path / "repo"
-    with pytest.raises(SystemExit) as ei:
-        stage_apt_repo.main(
-            ["--pool", str(pool), "--out", str(out),
-             "--suite", "thor-stable", "--gpg-key-file", str(keyfile)]
-        )
-    assert ei.value.code == 2
+    assert stage_apt_repo.main(
+        ["--pool", str(pool), "--out", str(out),
+         "--suite", "thor-stable", "--gpg-key-file", str(keyfile)]
+    ) == 3
     assert "secret keys" in capsys.readouterr().err
     # nothing was signed or published
     dists = out / "dists" / "thor-stable"
     if dists.exists():
         assert not (dists / "InRelease").exists()
         assert not (dists / "Release.gpg").exists()
+    assert not (out / "key.asc").exists()

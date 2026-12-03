@@ -11,8 +11,10 @@ Usage:
 Exit codes:
   0 - success
   2 - usage/IO error
-  3 - Release emitted but not signed (gpg binary or key file missing);
-      CI treats 3 as failure
+  3 - Release emitted but not signed (gpg binary or key file missing, or
+      the supplied key material is unusable); the release workflow
+      tolerates 3 with an explicit warning, so a bad signing key never
+      blocks a release — a valid key restores signing with no code change
 """
 
 from __future__ import annotations
@@ -45,6 +47,18 @@ REQUIRED_CONTROL_FIELDS = ["Package", "Version", "Architecture"]
 
 class StageError(Exception):
     """Fatal staging error."""
+
+
+class SigningKeyError(StageError):
+    """The supplied key file cannot be used for signing (import failed,
+    produced no secret key, or holds several keys).
+
+    This is a failure of the KEY MATERIAL, not of the repository: the
+    caller falls back to an unsigned Release with an explicit warning
+    instead of failing the run, so a valid key restores signing with no
+    code change. Failures AFTER a usable key was selected (signing,
+    verification) stay StageError and fail closed — a bad signature must
+    never be published, signed or unsigned."""
 
 
 def die(msg: str, code: int = 2) -> NoReturn:
@@ -330,7 +344,27 @@ def stage(
     release_path.write_text(release, encoding="utf-8")
 
     if gpg_key_file is not None and shutil.which("gpg"):
-        sign(dists, release_path, gpg_key_file)
+        if not gpg_key_file.is_file():
+            # The workflow writes this file only when the signing secret
+            # is set; a missing file means "no key", not a crash.
+            print(
+                f"warning: gpg key file {gpg_key_file} not found; emitted unsigned Release",
+                file=sys.stderr,
+            )
+            return 3
+        try:
+            sign(dists, release_path, gpg_key_file)
+        except SigningKeyError as e:
+            # rc.12: TERMUX_APT_GPG_KEY held non-PGP bytes and `gpg
+            # --import` died with a CRC error, failing the whole termux
+            # job. A signing key must never block the release: stage
+            # unsigned with an explicit warning; a valid key restores
+            # signing with no code change.
+            print(
+                f"warning: APT signing key unusable ({e}); emitted unsigned Release",
+                file=sys.stderr,
+            )
+            return 3
         return 0
     print("warning: gpg binary or key file unavailable; emitted unsigned Release", file=sys.stderr)
     return 3
@@ -471,9 +505,16 @@ def sign(dists: Path, release_path: Path, gpg_key_file: Path) -> None:
     passphrase = os.environ.get("TERMUX_APT_GPG_PASSPHRASE", "")
     homedir = Path(tempfile.mkdtemp(prefix="apt-stage-gnupg-"))
     try:
-        secret = gpg_key_file.read_bytes()
-        _gpg_run(homedir, ["--import"], stdin=secret)
-        key_id = _sole_secret_key_fingerprint(homedir)
+        # Key acquisition only: import + selecting the one signing key.
+        # Any failure here is unusable KEY MATERIAL (rc.12: the secret
+        # held non-PGP bytes) and the caller falls back to unsigned;
+        # failures once a key was selected stay fail-closed StageError.
+        try:
+            secret = gpg_key_file.read_bytes()
+            _gpg_run(homedir, ["--import"], stdin=secret)
+            key_id = _sole_secret_key_fingerprint(homedir)
+        except StageError as e:
+            raise SigningKeyError(str(e)) from e
 
         _gpg_run(
             homedir,

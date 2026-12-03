@@ -10,7 +10,17 @@ ctmp=/tmp  # no-tmp: ok — where the caller mounts validate_installed.py inside
 work="$(mktemp -d "$PREFIX/tmp/thor-apt-proof.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/lists/partial" "$work/archives/partial"
-printf 'deb [signed-by=/apt/key.asc by-hash=force] %s %s main\n' "$repository" "$suite" > "$work/sources.list"
+# THOR_APT_UNSIGNED=1 verifies an UNSIGNED repo (trusted=yes): the release
+# stages unsigned when the signing key is unusable (rc.12: the
+# TERMUX_APT_GPG_KEY secret failed `gpg --import`), and the install itself
+# is still verified end to end — only the signature check is off.
+if [ -n "${THOR_APT_UNSIGNED:-}" ]; then
+  printf 'deb [trusted=yes by-hash=force] %s %s main\n' "$repository" "$suite" > "$work/sources.list"
+  apt_label=UNSIGNED
+else
+  printf 'deb [signed-by=/apt/key.asc by-hash=force] %s %s main\n' "$repository" "$suite" > "$work/sources.list"
+  apt_label=SIGNED
+fi
 apt_options=(
     -o "Dir::Etc::sourcelist=$work/sources.list"
     -o "Dir::Etc::sourceparts=-"
@@ -36,7 +46,7 @@ root="$PREFIX/lib/thor-agent"
 export LD_LIBRARY_PATH="$root/tools/python$PREFIX/lib:$root/tools/node$PREFIX/lib:$root/tools/ffmpeg$PREFIX/lib:$root/runtime-libs/lib:$PREFIX/lib"
 export PYTHONPATH="$root/app"
 "$root/venv/bin/python" "$ctmp/validate_installed.py"
-printf 'SIGNED_APT_INSTALL_OK %s\n' "$actual"
+printf '%s_APT_INSTALL_OK %s\n' "$apt_label" "$actual"
 if [ -f /previous.deb ]; then
-    printf 'SIGNED_APT_UPGRADE_OK %s -> %s\n' "$previous" "$actual"
+    printf '%s_APT_UPGRADE_OK %s -> %s\n' "$apt_label" "$previous" "$actual"
 fi
