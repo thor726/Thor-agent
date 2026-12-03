@@ -4,8 +4,6 @@
 take a delimiter, so a secret-named variable there is not an upload.
 """
 
-import time
-
 import pytest
 
 from tools.approval_detection import detect_dangerous_command
@@ -82,7 +80,11 @@ def test_delimiter_flags_of_other_commands_are_not_uploads(command):
 
 
 def test_many_delimiter_flags_in_one_long_command_stay_fast():
-    command = "cut " + " ".join(['-d"$SECRET_SEP"'] * 3000) + " f; true"
-    started = time.monotonic()
-    assert detect_dangerous_command(command)[0] is False
-    assert time.monotonic() - started < 10
+    # Scaling, not a wall clock: the old <10 s bound failed in rc.11 CI (14.9 s).
+    # See tests/linear_time.py.
+    from tests.linear_time import assert_scans_linearly
+
+    assert assert_scans_linearly(
+        lambda k: "cut " + " ".join(['-d"$SECRET_SEP"'] * (750 * k)) + " f; true",
+        detect_dangerous_command,
+    )[0] is False

@@ -1211,12 +1211,14 @@ class TestQuotedCommandWordVariants:
     detection variant per word made both detection passes O(words * len) and stalled the gateway."""
 
     def test_many_quoted_command_words_stay_bounded_in_both_passes(self):
-        cmd = "\n".join(f'"key{i}": "line {i} with some text"' for i in range(460))
-        start = time.monotonic()
-        assert detect_hardline_command(cmd) == (False, None)
-        assert detect_dangerous_command(cmd) == (False, None, None)
-        elapsed = time.monotonic() - start
-        assert elapsed < 5.0, f"detection took {elapsed:.2f}s for a {len(cmd)}-char command"
+        # Scaling, not a wall clock: the old <5 s bound failed in rc.11 CI at 7.41 s.
+        from tests.linear_time import assert_scans_linearly
+        hardline, dangerous = assert_scans_linearly(
+            lambda k: "\n".join(f'"key{i}": "line {i} with some text"' for i in range(115 * k)),
+            lambda cmd: (detect_hardline_command(cmd), detect_dangerous_command(cmd)),
+        )
+        assert hardline == (False, None)
+        assert dangerous == (False, None, None)
 
     def test_obfuscated_command_words_still_detected_when_merged_into_one_variant(self):
         cmd = 'echo "one"; $(echo rm) -rf ~/.ssh; echo "two"; r\'\'m -rf ~/.gnupg'
@@ -1323,27 +1325,25 @@ class TestFailClosedUnderPromptToolkit:
     def test_denies_when_prompt_toolkit_active_and_no_callback(self):
         import prompt_toolkit.application.current as ptc
 
+        # Warm the prompt path's lazy imports so the worker does not pay their cold-import cost.
+        import agent.redact
+        import gateway.session_context
+        import thor_cli.lifecycle
+        import tools.human_input_hooks
+
         orig = ptc.get_app_or_none
         ptc.get_app_or_none = lambda: object()  # pretend a pt app is running
         result = []
         try:
             def run():
-                result.append(
-                    prompt_dangerous_approval(
-                        "rm -rf /",
-                        "test danger",
-                        timeout_seconds=30,
-                        approval_callback=None,
-                    )
-                )
+                result.append(prompt_dangerous_approval(
+                    "rm -rf /", "test danger", timeout_seconds=30, approval_callback=None))
 
             t = threading.Thread(target=run, daemon=True)
             t.start()
-            t.join(timeout=3)
-            assert not t.is_alive(), (
-                "prompt_dangerous_approval deadlocked under prompt_toolkit "
-                "with no callback -- fail-closed guard is broken"
-            )
+            # 15 s, not 3: a broken guard still falls through to the 30 s input() fallback.
+            t.join(timeout=15)
+            assert not t.is_alive(), "fail-closed guard deadlocked under prompt_toolkit with no callback"
             assert result == ["cancelled"]  # unanswered, not a user denial (#22992)
         finally:
             ptc.get_app_or_none = orig
