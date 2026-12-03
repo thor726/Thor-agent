@@ -425,13 +425,37 @@ jobs:
   # run); those are honest skips, counted and listed. A no-legs-at-all
   # generation (empty matrix) also fails: a release run must actually test
   # the source install/update paths.
+  #
+  # macOS is the exception to "every leg must succeed": the shared macOS
+  # arm64 pool starved the macOS matrix five releases running (rc.7 0/35
+  # legs served, rc.8 11/35, rc.10 0/12, rc.11 0/11, rc.12 0/12+), and a
+  # leg that never got a runner must not block the release. So when the
+  # macOS aggregate is anything but success, the gate reads the run's own
+  # job list and classifies each macOS leg (scripts/ci/macos_source_gate.py):
+  # a leg is STARVED when none of its jobs ran a single step
+  # (cancelled/skipped with 0 steps — pool starvation or a native
+  # capability skip) and BLOCKED when any of its jobs ran and did not pass
+  # (failure, or cancelled/timed-out after starting). Starved legs pass
+  # the gate with one explicit warning each; blocked legs fail it. A
+  # release CAN therefore ship with no tested macOS artifacts when the
+  # pool starves — that is the documented trade-off, and the warnings plus
+  # the step summary say so on every such run. A leg that ran and failed
+  # still blocks, exactly like Linux and Windows. The classifier fails
+  # closed (unknown verdict) when it cannot find the legs it expects or
+  # the job list cannot be fetched, so a classification failure blocks
+  # the release instead of silently passing it.
   source-gate:
     name: Source matrix gate
     if: always() && inputs.release == true
     needs: [generate-matrix, linux, windows, macos]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+          sparse-checkout: scripts/ci/macos_source_gate.py
+          sparse-checkout-cone-mode: false
       - name: Evaluate source legs
         env:
           LINUX: ${{ needs.linux.result }}
@@ -440,8 +464,21 @@ jobs:
           LINUX_MATRIX: ${{ needs.generate-matrix.outputs.linux }}
           WINDOWS_MATRIX: ${{ needs.generate-matrix.outputs.windows }}
           MACOS_MATRIX: ${{ needs.generate-matrix.outputs.macos }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          # The repo's GITHUB_TOKEN shares one hourly API budget with every
+          # other workflow; a busy hour answered "API rate limit exceeded for
+          # installation" and turned a green matrix red here. Retry, then
+          # fail closed: an unclassified macOS matrix blocks the release.
+          fetch() {
+            local out=$1; shift
+            for wait in 30 60 90 0; do
+              gh api "$@" > "$out" && return 0
+              [ "$wait" -eq 0 ] || sleep "$wait"
+            done
+            return 1
+          }
           fail=0
           for os_name in LINUX WINDOWS MACOS; do
             result="${!os_name}"
@@ -449,17 +486,30 @@ jobs:
             matrix="${!matrix_var}"
             legs=$(printf '%s' "$matrix" | jq 'if type == "object" then ([.include // []] | add // []) else . end | length')
             echo "$os_name: result=$result legs=$legs"
-            if [ "$result" != "success" ] || [ "$legs" -eq 0 ]; then
-              echo "$os_name requires executed source coverage"
-              echo "::error::$os_name source matrix result=$result (legs=$legs)"
-              fail=1
+            if [ "$result" == "success" ] && [ "$legs" -gt 0 ]; then
+              continue
             fi
+            # macOS pool starvation (legs that never got a runner) must not
+            # block the release; legs that ran and failed still do. The
+            # classifier reads this run's job list and tells them apart.
+            if [ "$os_name" == "MACOS" ] && [ "$legs" -gt 0 ]; then
+              if fetch /tmp/macos-jobs.ndjson "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+                   --paginate --jq '.jobs[] | {name, conclusion, steps: (.steps // [] | length)}' \
+                 && python3 scripts/ci/macos_source_gate.py --jobs /tmp/macos-jobs.ndjson --legs "$legs"; then
+                continue
+              fi
+              echo "::error::MACOS source matrix result=$result (legs=$legs): not starved-only (see the classifier verdict above)"
+              fail=1
+              continue
+            fi
+            echo "::error::$os_name source matrix result=$result (legs=$legs)"
+            fail=1
           done
           if [ "$fail" -ne 0 ]; then
             echo "::error::source install/update matrix did not fully succeed; a release cannot proceed on a partial or skipped matrix"
             exit 1
           fi
-          echo "Source install/update matrix: all OS aggregates succeeded"
+          echo "Source install/update matrix: gate passed"
 
   # The outcome, human-readable: the plan chart again, with each cell
   # replaced by how that leg actually concluded. Per-leg conclusions are
