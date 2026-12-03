@@ -22,12 +22,12 @@ import json
 import os
 import random
 from pathlib import Path
-import shutil
 import subprocess
 import tempfile
 import threading
 import time
 from typing import Callable
+from urllib.parse import quote
 
 from scripts.releases.pages import file_sha256, relative_artifact_path
 
@@ -197,6 +197,65 @@ def _list_assets(tag: str, runner: Runner,
             raise
 
 
+def _find_release_id(tag: str, runner: Runner) -> int | None:
+    """The release id for a tag, through the releases list (paginated).
+
+    The by-tag endpoint never returns drafts, so the list is the only way
+    to resolve a draft archive release — and the list is newest-first, so
+    a single page is not enough once the repo holds more than 100
+    releases. One pass only: callers retry rate limits.
+    """
+    page = 1
+    while True:
+        listing = runner(["gh", "api", f"repos/{{owner}}/{{repo}}/releases?per_page=100&page={page}"],
+                         capture_output=True, text=True)
+        if listing.returncode != 0:
+            raise ArchiveError(f"gh api releases failed: {listing.stderr.strip()}")
+        rows = json.loads(listing.stdout or "[]")
+        for row in rows:
+            if row.get("tag_name") == tag:
+                return row["id"]
+        if len(rows) < 100:
+            return None
+        page += 1
+
+
+# One release-id lookup per (runner, tag) serves a whole staging run:
+# the id never changes for a draft's lifetime, and re-listing per object
+# would cost an API call per pinned input on top of the asset listing.
+_release_ids: dict[tuple[Runner, str], int] = {}
+_release_ids_lock = threading.Lock()
+
+
+def _resolve_release_id(tag: str, runner: Runner,
+                        sleep: Callable[[float], None] = time.sleep) -> int:
+    """The numeric id of the archive release, resolved by tag, never by-tag.
+
+    rc.11-v0.23.6 (run 47096746988): `gh release upload ci-archive`
+    died with "release not found" while draft 458580629 existed — the
+    by-tag endpoint 404s on drafts, and the CLI resolves the release
+    through it. The list endpoint always returns drafts, so match
+    ``tag_name`` here instead.
+    """
+    key = (runner, tag)
+    with _release_ids_lock:
+        cached = _release_ids.get(key)
+        if cached is not None:
+            return cached
+        for attempt in range(4):
+            try:
+                release_id = _find_release_id(tag, runner)
+                break
+            except ArchiveError as error:
+                if not _is_rate_limit_error(error) or attempt == 3:
+                    raise
+                _rate_limit_delay(runner, attempt, sleep)
+        if release_id is None:
+            raise ArchiveError(f"archive release not found: {tag}")
+        _release_ids[key] = release_id
+        return release_id
+
+
 def _list_assets_once(tag: str, runner: Runner) -> dict[str, dict]:
     result = runner(["gh", "api", f"repos/{{owner}}/{{repo}}/releases/tags/{tag}",
                      "--jq", ".assets"], capture_output=True, text=True)
@@ -209,12 +268,7 @@ def _list_assets_once(tag: str, runner: Runner) -> dict[str, dict]:
     # Resolve it through the release list, then read assets by release id;
     # without this, every archived object looks missing and callers fall
     # back to re-downloading from upstream on every run.
-    listing = runner(["gh", "api", "repos/{owner}/{repo}/releases?per_page=100"],
-                     capture_output=True, text=True)
-    if listing.returncode != 0:
-        raise ArchiveError(f"gh api releases failed: {listing.stderr.strip()}")
-    release_id = next((row["id"] for row in json.loads(listing.stdout or "[]")
-                       if row.get("tag_name") == tag), None)
+    release_id = _find_release_id(tag, runner)
     if release_id is None:
         return {}
     assets: dict[str, dict] = {}
@@ -239,25 +293,23 @@ def _digest(asset: dict) -> str | None:
     return digest.removeprefix("sha256:") if digest.startswith("sha256:") else None
 
 
-def _landed_by_concurrent_upload(tag: str, asset: str, source: Path,
-                                 runner: Runner,
-                                 sleep: Callable[[float], None] = time.sleep) -> bool:
-    """True when a fresh listing shows `asset` already holding our bytes.
+def _fresh_asset(tag: str, asset: str, runner: Runner,
+                 sleep: Callable[[float], None] = time.sleep) -> dict | None:
+    """A fresh listing's row for `asset`, or None when it is not there.
 
     Bypasses the cached listing on purpose: the cache predates the race
     that just failed our upload, so only a fresh read can see the rival
-    job's asset. A failed listing reads as "not landed" so the caller
-    falls back to its one retry instead of masking the upload error.
+    job's asset. A failed listing reads as "not there" so the caller
+    falls back to its retry instead of masking the upload error.
     """
     try:
         fresh = _list_assets(tag, runner, sleep)
     except ArchiveError:
-        return False
+        return None
     with _assets_lock:
         if (runner, tag) in _assets_cache:
             _assets_cache[(runner, tag)] = fresh
-    rival = fresh.get(asset)
-    return rival is not None and _digest(rival) == file_sha256(source)
+    return fresh.get(asset)
 
 
 def asset_info(key: str, *, tag: str | None = None,
@@ -334,18 +386,126 @@ def _rate_limit_delay(runner: Runner, attempt: int,
     return delay
 
 
-def _retry_upload_after_rate_limit(runner: Runner, name: str, staged: Path,
-                                   asset: str,
-                                   sleep: Callable[[float], None]) -> None:
-    """Retry an upload that died on the API rate limit, waiting out the reset."""
-    for attempt in range(len(_RATE_LIMIT_BACKOFF_SECONDS)):
-        _rate_limit_delay(runner, attempt, sleep)
-        try:
-            _run(runner, ["release", "upload", name, f"{staged}#{asset}", "--clobber"])
+# Retries after a transient upload failure (HTTP 404: the release index
+# is eventually consistent, so a just-created release or a rival's
+# just-landed asset may not be visible yet): short waits, not the
+# rate-limit clock. Three retries (four attempts total); a fourth
+# transient failure raises.
+_UPLOAD_RETRY_BACKOFF_SECONDS = (2.0, 5.0, 10.0)
+_UPLOAD_RETRY_JITTER_SECONDS = 2.0
+_MAX_UPLOAD_ATTEMPTS = 4
+
+
+def _upload_retry_delay(attempt: int, sleep: Callable[[float], None]) -> float:
+    """Sleep before retrying a transient upload failure; return the delay."""
+    delay = (_UPLOAD_RETRY_BACKOFF_SECONDS[min(attempt, len(_UPLOAD_RETRY_BACKOFF_SECONDS) - 1)]
+             + random.uniform(0.0, _UPLOAD_RETRY_JITTER_SECONDS))
+    sleep(delay)
+    return delay
+
+
+def _is_already_exists_error(error: ArchiveError) -> bool:
+    """True when the upload died because the asset name already exists (HTTP 422)."""
+    message = str(error).lower()
+    return "422" in message and "already exists" in message
+
+
+def _post_asset(release_id: int, asset: str, source: Path, runner: Runner) -> ArchiveError | None:
+    """POST one asset to the release by id; None on success.
+
+    The name rides in the query string, not the filename: callers stage
+    every input under the same local name ("input"), and the old `gh
+    release upload` named the asset after that basename.
+    """
+    url = ("https://uploads.github.com/repos/{owner}/{repo}/releases/"
+           f"{release_id}/assets?name={quote(asset, safe='')}")
+    result = runner(["gh", "api", "--method", "POST", url,
+                     "--header", "Content-Type: application/octet-stream",
+                     "--input", str(source)], capture_output=True, text=True)
+    if result.returncode == 0:
+        return None
+    return ArchiveError(f"gh api upload {asset} failed: {result.stderr.strip()}")
+
+
+def _delete_asset(asset_id: int, runner: Runner,
+                  sleep: Callable[[float], None] = time.sleep) -> None:
+    """DELETE one asset by id; a 404 means a rival already deleted it.
+
+    Retried with the same short backoff as uploads: the delete lands on
+    the same eventually-consistent release index.
+    """
+    for attempt in range(_MAX_UPLOAD_ATTEMPTS):
+        result = runner(["gh", "api", "--method", "DELETE",
+                         f"repos/{{owner}}/{{repo}}/releases/assets/{asset_id}"],
+                        capture_output=True, text=True)
+        if result.returncode == 0 or _is_not_found_text(result.stderr or ""):
             return
-        except ArchiveError as error:
-            if not _is_rate_limit_error(error) or attempt == len(_RATE_LIMIT_BACKOFF_SECONDS) - 1:
-                raise
+        error = ArchiveError(
+            f"gh api delete asset {asset_id} failed: {result.stderr.strip()}")
+        if _is_rate_limit_error(error):
+            _rate_limit_delay(runner, attempt, sleep)
+            continue
+        if attempt == _MAX_UPLOAD_ATTEMPTS - 1:
+            raise error
+        _upload_retry_delay(attempt, sleep)
+
+
+def _upload_with_retries(release_id: int, key: str, asset: str, source: Path,
+                         *, immutable: bool, tag: str, runner: Runner,
+                         sleep: Callable[[float], None] = time.sleep) -> None:
+    """Upload by release id with bounded retries.
+
+    No --clobber: four parallel lanes used to delete-then-upload the same
+    asset into the same draft, and the loser died deleting an asset id a
+    rival had already replaced (rc.11 termux). Concurrent uploads of
+    identical bytes now converge on the 422 + fresh-listing check instead:
+    - 422 already exists: a fresh listing showing our digest is success;
+      a listing without the asset is the same indexing lag as a 404;
+      a different digest is replaced (delete by asset id, then retry)
+      unless the object is immutable.
+    - 404: the release or the rival's asset is not visible yet — short
+      backoff, retry.
+    - rate limit 403: wait until the reset, retry.
+    Anything else (auth, a bad key) fails fast.
+    """
+    rate_limit_retries = 0
+    short_retries = 0
+    replaced = False
+    for attempt in range(_MAX_UPLOAD_ATTEMPTS):
+        error = _post_asset(release_id, asset, source, runner)
+        if error is None:
+            return
+        if _is_rate_limit_error(error):
+            if attempt == _MAX_UPLOAD_ATTEMPTS - 1:
+                raise error
+            _rate_limit_delay(runner, rate_limit_retries, sleep)
+            rate_limit_retries += 1
+            continue
+        if _is_already_exists_error(error):
+            rival = _fresh_asset(tag, asset, runner, sleep)
+            if rival is not None and _digest(rival) == file_sha256(source):
+                return
+            if rival is None:
+                if attempt == _MAX_UPLOAD_ATTEMPTS - 1:
+                    raise error
+                _upload_retry_delay(short_retries, sleep)
+                short_retries += 1
+                continue
+            if immutable:
+                raise ArchiveError(f"Refusing to replace immutable archive object: {key}")
+            if replaced:
+                raise error
+            _delete_asset(rival["id"], runner, sleep)
+            replaced = True
+            continue
+        if _is_not_found_text(str(error)):
+            if attempt == _MAX_UPLOAD_ATTEMPTS - 1:
+                raise error
+            _upload_retry_delay(short_retries, sleep)
+            short_retries += 1
+            continue
+        raise error
+    raise ArchiveError(f"gh api upload {asset} failed: upload attempts exhausted")
 
 
 def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
@@ -362,33 +522,15 @@ def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
         if immutable:
             raise ArchiveError(f"Refusing to replace immutable archive object: {key}")
     ensure_release(name, runner=runner, sleep=sleep)
-    # `gh release upload` names the asset after the uploaded file's basename
-    # (the part after `#` is only a label), so stage the bytes under the
-    # key-encoded asset name first: callers may hand us any local filename
-    # (archive_inputs stages every input as "input"), and same-named assets
-    # collide under --clobber.
-    with tempfile.TemporaryDirectory() as directory:
-        staged = Path(directory) / asset
-        shutil.copyfile(source, staged)
-        try:
-            _run(runner, ["release", "upload", name, f"{staged}#{asset}", "--clobber"])
-        except ArchiveError as error:
-            if _is_rate_limit_error(error):
-                # The installation API quota is exhausted (many jobs staging
-                # pinned inputs at once): wait it out with growing backoff
-                # instead of failing fast. A fresh listing here would only
-                # spend more of the exhausted quota.
-                _retry_upload_after_rate_limit(runner, name, staged, asset, sleep)
-            # A concurrent run's --clobber upload can replace the asset
-            # while this upload is in flight (HTTP 404 on the old asset
-            # id), or land first and make ours fail with HTTP 422
-            # "ReleaseAsset.name already exists". Keys are
-            # content-addressed, so check a FRESH listing (the cached one
-            # predates the race): if the asset is already there with our
-            # digest, the other run landed identical bytes and this put
-            # has succeeded. Otherwise one retry re-resolves it by name.
-            elif not _landed_by_concurrent_upload(name, asset, source, runner, sleep):
-                _run(runner, ["release", "upload", name, f"{staged}#{asset}", "--clobber"])
+    # Upload by release id, never by tag, and never with --clobber: `gh
+    # release upload <tag>` resolves the release through the by-tag
+    # endpoint, which 404s on drafts, and --clobber delete-then-uploads
+    # the same asset from four parallel lanes into the same draft. The
+    # name rides in the upload URL's query string, so the local filename
+    # no longer matters — archive_inputs stages every input as "input".
+    release_id = _resolve_release_id(name, runner, sleep)
+    _upload_with_retries(release_id, key, asset, source, immutable=immutable,
+                         tag=name, runner=runner, sleep=sleep)
     with _assets_lock:
         cached = _assets_cache.get((runner, name))
         if cached is not None:

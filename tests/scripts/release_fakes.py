@@ -14,8 +14,9 @@ import os
 from pathlib import Path
 import subprocess
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
@@ -26,14 +27,42 @@ class DiskFakeGh:
     """In-memory-on-disk `gh` stand-in: state_dir/<tag>/<asset> files.
 
     Implements the exact `gh` surface scripts.releases.gh_assets uses
-    (release view/create/upload/download + api releases/tags), naming
-    uploaded assets after the uploaded file's basename like the real CLI.
+    (release view/create/download + api releases/tags, the release list,
+    by-id asset reads, by-id uploads through uploads.github.com, and
+    by-id deletes). Release and asset ids derive from the (tag, asset)
+    pair, so a fresh instance over the same state agrees.
     """
 
     def __init__(self, state_dir: Path):
         self.state_dir = Path(state_dir)
         self.state_dir.mkdir(parents=True, exist_ok=True)
         self.calls: list[list[str]] = []
+
+    # -- id mapping --------------------------------------------------------
+    def _release_id(self, tag: str) -> int:
+        return 1000 + zlib.crc32(tag.encode()) % 100000
+
+    def _tag_for(self, release_id: int) -> str | None:
+        for tag_dir in sorted(self.state_dir.iterdir()) if self.state_dir.is_dir() else []:
+            if tag_dir.is_dir() and self._release_id(tag_dir.name) == release_id:
+                return tag_dir.name
+        return None
+
+    def _asset_id(self, tag: str, name: str) -> int:
+        return 10000 + zlib.crc32(f"{tag}/{name}".encode()) % 100000
+
+    def _asset_rows(self, tag: str) -> list[dict]:
+        tag_dir = self.state_dir / tag
+        if not tag_dir.is_dir():
+            return []
+        return [{"id": self._asset_id(tag, p.name), "name": p.name, "size": p.stat().st_size,
+                 "digest": "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()}
+                for p in sorted(tag_dir.iterdir()) if p.is_file()]
+
+    def _release_rows(self) -> list[dict]:
+        return [{"id": self._release_id(tag_dir.name), "tag_name": tag_dir.name, "draft": True}
+                for tag_dir in sorted(self.state_dir.iterdir())
+                if tag_dir.is_dir()]
 
     # -- test-side helpers -------------------------------------------------
     def put_bytes(self, key: str, data: bytes, tag: str = "ci-archive") -> None:
@@ -84,8 +113,9 @@ class DiskFakeGh:
 
     def uploads(self) -> list[str]:
         """Object keys uploaded through the gh surface, in call order."""
-        return [gh_assets.key_for_asset_name(Path(c[4].partition("#")[0]).name)
-                for c in self.calls if c[1:3] == ["release", "upload"]]
+        return [gh_assets.key_for_asset_name(parse_qs(urlsplit(c[4]).query)["name"][0])
+                for c in self.calls
+                if c[1:3] == ["api", "--method"] and c[3] == "POST"]
 
     def downloads(self) -> list[str]:
         """Object keys downloaded through the gh surface, in call order."""
@@ -103,13 +133,6 @@ class DiskFakeGh:
         if cmd[:2] == ["release", "create"]:
             (self.state_dir / cmd[2]).mkdir(parents=True, exist_ok=True)
             return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:2] == ["release", "upload"]:
-            tag, spec = cmd[2], cmd[3]
-            path = spec.partition("#")[0]
-            target = self.state_dir / tag / Path(path).name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(Path(path).read_bytes())
-            return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:2] == ["release", "download"]:
             tag = cmd[2]
             asset = cmd[cmd.index("--pattern") + 1]
@@ -120,12 +143,45 @@ class DiskFakeGh:
             Path(directory, asset).write_bytes(source.read_bytes())
             return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
-            tag = cmd[1].rsplit("/", 1)[-1]
-            tag_dir = self.state_dir / tag
-            assets = [{"name": p.name, "size": p.stat().st_size,
-                       "digest": "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()}
-                      for p in sorted(tag_dir.iterdir()) if p.is_file()] if tag_dir.is_dir() else []
-            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
+            if cmd[1:3] == ["--method", "POST"]:
+                url = cmd[3]
+                name = parse_qs(urlsplit(url).query)["name"][0]
+                source = Path(cmd[cmd.index("--input") + 1])
+                release_id = int(urlsplit(url).path.split("/releases/")[1].split("/")[0])
+                tag = self._tag_for(release_id)
+                if tag is None:
+                    return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+                target = self.state_dir / tag / name
+                if target.is_file():
+                    return subprocess.CompletedProcess(
+                        args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps({"id": self._asset_id(tag, name), "name": name}), "")
+            if cmd[1:3] == ["--method", "DELETE"]:
+                asset_id = int(cmd[3].rsplit("/", 1)[-1])
+                for tag_dir in sorted(self.state_dir.iterdir()) if self.state_dir.is_dir() else []:
+                    if not tag_dir.is_dir():
+                        continue
+                    for path in tag_dir.iterdir():
+                        if path.is_file() and self._asset_id(tag_dir.name, path.name) == asset_id:
+                            path.unlink()
+                            return subprocess.CompletedProcess(args, 0, "", "")
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+            endpoint = cmd[1]
+            if "rate_limit" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 403: API rate limit exceeded")
+            if "/releases/tags/" in endpoint:
+                tag = endpoint.rsplit("/", 1)[-1]
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._asset_rows(tag)), "")
+            if "/releases?" in endpoint:
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._release_rows()), "")
+            if "/assets" in endpoint:
+                release_id = int(endpoint.split("/releases/")[1].split("/")[0])
+                tag = self._tag_for(release_id)
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps(self._asset_rows(tag) if tag else []), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 

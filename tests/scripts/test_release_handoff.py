@@ -84,7 +84,7 @@ def test_failed_stage_never_publishes_a_receipt_or_channel(tmp_path, release_tra
     original = gh_assets.put
     def fail_two(key, file, **kwargs):
         if key == prefix + 'two.msix':
-            raise gh_assets.ArchiveError("gh release upload failed (1): denied")
+            raise gh_assets.ArchiveError("gh api upload failed (1): denied")
         return original(key, file, **kwargs)
     monkeypatch.setattr(gh_assets, "put", fail_two)
     with pytest.raises(gh_assets.ArchiveError):
