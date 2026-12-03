@@ -190,14 +190,44 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # dilation, and the crash-cells job's 150-min timeout still bounds it.
     "tests/e2e/core/windows_update/test_crash_cells.py": 7200.0,
     "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 7200.0,
-    # rc.11 run 47096746988, job 144222668228: both files were SIGKILL'd at the
-    # 3600 s flat cap mid-fixture with zero tests done — damaged_checkout passed
-    # in 2330.7 s and fresh_install_update in 2640.8 s on rc.10, but on the loaded
-    # release runner their fixtures (one to two full installs at up to ~1900 s
-    # each, plus gateway-phase updates behind the job-wide lock) outgrew 3600 s.
-    # 5400 s is the 3600 s kill point plus 50% headroom.
-    "tests/e2e/core/windows_update/test_damaged_checkout.py": 5400.0,
+    # rc.11 run 47096746988, job 144222668228: fresh_install_update was SIGKILL'd at
+    # the 3600 s flat cap mid-fixture with zero tests done — it passed in 2640.8 s on
+    # rc.10, but on the loaded release runner its fixture (a full install at up to
+    # ~1900 s, plus gateway-phase updates behind the job-wide lock) outgrew 3600 s.
+    # 5400 s is the 3600 s kill point plus 50% headroom; rc.12 confirmed the bound
+    # (passed in 2520.6 s).
     "tests/e2e/core/windows_update/test_fresh_install_update.py": 5400.0,
+    # rc.12 run 47161995973, job 144452235577 (install-update, 13 files, -j 6, flat
+    # cap 3600 s): 31 tests passed, 0 failed — the three killed files below died at
+    # their caps with no assertion failure, and two siblings passed with almost no
+    # margin. Per-file times: damaged_checkout 5403.7 s (killed at its 5400 s cap
+    # with all 3 tests PASSED, teardown unfinished), interpreter 5083.5 s passed,
+    # pause_durable 3601.3 s killed mid-fixture, git_and_holders 3600.9 s killed
+    # mid-fixture, gateway_across_update 3550.2 s passed (50 s margin),
+    # update_lock_tree 3222.2 s passed (378 s margin). The suite's healthy makespan
+    # was 6772 s of the 150-min job, so these caps fit without splitting the job
+    # again: the killed files' remaining work is the tail of a fixture (damaged:
+    # teardown only), and the longest-first order starts them early.
+    # damaged_checkout: two full installs (install + reinstall) plus teardown of
+    # the machine; 7200 s is the same bound as interpreter and the crash cells.
+    "tests/e2e/core/windows_update/test_damaged_checkout.py": 7200.0,
+    # git_and_holders: killed at 3600 s mid-fixture, zero tests done (install +
+    # update behind the lock + holder spawn/list); 5400 s is the kill point plus
+    # 50% headroom, the rc.11 formula.
+    "tests/e2e/core/windows_update/test_git_and_holders.py": 5400.0,
+    # pause_durable: killed at 3600 s mid-fixture; one install plus three cells
+    # (killed updater, successful update, torn pull) inside a single
+    # gateway-phase hold. Worst case install ~2500 s + cells ~3x900 s + teardown
+    # ~300 s is ~5500 s; 7200 s headroom, the same bound as the three-cell crash
+    # files.
+    "tests/e2e/core/windows_update/test_pause_durable.py": 7200.0,
+    # gateway_across_update: passed at 3550.2 s, 50 s under the flat cap — a flake
+    # waiting for a slower runner; 5400 s is the kill point plus 50% headroom.
+    "tests/e2e/core/windows_update/test_gateway_across_update.py": 5400.0,
+    # update_lock_tree: passed at 3222.2 s, 378 s margin; runtimes swung by
+    # thousands of seconds between rc.10/rc.11/rc.12 (damaged_checkout 2330 s
+    # then 5403 s), so a 10% margin is not a bound.
+    "tests/e2e/core/windows_update/test_update_lock_tree.py": 5400.0,
     # rc.10 run 46863234956: test_interpreter.py was SIGKILL'd at 3603 s without
     # ever reaching its update step — its install took 1700 s, then the update
     # waited on the job-wide gateway-phase lock until the cap fired. rc.11 proved

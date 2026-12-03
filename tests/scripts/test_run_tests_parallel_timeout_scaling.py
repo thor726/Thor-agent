@@ -58,13 +58,25 @@ def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
     release runner — both crash files hit 6000 s mid-fixture, damaged_checkout and
     fresh_install_update hit the 3600 s flat cap with zero tests done (their fixtures
     run one to two full installs plus gateway-phase updates), and the interpreter
-    file's worst case grew with the gateway-phase lock cap (see _machine.py)."""
+    file's worst case grew with the gateway-phase lock cap (see _machine.py).
+
+    rc.12 run 47161995973, job 144452235577: 31 tests passed, 0 failed — three files
+    were SIGKILL'd at their caps with no assertion failure (git_and_holders and
+    pause_durable at the 3600 s flat cap mid-fixture, damaged_checkout at its
+    5400 s cap with all 3 tests PASSED and teardown unfinished), and two siblings
+    passed with almost no margin (gateway_across_update 3550.2 s, update_lock_tree
+    3222.2 s). The caps below are the measured kill points plus headroom (see
+    _FILE_TIMEOUT_OVERRIDES)."""
     mod = _load_runner()
     expected = {
         "tests/e2e/core/windows_update/test_crash_cells.py": 7200.0,
         "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 7200.0,
-        "tests/e2e/core/windows_update/test_damaged_checkout.py": 5400.0,
+        "tests/e2e/core/windows_update/test_damaged_checkout.py": 7200.0,
         "tests/e2e/core/windows_update/test_fresh_install_update.py": 5400.0,
+        "tests/e2e/core/windows_update/test_git_and_holders.py": 5400.0,
+        "tests/e2e/core/windows_update/test_pause_durable.py": 7200.0,
+        "tests/e2e/core/windows_update/test_gateway_across_update.py": 5400.0,
+        "tests/e2e/core/windows_update/test_update_lock_tree.py": 5400.0,
         "tests/e2e/core/windows_update/test_interpreter.py": 7200.0,
     }
     for rel, bound in expected.items():

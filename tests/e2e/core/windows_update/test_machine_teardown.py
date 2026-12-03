@@ -11,11 +11,13 @@ that); it runs wherever the suite is selected.
 from __future__ import annotations
 
 import os
+import shutil
 import time as time_mod
 from types import SimpleNamespace
 
 import psutil
 import pytest
+import utils
 
 import tests.e2e.core.windows_update._machine as machine_mod
 from tests.e2e.core.windows_update._machine import Machine
@@ -127,3 +129,50 @@ def test_kill_owned_stops_when_the_rescan_is_empty(tmp_path, monkeypatch):
 
     assert proc.killed
     assert calls == []
+
+
+def test_remove_tree_stops_retrying_a_locked_tree_at_its_deadline(tmp_path, monkeypatch):
+    """rc.12 run 47161995973, job 144452235577: test_damaged_checkout.py passed all
+    3 tests but was SIGKILL'd at its 5400 s cap with its profile and serve.git
+    still on disk — teardown never finished. ``_remove_tree`` retried a locked
+    tree 5 times from scratch, each attempt a full walk of a whole install; with
+    a file held by a just-killed process that is minutes per attempt and no
+    deadline. A locked tree must stop retrying at its deadline and report the
+    leftover instead of eating the file's remaining budget."""
+    target = tmp_path / "thor-e2e-test"
+    target.mkdir()
+    (target / "locked.txt").write_text("x", encoding="utf-8")
+    calls: list[str] = []
+
+    def locked(_path):
+        calls.append("rmtree")
+        raise OSError("file is locked by another process")
+
+    monkeypatch.setattr(utils, "rmtree_readonly", locked)
+    # Fake clock: monotonic jumps past the deadline after the first attempt and
+    # sleep is free — the bound is proven without waiting on a real clock.
+    ticks = {"n": 0}
+
+    def monotonic():
+        ticks["n"] += 1
+        return 1000.0 * ticks["n"]
+
+    monkeypatch.setattr(machine_mod, "time",
+                        SimpleNamespace(monotonic=monotonic, sleep=lambda s: None))
+
+    note = machine_mod._remove_tree(target, deadline_s=5.0)
+
+    assert note is not None and "locked" in note
+    assert len(calls) == 1
+
+
+def test_remove_tree_still_deletes_a_healthy_tree(tmp_path, monkeypatch):
+    """The deadline must not change the healthy path: a tree that deletes
+    cleanly still returns None (no leftover note)."""
+    target = tmp_path / "thor-e2e-test"
+    (target / "sub").mkdir(parents=True)
+    (target / "sub" / "f.txt").write_text("x", encoding="utf-8")
+    monkeypatch.setattr(utils, "rmtree_readonly", lambda _path: shutil.rmtree(target))
+
+    assert machine_mod._remove_tree(target) is None
+    assert not target.exists()
