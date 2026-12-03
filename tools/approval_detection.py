@@ -1133,14 +1133,21 @@ def _shell_segment_tokens(segment: str, start: int) -> list[str] | None:
 
 
 def _iter_top_level_shell_segments(command: str):
-    """Yield top-level command segments in one left-to-right pass."""
+    """Yield top-level command segments in one left-to-right pass.
+
+    Whitespace-only segments hold no command word, so every caller would walk
+    them for nothing: a 24k-line blank run inside a heredoc paid ~20 s for
+    24k such walks on a slow machine (each re-lexed per caller pass) while the
+    scan itself is linear. Skip them here; no caller reads a segment for
+    anything but its command words.
+    """
     start = 0
     for kind, i, j, quote in _scan_shell(command, comments=True):
         if kind == "comment" or (kind == "char" and quote is None and command[i] in ";&|\n"):
-            if start < i:
+            if start < i and command[start:i].strip():
                 yield command[start:i]
             start = j
-    if start < len(command):
+    if start < len(command) and command[start:].strip():
         yield command[start:]
 
 
