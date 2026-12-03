@@ -116,9 +116,15 @@ jobs:
           THOR_TEST_WORKERS: '6'
           # The crash cells run in the crash-cells job below, not here: this job's
           # per-file caps come from _FILE_TIMEOUT_OVERRIDES in
-          # scripts/run_tests_parallel.py (damaged_checkout / fresh_install_update
-          # 5400 s, interpreter 7200 s); the 3600 s flat cap still bounds every
-          # other file; the 150-min job timeout bounds the job.
+          # scripts/run_tests_parallel.py (damaged_checkout / pause_durable /
+          # interpreter 7200 s; fresh_install_update / git_and_holders /
+          # gateway_across_update / update_lock_tree 5400 s); the 3600 s flat cap
+          # still bounds every other file; the 150-min job timeout bounds the job.
+          # rc.12 run 47161995973, job 144452235577: the 13 files' healthy makespan
+          # was 6772 s with 31 tests passed and 0 failed — the three files the old
+          # caps killed (git_and_holders, pause_durable, damaged_checkout) need
+          # only the tail of a fixture beyond their kill points, so the raised
+          # caps fit the same job without splitting it again.
           THOR_TEST_FILE_TIMEOUT: '3600'
           THOR_TEST_FILE_RETRIES: '0'
           OPENROUTER_API_KEY: ''

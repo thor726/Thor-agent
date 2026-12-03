@@ -472,9 +472,9 @@ class Machine:
                 fh.seek(0)
                 msvcrt.locking(fh.fileno(), msvcrt.LK_UNLCK, 1)
 
-    def installed_head(self) -> str:
+    def installed_head(self, *, timeout: float = 600.0) -> str:
         try:
-            return harness_git("-C", str(self.install_dir), "rev-parse", "HEAD")
+            return harness_git("-C", str(self.install_dir), "rev-parse", "HEAD", timeout=timeout)
         except RuntimeError as exc:
             return f"<unreadable: {exc}>"
 
@@ -564,10 +564,15 @@ class Machine:
                 owned.append(proc)
         return owned
 
-    def evidence(self) -> str:
-        """Receipts, logs and the process table: what a failure message must carry."""
+    def evidence(self, *, head_timeout: float = 600.0) -> str:
+        """Receipts, logs and the process table: what a failure message must carry.
+
+        ``head_timeout`` bounds the ``git rev-parse`` inside ``installed_head``: a
+        checkout whose git is wedged (a lock held by a dying process) must not eat
+        the caller's budget — teardown passes 30 s, failure messages keep the
+        full 600 s."""
         parts = [f"machine root: {self.root}", f"profile: {self.profile}", f"HEAD={self.head} NEXT={self.next}",
-                 f"installed checkout: {self.installed_head()}", f"timings (s): {self.timings}"]
+                 f"installed checkout: {self.installed_head(timeout=head_timeout)}", f"timings (s): {self.timings}"]
         receipt = self.thor_home / "logs" / "update_receipts" / "latest.json"
         if receipt.is_file():
             parts.append(self._tail(receipt, 4000))
@@ -621,7 +626,10 @@ class Machine:
                     if src.is_dir():
                         shutil.copytree(src, dest / sub, dirs_exist_ok=True,
                                         ignore=shutil.ignore_patterns("*.db", "*.db-*"))
-                (dest / "evidence.txt").write_text(self.evidence(), encoding="utf-8", errors="replace")
+                # The teardown receipt is a diagnostic, not the verdict: a wedged git
+                # (a lock held by a dying process) must not eat the teardown budget
+                # the way an unbounded evidence call could (see evidence()).
+                (dest / "evidence.txt").write_text(self.evidence(head_timeout=30.0), encoding="utf-8", errors="replace")
                 (dest / "timings.json").write_text(json.dumps(self.timings, indent=1), encoding="utf-8")
         finally:
             # Every machine is a full install (checkout, venv with every extra, PM tools, caches) on
@@ -638,14 +646,20 @@ class Machine:
                 (dest / "teardown-leftovers.txt").write_text("\n".join(leftovers) + "\n", encoding="utf-8")
 
 
-def _remove_tree(path: Path) -> str | None:
+def _remove_tree(path: Path, *, deadline_s: float = 180.0) -> str | None:
     """Delete ``path``; ``None`` when gone, else what stopped it.
 
     The ``\\\\?\\`` prefix reaches past MAX_PATH (the checkout carries 159-character paths); a
-    just-killed process can hold a handle for a moment, so a failure is retried."""
+    just-killed process can hold a handle for a moment, so a failure is retried. The retries
+    are deadline-bounded: each attempt re-walks the whole tree, so a file a lingering process
+    keeps held would otherwise make teardown re-walk a full install five times — rc.12 run
+    47161995973, job 144452235577: test_damaged_checkout.py passed all 3 tests but was
+    SIGKILL'd at its 5400 s cap with its profile and serve.git still on disk, teardown never
+    finished. A leftover is still reported (the note), just not chased past the deadline."""
     from utils import rmtree_readonly
 
     error: OSError | None = None
+    deadline = time.monotonic() + deadline_s
     for _ in range(5):
         if not path.exists():
             return None
@@ -653,7 +667,9 @@ def _remove_tree(path: Path) -> str | None:
             rmtree_readonly("\\\\?\\" + str(path.resolve()))
         except OSError as exc:
             error = exc
-            time.sleep(2)
+        if time.monotonic() >= deadline:
+            break
+        time.sleep(2)
     return None if not path.exists() else f"{path}: {error}"
 
 
