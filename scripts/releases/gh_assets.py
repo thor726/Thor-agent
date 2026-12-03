@@ -227,6 +227,18 @@ _release_ids: dict[tuple[Runner, str], int] = {}
 _release_ids_lock = threading.Lock()
 
 
+# Retries while a just-created draft is not yet in the releases list:
+# the list is eventually indexed, so the first read may predate the
+# draft (rc.12-v0.23.6 run 47161995973: win32-x64 staged one second
+# after the archive draft was created and died on "archive release not
+# found"). Same shape as the pre-dispatch draft check (entrypoint
+# PRE_DISPATCH_DRAFT_TRIES / PRE_DISPATCH_DRAFT_DELAY_SECONDS): four
+# lookups, doubling sleeps from 5s, ~35s total; a draft that never
+# lists still raises.
+_ARCHIVE_DRAFT_TRIES = 4
+_ARCHIVE_DRAFT_DELAY_SECONDS = 5.0
+
+
 def _resolve_release_id(tag: str, runner: Runner,
                         sleep: Callable[[float], None] = time.sleep) -> int:
     """The numeric id of the archive release, resolved by tag, never by-tag.
@@ -236,24 +248,36 @@ def _resolve_release_id(tag: str, runner: Runner,
     by-tag endpoint 404s on drafts, and the CLI resolves the release
     through it. The list endpoint always returns drafts, so match
     ``tag_name`` here instead.
+
+    The list is eventually indexed: a draft created moments ago may be
+    missing from the first read, so a lookup that finds nothing retries
+    with doubling backoff instead of raising at once — rc.12-v0.23.6
+    (run 47161995973) died exactly that way, one second after the
+    archive draft was created. A rate limit still waits out the reset;
+    any other lookup failure raises at once. A draft that never lists
+    still raises after the last try.
     """
     key = (runner, tag)
     with _release_ids_lock:
         cached = _release_ids.get(key)
         if cached is not None:
             return cached
-        for attempt in range(4):
+        wait = _ARCHIVE_DRAFT_DELAY_SECONDS
+        for attempt in range(_ARCHIVE_DRAFT_TRIES):
             try:
                 release_id = _find_release_id(tag, runner)
-                break
             except ArchiveError as error:
-                if not _is_rate_limit_error(error) or attempt == 3:
+                if not _is_rate_limit_error(error) or attempt == _ARCHIVE_DRAFT_TRIES - 1:
                     raise
                 _rate_limit_delay(runner, attempt, sleep)
-        if release_id is None:
-            raise ArchiveError(f"archive release not found: {tag}")
-        _release_ids[key] = release_id
-        return release_id
+                continue
+            if release_id is not None:
+                _release_ids[key] = release_id
+                return release_id
+            if attempt + 1 < _ARCHIVE_DRAFT_TRIES:
+                sleep(wait)
+                wait *= 2
+        raise ArchiveError(f"archive release not found: {tag}")
 
 
 def _list_assets_once(tag: str, runner: Runner) -> dict[str, dict]:
