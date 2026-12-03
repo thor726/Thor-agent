@@ -249,7 +249,7 @@ class Python(_BionicDebArm, BinaryPackage, DebPackage):
     deb_package = "python"
     _BIONIC_URL = (
         "https://packages.termux.dev/apt/termux-main/pool/main/p/python/"
-        "python_3.14.10-1_aarch64.deb"
+        "python_3.14.10-2_aarch64.deb"
     )
 
     def stage(self, store: Store, staged: Path, version: str, target: str) -> None:
