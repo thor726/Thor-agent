@@ -58,7 +58,12 @@ def test_handed_off_process_completion_reaches_parent_and_leftover_is_reported(c
     child = _Child(parent)
     _register(sid, child)
     try:
-        handed = process_registry.spawn_local("sleep 0.4; echo ci-green", task_id=sid, owner_task_id=sid)
+        # 5s, not 0.4s: the handoff must land before the process exits, and
+        # a loaded runner stalled past 0.4s (rc.12: KeyError 'status' — the
+        # process had already exited, so transfer_ownership returned None
+        # and the handoff answered {"error": ...}). 5s still exits inside
+        # the 10s completion deadline below.
+        handed = process_registry.spawn_local("sleep 5; echo ci-green", task_id=sid, owner_task_id=sid)
         handed.notify_on_complete = True
         leftover = process_registry.spawn_local("sleep 30", task_id=sid, owner_task_id=sid)
 
