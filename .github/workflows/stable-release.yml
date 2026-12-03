@@ -369,6 +369,7 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: write
+      actions: read
     outputs:
       manifest-url: ${{ steps.manifest.outputs.manifest-url }}
       manifest-sha256: ${{ steps.manifest.outputs.manifest-sha256 }}
@@ -483,6 +484,11 @@ jobs:
             transitions-win32, windows-packaged, macos-packaged-arm64,
             bootstrap-version]
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
@@ -563,6 +569,8 @@ jobs:
     permissions:
       contents: write
       actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:

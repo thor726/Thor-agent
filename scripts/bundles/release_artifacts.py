@@ -193,22 +193,33 @@ ALL_HANDOFFS = ("win32-x64", "win32-arm64", "darwin-arm64", "termux", "windows-u
 
 def assemble(root: Path, tag: str, commit: str, public_base: str, out: Path,
              *, smoke_results: dict, release_epoch: int, archive: str,
-             lanes: Iterable[str]) -> dict:
+             lanes: Iterable[str], starved_targets: Iterable[str] = frozenset()) -> dict:
     """Bind the native metadata to files already staged by their build jobs.
 
     `tag` stays the plain payload identity; `archive` is the attempt ref the
     manifest and every artifact URL are keyed under. `lanes` are the claim's:
     a handoff group a lane did not build must have no target in the manifest.
     The Windows groups build together, so the universal bundle (`windows`) and
-    the Store bundle (`windows-store`) are each present exactly when their lane is."""
+    the Store bundle (`windows-store`) are each present exactly when their lane is.
+    A target in `starved_targets` (the run's jobs proved its build leg never
+    got a runner) needs no staged handoff: the manifest simply has no row for
+    it, and its smoke must be recorded skipped."""
     from scripts.releases.handoff import receipt_name, validate_receipt
     from scripts.releases.pages import put, staging_key_for
 
     lanes = frozenset(lanes)
-    expected = lane_set.handoffs(lanes, ALL_HANDOFFS)
+    starved_targets = frozenset(starved_targets)
+    if starved_targets:
+        print("::warning::Candidate manifest lacks starved target(s) "
+              f"{sorted(starved_targets)}: the release proceeds without tested macOS artifacts")
+    lane_target = {lane: target for target, lane in lane_set.TARGET_LANE.items()}
+    handoff_target = {name: lane_target[lane] for name, lane in lane_set.HANDOFF_LANE.items()
+                      if lane in lane_target}
+    expected = tuple(name for name in lane_set.handoffs(lanes, ALL_HANDOFFS)
+                     if handoff_target.get(name) not in starved_targets)
     if not expected:
         raise ValueError("Invalid candidate handoff set: the lanes built no package")
-    absent = frozenset(lane_set.TARGET_LANE) - lane_set.targets(lanes)
+    absent = frozenset(lane_set.TARGET_LANE) - lane_set.targets(lanes) | starved_targets
     smoke_results = accepted_smoke_results(smoke_results, absent=absent)
     by_name = {}
     for name in expected:

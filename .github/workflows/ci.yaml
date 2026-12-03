@@ -379,6 +379,32 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
           ref: ${{ inputs.commit || github.sha }}
+      - name: Classify the macOS tests-os legs from the run's jobs
+        id: tests-os
+        # Only when tests-os did not succeed: the classifier proves from the
+        # run's own jobs list whether its macOS legs starved (no runner)
+        # while the Windows legs passed. A fetch failure leaves no verdict
+        # and the gate below stays strict; a blocked or unknown verdict is
+        # swallowed here on purpose — the gate is the judge.
+        if: needs.tests-os.result != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          fetch() {
+            local attempt
+            for attempt in 1 2 3; do
+              if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+                  --paginate --jq '.jobs[] | {name, conclusion, steps: (.steps // [] | length)}'; then
+                return 0
+              fi
+              sleep "$((30 * attempt))"
+            done
+            return 1
+          }
+          jobs="$(fetch)" || { echo "::warning::could not list the run's jobs; the gate stays strict"; exit 0; }
+          printf '%s' "$jobs" | python3 scripts/ci/macos_starved.py --mode tests-os \
+            --jobs - --output-name tests_os_verdict || true
       - name: Evaluate job results
         id: evaluate
         # Shared with the stable orchestrator (scripts/ci/required_results.py
@@ -391,6 +417,9 @@ jobs:
         # workflow on the same head SHA, branch and head repository, whose gate
         # is the real verdict. Only a first executed attempt delegates, and only
         # forward, so no cycles.
+        # --tests-os-starved: the macOS legs of tests-os starve when the pool
+        # has no runner. The step above already proved the starvation from
+        # the run's jobs list; a tests-os that actually failed is never excused.
         env:
           NEEDS: ${{ toJSON(needs) }}
           RELEASE: ${{ inputs.release }}
@@ -400,6 +429,7 @@ jobs:
           args=()
           if [ "$RELEASE" = true ]; then args+=(--release);
           elif [ "$EVENT_NAME" = pull_request ]; then args+=(--allow-superseded); fi
+          if [ "${{ steps.tests-os.outputs.tests_os_verdict }}" = "starved" ]; then args+=(--tests-os-starved); fi
           printf '%s' "$NEEDS" | python3 scripts/ci/required_results.py "${args[@]}"
 
       # ───────────────────────────────────────────────────────────────────

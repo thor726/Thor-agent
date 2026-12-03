@@ -13,10 +13,11 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone, UTC
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Mapping
 from urllib.parse import unquote, urlsplit
 
 from thor_cli.update_channel import STABLE_TAG_RE
+from scripts.ci import macos_starved
 from scripts.releases import lanes as lane_set
 from scripts.releases.desktop_targets import MANIFEST_TARGETS
 from scripts.releases.draft_warning import strip_draft_warning
@@ -108,7 +109,67 @@ def gate_expectations(required: list[str], lanes: Iterable[str]) -> dict:
     return {name: "success" if runs.get(name, True) else "skipped" for name in required}
 
 
-def require_gate(needs: dict, required: list[str], *, lanes: Iterable[str]) -> None:
+def _run_jobs(env: Mapping[str, str]) -> list[dict]:
+    """Fetch this run's jobs from the GitHub API (monkeypatchable in tests).
+
+    Reads ``GITHUB_REPOSITORY`` and ``GITHUB_RUN_ID`` from ``env``; raises
+    ``RuntimeError`` when either is missing or the fetch fails, so callers
+    can fall back to their strict behaviour.
+    """
+    return macos_starved.fetch_run_jobs(
+        env.get("GITHUB_REPOSITORY", ""), env.get("GITHUB_RUN_ID", ""))
+
+
+def _resolve_jobs(jobs: list[dict] | None, env: Mapping[str, str] | None) -> list[dict] | None:
+    """The supplied jobs, or one lazy fetch; ``None`` when neither is available."""
+    if jobs is not None:
+        return jobs
+    if env is None:
+        return None
+    try:
+        return _run_jobs(env)
+    except RuntimeError:
+        return None
+
+
+def _starved_macos_call(jobs: list[dict] | None, env: Mapping[str, str] | None) -> bool:
+    """True only when the run's jobs prove the darwin call purely starved."""
+    resolved = _resolve_jobs(jobs, env)
+    return resolved is not None and macos_starved.classify_darwin_call(resolved).verdict == "starved"
+
+
+# Gate jobs whose expected result may be excused when the run's jobs prove
+# the macOS legs never got a runner. A failed leg still blocks.
+STARVABLE_GATE_JOBS = ("candidates-darwin-arm64", "transitions-darwin-arm64",
+                       "macos-packaged-arm64", "install-e2e", "pm-bundle")
+
+
+def _excuse_starved_gate_jobs(needs: dict, expected: dict, jobs: list[dict]) -> dict:
+    """Accept a non-success macOS result only where the jobs prove starvation."""
+    expected = dict(expected)
+    if macos_starved.classify_darwin_call(jobs).verdict == "starved":
+        for name, allowed in (("candidates-darwin-arm64", {"abandoned", "cancelled"}),
+                              ("transitions-darwin-arm64", {"skipped"}),
+                              ("macos-packaged-arm64", {"skipped"})):
+            if name in expected and needs.get(name, {}).get("result") in allowed:
+                expected[name] = needs[name]["result"]
+                print(f"::warning::{name} excused: the darwin call starved (no runner); "
+                      "the release proceeds without a tested macOS artifact")
+    if macos_starved.classify_install_e2e(jobs).verdict == "starved":
+        if "install-e2e" in expected and needs.get("install-e2e", {}).get("result") in {"abandoned", "cancelled"}:
+            expected["install-e2e"] = needs["install-e2e"]["result"]
+            print("::warning::install-e2e excused: its macOS legs starved (no runner) "
+                  "after the source gate passed; the release proceeds without a tested macOS artifact")
+    if macos_starved.classify_pm_bundle(jobs).verdict == "starved":
+        if "pm-bundle" in expected and needs.get("pm-bundle", {}).get("result") in {"abandoned", "cancelled"}:
+            expected["pm-bundle"] = needs["pm-bundle"]["result"]
+            print("::warning::pm-bundle excused: its darwin leg starved (no runner); "
+                  "the release proceeds without a tested macOS artifact")
+    return expected
+
+
+def require_gate(needs: dict, required: list[str], *, lanes: Iterable[str],
+                 jobs: list[dict] | None = None, env: Mapping[str, str] | None = None) -> None:
     """``require_success`` that also demands a lane-removed job really was skipped."""
     if not required or len(set(required)) != len(required):
         raise ValueError("Invalid required-job list")
@@ -122,6 +183,16 @@ def require_gate(needs: dict, required: list[str], *, lanes: Iterable[str]) -> N
             expected[packaged] = "skipped"
     failures = [f"{name}={needs.get(name, {}).get('result', 'missing')} (expected {want})"
                 for name, want in expected.items() if needs.get(name, {}).get("result") != want]
+    if failures and any(failure.startswith(name) for failure in failures for name in STARVABLE_GATE_JOBS):
+        # A starvation excuse needs proof from the run's own jobs; the fetch
+        # happens only when a macOS job actually mismatches, and a fetch
+        # failure leaves the strict failure standing.
+        resolved = _resolve_jobs(jobs, env)
+        if resolved is not None:
+            expected = _excuse_starved_gate_jobs(needs, expected, resolved)
+            failures = [f"{name}={needs.get(name, {}).get('result', 'missing')} (expected {want})"
+                        for name, want in expected.items()
+                        if needs.get(name, {}).get("result") != want]
     if failures:
         raise ValueError("Release blocked: " + ", ".join(failures))
 
@@ -161,11 +232,23 @@ def require_smokes_match_claim(manifest: dict, lanes: Iterable[str]) -> None:
         raise ValueError("Candidate smoke results differ from the claim's test policy")
 
 
-def require_targets_match_claim(manifest: dict, lanes: Iterable[str]) -> None:
-    """The manifest carries exactly the targets the claim's build lanes produce."""
+def require_targets_match_claim(manifest: dict, lanes: Iterable[str],
+                                *, starved_targets: Iterable[str] = frozenset()) -> None:
+    """The manifest carries exactly the targets the claim's build lanes produce.
+
+    A target the run's jobs prove starved (``starved_targets``, computed by
+    the caller from the jobs list, never from the manifest) is excused: the
+    release proceeds without a tested artifact for it.
+    """
     present = {f"{row.get('platform')}/{row.get('arch')}" for row in manifest.get("packages", [])}
     wanted = lane_set.targets(lanes)
     if present != wanted:
+        missing = wanted - present
+        extra = present - wanted
+        if not extra and missing and missing <= set(starved_targets):
+            print("::warning::Candidate manifest lacks starved target(s) "
+                  f"{sorted(missing)}: the release proceeds without tested macOS artifacts")
+            return
         raise ValueError(f"Candidate manifest targets {sorted(present)} differ from the claim's {sorted(wanted)}")
 
 
@@ -887,7 +970,17 @@ def candidate_manifest(env: dict) -> None:
     lanes = claim["lanes"]
     if not lane_set.has_bundles(lanes):
         raise ValueError("A claim that builds no bundle has no candidate manifest")
+    # The darwin smoke and handoff are excused only when the run's jobs
+    # prove the darwin call starved; a smoke or build that ran and failed
+    # still blocks. The fetch happens only when the recorded call result
+    # is not a success.
+    darwin_call = (needs.get("candidates-darwin-arm64") or {}).get("result")
+    darwin_starved = darwin_call not in (None, "success") and _starved_macos_call(None, env)
     handoffs = lane_set.handoffs(lanes, CANDIDATE_HANDOFFS)
+    if darwin_starved:
+        handoffs = tuple(name for name in handoffs if name != "darwin-arm64")
+        print("::warning::smoke-darwin-arm64 excused: the darwin call starved (no runner); "
+              "the release proceeds without a tested macOS artifact")
     # A call the claim did not build never ran, so it has no smoke to record.
     runs = lane_set.jobs_to_run(lanes)
     # A call whose package is not a target (the Store variant is not install-smoked) has no smoke.
@@ -896,12 +989,17 @@ def candidate_manifest(env: dict) -> None:
     smoke = {job: {"result": "skipped"} for job in SMOKE_CALLS}
     if lane_set.runs_smokes(lanes):
         ran = {job: {"result": (needs.get(call) or {}).get("result")} for job, call in calls.items()}
+        if darwin_starved:
+            ran.pop("smoke-darwin-arm64", None)
         require_success(ran, list(ran))
         smoke.update(ran)
     # Every call the claim built, smoked or not (Termux has no smoke): a green call never stands in
     # for a smoke, but a failed or missing one leaves no manifest. A claim that builds a bundle
     # runs at least one call, so this list is never empty.
-    require_success(needs, [call for call in lane_set.CANDIDATE_CALLS if runs[call]])
+    built_calls = [call for call in lane_set.CANDIDATE_CALLS if runs[call]]
+    if darwin_starved and "candidates-darwin-arm64" in built_calls:
+        built_calls.remove("candidates-darwin-arm64")
+    require_success(needs, built_calls)
     base = _public_base(env)
     archive = claim["claim_tag"]
     with tempfile.TemporaryDirectory() as directory:
@@ -911,7 +1009,8 @@ def candidate_manifest(env: dict) -> None:
               includes=list(CANDIDATE_INCLUDES), require_files=False)
         out = root / "release-candidates.json"
         assemble(root, tag, commit, base, out, smoke_results=smoke,
-                 release_epoch=claim["claim_epoch"], archive=archive, lanes=lanes)
+                 release_epoch=claim["claim_epoch"], archive=archive, lanes=lanes,
+                 starved_targets={"macos/arm64"} if darwin_starved else frozenset())
         _publish_staged(f"stable stage candidate manifest for {archive}")
         digest = hashlib.sha256(out.read_bytes()).hexdigest()
     emit({"manifest-url": f"{base}/releases/tag/{archive}/release-candidates.json",
@@ -1090,7 +1189,13 @@ def complete(env: dict) -> None:
     candidate = read_candidate(env)
     validate_candidates(candidate, tag, commit, base, claim["claim_epoch"], archive=claim["claim_tag"])
     require_smokes_match_claim(candidate, claim["lanes"])
-    require_targets_match_claim(candidate, claim["lanes"])
+    # A missing macOS target is excused only when the run's jobs prove the
+    # darwin call starved; the fetch happens only when a target is missing.
+    present = {f"{row.get('platform')}/{row.get('arch')}" for row in candidate.get("packages", [])}
+    starved_targets = frozenset()
+    if "macos/arm64" in lane_set.targets(claim["lanes"]) - present and _starved_macos_call(None, env):
+        starved_targets = frozenset({"macos/arm64"})
+    require_targets_match_claim(candidate, claim["lanes"], starved_targets=starved_targets)
 
 
 def main(argv: list[str] | None = None, env: dict | None = None) -> None:
@@ -1099,7 +1204,7 @@ def main(argv: list[str] | None = None, env: dict | None = None) -> None:
     if argv and argv[0] == "gate":
         needs = json.loads(env["RELEASE_NEEDS"])
         summary("\n".join(f"- {name}: {needs.get(name, {}).get('result', 'missing')}" for name in argv[1:]), env)
-        require_gate(needs, argv[1:], lanes=lane_set.from_flags(json.loads(env.get("LANES") or "null")))
+        require_gate(needs, argv[1:], lanes=lane_set.from_flags(json.loads(env.get("LANES") or "null")), env=env)
         return
     if argv and argv[0] == "stage-receipt":
         if len(argv) != 3 or argv[1] != "--receipt" or argv[2] not in RECEIPT_TARGETS:

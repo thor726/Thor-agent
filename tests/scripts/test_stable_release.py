@@ -231,6 +231,14 @@ def test_a_manifest_must_carry_exactly_the_targets_its_claims_lanes_build():
                                archive="rc.2-v1.2.4").keys() == {"windows/x64", "windows/arm64"}
     from scripts.releases.stable import require_targets_match_claim
     require_targets_match_claim(windows_only, ["windows"])
+    # Only the starved macOS target is excused: without naming it, or naming
+    # a target that is present, the claim still mismatches.
+    require_targets_match_claim(windows_only, lane_set.DEFAULT,
+                                starved_targets={"macos/arm64"})
+    for starved in (set(), {"windows/x64"}):
+        with pytest.raises(ValueError, match="differ from the claim"):
+            require_targets_match_claim(windows_only, lane_set.DEFAULT,
+                                        starved_targets=starved)
     for wrong in (lane_set.DEFAULT, ["windows", "macos-arm64"], []):
         with pytest.raises(ValueError, match="differ from the claim"):
             require_targets_match_claim(windows_only, wrong)
@@ -1330,6 +1338,75 @@ def test_gate_excuses_an_upgrade_arm_only_for_its_planners_no_baseline_output():
                 require_gate({**needs, planner: planned}, required, lanes=lane_set.NAMES)
 
 
+def _j(name, conclusion, steps=0):
+    return {"name": name, "conclusion": conclusion, "steps": steps}
+
+
+def _starved_run_jobs():
+    """The rc.12 jobs shape AFTER the inner macOS gates pass with warnings.
+
+    The darwin build leg never got a runner (cancelled, 0 steps); its
+    result and phase gates succeed-with-warning; the smoke never ran. The
+    install-E2E source gate passed; the pm-bundle darwin leg starved too.
+    """
+    darwin = "Build signed release candidates (darwin-arm64) / "
+    return [
+        _j(darwin + "bundled darwin-arm64 (darwin-arm64, macos-15)", "cancelled"),
+        _j(darwin + "bundled darwin-arm64 (commit)", "skipped"),
+        _j(darwin + "bundled darwin-arm64 result", "success", 3),
+        _j(darwin + "Stable bundle phase completed", "success", 5),
+        _j(darwin + "Smoke macOS arm64 dmg/zip (dmg)", "skipped"),
+        _j(darwin + "Smoke macOS arm64 dmg/zip (zip)", "skipped"),
+        _j("Install and update E2E / macos: macos-15 (1/2) / install & update / install & update",
+           "cancelled"),
+        _j("Install and update E2E / macos: macos-15 (2/2) / install & update / install & update",
+           "cancelled"),
+        _j("Install and update E2E / Source matrix gate", "success", 4),
+        _j("pm-bundle / bundle darwin-arm64", "cancelled"),
+        _j("pm-bundle / bundle win32-x64", "success", 6),
+        _j("pm-bundle / bundle win32-arm64", "success", 6),
+    ]
+
+
+def _starved_gate_needs():
+    return {
+        "candidates-darwin-arm64": {"result": "abandoned"},
+        "transitions-darwin-arm64": {"result": "skipped"},
+        "macos-packaged-arm64": {"result": "skipped"},
+        "install-e2e": {"result": "abandoned"},
+        "pm-bundle": {"result": "cancelled"},
+    }
+
+
+def test_gate_excuses_starved_macos_calls_but_not_a_failed_leg():
+    from scripts.releases.stable import require_gate
+
+    required = list(_starved_gate_needs())
+    require_gate(_starved_gate_needs(), required, lanes=lane_set.NAMES,
+                 jobs=_starved_run_jobs())
+    # A darwin build leg that ran and failed still blocks.
+    failed = _starved_run_jobs()
+    failed[0] = _j("Build signed release candidates (darwin-arm64) / "
+                   "bundled darwin-arm64 (darwin-arm64, macos-15)", "failure", 5)
+    with pytest.raises(ValueError, match="candidates-darwin-arm64"):
+        require_gate(_starved_gate_needs(), required, lanes=lane_set.NAMES, jobs=failed)
+    # An install-E2E source gate that failed still blocks.
+    e2e_failed = _starved_run_jobs()
+    e2e_failed[8] = _j("Install and update E2E / Source matrix gate", "failure", 4)
+    with pytest.raises(ValueError, match="install-e2e"):
+        require_gate(_starved_gate_needs(), required, lanes=lane_set.NAMES, jobs=e2e_failed)
+
+
+def test_gate_fails_closed_when_the_jobs_list_cannot_be_fetched():
+    from scripts.releases.stable import require_gate
+
+    # No jobs and no run coordinates: the excuse cannot be proven, so the
+    # original strict failure stands.
+    with pytest.raises(ValueError, match="candidates-darwin-arm64"):
+        require_gate(_starved_gate_needs(), list(_starved_gate_needs()),
+                     lanes=lane_set.NAMES, env={})
+
+
 def test_candidate_manifest_needs_every_call_and_stages_the_archive_manifest(
         tmp_path, release_transport, https_origin, monkeypatch):
     from scripts.releases import stable
@@ -1366,6 +1443,62 @@ def test_candidate_manifest_needs_every_call_and_stages_the_archive_manifest(
     (tmp_path / "output").unlink()
     with pytest.raises(ValueError, match="smoke-darwin-arm64"):
         stable.main(["candidate-manifest"], failed)
+    assert f"releases/tag/{ATTEMPT}/release-candidates.json" not in https_origin.store
+
+
+def test_candidate_manifest_records_a_starved_darwin_smoke_as_skipped(
+        tmp_path, release_transport, https_origin, monkeypatch):
+    from scripts.releases import stable
+
+    built = tmp_path / "built"
+    built.mkdir()
+    # No darwin handoff: the build never got a runner, so nothing was staged.
+    _stage_windows_handoff(built, "x64")
+    _stage_windows_handoff(built, "arm64")
+    _stage_universal_bundle(built)
+    _stage_termux_handoff(built)
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context())
+    monkeypatch.setattr(stable, "_run_jobs", lambda env: _starved_run_jobs())
+    env = {**_receipt_env(tmp_path, https_origin.base),
+           "RELEASE_NEEDS": json.dumps({**_calls(), "candidates-darwin-arm64": {"result": "abandoned"}})}
+    stable.main(["candidate-manifest"], env)
+
+    stored, _ = https_origin.store[f"releases/tag/{ATTEMPT}/release-candidates.json"]
+    manifest = json.loads(stored)
+    assert {f"{row['platform']}/{row['arch']}" for row in manifest["packages"]} == {
+        "windows/x64", "windows/arm64", "termux/aarch64"}
+    assert manifest["smoke_results"]["smoke-darwin-arm64"] == {"result": "skipped"}
+    assert manifest["smoke_results"]["smoke-win32-x64"] == {"result": "success"}
+    stable.validate_candidates(manifest, "v1.2.3", RECEIPT_COMMIT, https_origin.base,
+                               RELEASE_EPOCH, archive=ATTEMPT)
+    # The missing macOS target is excused only by the proven starvation.
+    stable.require_targets_match_claim(manifest, lane_set.NAMES,
+                                       starved_targets={"macos/arm64"})
+    with pytest.raises(ValueError, match="differ from the claim"):
+        stable.require_targets_match_claim(manifest, lane_set.NAMES)
+
+
+def test_candidate_manifest_still_blocks_when_the_darwin_build_ran_and_failed(
+        tmp_path, release_transport, https_origin, monkeypatch):
+    from scripts.releases import stable
+
+    built = tmp_path / "built"
+    built.mkdir()
+    _stage_windows_handoff(built, "x64")
+    _stage_windows_handoff(built, "arm64")
+    _stage_universal_bundle(built)
+    _stage_termux_handoff(built)
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context())
+    failed = _starved_run_jobs()
+    failed[0] = _j("Build signed release candidates (darwin-arm64) / "
+                   "bundled darwin-arm64 (darwin-arm64, macos-15)", "failure", 5)
+    failed[2] = _j("Build signed release candidates (darwin-arm64) / "
+                   "bundled darwin-arm64 result", "failure", 3)
+    monkeypatch.setattr(stable, "_run_jobs", lambda env: failed)
+    env = {**_receipt_env(tmp_path, https_origin.base),
+           "RELEASE_NEEDS": json.dumps({**_calls(), "candidates-darwin-arm64": {"result": "abandoned"}})}
+    with pytest.raises(ValueError, match="smoke-darwin-arm64"):
+        stable.main(["candidate-manifest"], env)
     assert f"releases/tag/{ATTEMPT}/release-candidates.json" not in https_origin.store
 
 

@@ -33,7 +33,8 @@ def test_status_policy(job, result, ordinary, excluded, release):
         expected = True
     verdict = evaluate_gate({job: {} if result is None else {"result": result}}, release=release)
     assert verdict == {"ok": expected, "failed": [] if expected else [job],
-                       "allowed_skips": [job] if expected and result == "skipped" else []}
+                       "allowed_skips": [job] if expected and result == "skipped" else [],
+                       "starved": []}
 
 
 @pytest.mark.parametrize("lane,jobs", [
@@ -69,9 +70,41 @@ def test_release_exclusion_policy():
 @pytest.mark.parametrize("release", [False, True])
 def test_empty_needs_fails_closed(needs, release):
     assert evaluate_gate(needs, release=release) == {
-        "ok": False, "failed": ["<no-needs>"], "allowed_skips": [],
+        "ok": False, "failed": ["<no-needs>"], "allowed_skips": [], "starved": [],
     }
     assert required_results.compact_results(needs) == {}
+
+
+def _starved_tests_os_needs(result="cancelled"):
+    return {"detect": {"result": "success", "outputs": {"python": "true"}},
+            "tests": {"result": "success"}, "tests-os": {"result": result}}
+
+
+@pytest.mark.parametrize("release", [False, True])
+def test_starved_tests_os_is_excused_only_with_the_flag(release):
+    needs = _starved_tests_os_needs()
+    assert evaluate_gate(needs, release=release)["failed"] == ["tests-os"]
+    verdict = evaluate_gate(needs, release=release, tests_os_starved=True)
+    assert verdict == {"ok": True, "failed": [], "allowed_skips": [],
+                       "starved": ["tests-os"]}
+    # A tests-os that actually failed is never excused, flag or not.
+    assert evaluate_gate(_starved_tests_os_needs("failure"), release=release,
+                         tests_os_starved=True)["failed"] == ["tests-os"]
+    # The flag excuses only tests-os: another failure still blocks.
+    needs["tests"] = {"result": "failure"}
+    assert evaluate_gate(needs, release=release, tests_os_starved=True)["failed"] == ["tests"]
+
+
+def test_cli_tests_os_starved_flag_passes_with_a_warning(tmp_path):
+    output = tmp_path / "github-output.txt"
+    child = subprocess.run(
+        [sys.executable, str(SCRIPT), "--release", "--tests-os-starved"],
+        input=json.dumps(_starved_tests_os_needs()), capture_output=True, text=True, timeout=30,
+        env={**os.environ, "GITHUB_OUTPUT": str(output)}, check=False,
+    )
+    assert child.returncode == 0, child.stderr
+    assert "::warning::tests-os starved" in child.stdout
+    assert "All checks passed" in child.stdout
 
 
 @pytest.mark.parametrize("release,results,code,report", [

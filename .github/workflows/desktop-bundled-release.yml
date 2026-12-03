@@ -1208,13 +1208,50 @@ jobs:
     # stay in the list — the result job gates on their outcomes, not its own.
     needs: [validate, build-darwin-arm64-release, build-darwin-arm64-commit]
     runs-on: ubuntu-latest
-    permissions: {}
-    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 10
     env:
       SELECTED_BUILD_SUCCEEDED: >-
         ${{ (inputs.build_commit == '' && inputs.channel == '' && needs.build-darwin-arm64-release.result == 'success' && needs.build-darwin-arm64-commit.result == 'skipped')
           || ((inputs.build_commit != '' || inputs.channel != '') && needs.build-darwin-arm64-commit.result == 'success' && needs.build-darwin-arm64-release.result == 'skipped') }}
-    steps: *native-build-result-steps
+      SELECTED_BRANCH: ${{ (inputs.build_commit != '' || inputs.channel != '') && 'commit' || 'release' }}
+      GH_TOKEN: ${{ github.token }}
+    outputs:
+      darwin-arm64-starved: ${{ steps.classify.outputs.starved }}
+    steps:
+      - name: Check out the starvation classifier
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/ci/macos_starved.py
+          sparse-checkout-cone-mode: false
+      - name: Require exactly the selected native build to succeed
+        id: classify
+        shell: bash
+        run: |
+          if [ "$SELECTED_BUILD_SUCCEEDED" = "true" ]; then
+            echo "starved=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The selected leg did not succeed: it either ran and failed, or it
+          # never got a runner (pool starvation). Only the run's own jobs list
+          # tells them apart, so classify from it; a fetch failure fails closed.
+          fetch() {
+            local attempt
+            for attempt in 1 2 3; do
+              if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+                  --paginate --jq '.jobs[] | {name, conclusion, steps: (.steps // [] | length)}'; then
+                return 0
+              fi
+              sleep "$((30 * attempt))"
+            done
+            return 1
+          }
+          jobs="$(fetch)" || { echo "::error::could not list the run's jobs; failing closed"; exit 1; }
+          printf '%s' "$jobs" | python3 scripts/ci/macos_starved.py --mode build \
+            --selected "$SELECTED_BRANCH" --jobs - --output-name starved --output-value starved
 
   # ── Linux builders (DISABLED for now) ─────────────────────────────────────
   build-linux-x64:
@@ -1250,6 +1287,7 @@ jobs:
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.build-darwin-arm64.result == 'success'
+      && needs.build-darwin-arm64.outputs.darwin-arm64-starved != 'true'
     runs-on: ubuntu-latest
     environment: release-signing
     timeout-minutes: 15
@@ -1287,6 +1325,7 @@ jobs:
     if: >-
       !cancelled() && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.build-darwin-arm64.result == 'success' && needs.validate.outputs.darwin-arm64 == 'true'
+      && needs.build-darwin-arm64.outputs.darwin-arm64-starved != 'true'
       && (inputs.release-phase != 'candidate' || needs.stage-receipt-darwin-arm64.result == 'success')
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
@@ -2493,6 +2532,32 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
           ref: ${{ github.sha }}
+      - name: Classify the macOS smoke from the run's jobs
+        id: smoke
+        if: inputs.release-phase == 'candidate'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # The build passed but the smoke legs may never have got a runner.
+          # Classify from the run's own jobs list; a fetch failure leaves no
+          # verdict, and the Python step below then stays strict. A blocked
+          # or unknown verdict is swallowed here on purpose: the Python step
+          # is the judge, and it fails closed on anything but 'starved'.
+          fetch() {
+            local attempt
+            for attempt in 1 2 3; do
+              if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+                  --paginate --jq '.jobs[] | {name, conclusion, steps: (.steps // [] | length)}'; then
+                return 0
+              fi
+              sleep "$((30 * attempt))"
+            done
+            return 1
+          }
+          jobs="$(fetch)" || { echo "::warning::could not list the run's jobs; the phase result stays strict"; exit 0; }
+          printf '%s' "$jobs" | python3 scripts/ci/macos_starved.py --mode smoke \
+            --jobs - --output-name smoke_verdict || true
       - name: Require every phase job
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
@@ -2500,18 +2565,23 @@ jobs:
           SKIP_TESTS: ${{ inputs.skip-tests }}
           SKIP_SIGNED: ${{ inputs.skip-signed }}
           WINDOWS_SMOKES_WITH_BUNDLE: ${{ inputs.windows-smokes-with-bundle }}
+          SMOKE_VERDICT: ${{ steps.smoke.outputs.smoke_verdict }}
         run: |
           python - <<'PY'
           import json, os
-          from scripts.releases.job_groups import JOB_GROUPS, phase_jobs
+          from scripts.releases.job_groups import JOB_GROUPS, excuse_starved_phase_smoke, phase_jobs
           from scripts.releases.stable import require_success
           needs = json.loads(os.environ['RELEASE_NEEDS'])
           outputs = needs['validate'].get('outputs', {})
           selected = {group: outputs.get(group) == 'true' for group in JOB_GROUPS}
-          require_success(needs, phase_jobs(selected, os.environ['RELEASE_PHASE'],
-                                            skip_tests=os.environ['SKIP_TESTS'] == 'true',
-                                            skip_signed=os.environ['SKIP_SIGNED'] == 'true',
-                                            windows_smokes_with_bundle=os.environ.get('WINDOWS_SMOKES_WITH_BUNDLE') == 'true'))
+          required = phase_jobs(selected, os.environ['RELEASE_PHASE'],
+                                skip_tests=os.environ['SKIP_TESTS'] == 'true',
+                                skip_signed=os.environ['SKIP_SIGNED'] == 'true',
+                                windows_smokes_with_bundle=os.environ.get('WINDOWS_SMOKES_WITH_BUNDLE') == 'true')
+          build_starved = (needs.get('build-darwin-arm64') or {}).get('outputs', {}).get('darwin-arm64-starved') == 'true'
+          required = excuse_starved_phase_smoke(required, needs, build_starved=build_starved,
+                                                smoke_starved=os.environ.get('SMOKE_VERDICT') == 'starved')
+          require_success(needs, required)
           PY
 
   publish-canary:

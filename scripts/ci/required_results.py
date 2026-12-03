@@ -28,6 +28,13 @@ attempt 2 of a fork run whose attempt 1 only waited for approval. Any other
 rerun, failure, missing job, API error or lack of such a run keeps the gate
 failing.
 
+``--tests-os-starved``: the ``tests-os`` call runs macOS legs on ``macos-15``,
+which starve when the pool has no runner. With the flag, a ``tests-os`` whose
+result is ``abandoned`` or ``cancelled`` is excused — but only after the
+workflow itself classified the run's jobs list (``scripts/ci/macos_starved.py
+--mode tests-os``) and proved the macOS legs starved while the Windows legs
+passed. A ``tests-os`` that actually failed is never excused.
+
     echo "$NEEDS" | python3 scripts/ci/required_results.py [--release | --allow-superseded]
 """
 
@@ -63,14 +70,18 @@ _UPDATE_CONSUMER_LANES = {
 def evaluate_gate(
     needs: dict[str, dict[str, Any]] | None,
     release: bool = False,
+    tests_os_starved: bool = False,
 ) -> dict[str, Any]:
     """Verdict for a ``needs`` context; see the module docstring.
 
     Returns ``ok``, plus sorted ``failed`` (every non-success, non-allowed
-    entry) and ``allowed_skips``.
+    entry), ``allowed_skips`` and ``starved`` (a ``tests-os`` whose macOS legs
+    the run's jobs proved starved, excused only when ``tests_os_starved`` is
+    set by the workflow after classifying that jobs list).
     """
     failed: list[str] = []
     allowed_skips: list[str] = []
+    starved: list[str] = []
     entries = needs or {}
     lanes = (entries.get("detect") or {}).get("outputs") or {}
     required = {job for job, keys in _UPDATE_CONSUMER_LANES.items()
@@ -82,6 +93,10 @@ def evaluate_gate(
         result = (info or {}).get("result")
         if result == "success":
             continue
+        if (tests_os_starved and name == "tests-os"
+                and result in ("abandoned", "cancelled")):
+            starved.append(name)
+            continue
         if result == "skipped" and name not in required and (not release or name in EXCLUDED_JOBS):
             allowed_skips.append(name)
             continue
@@ -90,6 +105,7 @@ def evaluate_gate(
         "ok": not failed,
         "failed": sorted(failed),
         "allowed_skips": sorted(allowed_skips),
+        "starved": sorted(starved),
     }
 
 
@@ -210,6 +226,9 @@ def render_report(needs: dict[str, dict[str, Any]] | None, verdict: dict[str, An
     if verdict["failed"]:
         failed = verdict["failed"]
         lines.append(f"::error::{len(failed)} job(s) failed: {', '.join(failed)}")
+    for name in verdict.get("starved", []):
+        lines.append(f"::warning::{name} starved (no macOS runner): the release proceeds "
+                     "without tested macOS artifacts")
     return lines
 
 
@@ -225,12 +244,18 @@ def main(argv: list[str] | None = None, fetch: Callable[[str], Any] = _github_ge
         action="store_true",
         help="Pass a gate failed only by cancelled jobs when a newer duplicate run of the same head SHA is live.",
     )
+    parser.add_argument(
+        "--tests-os-starved",
+        action="store_true",
+        help="Excuse a non-success tests-os whose macOS legs the workflow "
+             "already proved starved from the run's jobs list.",
+    )
     args = parser.parse_args(argv)
     if args.release and args.allow_superseded:
         parser.error("--allow-superseded never applies to release runs")
 
     needs = json.load(sys.stdin)
-    verdict = evaluate_gate(needs, release=args.release)
+    verdict = evaluate_gate(needs, release=args.release, tests_os_starved=args.tests_os_starved)
     compact = compact_results(needs)
 
     output_file = os.environ.get("GITHUB_OUTPUT")

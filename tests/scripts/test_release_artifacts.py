@@ -174,6 +174,43 @@ def staged_candidate(tmp_path, release_transport, https_origin, recorded_puts):
     return manifest, fetched, base
 
 
+def test_assemble_accepts_a_starved_macos_leg_and_still_rejects_an_unexcused_one(
+        staged_candidate, tmp_path, monkeypatch):
+    from scripts.bundles.release_artifacts import assemble
+    from scripts.releases import pages
+
+    # The fixture already published this attempt's manifest (immutable), so
+    # these assembles must not publish again; the returned manifest is the
+    # assertion, not the put.
+    monkeypatch.setattr(pages, "put", lambda **kwargs: None)
+
+    _, fetched, base = staged_candidate
+    tag, commit, attempt = 'v1.2.3', 'a' * 40, 'rc.2-v1.2.3'
+    # The darwin build never got a runner, so it staged nothing.
+    for name in ('handoff-darwin-arm64.json', 'metadata-macos-arm64.json',
+                 'ThorBundled-1.2.3-mac-arm64.zip', 'arm64-stable-mac.yml'):
+        (fetched / name).unlink(missing_ok=True)
+    smoke = {**SMOKE_RESULTS, 'smoke-darwin-arm64': {'result': 'skipped'}}
+    # Without the excuse the starved shape is refused (here at the smoke
+    # check, which runs before the handoff loop).
+    with pytest.raises(ValueError, match='smoke-darwin-arm64=skipped'):
+        assemble(fetched, tag, commit, base, tmp_path / 'missing.json',
+                 smoke_results=smoke, release_epoch=RELEASE_EPOCH, archive=attempt,
+                 lanes=lane_set.NAMES)
+    # With a passing smoke the refusal moves to the missing handoff: the
+    # excuse must cover the handoff too, not just the smoke.
+    with pytest.raises(ValueError, match='Missing candidate handoff: darwin-arm64'):
+        assemble(fetched, tag, commit, base, tmp_path / 'missing.json',
+                 smoke_results=SMOKE_RESULTS, release_epoch=RELEASE_EPOCH, archive=attempt,
+                 lanes=lane_set.NAMES)
+    manifest = assemble(fetched, tag, commit, base, tmp_path / 'release-candidates.json',
+                        smoke_results=smoke, release_epoch=RELEASE_EPOCH, archive=attempt,
+                        lanes=lane_set.NAMES, starved_targets={'macos/arm64'})
+    assert {row['platform'] + '/' + row['arch'] for row in manifest['packages']} == {
+        'windows/x64', 'windows/arm64', 'termux/aarch64'}
+    assert manifest['smoke_results']['smoke-darwin-arm64'] == {'result': 'skipped'}
+
+
 def test_bootstrap_reuses_published_candidate_and_rejects_substitution(staged_candidate, release_transport, monkeypatch, https_origin):
     from scripts.releases import channel_releases
     candidate, _, base = staged_candidate
