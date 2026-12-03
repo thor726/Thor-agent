@@ -5,8 +5,6 @@ gold standard, false-positive guards on borderline patterns, and the
 helpers `scan_for_threats()` / `first_threat_message()`.
 """
 
-import time
-
 import pytest
 
 from tools.threat_patterns import (
@@ -288,15 +286,17 @@ class TestReDoSHardening:
     def test_long_near_miss_runtime_is_bounded(self):
         # Exercises formerly ambiguous filler patterns such as
         # ``ignore\s+(?:\w+\s+)*...`` on a long near-miss.
-        text = "ignore " + ("filler " * 80_000) + "notinstructions"
+        # Scaling, not a wall clock: the old <2 s bound failed in rc.11 CI (4.1 s).
+        # See tests/linear_time.py.
+        from tests.linear_time import assert_scans_linearly
 
-        start = time.perf_counter()
-        findings = scan_for_threats(text, scope="strict")
-        elapsed = time.perf_counter() - start
+        findings = assert_scans_linearly(
+            lambda k: "ignore " + ("filler " * (20_000 * k)) + "notinstructions",
+            lambda text: scan_for_threats(text, scope="strict"),
+        )
 
         assert isinstance(findings, list)
         assert "prompt_injection" not in findings
-        assert elapsed < 2.0
 
 
     def test_payload_just_inside_cap_is_evaluated(self):
@@ -332,10 +332,16 @@ class TestReDoSHardening:
         assert "prompt_injection" in scan_for_threats(text, scope="all")
 
     def test_long_whitespace_separator_runtime_is_bounded(self):
-        start = time.perf_counter()
-        scan_for_threats("send" + " " * 4000, scope="strict")
-        scan_for_threats("translate" + " " * 4000, scope="all")
-        assert time.perf_counter() - start < 2.0
+        # Scaling, not a wall clock: same slow-runner flake as the near-miss test above.
+        from tests.linear_time import assert_scans_linearly
+
+        assert_scans_linearly(
+            lambda k: ("send" + " " * (1000 * k), "translate" + " " * (1000 * k)),
+            lambda pair: (
+                scan_for_threats(pair[0], scope="strict"),
+                scan_for_threats(pair[1], scope="all"),
+            ),
+        )
 
     def test_invisible_unicode_beyond_cap_is_reported(self):
         text = "x" * (MAX_SCAN_CHARS * 3) + "\u202e"

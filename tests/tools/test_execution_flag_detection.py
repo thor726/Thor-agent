@@ -231,14 +231,14 @@ def _time_benign_segments(count):
 
 
 def test_max_accepted_separator_free_input_is_fast():
+    from tests.linear_time import assert_scans_linearly
     from tools.approval_detection import _MAX_SEPARATOR_FREE_COMMAND_CHARS
 
-    command = "x" * _MAX_SEPARATOR_FREE_COMMAND_CHARS
-    started = time.perf_counter()
-    result = detect_dangerous_command(command)
-    elapsed = time.perf_counter() - started
-
-    assert result == (False, None, None)
-    # Loose bound: catches the O(n^2)/backtracking regression class without
-    # flaking on CI scheduler stalls (see comment above).
-    assert elapsed < 2.0, f"max accepted token took {elapsed:.3f}s"
+    # Scaling, not a wall clock: the old <2 s bound still flaked on a loaded
+    # runner (rc.11 CI: 2.09 s) despite the "loose bound" comment above. The
+    # 4x input stays at the max accepted length, so the same code path is timed.
+    # See tests/linear_time.py.
+    assert assert_scans_linearly(
+        lambda k: "x" * (_MAX_SEPARATOR_FREE_COMMAND_CHARS * k // 4),
+        detect_dangerous_command,
+    ) == (False, None, None)

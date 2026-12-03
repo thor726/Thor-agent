@@ -99,52 +99,71 @@ def test_pre_change_approval_keys_still_resolve(description, legacy_key):
 @pytest.mark.parametrize("option", ["-c", "-c a=b", "-C '/a b'", "--git-dir x"])
 def test_a_run_of_global_options_is_scanned_linearly(option):
     """Overlapping option alternatives used to re-split a long option run exponentially."""
-    import time
+    # Scaling, not a wall clock: the old <2 s bound flaked on a loaded runner
+    # (rc.11 CI: 5.6 s). See tests/linear_time.py.
+    from tests.linear_time import assert_scans_linearly
 
-    start = time.monotonic()
-    assert not detect_dangerous_command("git " + (option + " ") * 60 + "x")[0]
-    assert detect_dangerous_command("git " + (option + " ") * 60 + "reset --hard")[0]
-    assert time.monotonic() - start < 2
+    def scan(reps):
+        return (
+            detect_dangerous_command("git " + (option + " ") * reps + "x")[0] is False,
+            detect_dangerous_command("git " + (option + " ") * reps + "reset --hard")[0] is True,
+        )
+
+    assert assert_scans_linearly(lambda k: 15 * k, scan) == (True, True)
 
 
 def test_options_outside_the_value_list_still_reach_the_subcommand():
     """An option git adds later takes its value as a separate word; a long run of them must still
     expose the verb, and stay linear when no verb follows."""
-    import time
+    # Scaling, not a wall clock: the old <2 s bound flaked on a loaded runner
+    # (rc.11 CI: 6.2 s). See tests/linear_time.py.
+    from tests.linear_time import assert_scans_linearly
 
-    start = time.monotonic()
-    run = "--opt val --flag=x -q - " * 58
-    assert detect_dangerous_command(f"git {run}-C /tmp/r push --force origin x")[0]
-    for prefix in ("git", "git -C /tmp/r", "git --git-dir=/tmp/r/.git"):
-        for bulk in ("--exclude " * 58, "--opt val " * 58, "--opt=val " * 58,
-                     "-C'/tmp/a b' -c 'k=v' " * 58, "-C /a\\ b\\ c -c k=v\\ w " * 58, "-C " + "$(pwd)" * 58 + " "):
-            assert not detect_dangerous_command(f"{prefix} {bulk}log --oneline")[0], prefix
-    assert time.monotonic() - start < 2
+    def scan(reps):
+        failures = []
+        run = "--opt val --flag=x -q - " * reps
+        if not detect_dangerous_command(f"git {run}-C /tmp/r push --force origin x")[0]:
+            failures.append("push --force not flagged")
+        for prefix in ("git", "git -C /tmp/r", "git --git-dir=/tmp/r/.git"):
+            for bulk in ("--exclude " * reps, "--opt val " * reps, "--opt=val " * reps,
+                         "-C'/tmp/a b' -c 'k=v' " * reps, "-C /a\\ b\\ c -c k=v\\ w " * reps,
+                         "-C " + "$(pwd)" * reps + " "):
+                if detect_dangerous_command(f"{prefix} {bulk}log --oneline")[0]:
+                    failures.append(f"{prefix} {bulk[:20]!r} flagged")
+        return failures
+
+    assert assert_scans_linearly(lambda k: 14 * k, scan) == []
 
 
-@pytest.mark.parametrize("value", ["$(" * 30000, "$(a " * 25000, "$(" + "(a)" * 30000, "$(" + "((a)" * 25000])
-def test_an_unclosed_nested_substitution_is_scanned_linearly(value):
+@pytest.mark.parametrize("prefix, unit, count", [
+    ("", "$(", 30000), ("", "$(a ", 25000), ("$(", "(a)", 30000), ("$(", "((a)", 25000),
+])
+def test_an_unclosed_nested_substitution_is_scanned_linearly(prefix, unit, count):
     """Each `$(` nesting level is atomic: an unclosed run must fail in one pass, not re-split per level.
     The detector's parser budget refuses such a command before the rules run, so time the git rules."""
+    # Scaling, not a wall clock: same slow-runner flake as the other tests in this file.
     import re
-    import time
 
+    from tests.linear_time import assert_scans_linearly
     from tools.approval_detection import DANGEROUS_PATTERNS
     from tools.approval_git_options import _GIT
 
     rules = [re.compile(p, re.IGNORECASE) for p, _ in DANGEROUS_PATTERNS if isinstance(p, str) and _GIT in p]
     assert rules
-    start = time.monotonic()
-    for rule in rules:
-        assert not rule.search(f"git -C {value} log --oneline")
-    assert time.monotonic() - start < 2
+    assert assert_scans_linearly(
+        lambda k: prefix + unit * (count // 4 * k),
+        lambda value: [bool(rule.search(f"git -C {value} log --oneline")) for rule in rules],
+    ) == [False] * len(rules)
 
 
 @pytest.mark.parametrize("prefix, unit", [("", "git -c "), ("", "git push "), ("git push ", "-c git ")])
 def test_a_repeated_git_word_does_not_rescan_the_rest(prefix, unit):
     """Each `git` word starts a new search; an uncapped option run or push scan made this quadratic."""
-    import time
+    # Scaling, not a wall clock: the old <2 s bound failed in rc.11 CI (5.6 s).
+    # See tests/linear_time.py.
+    from tests.linear_time import assert_scans_linearly
 
-    start = time.monotonic()
-    assert not detect_dangerous_command(prefix + unit * 3000 + "x;")[0]
-    assert time.monotonic() - start < 2
+    assert not assert_scans_linearly(
+        lambda k: prefix + unit * (750 * k) + "x;",
+        detect_dangerous_command,
+    )[0]
