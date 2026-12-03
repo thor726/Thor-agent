@@ -2,7 +2,6 @@
 
 import ast
 import logging
-import time
 
 import pytest
 
@@ -1523,10 +1522,10 @@ class TestSecretFileAssignmentRedaction:
                                     force=True, file_read=True, secret_file=True)
         assert out.startswith(rc) and self.SYNTH not in out and "5|MAX_TOKENS: 100" in out and "~/pw" not in out
         # The gutter-tolerant anchors must stay linear: a wide indented line is not a stall.
-        wide = "1|" + " " * 20000 + "token:"
-        started = time.perf_counter()
-        assert redact_sensitive_text(wide, force=True, file_read=True, secret_file=True) == wide
-        assert time.perf_counter() - started < 1.0
+        from tests.linear_time import assert_scans_linearly  # ratio pins linearity (INI was quadratic; rc.12)
+        wide = assert_scans_linearly(lambda k: "1|" + " " * (20000 * k) + "token:",
+            lambda text: redact_sensitive_text(text, force=True, file_read=True, secret_file=True))
+        assert wide == "1|" + " " * (20000 * 4) + "token:"
 
 
 class TestThorHomePathClassification:

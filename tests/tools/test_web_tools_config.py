@@ -72,14 +72,23 @@ class TestFirecrawlClientConfig:
                 with pytest.raises(ValueError, match="FIRECRAWL_API_KEY"):
                     _get_firecrawl_client()
 
-    def test_tool_gateway_domain_alone_builds_no_firecrawl_gateway_origin(self):
-        """ThorHub runs no default managed gateway: a shared gateway domain alone
-        derives no Firecrawl vendor hostname anymore."""
+    def test_tool_gateway_domain_derives_the_firecrawl_gateway_origin(self):
+        """A configured shared gateway domain derives the Firecrawl vendor
+        hostname (5bddeb16 restored the derivation the debrand had cut:
+        the domain is the subscriber's own gateway deployment, so
+        ``thor-agent.local`` derives ``firecrawl-gateway.thor-agent.local``;
+        only with neither a domain nor an explicit override is the managed
+        route unavailable on ThorHub)."""
         with patch.dict(os.environ, {"TOOL_GATEWAY_DOMAIN": "thor-agent.local"}):
             with patch("tools.managed_tool_gateway.read_thorhub_api_key", return_value="nous-token"):
-                from plugins.web.firecrawl.provider import _get_firecrawl_client
-                with pytest.raises(ValueError, match="is unavailable on ThorHub"):
-                    _get_firecrawl_client()
+                with patch("plugins.web.firecrawl.provider.Firecrawl") as mock_fc:
+                    from plugins.web.firecrawl.provider import _get_firecrawl_client
+                    result = _get_firecrawl_client()
+                    mock_fc.assert_called_once_with(
+                        api_key="nous-token",
+                        api_url="https://firecrawl-gateway.thor-agent.local",
+                    )
+                    assert result is mock_fc.return_value
 
     def test_explicit_firecrawl_gateway_url_builds_the_client(self):
         """An explicit FIRECRAWL_GATEWAY_URL (self-hosted gateway) is honored."""

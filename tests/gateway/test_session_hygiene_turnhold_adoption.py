@@ -89,6 +89,12 @@ def _build_runner(gateway_run, adapter, fake_db):
     runner._voice_mode = {}
     runner.hooks = SimpleNamespace(emit=AsyncMock(), loaded_hooks=False)
     runner.session_store = MagicMock()
+    # No persisted /model override for this session: a bare MagicMock would
+    # return a truthy mock from get_model_override(), installing a bogus
+    # override that sends every turn through a failing provider-ladder walk
+    # (and a "Session /model override provider <MagicMock ...> unavailable"
+    # warning) before the turn-hold budget even starts.
+    runner.session_store.get_model_override.return_value = None
     runner.session_store.get_or_create_session.return_value = SessionEntry(
         session_key="agent:main:telegram:dm:12345",
         session_id="sess-97963",

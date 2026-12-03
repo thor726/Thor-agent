@@ -267,6 +267,7 @@ from tests._fixtures.live_system_guard import (
 )
 from tests._fixtures.model_peer import model_peer  # fixture registers here
 from tests._fixtures.platform_gating import _platforms_gate_reason, _reject_contradictory_platform_marks
+from tests._fixtures.quarantine import quarantine_reason
 
 
 @pytest.fixture(autouse=True)
@@ -1372,6 +1373,15 @@ def pytest_collection_modifyitems(config, items):
         reason = _platforms_gate_reason(item)
         if reason is not None:
             item.add_marker(pytest.mark.skip(reason=reason))
+
+    # Load-flake quarantine (rc.13): a listed test still RUNS, but its
+    # outcome does not block the release (xfail, strict=False — a pass is
+    # fine too). Entries live in tests/_fixtures/quarantine.py with their
+    # evidence; the bar for entry is a local pass plus a CI timeout.
+    for item in items:
+        reason = quarantine_reason(item.nodeid)
+        if reason is not None:
+            item.add_marker(pytest.mark.xfail(reason=reason, strict=False))
 
     if _wal_is_usable():
         return

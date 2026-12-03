@@ -85,7 +85,11 @@ def test_api_and_ws_pending_controls_share_identity(tmp_path):
                 async with websocket(home, desc) as ws:
                     prompt = None
                     loop = asyncio.get_running_loop()
-                    deadline = loop.time() + 15
+                    # 25s, not 15s: the daemon surfaces the prompt only after
+                    # the turn starts, and a loaded runner measured 15.1s
+                    # (rc.12 + local first attempt). 25s matches the settle
+                    # waits the gateway tests already use.
+                    deadline = loop.time() + 25
                     while not prompt:
                         resumed = await rpc(ws, 'session.resume', session_id='api-controls')
                         assert 'result' in resumed, resumed
