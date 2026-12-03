@@ -183,17 +183,29 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # after installs of 496-1705 s on the loaded release runner and gateway-phase
     # lock waits to 1451 s; the slowest passing sibling took 3511 s. The cells
     # are split three per file (test_crash_cells_mid_git.py holds the held-write
-    # cells), so each file is a ~1700 s install + three cells; 6000 s is the
-    # measured ~5500 s journey plus headroom, and the 120-min job timeout still
-    # bounds it (~120 s setup + 6000 s + post-run steps ≈ 103 min).
-    "tests/e2e/core/windows_update/test_crash_cells.py": 6000.0,
-    "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 6000.0,
-    # Same run: test_interpreter.py was SIGKILL'd at 3603 s without ever reaching
-    # its update step — its install took 1700 s, then the update waited on the
-    # job-wide gateway-phase lock (30-min cap) until the cap fired. Worst case
-    # install 1700 s + lock cap 1800 s + update ~650 s + gateway/turn ~100 s
-    # ≈ 4200 s; 5400 s headroom.
-    "tests/e2e/core/windows_update/test_interpreter.py": 5400.0,
+    # cells), so each file is a ~1700 s install + three cells. rc.11 run
+    # 47096746988, job 144222668228: both files still hit the 6000 s cap
+    # mid-fixture on the loaded release runner (installs to ~1900 s, lock waits
+    # to ~1500 s); 7200 s is the measured ~5500 s journey plus ~30% for that
+    # dilation, and the crash-cells job's 150-min timeout still bounds it.
+    "tests/e2e/core/windows_update/test_crash_cells.py": 7200.0,
+    "tests/e2e/core/windows_update/test_crash_cells_mid_git.py": 7200.0,
+    # rc.11 run 47096746988, job 144222668228: both files were SIGKILL'd at the
+    # 3600 s flat cap mid-fixture with zero tests done — damaged_checkout passed
+    # in 2330.7 s and fresh_install_update in 2640.8 s on rc.10, but on the loaded
+    # release runner their fixtures (one to two full installs at up to ~1900 s
+    # each, plus gateway-phase updates behind the job-wide lock) outgrew 3600 s.
+    # 5400 s is the 3600 s kill point plus 50% headroom.
+    "tests/e2e/core/windows_update/test_damaged_checkout.py": 5400.0,
+    "tests/e2e/core/windows_update/test_fresh_install_update.py": 5400.0,
+    # rc.10 run 46863234956: test_interpreter.py was SIGKILL'd at 3603 s without
+    # ever reaching its update step — its install took 1700 s, then the update
+    # waited on the job-wide gateway-phase lock until the cap fired. rc.11 proved
+    # the wait is queue delay, not a hang (it waited the full cap again while a
+    # sibling held the lock), so the lock cap is now 3600 s: worst case install
+    # 1700 s + lock cap 3600 s + update ~650 s + gateway/turn ~100 s ≈ 6050 s;
+    # 7200 s headroom.
+    "tests/e2e/core/windows_update/test_interpreter.py": 7200.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
