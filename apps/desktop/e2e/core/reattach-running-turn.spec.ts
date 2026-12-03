@@ -172,6 +172,13 @@ test('re-attaching to a running tool turn renders each segment once', async () =
       await page.reload()
       await expect(viewport(page)).toContainText(AI(4), { timeout: 60_000 })
       await installDuplicateSampler(page)
+      // The narration paints from the REST prefetch, which races the resume
+      // RPC: opening the provider hold now can release answer chunks while
+      // the resume reconcile is still in flight, and the reconcile drops live
+      // rows its baseline already captured but the persisted transcript does
+      // not carry. Wait for the re-attach to settle first — the Stop button
+      // appears only once the resumed turn is live in the view.
+      await expect(stopButton(page)).toHaveCount(1, { timeout: 60_000 })
       hold.open()
 
       // Before the turn completes, the rest of the answer extends the reply the
