@@ -12,8 +12,13 @@ _SECRET_CFG_NAMES = r"(?:api[ _.\-]?key|token|secret|passwd|password|credential|
 # Rendered line-number prefix: ``5|line`` (read_file), ``6:line`` (grep -n), ``7-line`` (grep -A/-B/-C
 # context lines) and ``     8\tline`` (cat -n / nl: right-aligned number + TAB). Callers put the ONLY
 # leading ``[ \t]*`` in front of it — stacking a second whitespace run around an optional gutter made
-# the anchored passes quadratic on long indented lines (2s per 5k spaces).
-_LINE_NUMBER_GUTTER = r"(?:[0-9]+(?:[|:\-]|\t)[ \t]*)?"
+# the anchored passes quadratic on long indented lines (2s per 5k spaces). The gutter's own trailing
+# whitespace run is possessive for the same reason: a backtrackable run there re-scans the whole
+# indentation for every gutter position, so the INI pass went quadratic on a long indented line with
+# no ``=`` (0.6s per 20k spaces, 9.8s per 80k). Giving those spaces back can never match — the token
+# after the gutter (key run, keyword, ``[``, ``credential_process``) never starts with a space — so
+# the possessive run only removes the re-scan, never a match (same shape as ``_PPK_BODY_GUTTER``).
+_LINE_NUMBER_GUTTER = r"(?:[0-9]+(?:[|:\-]|\t)[ \t]*+)?"
 
 # AWS ``credential_process`` (``~/.aws/config`` / ``~/.aws/credentials``) holds the helper command that
 # fetches the credential, not the secret. Only the key of such a line below an INI ``[section]`` header is

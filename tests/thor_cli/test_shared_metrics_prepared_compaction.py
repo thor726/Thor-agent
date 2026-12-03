@@ -207,7 +207,17 @@ def test_waste_modes_say_why(monkeypatch, marks):
     _run_pass(failed, msgs, "tool-batch")
 
     rows = _events(marks)
-    assert ("discarded", "none", "wait_timeout", "none", "lt_1s") in rows
+    # The wait gives up at the 0.2s host deadline, so the bucket is lt_1s
+    # when the thread is scheduled promptly — but the bucket measures
+    # wall-clock scheduling, not the product decision: on a loaded runner
+    # the 0.2s wait's wakeup landed past 1s (rc.12 + local both saw
+    # 1s_to_5s). The contract here is the reason (wait_timeout), so either
+    # bucket counts; the latency itself is incidental.
+    assert any(
+        row[:4] == ("discarded", "none", "wait_timeout", "none")
+        and row[4] in {"lt_1s", "1s_to_5s"}
+        for row in rows
+    ), rows
     assert ("pass_cancelled", "tool_batch", "wait_timeout", "none", "none") in rows
     assert ("compaction_failed", "none", "none", "session_split_failed", "none") in rows
     assert ("pass_failed", "tool_batch", "none", "summary_auth_failure", "none") in rows

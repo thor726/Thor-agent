@@ -54,7 +54,11 @@ async def probe(peer):
             accepted = await client.post(url, data=body, headers=headers)
             assert accepted.status == 202, (accepted.status, await accepted.text())
             assert len(rows()) == 1 and rows()[0]['request_id'] == 'stable-provider-id'
-            assert await asyncio.to_thread(peer.blocked.wait, 10)
+            # 25s, not 10s: the admitted turn reaching the model peer is
+            # scheduling-bound, and a loaded runner (rc.12 + local batch)
+            # had not reached it in 10s. The turn does arrive — the 25s
+            # settle wait below already tolerates a slow turn.
+            assert await asyncio.to_thread(peer.blocked.wait, 25)
             duplicate = await client.post(url, data=body, headers=headers)
             assert duplicate.status in (200, 202), await duplicate.text()
             assert len(rows()) == 1

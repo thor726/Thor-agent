@@ -4248,10 +4248,10 @@ class TestAuxUnhealthyCache:
             _is_provider_unhealthy,
             _aux_unhealthy_until,
         )
-        _mark_provider_unhealthy("openrouter", ttl=0.01)
+        _mark_provider_unhealthy("openrouter", ttl=0.5)  # 10ms < scheduling jitter on a loaded runner (rc.12)
         assert _is_provider_unhealthy("openrouter") is True
         import time
-        time.sleep(0.02)
+        time.sleep(0.6)  # health: allow HX013 -- the sleep IS the behaviour under test: waiting past the ttl to observe eviction
         # Lazy eviction: first lookup after expiry returns False AND removes the entry.
         assert _is_provider_unhealthy("openrouter") is False
         assert "openrouter" not in _aux_unhealthy_until

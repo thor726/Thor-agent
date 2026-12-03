@@ -90,8 +90,12 @@ def test_interrupt_abandons_noncooperative_tool(monkeypatch, fake_agent, _fast_p
     assert isinstance(managed.result, _ToolCancelledResult)
     assert "cancelled" in str(managed.result)
     # poll (0.05s) + interrupt delay (0.1s) + grace (3s) + slack — nowhere
-    # near the 30s tool runtime.
-    assert elapsed < 10.0
+    # near the 30s tool runtime. The bound is 20s, not 10s: every wait in the
+    # path (the 0.05s poll slices, the 3s grace) stretches under CPU
+    # starvation, and a loaded runner measured 13.9s (rc.12) / 19.3s (local)
+    # for the same abandon — the product behaviour (cancelled result) was
+    # correct in both, only the wall clock overran.
+    assert elapsed < 20.0
     # The executor emitted the terminal post_tool_call itself.
     assert any(kw.get("status") == "cancelled" for kw in _fast_polls)
 

@@ -239,6 +239,50 @@ def test_unreadable_schema_without_cli_names_the_sqlite3_requirement(
     assert not output.exists()
 
 
+def test_unreadable_schema_with_wal_vulnerable_cli_still_names_the_sqlite3_requirement(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A .recover-capable but WAL-vulnerable CLI must get the same install
+    guidance as no CLI at all. The CI runner's sqlite3 3.45.1 has
+    sqlite_dbpage, so find_sqlite3_cli refuses it for the WAL-reset bug
+    (not for missing .recover) — and that branch's refusal used to omit the
+    ``.recover`` install guidance the no-CLI branch carries, so the error
+    never said what to install."""
+    source = tmp_path / "schemaless.db"
+    output = tmp_path / "schemaless-recovered.db"
+    _make_schema_unreadable_source(source)
+
+    import thor_cli.session_lost_and_found as laf
+
+    monkeypatch.setattr(laf, "find_sqlite3_cli", lambda: None)
+    monkeypatch.setattr(
+        laf,
+        "find_sqlite3_cli_refusal",
+        lambda: {
+            "reason": "wal_reset_vulnerable",
+            "binary": "/usr/bin/sqlite3",
+            "version": "3.45.1",
+            "detail": (
+                "reports version 3.45.1, which has salvage against a Thor "
+                "database with the WAL-reset bug"
+            ),
+        },
+    )
+    with pytest.raises(SessionRecoverySourceError) as excinfo:
+        recover_session_database(
+            source,
+            output,
+            work_dir=tmp_path,
+            allow_partial=True,
+        )
+    message = str(excinfo.value)
+    assert "sessions" in message and "messages" in message
+    assert "sqlite3" in message
+    assert ".recover" in message
+    assert not output.exists()
+
+
 @pytest.mark.skipif(
     not HAVE_SQLITE3_CLI,
     reason="sqlite3 CLI not on PATH; .recover is a shell-only feature",

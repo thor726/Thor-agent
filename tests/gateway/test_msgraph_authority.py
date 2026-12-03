@@ -57,7 +57,9 @@ async def probe(peer):
             response = await client.post(url, json={'value': [notification]})
             assert response.status == 202 and len(rows()) == 1
             assert restore_native(rows()[0]['payload'], runner).internal is True
-            assert await asyncio.to_thread(peer.blocked.wait, 10)
+            # 25s, not 10s: same scheduling-bound peer reach as the webhook
+            # harness (rc.12 + local batch had not reached it in 10s).
+            assert await asyncio.to_thread(peer.blocked.wait, 25)
             adapter._seen_receipts.clear()
             duplicate = await client.post(url, json={'value': [notification]})
             assert duplicate.status == 202 and len(rows()) == 1

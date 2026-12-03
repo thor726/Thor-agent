@@ -67,8 +67,15 @@ def drip_wire():
 
 
 def test_cap_cuts_a_stream_that_never_goes_quiet(drip_wire, monkeypatch, tmp_path):
-    _set_cap(monkeypatch, tmp_path, 1.5)
-    monkeypatch.setenv("THOR_STREAM_STALE_TIMEOUT", "1.0")
+    # Stale timeout 2s / cap 3s: the repo's minimum wall-clock bound is 2s
+    # (tests/AGENTS.md flake policy). At a 1s stale timeout the reader thread
+    # was starved past the deadline on a loaded runner (0 chunks in 2.4s from
+    # a 50ms drip), so the stale detector fired spuriously, killed the
+    # attempt, and the abandon error — not StreamLifetimeExceeded — ended the
+    # call (rc.12 3/3 + local). The cap still cuts the 8s drip well inside
+    # the 5s bound below.
+    _set_cap(monkeypatch, tmp_path, 3)
+    monkeypatch.setenv("THOR_STREAM_STALE_TIMEOUT", "2.0")
     monkeypatch.setenv("THOR_STREAM_RETRIES", "0")
     monkeypatch.setenv("THOR_STREAM_STALE_GIVEUP", "2")
     agent = run_agent.AIAgent(

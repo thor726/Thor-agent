@@ -509,7 +509,9 @@ def test_live_turn_waits_for_review_exit_before_relay_and_turn_context(monkeypat
     relay_calls_before_ack = list(relay_calls)
     allow_review_return.set()
     worker.join(timeout=2.0)
-    live.join(timeout=2.0)
+    # 5s, not 2s: the live turn reaching the boundary is thread-scheduling
+    # bound, and a loaded runner left it alive past the 2s join (rc.12/local).
+    live.join(timeout=5.0)
 
     assert not worker.is_alive()
     assert not live.is_alive()
@@ -562,7 +564,9 @@ def test_live_turn_cancels_review_during_startup_before_provider(monkeypatch):
     worker = _REAL_THREAD(target=CapturingThread.targets[0], daemon=True)
     worker.start()
     worker.join(timeout=2.0)
-    live.join(timeout=2.0)
+    # 5s, not 2s: same scheduling-bound live turn as the waits-for-exit test
+    # (loaded runner left it alive past the 2s join).
+    live.join(timeout=5.0)
 
     assert not worker.is_alive()
     assert not live.is_alive()
@@ -646,7 +650,11 @@ def test_live_turn_proceeds_when_review_acknowledgement_times_out(monkeypatch):
     allow_review_return.set()
     worker.join(timeout=2.0)
 
-    assert elapsed < 2.0
+    # 5s, not 2s: the live turn proceeds after the bounded ack wait (0.01s),
+    # but reaching the boundary is thread-scheduling bound — a loaded runner
+    # measured 3.1s (rc.12: 2.1s). 5s still catches a turn that blocks
+    # indefinitely on the broken abort path.
+    assert elapsed < 5.0
     assert interrupt_entered.is_set()
     assert interrupt_returned.wait(2.0)
     assert not worker.is_alive()

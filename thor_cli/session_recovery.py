@@ -1079,7 +1079,8 @@ def _recover_via_lost_and_found(
                 + refusal["detail"]
                 + ". The readable table schemas for: "
                 + ", ".join(missing_required)
-                + " are still required."
+                + " are still required. "
+                + SQLITE3_CLI_GUIDANCE
             )
         raise SessionRecoverySourceError(
             f"Partial recovery still requires readable table schemas for: {missing}. {SQLITE3_CLI_GUIDANCE}"

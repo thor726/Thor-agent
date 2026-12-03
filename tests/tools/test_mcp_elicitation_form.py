@@ -134,7 +134,11 @@ def test_no_question_opens_after_the_elicitation_deadline(monkeypatch):
 
     monkeypatch.setattr(ElicitationHandler, "_OUTER_TIMEOUT_GRACE_SECONDS", 0)
     ctx = _call_context(asker)
-    handler = ElicitationHandler("formprobe", {"timeout": 1}, call_context=lambda: ctx)  # 1s: the floor
+    # 2s: the repo's minimum wall-clock bound (tests/AGENTS.md flake policy).
+    # At 1s the worker thread was not even scheduled in time to open the
+    # first batch on a loaded runner (rc.12 + local: len(asked) == 0), so the
+    # test measured scheduling, not the no-second-batch invariant.
+    handler = ElicitationHandler("formprobe", {"timeout": 2}, call_context=lambda: ctx)
 
     async def _elicit():
         result = await handler(context=None, params=_params(schema))
