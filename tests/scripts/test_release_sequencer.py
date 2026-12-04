@@ -588,6 +588,41 @@ def test_a_fresh_flip_advances_the_head_with_the_receipt_it_just_wrote():
     assert releases[0]["tag_name"] == "v0.21.5" and releases[0]["draft"] is False
 
 
+def test_store_reconcile_skips_a_release_whose_lanes_left_windows_store_out(monkeypatch):
+    """The rc.14 cut: a published record without the windows-store lane never
+    touches the Store API, even with no MS_STORE_* credentials configured."""
+    from scripts.releases import channel_releases, docker, sequencer, store
+    from scripts.releases import lanes as lane_set
+
+    manifest = json.dumps({"files": [{"path": "Store-Product-win.msixbundle"}]}).encode()
+    _tags, _releases, run = _sequencer_fixture(
+        "0.23.6", manifest_digest=hashlib.sha256(manifest).hexdigest(), drafts_on_claim_tag=True,
+        lanes=lane_set.select(with_=["termux"], without=["windows", "windows-store"]))
+    events = []
+    head = ["0.23.5"]
+    # The cut builds no desktop package, so the protected desktop channel must
+    # not advance; the head moves only through the Docker stable alias.
+    monkeypatch.setattr(
+        channel_releases, "advance_stable",
+        lambda *args: pytest.fail("desktop channel must not advance without windows+macos"))
+    monkeypatch.setattr(
+        docker, "promote_stable",
+        lambda claim_tag, digest, release_tag: (head.append("0.23.6"),
+                                                events.append(("aliases", claim_tag, release_tag))))
+    monkeypatch.setattr(
+        store, "release_from_env",
+        lambda env, manifest: pytest.fail("Store release must not run without the windows-store lane"))
+
+    steps = sequencer.reconcile(
+        {"GITHUB_REPOSITORY": "example/project"},
+        run=run, read_head=lambda: head[-1], advance_head=None,
+        read_archive=lambda _key: manifest,
+    )
+
+    assert steps == [{"advance": "0.23.6"}]
+    assert events == [("aliases", "rc.1-v0.23.6", "v0.23.6")]
+
+
 def test_the_store_release_joins_the_pass_after_the_aliases_move(monkeypatch):
     from scripts.releases import channel_releases, docker, sequencer, store
 

@@ -411,11 +411,19 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
     # Feeds need the per-arch feed legs and APT indexes, not the packages: those are
     # bound by the accepted candidate's sha256 receipts.
     materialize(manifest, root, public_base=public_base, metadata_only=True)
-    windows = next(r for r in manifest["packages"] if r["platform"] == "windows")
-    uri = f"{public_base.rstrip('/')}/releases/win32/stable/stable.appinstaller"
-    appinstaller = root / "stable.appinstaller"
-    write_appinstaller(appinstaller, identity=windows["identity"], publisher=windows["publisher"],
-                       version=windows["version"], self_uri=uri, artifact_uri=windows["artifact"]["url"])
+    # Windows is lane-gated like Termux is opt-in: a release that did not build it
+    # leaves the App Installer channel on the previous Windows release, and ships
+    # no stable.appinstaller to publish.
+    windows = next((r for r in manifest["packages"] if r["platform"] == "windows"), None)
+    appinstaller = None
+    if windows is not None:
+        uri = f"{public_base.rstrip('/')}/releases/win32/stable/stable.appinstaller"
+        appinstaller = root / "stable.appinstaller"
+        write_appinstaller(appinstaller, identity=windows["identity"], publisher=windows["publisher"],
+                           version=windows["version"], self_uri=uri, artifact_uri=windows["artifact"]["url"])
+    else:
+        print("::warning::No Windows packages in this release: the Windows update "
+              "channel stays on its previous release")
     apt = root / "apt"
     indexes = sorted(p for p in apt.rglob("*") if p.is_file() and not p.relative_to(apt).as_posix().startswith("pool/") and "/by-hash/" not in p.relative_to(apt).as_posix())
     indexes.sort(key=lambda p: p.name == "InRelease")
@@ -438,7 +446,8 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
         if digest.hexdigest() != sha256_file(file):
             raise ValueError(f"Channel read-back differs: {key}")
 
-    publish_pointer("releases/win32/stable/stable.appinstaller", appinstaller)
+    if appinstaller is not None:
+        publish_pointer("releases/win32/stable/stable.appinstaller", appinstaller)
     for file in indexes:
         publish_pointer(f"releases/termux/stable/{file.relative_to(apt).as_posix()}", file)
 

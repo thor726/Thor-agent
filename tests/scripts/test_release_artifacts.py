@@ -174,6 +174,46 @@ def staged_candidate(tmp_path, release_transport, https_origin, recorded_puts):
     return manifest, fetched, base
 
 
+def _without_windows(manifest):
+    """The rc.14 cut shape (--without windows --without windows-store): darwin + Termux rows,
+    the Windows smokes recorded skipped, and no Windows bytes at all."""
+    cut = copy.deepcopy(manifest)
+    cut["packages"] = [row for row in cut["packages"] if row["platform"] != "windows"]
+    cut["files"] = [item for item in cut["files"]
+                    if not (item["path"].endswith((".msix", ".msixbundle"))
+                            or item["path"].startswith("Store-"))]
+    cut["smoke_results"] = {**cut["smoke_results"],
+                            "smoke-win32-x64": {"result": "skipped"},
+                            "smoke-win32-arm64": {"result": "skipped"}}
+    return cut
+
+
+def test_publish_without_a_windows_row_publishes_only_termux(tmp_path, release_transport, staged_candidate, recorded_puts, https_origin):
+    """publish() already guards the bundle check with `if windows:`; a Windows-less
+    manifest must publish the Termux pool and nothing else."""
+    manifest, _, base = staged_candidate
+    recorded_puts.clear()
+    artifacts.publish(_without_windows(manifest), tmp_path / "publish", base)
+    assert recorded_puts == ["releases/termux/stable/pool/package.deb"]
+
+
+def test_promote_without_a_windows_row_leaves_the_windows_channel_on_the_previous_release(
+        tmp_path, monkeypatch, release_transport, staged_candidate, recorded_puts, https_origin):
+    """promote() must not crash on a Windows-less manifest: the macOS feed and the APT
+    indexes still publish, and no stable.appinstaller is written."""
+    import urllib.request
+
+    manifest, _, base = staged_candidate
+    monkeypatch.setattr(urllib.request, "urlopen", https_origin.opener)
+    recorded_puts.clear()
+    artifacts.promote(_without_windows(manifest), tmp_path / "promote", base)
+    assert page_bytes(release_transport.worktree, "releases/darwin/stable/stable-mac.yml") is not None
+    assert recorded_puts == [
+        "releases/termux/stable/dists/thor-stable/Release",
+        "releases/termux/stable/dists/thor-stable/InRelease"]
+    assert "releases/win32/stable/stable.appinstaller" not in https_origin.store
+
+
 def test_assemble_accepts_a_starved_macos_leg_and_still_rejects_an_unexcused_one(
         staged_candidate, tmp_path, monkeypatch):
     from scripts.bundles.release_artifacts import assemble

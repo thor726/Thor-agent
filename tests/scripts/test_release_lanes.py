@@ -134,3 +134,24 @@ def test_the_desktop_channel_moves_only_for_the_full_desktop_set():
     # A release that moves no channel is finished once public.
     assert lane_set.moves_channels(["docker"]) and lane_set.moves_channels(["windows", "macos-arm64"])
     assert not lane_set.moves_channels(["windows"]) and not lane_set.moves_channels([])
+
+
+def test_cutting_both_windows_lanes_off_builds_darwin_and_termux_only():
+    """The rc.14 cut (--with termux --without windows --without windows-store):
+    no Windows leg runs, the candidate manifest and publication still run, and
+    the Windows update channel stays on its previous release."""
+    lanes = lane_set.select(with_=["termux"], without=["windows", "windows-store"])
+    runs = lane_set.jobs_to_run(lanes)
+    assert not runs["candidates-win32-x64"] and not runs["candidates-win32-arm64"]
+    assert not runs["candidates-win32-bundle"]
+    assert not runs["transitions-win32"] and not runs["windows-packaged"]
+    assert runs["candidates-darwin-arm64"] and runs["candidates-termux"]
+    assert runs["candidate-manifest"] and runs["publish-bundles"]
+    assert not lane_set.flags(lanes)["windows-build"]
+    assert lane_set.targets(lanes) == {"macos/arm64", "termux/aarch64"}
+    from scripts.bundles.release_artifacts import ALL_HANDOFFS
+
+    assert lane_set.handoffs(lanes, ALL_HANDOFFS) == ("darwin-arm64", "termux")
+    assert not lane_set.advances_desktop(lanes)
+    assert lane_set.LEFT_OUT["windows"].startswith("no signed Windows packages")
+    assert lane_set.LEFT_OUT["windows-store"] == "no Microsoft Store submission"

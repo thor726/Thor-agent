@@ -111,6 +111,8 @@ LANE_SETS = {
     "no mac": lane_set.select(without=["macos-arm64"]),
     "no tests": lane_set.select(without=lane_set.NAMES[5:]),
     "nothing": frozenset(),
+    # The rc.14 cut: --with termux --without windows --without windows-store.
+    "no windows at all": lane_set.select(with_=["termux"], without=["windows", "windows-store"]),
     # Each lane alone and each lane missing, so no job's condition can borrow another lane's flag.
     **{f"only {name}": frozenset({name}) for name in lane_set.NAMES},
     **{f"everything but {name}": frozenset(lane_set.NAMES) - {name} for name in lane_set.NAMES},
@@ -160,6 +162,11 @@ def test_lane_inputs_reach_the_workflows_they_configure():
     assert jobs["publish-bundles"]["with"]["skip-store"] == store_off
     desktop = workflow("desktop-bundled-release.yml")["jobs"]
     assert "inputs.skip-store" in desktop["stable-store"]["if"]
+    # stable-store runs only in the publish phase, and only when the Store lane is on;
+    # with the lane off it never runs, and a failed submission never gates the release.
+    assert "inputs.release-phase == 'publish'" in desktop["stable-store"]["if"]
+    # ruamel typ="base" keeps the scalar a string; the workflow still sets it.
+    assert desktop["stable-store"]["continue-on-error"] == "true"
     assert {"lanes", "jobs"} <= set(jobs["admit"]["outputs"])
     for name in ("acceptance", "publication", "complete"):
         gate_step = next(step for step in jobs[name]["steps"]
