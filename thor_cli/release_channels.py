@@ -388,9 +388,16 @@ def validate_manifest(value: object, record: dict, base_url: str) -> dict:
         if package.get("identity") != request["identity"][identity_field] or package.get("version") != request[version_field]:
             raise ChannelError("Native package identity or version mismatch")
         signing = package.get(signing_field)
-        if not isinstance(signing, str) or not signing or any(ord(c) < 32 for c in signing):
+        if target[0] == "darwin" and package.get("signed") is False:
+            # rc.14 ships macOS unsigned when Apple signing credentials are
+            # absent: an unsigned darwin package carries no Developer ID team
+            # — but it must not carry one either; a signed claim and a team
+            # must agree.
+            if signing is not None:
+                raise ChannelError("Unsigned macOS package must not carry a team ID")
+        elif not isinstance(signing, str) or not signing or any(ord(c) < 32 for c in signing):
             raise ChannelError("Missing native signing identity")
-        if target[0] == "darwin":
+        if target[0] == "darwin" and signing is not None:
             _match(r"[A-Z0-9]{10}", signing, "Apple team ID")
         feed = package.get("feed")
         if not isinstance(feed, dict) or feed.get("channel") != "stable":

@@ -58,6 +58,7 @@ def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
         signing = "teamId" if mac else "publisher"
         packages.append({"platform": "darwin" if mac else "win32", "arch": row["arch"], "variant": "bundled",
                          "identity": row["identity"], "version": row["version"], signing: row.get(signing),
+                         **({"signed": row.get("signed", True)} if mac else {}),
                          "artifact": {"key": artifact_prefix + filename, "sha256": receipt["sha256"], "size": receipt["size"]},
                          "feed": {"key": prefix + ("darwin/stable-mac.yml" if mac else "win32/stable.appinstaller"),
                                   "channel": "stable"}})
