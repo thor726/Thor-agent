@@ -353,3 +353,45 @@ def test_non_attempt_ref_shapes_are_rejected_as_archive_refs(ref):
     from thor_cli.release_channels import validate_request, ChannelError
     with pytest.raises(ChannelError, match="(?i)archive ref"):
         validate_request(stable_request(archive_ref=ref), policy="stable-release")
+
+
+def test_unsigned_macos_package_validates_without_team_id():
+    """rc.14 ships macOS unsigned when Apple signing credentials are absent: a
+    darwin package that records ``signed=false`` carries no Developer ID team,
+    and that absence is not a missing identity (rc.14 canary publish)."""
+    from thor_cli.release_channels import validate_manifest
+    request = stable_request(archive_ref="rc.2-v1.2.3")
+    manifest, record = stable_manifest(request, "releases/tag/rc.2-v1.2.3/")
+    package = deepcopy(manifest["packages"][0])
+    package["signed"] = False
+    package.pop("teamId", None)
+    manifest["packages"] = [package]
+    assert validate_manifest(manifest, record, request["publicBase"]) == manifest
+    # assemble() emits the key with a null value for unsigned rows; same verdict.
+    package["teamId"] = None
+    assert validate_manifest(manifest, record, request["publicBase"]) == manifest
+
+
+@pytest.mark.parametrize("signed,team_id", [
+    (False, "ABCDEFGHIJ"),  # an unsigned package must not carry a team
+    (True, None),  # a signed package without a team
+    (None, None),  # a legacy row with no signed claim
+])
+def test_macos_package_signing_state_must_agree_with_team_id(signed, team_id):
+    """The unsigned exception is fail-closed: only an explicit ``signed=false``
+    without a team validates; anything else missing a team is still rejected."""
+    from thor_cli.release_channels import validate_manifest, ChannelError
+    request = stable_request(archive_ref="rc.2-v1.2.3")
+    manifest, record = stable_manifest(request, "releases/tag/rc.2-v1.2.3/")
+    package = deepcopy(manifest["packages"][0])
+    if signed is None:
+        package.pop("signed", None)
+    else:
+        package["signed"] = signed
+    if team_id is None:
+        package.pop("teamId", None)
+    else:
+        package["teamId"] = team_id
+    manifest["packages"] = [package]
+    with pytest.raises(ChannelError):
+        validate_manifest(manifest, record, request["publicBase"])
