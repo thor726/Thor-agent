@@ -420,6 +420,25 @@ _UPLOAD_RETRY_JITTER_SECONDS = 2.0
 _MAX_UPLOAD_ATTEMPTS = 4
 
 
+# GitHub caps one release asset at 2 GiB (docs.github.com "About
+# releases": "Each file included in a release must be under 2 GiB");
+# the upload endpoint validates the declared size up front and rejects
+# anything at or above it with HTTP 422 "Validation Failed". rc.13
+# (run 47231143019) died exactly that way staging the win32-x64 Store
+# MSIX — a full build leg lost to an opaque 422. Refuse locally, with
+# the exact size, before any API call is spent.
+_GITHUB_RELEASE_ASSET_MAX_BYTES = 2_147_483_648
+
+
+def _check_asset_size(key: str, size: int) -> None:
+    """Refuse an asset GitHub cannot accept, before any upload is tried."""
+    if size >= _GITHUB_RELEASE_ASSET_MAX_BYTES:
+        raise ArchiveError(
+            f"Archive asset {key} is {size} bytes, over GitHub's 2 GiB "
+            f"per-asset limit ({_GITHUB_RELEASE_ASSET_MAX_BYTES} bytes); "
+            "a release asset must be under 2 GiB")
+
+
 def _upload_retry_delay(attempt: int, sleep: Callable[[float], None]) -> float:
     """Sleep before retrying a transient upload failure; return the delay."""
     delay = (_UPLOAD_RETRY_BACKOFF_SECONDS[min(attempt, len(_UPLOAD_RETRY_BACKOFF_SECONDS) - 1)]
@@ -448,7 +467,18 @@ def _post_asset(release_id: int, asset: str, source: Path, runner: Runner) -> Ar
                      "--input", str(source)], capture_output=True, text=True)
     if result.returncode == 0:
         return None
-    return ArchiveError(f"gh api upload {asset} failed: {result.stderr.strip()}")
+    # gh prints only "Validation Failed (HTTP 422)" on stderr; the
+    # field-level detail rides on stdout as the API error body (e.g.
+    # `{"field": "size", "message": "size must be less than
+    # 2147483648"}`). The old code threw stdout away, so rc.13's leg died
+    # without naming its cause — and a real duplicate's "already exists"
+    # lives in that body too, so the stderr-only error never matched the
+    # already-exists convergence below. Carry the body in the error.
+    detail = (result.stdout or "").strip()
+    message = f"gh api upload {asset} failed: {result.stderr.strip()}"
+    if detail:
+        message = f"{message} ({detail})"
+    return ArchiveError(message)
 
 
 def _delete_asset(asset_id: int, runner: Runner,
@@ -539,6 +569,7 @@ def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
     name = release_tag(tag)
     asset = asset_name_for(key)
     source = Path(file)
+    _check_asset_size(key, source.stat().st_size)
     existing = _assets(name, runner, sleep).get(asset)
     if existing is not None:
         if _digest(existing) == file_sha256(source):
