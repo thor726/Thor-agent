@@ -24,11 +24,16 @@ def _load_guard():
 
 def test_all_tui_subprocess_calls_have_stdin():
     """Every subprocess.run/Popen in TUI-context code must set stdin=."""
+    # The check AST-walks the whole TUI tree: 19.3 s even on a quiet runner
+    # (CPU-bound), so the 30 s bound left ~10 s of headroom and breached
+    # under any load (rc.13 CI + local, twice). The check itself is fast
+    # to judge once it runs; 90 s bounds a slow walk without hiding a
+    # real hang (the script has no network or subprocess of its own).
     result = subprocess.run(
         [sys.executable, str(SCRIPT)],
         capture_output=True,
         text=True,
-        timeout=30,
+        timeout=90,
         check=False,
     )
     assert result.returncode == 0, (

@@ -67,15 +67,20 @@ def drip_wire():
 
 
 def test_cap_cuts_a_stream_that_never_goes_quiet(drip_wire, monkeypatch, tmp_path):
-    # Stale timeout 2s / cap 3s: the repo's minimum wall-clock bound is 2s
-    # (tests/AGENTS.md flake policy). At a 1s stale timeout the reader thread
-    # was starved past the deadline on a loaded runner (0 chunks in 2.4s from
-    # a 50ms drip), so the stale detector fired spuriously, killed the
+    # Stale timeout 5s / cap 3s: the repo's minimum wall-clock bound is 2s
+    # (tests/AGENTS.md flake policy). The stale timeout MUST exceed the
+    # reader-starvation window: at stale 1s, then 2s, the reader thread was
+    # starved past the deadline on a loaded runner (0 chunks in 2.4s from a
+    # 50ms drip), so the stale detector fired spuriously, killed the
     # attempt, and the abandon error — not StreamLifetimeExceeded — ended the
-    # call (rc.12 3/3 + local). The cap still cuts the 8s drip well inside
-    # the 5s bound below.
+    # call (rc.12 3/3 + local, rc.13 3/3 + local twice). Note the coupling:
+    # resolve_stream_max_lifetime() floors the effective cap at
+    # max(configured, stale), so stale 5s makes the effective cap 5s, not
+    # 3s — the elapsed bound below is 7s (5s cap + overhead), still below
+    # the 8s drip, so a missing cap still fails the bound. Stale stays a
+    # backstop for a truly stalled stream; the cap is what cuts a flowing one.
     _set_cap(monkeypatch, tmp_path, 3)
-    monkeypatch.setenv("THOR_STREAM_STALE_TIMEOUT", "2.0")
+    monkeypatch.setenv("THOR_STREAM_STALE_TIMEOUT", "5.0")
     monkeypatch.setenv("THOR_STREAM_RETRIES", "0")
     monkeypatch.setenv("THOR_STREAM_STALE_GIVEUP", "2")
     agent = run_agent.AIAgent(
@@ -92,7 +97,7 @@ def test_cap_cuts_a_stream_that_never_goes_quiet(drip_wire, monkeypatch, tmp_pat
         started = time.time()
         with pytest.raises(StreamLifetimeExceeded, match="agent.stream_max_lifetime"):
             call("hi")
-        assert time.time() - started < 5.0
+        assert time.time() - started < 7.0
     # Cap kills are not stale kills: the breaker (giveup 2) must not refuse a healthy request.
     assert call("short").choices[0].message.content == "."
 
