@@ -45,6 +45,11 @@ on:
         required: false
         type: string
         default: all
+      windows:
+        description: 'The claim''s windows lane: false when the release was cut --without windows, so no Windows legs are generated and the source gate does not require them. Default true (a manual run tests Windows).'
+        required: false
+        type: boolean
+        default: true
       windows-bundle-manifest:
         description: 'HTTPS manifest pinning signed Windows OLD/NEW msixbundles; NEW must match this ref.'
         type: string
@@ -92,6 +97,11 @@ on:
         required: false
         type: string
         default: all
+      windows:
+        description: 'The claim''s windows lane: false when the release was cut --without windows, so no Windows legs are generated and the source gate does not require them. Default true.'
+        required: false
+        type: boolean
+        default: true
       windows-bundle-manifest:
         description: 'HTTPS manifest pinning signed Windows OLD/NEW msixbundles; NEW must match this ref.'
         required: false
@@ -224,13 +234,26 @@ jobs:
         env:
           # Free text on dispatch, so it reaches the script as data, never as script.
           ROUTE: ${{ inputs.route || 'all' }}
+          # The claim's windows lane: false when the release was cut
+          # --without windows. Anything but the literal "false" keeps the
+          # full Windows matrix (a missing flag never narrows it).
+          WINDOWS_LANE: ${{ inputs.windows }}
           # macOS release sampling: empty keeps the full macOS matrix.
           MACOS_TAG_COUNT: ${{ inputs.macos-tag-count || '' }}
           MACOS_TAGS: ${{ needs.pick-releases.outputs.tags }}
         run: |
           set -euo pipefail
+          # A release cut --without windows ships no Windows package, so its
+          # install/update legs are out of scope: generate none, and the
+          # source gate forgives the empty Windows aggregate below. Windows
+          # is NOT tested in this release. With the lane on (the default)
+          # the full Windows matrix runs and the gate requires it.
+          exclude_args=()
+          if [ "${WINDOWS_LANE:-true}" == "false" ]; then
+            exclude_args+=(--exclude-os windows)
+          fi
           matrices="$(node scripts/sandbox/generate-e2e-matrix.mjs \
-            --tags '${{ needs.pick-releases.outputs.tags }}' --route "$ROUTE")"
+            --tags '${{ needs.pick-releases.outputs.tags }}' --route "$ROUTE" "${exclude_args[@]}")"
           # macOS arm64 runner capacity (rc.8 run 46798858870: 11 of 32
           # runnable macOS legs acquired a runner in ~2.5 h, 21 cancelled
           # "The job was not acquired by Runner of type hosted even after
@@ -263,7 +286,7 @@ jobs:
           # the run's summary page.
           node scripts/sandbox/generate-e2e-matrix.mjs \
             --tags '${{ needs.pick-releases.outputs.tags }}' \
-            --format markdown >> "$GITHUB_STEP_SUMMARY"
+            --format markdown "${exclude_args[@]}" >> "$GITHUB_STEP_SUMMARY"
           if [ -n "${sampled:-}" ]; then
             {
               echo
@@ -444,6 +467,18 @@ jobs:
   # closed (unknown verdict) when it cannot find the legs it expects or
   # the job list cannot be fetched, so a classification failure blocks
   # the release instead of silently passing it.
+  #
+  # Windows is the second exception, and it is lane-tied, not
+  # starvation-tied: a release cut --without windows ships no Windows
+  # package, so its install/update legs are out of scope for this
+  # release. The caller passes the claim's windows lane in, the
+  # generator emits no Windows legs, and the gate forgives the Windows
+  # aggregate whatever it reports (scripts/ci/windows_source_gate.py).
+  # Windows is NOT tested in such a release, and the gate's warning says
+  # so on every such run. With the lane on, a Windows failure blocks
+  # exactly like Linux — rc.14 cut --without windows but the gate still
+  # failed on WINDOWS result=failure (72 legs), which is what this
+  # forgiveness fixes.
   source-gate:
     name: Source matrix gate
     if: always() && inputs.release == true
@@ -454,7 +489,9 @@ jobs:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:
           ref: ${{ inputs.commit }}
-          sparse-checkout: scripts/ci/macos_source_gate.py
+          sparse-checkout: |
+            scripts/ci/macos_source_gate.py
+            scripts/ci/windows_source_gate.py
           sparse-checkout-cone-mode: false
       - name: Evaluate source legs
         env:
@@ -464,6 +501,10 @@ jobs:
           LINUX_MATRIX: ${{ needs.generate-matrix.outputs.linux }}
           WINDOWS_MATRIX: ${{ needs.generate-matrix.outputs.windows }}
           MACOS_MATRIX: ${{ needs.generate-matrix.outputs.macos }}
+          # The claim's windows lane: false when the release was cut
+          # --without windows. Anything but the literal "false" keeps the
+          # strict Windows gate (a missing flag never forgives).
+          WINDOWS_LANE: ${{ inputs.windows }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -487,6 +528,23 @@ jobs:
             legs=$(printf '%s' "$matrix" | jq 'if type == "object" then ([.include // []] | add // []) else . end | length')
             echo "$os_name: result=$result legs=$legs"
             if [ "$result" == "success" ] && [ "$legs" -gt 0 ]; then
+              continue
+            fi
+            # Windows is lane-gated like the signed packages are: a release
+            # cut --without windows ships no Windows package, so its
+            # install/update legs are out of scope for this release. The
+            # classifier forgives the aggregate whatever it reports
+            # (skipped with no legs in practice, failure if the legs ran
+            # anyway) and says so on the log; Windows is NOT tested in
+            # this release. The forgiveness is tied to the claim's windows
+            # lane: with the lane on, a Windows failure blocks exactly
+            # like Linux.
+            if [ "$os_name" == "WINDOWS" ]; then
+              if python3 scripts/ci/windows_source_gate.py --result "$result" --legs "$legs" \
+                   --windows-lane "${WINDOWS_LANE:-true}"; then
+                continue
+              fi
+              fail=1
               continue
             fi
             # macOS pool starvation (legs that never got a runner) must not

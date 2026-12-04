@@ -332,6 +332,27 @@ export function selectRoute(matrices, route) {
 }
 
 /**
+ * Parse --exclude-os: a comma-separated list of OS names whose legs the
+ * release does not run. A release cut --without windows ships no Windows
+ * package, so its install/update legs are out of scope: the workflow
+ * passes --exclude-os windows and the matrix carries no Windows legs,
+ * and the source gate forgives the empty Windows aggregate. An unknown
+ * name throws instead of silently narrowing the matrix.
+ *
+ * @param {string | undefined} value
+ * @returns {Os[]}
+ */
+export function parseExcludeOs(value) {
+  if (value === undefined || value === '') return [];
+  const oses = /** @type {Os[]} */ (value.split(',').map((os) => os.trim()).filter(Boolean));
+  const unknown = oses.filter((os) => !['linux', 'windows', 'macos'].includes(os));
+  if (unknown.length > 0) {
+    throw new Error(`--exclude-os names unknown OS(s): ${unknown.join(', ')}`);
+  }
+  return [...new Set(oses)];
+}
+
+/**
  * Does this method id need the starting tag to ship the desktop app?
  * Shared by the plan chart (pre-desktop cells) and the results chart
  * (labeling WHY a skipped leg skipped).
@@ -527,6 +548,7 @@ async function main() {
       route: { type: 'string', default: 'all' },
       format: { type: 'string', default: 'json' },
       artifacts: { type: 'string' },
+      'exclude-os': { type: 'string' },
     },
   });
   if (values.format === 'results') {
@@ -545,7 +567,8 @@ async function main() {
     return;
   }
   const tags = /** @type {TagAnnotation[]} */ (JSON.parse(values.tags));
-  const envs = generateEnvironments(SPEC);
+  const excluded = parseExcludeOs(values['exclude-os']);
+  const envs = generateEnvironments(SPEC).filter((env) => !excluded.includes(env.os));
   if (values.format === 'markdown') {
     process.stdout.write(renderMarkdownPlan(envs, tags));
     return;

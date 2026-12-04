@@ -177,6 +177,32 @@ def test_lane_inputs_reach_the_workflows_they_configure():
         assert set(gated) <= set(direct_needs(jobs, name)), name
 
 
+def test_the_windows_lane_reaches_the_install_update_journeys():
+    """rc.14: the release was cut --without windows but the Windows
+    install/update journeys still ran and blocked it — the source matrix
+    gate failed on WINDOWS result=failure (72 legs) and the tests-os
+    Windows install.ps1 journey failed inside CI. The claim's windows lane
+    must reach both journeys, so a Windows-less release generates no
+    Windows legs and skips the Windows journey."""
+    jobs = workflow("stable-release.yml")["jobs"]
+    lane = "${{ fromJSON(needs.admit.outputs.lanes).windows }}"
+    assert jobs["install-e2e"]["with"]["windows"] == lane
+    assert jobs["ci"]["with"]["windows"] == lane
+    e2e = workflow("install-e2e.yml")
+    assert e2e["on"]["workflow_call"]["inputs"]["windows"]["default"] == "true"
+    gen = next(step for step in e2e["jobs"]["generate-matrix"]["steps"] if step.get("id") == "gen")
+    assert gen["env"]["WINDOWS_LANE"] == "${{ inputs.windows }}"
+    gate = next(step for step in e2e["jobs"]["source-gate"]["steps"]
+                if step.get("name") == "Evaluate source legs")
+    assert gate["env"]["WINDOWS_LANE"] == "${{ inputs.windows }}"
+    ci = workflow("ci.yaml")
+    assert ci["on"]["workflow_call"]["inputs"]["windows"]["default"] == "true"
+    assert ci["jobs"]["tests-os"]["with"]["windows"] == "${{ inputs.windows }}"
+    os_tests = workflow("tests-os.yml")
+    assert os_tests["on"]["workflow_call"]["inputs"]["windows"]["default"] == "true"
+    assert os_tests["jobs"]["install-update-e2e"]["if"] == "inputs.e2e_upgrade && inputs.windows"
+
+
 def test_a_store_only_build_is_handed_no_signing_variables():
     """after-pack and electron-builder sign whenever AZURE_SIGN_* are set; the Azure login is skipped
     with the signed lane, so the build step must see them empty."""

@@ -80,6 +80,11 @@ jobs:
     with:
       commit: ${{ needs.admit.outputs.commit }}
       release: true
+      # The claim's windows lane: a release cut --without windows skips the
+      # Windows install/update journey in tests-os (it tests the Windows
+      # release channel this release does not ship). Windows code tests keep
+      # running; only the journey is out of scope.
+      windows: ${{ fromJSON(needs.admit.outputs.lanes).windows }}
 
   docker:
     name: Docker build and tests
@@ -148,6 +153,10 @@ jobs:
       commit: ${{ needs.admit.outputs.commit }}
       release: true
       route: all
+      # The claim's windows lane: a release cut --without windows generates
+      # no Windows legs and the source gate forgives the empty Windows
+      # aggregate. Windows is NOT tested in such a release.
+      windows: ${{ fromJSON(needs.admit.outputs.lanes).windows }}
       tag-count: '3'
       # macOS release sampling (rc.8 run 46798858870: 11 of 32 runnable
       # macOS legs acquired a runner in ~2.5 h, 21 cancelled for capacity;
