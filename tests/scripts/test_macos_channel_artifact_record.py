@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import plistlib
 import stat
 import subprocess
@@ -11,6 +12,35 @@ import pytest
 
 from scripts.bundles import release_artifacts
 from tests.scripts.test_channel_build_versions import channel_request
+
+APPLE_SIGNING_VARS = {
+    "CSC_LINK": "x",
+    "CSC_KEY_PASSWORD": "x",
+    "APPLE_API_KEY_P8": "x",
+    "APPLE_API_KEY_ID": "x",
+    "APPLE_API_ISSUER": "x",
+}
+APPLE_VAR_NAMES = tuple(APPLE_SIGNING_VARS)
+
+
+def _set_apple_env(monkeypatch, values):
+    """Pin the Apple signing env record() reads: a value per var, None clears it."""
+    for name in APPLE_VAR_NAMES:
+        if values.get(name) is None:
+            monkeypatch.delenv(name, raising=False)
+        else:
+            monkeypatch.setenv(name, values[name])
+
+
+def _write_mac_package(root, arch, version, identity, stamp):
+    package = root / f"Product-{version}-mac-{arch}.zip"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr("Product.app/Contents/Info.plist", plistlib.dumps({
+            "CFBundleIdentifier": identity, "CFBundleShortVersionString": version,
+        }))
+        archive.writestr("Product.app/Contents/Resources/install-stamp.json",
+                         json.dumps(stamp))
+    return package
 
 
 @pytest.mark.parametrize("arch", ["arm64", "x64"])
@@ -42,6 +72,7 @@ def test_macos_record_binds_filename_version_and_provenance(tmp_path, monkeypatc
         return subprocess.CompletedProcess(argv, 0, stderr="TeamIdentifier=ABCDEFGHIJ\n")
 
     monkeypatch.setattr(release_artifacts.subprocess, "run", codesign)
+    _set_apple_env(monkeypatch, APPLE_SIGNING_VARS)
     write_package()
     original = package.read_bytes()
     release_artifacts.record("macos", arch, root, tag, commit, out, channel_request=request)
@@ -50,6 +81,7 @@ def test_macos_record_binds_filename_version_and_provenance(tmp_path, monkeypatc
     assert metadata["version"] == version
     assert metadata["filename"] == package.name
     assert metadata["teamId"] == "ABCDEFGHIJ"
+    assert metadata["signed"] is True
     assert metadata.get("request") == request
     assert package.read_bytes() == original
 
@@ -104,9 +136,52 @@ def record_mac_update(tmp_path, monkeypatch, extra=(), size=None):
             grown.write(data)
     monkeypatch.setattr(release_artifacts.subprocess, "run", lambda argv, **kwargs: subprocess.CompletedProcess(
         argv, 0, stderr="TeamIdentifier=ABCDEFGHIJ\n"))
+    _set_apple_env(monkeypatch, APPLE_SIGNING_VARS)
     out = root / "metadata.json"
     release_artifacts.record("macos", "arm64", root, "v1.2.3", commit, out)
     return out
+
+
+def test_macos_record_unsigned_omits_team_and_never_calls_codesign(tmp_path, monkeypatch):
+    """An unsigned build records no team and no signing claim: with no Apple
+    credentials configured record() skips codesign entirely (the fake raises
+    if it runs) yet still binds filename, version and provenance."""
+    commit, root = "a" * 40, tmp_path / "release"
+    (root / "mac" / "Product.app").mkdir(parents=True)
+    package = _write_mac_package(
+        root, "arm64", "1.2.3", "ai.thor.test",
+        {"commit": commit, "tag": "v1.2.3", "baseVersion": "1.2.3"})
+    _set_apple_env(monkeypatch, {})
+    def no_codesign(argv, **kwargs):
+        raise AssertionError(f"unsigned record() must not invoke codesign: {argv}")
+    monkeypatch.setattr(release_artifacts.subprocess, "run", no_codesign)
+    out = root / "metadata.json"
+    release_artifacts.record("macos", "arm64", root, "v1.2.3", commit, out)
+    metadata = json.loads(out.read_text(encoding="utf-8"))
+    assert metadata["identity"] == "ai.thor.test"
+    assert metadata["version"] == "1.2.3"
+    assert metadata["filename"] == package.name
+    assert metadata["signed"] is False
+    assert "teamId" not in metadata
+
+
+@pytest.mark.parametrize("missing", APPLE_VAR_NAMES)
+def test_macos_record_refuses_a_partial_signing_configuration(tmp_path, monkeypatch, missing):
+    """A partial Apple set is a misconfiguration, not an unsigned build:
+    record() fails closed naming the missing credential instead of
+    recording an unsigned row for a build the guard should have stopped."""
+    commit, root = "a" * 40, tmp_path / "release"
+    (root / "mac" / "Product.app").mkdir(parents=True)
+    _write_mac_package(
+        root, "arm64", "1.2.3", "ai.thor.test",
+        {"commit": commit, "tag": "v1.2.3", "baseVersion": "1.2.3"})
+    values = {name: "x" for name in APPLE_VAR_NAMES if name != missing}
+    _set_apple_env(monkeypatch, values)
+    monkeypatch.setattr(release_artifacts.subprocess, "run", lambda argv, **kwargs: subprocess.CompletedProcess(
+        argv, 0, stderr="TeamIdentifier=ABCDEFGHIJ\n"))
+    with pytest.raises(ValueError, match=missing):
+        release_artifacts.record("macos", "arm64", root, "v1.2.3", commit, root / "metadata.json")
+    assert not (root / "metadata.json").exists()
 
 
 def test_macos_record_accepts_an_owner_writable_update_zip(tmp_path, monkeypatch):

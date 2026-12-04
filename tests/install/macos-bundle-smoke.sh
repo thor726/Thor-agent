@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# Consumes receipt-verified bytes; never builds, repairs, or relaxes Gatekeeper.
+# Consumes receipt-verified bytes; never builds, repairs, or relaxes Gatekeeper
+# for a signed candidate. --unsigned is the receipt's own claim (signed=false):
+# the build ran without Apple credentials, so there is no signature, seal or
+# notarization ticket to verify — identity, stamp, executable and architecture
+# still bind the installed bytes to the admitted artifact.
 set -euo pipefail
 fail() { printf '%s\n' "bundle smoke: $*" >&2; exit 1; }
-artifact= arch= commit= tag= channel_request= work= out=
+artifact= arch= commit= tag= channel_request= work= out= unsigned=
 while (($#)); do
+  case "$1" in
+    --unsigned) unsigned=1; shift; continue;;
+  esac
   (($# >= 2)) || fail "Missing value for $1"
   case "$1" in
     --artifact) artifact=$2;; --arch) arch=$2;; --commit) commit=$2;;
@@ -67,7 +74,9 @@ esac
 apps=("$work/install"/*.app)
 ((${#apps[@]} == 1)) || fail 'Installed artifact must contain exactly one top-level .app'
 [[ -d ${apps[0]} && ! -L ${apps[0]} ]] || fail 'Installed application must not be a link'
-"$node" "$metadata" verify-mac --app "${apps[0]}" --arch "$arch" "${identity_args[@]}" --out "$out/installed-identity.json"
+verify_args=()
+if [[ -n $unsigned ]]; then verify_args+=(--unsigned); fi
+"$node" "$metadata" verify-mac --app "${apps[0]}" --arch "$arch" "${identity_args[@]}" "${verify_args[@]}" --out "$out/installed-identity.json"
 exe=$("$node" -e 'console.log(require(process.argv[1]).exe)' "$out/installed-identity.json")
 root=$("$node" -e 'console.log(require(process.argv[1]).root)' "$out/installed-identity.json")
 /usr/bin/shasum -a 256 "$artifact" > "$out/artifact-after.sha256"
@@ -76,7 +85,13 @@ cd "$work"
 "$node" "$assets/desktop-smoke.ts" --exe "$exe" --root "$root" --origin bundled \
   --home "$work/home" --user-data "$work/user-data" --out "$out" --phase installed --expect-commit "$commit"
 # The chat ran the bundle's own Python: a pyc written into the app breaks its seal, and Gatekeeper holds the next update.
-/usr/bin/codesign --verify --deep --strict --verbose=2 "${apps[0]}" || fail 'The app modified its own signed bundle while it ran'
+# An unsigned bundle has no seal to break, so there is nothing to verify here; the artifact sha256
+# before/after checks above still prove the shipped bytes are untouched.
+if [[ -n $unsigned ]]; then
+  printf '%s\n' 'bundle smoke: WARNING: unsigned candidate — skipping the post-chat seal check (no signature to verify)' >&2
+else
+  /usr/bin/codesign --verify --deep --strict --verbose=2 "${apps[0]}" || fail 'The app modified its own signed bundle while it ran'
+fi
 # The chat's processes keep their bytecode out of the app; the backend's detached actions (gateway
 # start/stop/restart, update, skill and MCP installs) run `python -I -c <bootstrap>`
 # (thor_cli/_launchers.py runtime_command), where -I ignores PYTHONPYCACHEPREFIX. Run the
@@ -90,4 +105,8 @@ sys.path.insert(0, sys.argv[1])
 from thor_cli._launchers import runtime_command
 command = runtime_command(Path(sys.argv[1]), sys.argv[2:])
 os.execv(command[0], command)' "$root/thor-agent" --version
-/usr/bin/codesign --verify --deep --strict --verbose=2 "${apps[0]}" || fail 'A backend action wrote into the signed bundle'
+if [[ -n $unsigned ]]; then
+  printf '%s\n' 'bundle smoke: WARNING: unsigned candidate — skipping the post-action seal check (no signature to verify)' >&2
+else
+  /usr/bin/codesign --verify --deep --strict --verbose=2 "${apps[0]}" || fail 'A backend action wrote into the signed bundle'
+fi

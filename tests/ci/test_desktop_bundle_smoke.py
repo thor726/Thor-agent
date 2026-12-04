@@ -388,3 +388,88 @@ def test_windows_stage_steps_receive_signing_vars():
         env = step.get('env') or {}
         for var in ('AZURE_SIGN_ENDPOINT', 'AZURE_SIGN_ACCOUNT', 'AZURE_SIGN_PROFILE'):
             assert f'vars.{var}' in env.get(var, '') and 'skip-signed' in env[var]
+
+
+APPLE_SIGNING_VARS = {
+    'CSC_LINK': 'x',
+    'CSC_KEY_PASSWORD': 'x',
+    'APPLE_API_KEY_P8': 'x',
+    'APPLE_API_KEY_ID': 'x',
+    'APPLE_API_ISSUER': 'x',
+}
+
+
+def _stage_and_fetch_darwin_arm64(tmp_path, release_transport, *, signing_vars):
+    """Stage a darwin-arm64 commit receipt with the real stage step, then run
+    the shared smoke fetch step; returns (download.json, step outputs)."""
+    env = transport_env(tmp_path, release_transport, commit=True)
+    release = tmp_path / 'apps/desktop/release'
+    release.mkdir(parents=True)
+    payload = b'signing-state transport fixture'
+    for ext in ('dmg', 'zip', 'zip.blockmap'):
+        (release / f'ThorBundled-0.28.0-mac-arm64.{ext}').write_bytes(payload)
+    (release / 'arm64-canary-mac.yml').write_bytes(payload)
+    jobs = _workflow()['jobs']
+    producer = native_builds(jobs)[('darwin-arm64', 'commit')]
+    staged = shell_step(tmp_path, release_transport, '', '',
+                        {**env, 'TARGET': 'darwin-arm64', **signing_vars},
+                        script=stage_step(jobs[producer])['run'])
+    assert staged.returncode == 0, staged.stdout + staged.stderr
+    script = smoke_fetch_script()
+    public_env = {key: '' if key in ('THOR_ARCHIVE_RELEASE', 'PAGES_REPO_DIR', 'THOR_FAKE_GH_STATE')
+                  else value for key, value in env.items()}
+    public_env.update(PLATFORM='darwin', ARCH='arm64', FORMAT='dmg')
+    release_transport.origin.requests.clear()
+    result = shell_step(tmp_path, release_transport, '', '', public_env, script=script)
+    assert result.returncode == 0, result.stdout + result.stderr
+    witness = json.loads((tmp_path / 'smoke/out/download.json').read_text(encoding='utf-8-sig'))
+    outputs = dict(line.split('=', 1) for line in
+                   (tmp_path / 'output').read_text(encoding='utf-8-sig').splitlines() if '=' in line)
+    return witness, outputs
+
+
+@pytest.mark.parametrize('signing_vars,signed', [
+    ({}, False),
+    (APPLE_SIGNING_VARS, True),
+])
+def test_smoke_fetch_reports_darwin_receipt_signing_state(tmp_path, release_transport, signing_vars, signed):
+    """The fetch step carries the darwin receipt's signing claim into
+    download.json and the step outputs, so the macOS smoke can relax the
+    codesign/Gatekeeper checks for exactly the unsigned candidates the
+    build recorded — and keep them strict for signed ones."""
+    witness, outputs = _stage_and_fetch_darwin_arm64(tmp_path, release_transport, signing_vars=signing_vars)
+    assert witness['signed'] is signed
+    assert outputs['signed'] == ('true' if signed else 'false')
+
+
+def test_macos_smoke_passes_allow_unsigned_only_for_unsigned_artifacts():
+    """The macOS chat step hands --unsigned to the smoke script exactly
+    when the fetch reported the receipt unsigned. The script's own unsigned
+    branch (loud warning, no codesign/stapler/spctl checks) needs a real
+    macOS runner; this pins the wiring that selects it."""
+    jobs = smoke_workflow()['jobs']
+    (step,) = [step for step in jobs['macos']['steps'] if step.get('id') == 'macos-chat']
+    run = step['run']
+    assert "steps.artifact.outputs.signed" in run
+    # The flag reaches the script only through the conditional: it is built
+    # when the fetch reported signed=false, and splatted into the call.
+    assert "--unsigned" in run
+    assert "'${{ steps.artifact.outputs.signed }}' = 'false'" in run
+    invocation = next(line for line in run.splitlines()
+                      if 'macos-bundle-smoke.sh' in line)
+    assert '--unsigned' in invocation or '"${unsigned_args[@]}"' in invocation
+
+
+def test_darwin_stage_steps_receive_signing_vars():
+    """The darwin build legs hand the Apple signing vars to the receipt stage
+    step, so the staged receipt can record whether the leg signed its
+    packages. Without this the receipt cannot tell smoke the candidate is
+    unsigned, and the strict check would fail every unsigned candidate."""
+    jobs = _workflow()['jobs']
+    leg = jobs[native_builds(jobs)[('darwin-arm64', 'commit')]]
+    for channel in (False, True):
+        step = stage_step(leg, channel=channel)
+        env = step.get('env') or {}
+        for var in ('CSC_LINK', 'CSC_KEY_PASSWORD', 'APPLE_API_KEY_P8',
+                    'APPLE_API_KEY_ID', 'APPLE_API_ISSUER'):
+            assert f'secrets.{var}' in env.get(var, ''), (channel, var)

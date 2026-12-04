@@ -212,8 +212,14 @@ jobs:
           args=()
           if [ -n "$RELEASE_TAG" ]; then args+=(--tag "$RELEASE_TAG"); fi
           if [ -n "${CHANNEL_BUILD:-}" ]; then args+=(--channel-request "$SMOKE_ROOT/request.json"); fi
+          # An unsigned candidate (receipt signed=false: the build ran without
+          # Apple signing credentials) smokes without codesign/Gatekeeper
+          # validation; a signed candidate keeps the strict checks. See
+          # tests/install/macos-bundle-smoke.sh --unsigned.
+          unsigned_args=()
+          if [ '${{ steps.artifact.outputs.signed }}' = 'false' ]; then unsigned_args=(--unsigned); fi
           bash tests/install/macos-bundle-smoke.sh --artifact "$ARTIFACT" --arch "$ARCH" \
-            --commit "$RELEASE_COMMIT" "${args[@]}" --work "$SMOKE_ROOT/work" --out "$SMOKE_ROOT/out"
+            --commit "$RELEASE_COMMIT" "${args[@]}" "${unsigned_args[@]}" --work "$SMOKE_ROOT/work" --out "$SMOKE_ROOT/out"
 
       - name: Install and chat on Windows
         id: windows-chat
