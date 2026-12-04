@@ -1013,15 +1013,21 @@ def candidate_manifest(env: dict) -> None:
         ran = {job: {"result": (needs.get(call) or {}).get("result")} for job, call in calls.items()}
         if darwin_starved:
             ran.pop("smoke-darwin-arm64", None)
-        require_success(ran, list(ran))
+        if ran:
+            require_success(ran, list(ran))
+        # Otherwise every smoke was the starved darwin one: the excuse
+        # above already recorded the starved verdict, and the smoke stays
+        # skipped — there is nothing left to demand.
         smoke.update(ran)
     # Every call the claim built, smoked or not (Termux has no smoke): a green call never stands in
     # for a smoke, but a failed or missing one leaves no manifest. A claim that builds a bundle
-    # runs at least one call, so this list is never empty.
+    # runs at least one call, so this list is never empty — unless the starved darwin call was the
+    # only one, in which case assemble() below fails with its clear no-package message.
     built_calls = [call for call in lane_set.CANDIDATE_CALLS if runs[call]]
     if darwin_starved and "candidates-darwin-arm64" in built_calls:
         built_calls.remove("candidates-darwin-arm64")
-    require_success(needs, built_calls)
+    if built_calls:
+        require_success(needs, built_calls)
     base = _public_base(env)
     archive = claim["claim_tag"]
     with tempfile.TemporaryDirectory() as directory:

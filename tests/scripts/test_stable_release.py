@@ -1646,6 +1646,90 @@ def test_candidate_manifest_records_a_starved_darwin_smoke_as_skipped(
         stable.require_targets_match_claim(manifest, lane_set.NAMES)
 
 
+def test_candidate_manifest_stages_without_macos_when_darwin_is_the_only_smoke_and_it_starved(
+        tmp_path, release_transport, https_origin, monkeypatch, capsys):
+    """rc.14: Windows off, so the starved darwin smoke is the only smoke.
+
+    Stage used to crash with ``ValueError: Invalid required-job list`` here:
+    popping the excused darwin smoke left ``ran`` empty, and
+    ``require_success`` treats an empty list as invalid. A starved darwin
+    call is a recorded verdict, not a crash: the manifest stages without
+    macOS and the darwin smoke stays skipped.
+    """
+    from scripts.releases import stable
+
+    lanes = lane_set.select(only=lane_set.NAMES, without=["windows", "windows-store"])
+    built = tmp_path / "built"
+    built.mkdir()
+    # No darwin handoff: the build never got a runner, so nothing was staged.
+    _stage_termux_handoff(built)
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=lanes))
+    monkeypatch.setattr(stable, "_run_jobs", lambda env: _starved_run_jobs())
+    env = {**_receipt_env(tmp_path, https_origin.base),
+           "RELEASE_NEEDS": json.dumps({**_calls(lanes),
+                                        "candidates-darwin-arm64": {"result": "abandoned"}})}
+    stable.main(["candidate-manifest"], env)
+
+    stored, _ = https_origin.store[f"releases/tag/{ATTEMPT}/release-candidates.json"]
+    manifest = json.loads(stored)
+    assert {f"{row['platform']}/{row['arch']}" for row in manifest["packages"]} == {"termux/aarch64"}
+    assert manifest["smoke_results"] == {job: {"result": "skipped"} for job in stable.SMOKE_JOBS}
+    stable.validate_candidates(manifest, "v1.2.3", RECEIPT_COMMIT, https_origin.base,
+                               RELEASE_EPOCH, archive=ATTEMPT)
+    # The missing macOS target is excused only by the proven starvation.
+    stable.require_targets_match_claim(manifest, lanes, starved_targets={"macos/arm64"})
+    with pytest.raises(ValueError, match="differ from the claim"):
+        stable.require_targets_match_claim(manifest, lanes)
+    assert "smoke-darwin-arm64 excused: the darwin call starved" in capsys.readouterr().out
+
+
+def test_candidate_manifest_still_blocks_when_the_only_smoke_was_abandoned_but_not_starved(
+        tmp_path, release_transport, https_origin, monkeypatch):
+    """Same rc.14 lanes, but the darwin build ran and failed: the abandoned
+    call is a real gate failure, not starvation, so it still blocks — with a
+    clear message naming the smoke, never the generic required-list error."""
+    from scripts.releases import stable
+
+    lanes = lane_set.select(only=lane_set.NAMES, without=["windows", "windows-store"])
+    built = tmp_path / "built"
+    built.mkdir()
+    _stage_termux_handoff(built)
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=lanes))
+    failed = _starved_run_jobs()
+    failed[0] = _j("Build signed release candidates (darwin-arm64) / "
+                   "bundled darwin-arm64 (darwin-arm64, macos-15)", "failure", 5)
+    failed[2] = _j("Build signed release candidates (darwin-arm64) / "
+                   "bundled darwin-arm64 result", "failure", 3)
+    monkeypatch.setattr(stable, "_run_jobs", lambda env: failed)
+    env = {**_receipt_env(tmp_path, https_origin.base),
+           "RELEASE_NEEDS": json.dumps({**_calls(lanes),
+                                        "candidates-darwin-arm64": {"result": "abandoned"}})}
+    with pytest.raises(ValueError, match="smoke-darwin-arm64"):
+        stable.main(["candidate-manifest"], env)
+    assert f"releases/tag/{ATTEMPT}/release-candidates.json" not in https_origin.store
+
+
+def test_candidate_manifest_reports_a_clear_error_when_the_only_candidate_starved(
+        tmp_path, release_transport, https_origin, monkeypatch):
+    """A claim that builds only macOS has no package at all when darwin
+    starves: the Stage gate must still fail, but with the clear no-package
+    message — never ``Invalid required-job list``."""
+    from scripts.releases import stable
+
+    lanes = lane_set.select(only=["macos-arm64", "smoke"])
+    built = tmp_path / "built"
+    built.mkdir()
+    # No darwin handoff: the build never got a runner, so nothing was staged.
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=lanes))
+    monkeypatch.setattr(stable, "_run_jobs", lambda env: _starved_run_jobs())
+    env = {**_receipt_env(tmp_path, https_origin.base),
+           "RELEASE_NEEDS": json.dumps({**_calls(lanes),
+                                        "candidates-darwin-arm64": {"result": "abandoned"}})}
+    with pytest.raises(ValueError, match="the lanes built no package"):
+        stable.main(["candidate-manifest"], env)
+    assert f"releases/tag/{ATTEMPT}/release-candidates.json" not in https_origin.store
+
+
 def test_candidate_manifest_still_blocks_when_the_darwin_build_ran_and_failed(
         tmp_path, release_transport, https_origin, monkeypatch):
     from scripts.releases import stable
