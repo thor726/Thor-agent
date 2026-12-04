@@ -523,7 +523,10 @@ class CLIStreamMixin:
 
         # Partial lines are emitted ONLY at real newlines (no hard-wrapping — the terminal
         # soft-wraps, so highlight-copy yields the original text). For TTFT perception, mirror
-        # the tail of a long unfinished paragraph into the status-bar spinner.
+        # the tail of a long unfinished paragraph into the status-bar spinner. Once that line
+        # is committed (or a table starts) the preview is already-printed text: clear it, or
+        # a resize strands the top rule with words the transcript already holds (#95375).
+        new_preview = None
         if (
             self._stream_buf
             and not self._in_stream_table
@@ -533,8 +536,12 @@ class CLIStreamMixin:
             cut = preview.find(" ")
             if 0 < cut < len(preview) - 1:
                 preview = preview[cut + 1:]
+            new_preview = f"… {preview}"
+        elif getattr(self, "_spinner_text", "").startswith("… "):
+            new_preview = ""
+        if new_preview is not None:
             try:
-                self._spinner_text = f"… {preview}"
+                self._spinner_text = new_preview
                 self._invalidate()
             except Exception:
                 pass
