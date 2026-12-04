@@ -41,6 +41,9 @@ SURVIVAL_SECONDS = 30
 
 # Runs on the INSTALLED venv against the installed checkout's own update_lock. Degrades to the
 # marker-only API where the checkout has no install-root lock, so an older tree fails on behaviour.
+# The owner must outlive the (a) update's job-wide gateway-phase wait (capped at 3600 s in
+# _machine.py): rc.13 run 47231143019 waited 1069.9 s there, past this owner's old 900 s sleep,
+# so the owner had exited, the checkout lock was free, and the second update legitimately ran.
 _OWNER = r"""
 import inspect, subprocess, sys, time
 sys.path.insert(0, sys.argv[1])
@@ -48,11 +51,11 @@ from thor_cli import update_lock as ul
 kw = {"install_root": sys.argv[1]} if "install_root" in inspect.signature(ul.UpdateLock).parameters else {}
 lock = ul.UpdateLock(**kw)
 assert lock.acquire(), "owner could not take the update lock"
-child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(900)"],
+child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(3900)"],
                          stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
 getattr(ul, "bind_child_to_update_tree", lambda proc: None)(child)
 print(f"{child.pid} {bool(kw)}", flush=True)
-time.sleep(900)
+time.sleep(3900)
 """
 
 
