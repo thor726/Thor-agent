@@ -63,6 +63,33 @@ class TestLogicalLineStreaming:
         assert cli._spinner_text.startswith("…")
         assert "newline" in cli._spinner_text
 
+    def test_preview_cleared_when_its_line_is_committed(self, cli_stub):
+        # The preview mirrors the tail of the line still streaming; once that line is
+        # committed the preview is already-printed text — leaving it lets a resize strand
+        # the top rule with words the transcript already holds (#95375).
+        cli, _emitted = cli_stub
+        text = "A long paragraph streaming in without any newline " * 4
+        for i in range(0, len(text), 16):
+            cli._stream_delta(text[i : i + 16])
+        assert cli._spinner_text.startswith("…")
+        cli._stream_delta("\nshort next line\n")
+        assert cli._spinner_text == ""
+
+    def test_preview_refreshes_to_new_line_tail_after_commit(self, cli_stub):
+        cli, _emitted = cli_stub
+        first = "A long paragraph streaming in without any newline " * 4
+        for i in range(0, len(first), 16):
+            cli._stream_delta(first[i : i + 16])
+        assert "newline" in cli._spinner_text
+        cli._stream_delta("\n")
+        assert cli._spinner_text == ""
+        second = "A second paragraph with completely different wording here " * 4
+        for i in range(0, len(second), 16):
+            cli._stream_delta(second[i : i + 16])
+        assert cli._spinner_text.startswith("…")
+        assert "different" in cli._spinner_text
+        assert "newline" not in cli._spinner_text
+
 
     def test_no_content_lost_across_stream(self, cli_stub):
         cli, emitted = cli_stub
