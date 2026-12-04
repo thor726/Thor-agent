@@ -247,6 +247,26 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # 1700 s + lock cap 3600 s + update ~650 s + gateway/turn ~100 s ≈ 6050 s;
     # 7200 s headroom.
     "tests/e2e/core/windows_update/test_interpreter.py": 7200.0,
+    # rc.14: the four ACP editor files each boot a real gateway daemon +
+    # editor per test (2-3 tests/file) and run 325-522 s healthy on a
+    # loaded 1.5-CPU runner — past the 300 s flat cap, so every local run
+    # SIGKILL'd them at 300.6 s with zero tests run, and rc.13 shard 3/3
+    # failed their tests. Measured green with a 1200 s cap: clarify 325.0 s,
+    # mcp_held 325.8 s, wire 344.7 s, sessions 521.8 s. 900 s is ~2.7x the
+    # 325-345 s files; sessions gets 1200 s (~2.3x 522 s) because it nearly
+    # breaches even the 600 s CI cap.
+    "tests/acp_adapter/test_gateway_editor_clarify.py": 900.0,
+    "tests/acp_adapter/test_gateway_editor_mcp_held.py": 900.0,
+    "tests/acp_adapter/test_gateway_editor_wire.py": 900.0,
+    "tests/acp_adapter/test_gateway_sessions.py": 1200.0,
+    # rc.14: session_hosted_daemon (3 tests, 342.0 s healthy) and
+    # local_automation (5 tests, 382.8 s healthy) both exceed the 300 s flat
+    # cap — SIGKILL'd with zero tests run locally (B2/B6/re-run), and rc.13
+    # shard 2/3 lists session_hosted_daemon among its never-ran files and
+    # local_automation [gui] as failed. Measured green with a 1200 s cap;
+    # 900 s is ~2.4x the measured runtimes.
+    "tests/gateway/test_session_hosted_daemon.py": 900.0,
+    "tests/gateway/test_local_automation.py": 900.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
