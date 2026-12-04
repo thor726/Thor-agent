@@ -167,8 +167,8 @@ def _lockless_gateway_holder(path: Path) -> str | None:
     multiplexer serves named profiles without reserving their per-profile lock, so the lock alone
     misses it. Only holders whose command line is a Thor ``gateway`` run count; plain readers
     (Desktop, sibling browses, CLI reads) are not owners. Returns a description, else None."""
-    from thor_state_holders import _looks_like_thor, _read_proc_argv, describe_holder_pid, foreign_state_db_holders
-    for pid, _target in foreign_state_db_holders(path):
+    from thor_state_holders import _looks_like_thor, _read_proc_argv, describe_holder_pid, thor_gateway_holders
+    for pid, _target in thor_gateway_holders(path):
         if pid <= 0:
             continue
         argv = _read_proc_argv(pid)
@@ -234,8 +234,12 @@ def _apply_additive_schema(path: Path, budget: _Budget | None = None) -> None:
                                  isolation_level=None)) as conn:
         _reapply_durability_barriers(conn)
         budget.arm(conn)
-        conn.execute('BEGIN IMMEDIATE')
         try:
+            # BEGIN sits inside the try so a budget interrupt here converts to
+            # BrowseBudgetExceeded (the repair text) instead of escaping as a raw
+            # "interrupted" OperationalError, which browsing reports as a corrupt
+            # store: the holder scan ahead of the DDL can eat the whole budget.
+            conn.execute('BEGIN IMMEDIATE')
             cursor = conn.cursor()
             apply_declared_schema(cursor)
             # Postcondition, still inside the transaction: every declared table/column resolves.

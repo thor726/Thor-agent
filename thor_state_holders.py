@@ -564,6 +564,70 @@ def foreign_state_db_holders(db_path: Path) -> list[tuple[int, str]]:
     return holders
 
 
+def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
+    """Thor ``gateway`` processes holding *db_path*, via a cmdline-first psutil scan.
+
+    The macOS ``foreign_state_db_holders`` path enumerates every process's open files
+    through libproc — seconds on a loaded runner — while the only caller that needs
+    this answer (:func:`thor_state_reconcile._lockless_gateway_holder`) discards every
+    holder that is not a Thor gateway run. Read command lines first (cheap) and ask
+    for open files only from the Thor-gateway candidates. Same verdict as the full
+    scan for that question: a non-Thor holder, or a Thor process not running
+    ``gateway``, is ignored either way. A scan failure is an unknown holder, as in
+    :func:`foreign_state_db_holders`.
+    """
+    db_path_str = os.path.realpath(os.fspath(db_path))
+    watched = {canonical_sqlite_path(candidate) for candidate in _sqlite_family(db_path_str)}
+    if psutil is None:
+        return [(-1, "open-file scan unavailable")]
+    holders: list[tuple[int, str]] = []
+    try:
+        candidates: list[int] = []
+        for process in psutil.process_iter(["pid", "cmdline"]):
+            info = process.info
+            pid = int(info["pid"])
+            if pid == os.getpid():
+                continue
+            argv = info.get("cmdline") or []
+            if argv and _looks_like_thor(argv) and "gateway" in argv[1:]:
+                candidates.append(pid)
+        for pid in candidates:
+            try:
+                opened = psutil.Process(pid).open_files()
+            except psutil.Error:
+                continue  # gone, or its fds are not inspectable: not provably a holder
+            for entry in opened:
+                path = getattr(entry, "path", "")
+                if path and canonical_sqlite_path(os.path.realpath(path)) in watched:
+                    holders.append((pid, path))
+                    break
+    except Exception as exc:
+        logger.warning(
+            "Could not prove state.db has no foreign Thor gateway holders; "
+            "deferring structural maintenance: %s",
+            exc,
+            exc_info=True,
+        )
+        holders.append((-1, f"open-file scan failed: {exc}"))
+    return holders
+
+
+def thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
+    """Foreign Thor ``gateway`` holders of *db_path* (or a WAL sidecar), cheaply.
+
+    Only the question :func:`thor_state_reconcile._lockless_gateway_holder` asks —
+    whether a Thor gateway holds the store without its gateway.lock — never a general
+    quiescence proof: other callers need every foreign holder, Thor or not. On Linux
+    (``/proc`` walk) and Windows (Restart Manager) the full scan is already cheap, so
+    this delegates; on the psutil path (macOS) it reads command lines first and opens
+    file lists only for Thor-gateway candidates, which is what keeps a loaded macOS
+    runner's browse reconcile inside its time budget.
+    """
+    if sys.platform.startswith("linux") or _IS_WINDOWS:
+        return foreign_state_db_holders(db_path)
+    return _psutil_thor_gateway_holders(db_path)
+
+
 def in_process_state_db_holders(
     db_path: Path, *, exclude=None
 ) -> list[tuple[int, str]]:

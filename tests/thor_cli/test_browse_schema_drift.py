@@ -605,6 +605,43 @@ def test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out(
     assert "last_read_at" not in _session_columns(path)
 
 
+def test_begin_interrupt_becomes_budget_exceeded_not_corrupt_store(tmp_path, monkeypatch):
+    """A budget interrupt landing on BEGIN IMMEDIATE reports the repair text, never the
+    generic corrupt-store 503: the holder scan ahead of the DDL can eat the whole budget,
+    so BEGIN is the first statement the armed handler can interrupt."""
+    import thor_cli.sqlite_safe_read as ssr
+    from thor_state_reconcile import BrowseBudgetExceeded, _Budget, _apply_additive_schema
+
+    path = _pre_merge_store(_profile_home(tmp_path) / "state.db")
+    budget = _Budget(60.0)
+    real_connect_tracked = ssr.connect_tracked
+
+    class _BeginInterruptingConnection:
+        """A real connection whose BEGIN raises the interrupt the armed handler would."""
+
+        def __init__(self, conn):
+            self._conn = conn
+
+        def __getattr__(self, name):
+            return getattr(self._conn, name)
+
+        def execute(self, sql, *args, **kwargs):
+            if isinstance(sql, str) and sql.strip().upper().startswith("BEGIN"):
+                budget.expired = True  # the progress handler fired during BEGIN
+                raise sqlite3.OperationalError("interrupted")
+            return self._conn.execute(sql, *args, **kwargs)
+
+        def close(self):
+            return self._conn.close()
+
+    def _tracked(path_arg, *args, **kwargs):
+        return _BeginInterruptingConnection(real_connect_tracked(path_arg, *args, **kwargs))
+
+    monkeypatch.setattr(ssr, "connect_tracked", _tracked)
+    with pytest.raises(BrowseBudgetExceeded):
+        _apply_additive_schema(path, budget)
+
+
 def test_equal_cardinality_corrupt_index_plus_drift_is_not_written(tmp_path):
     """R2-3: quick_check does not compare index keys with the table, so two equal-size indexes
     with swapped root pages pass it. Browse must still refuse as corrupt and write nothing."""

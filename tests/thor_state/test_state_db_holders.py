@@ -111,3 +111,77 @@ def test_windows_restart_manager_scan_sizes_then_excludes_self(monkeypatch, tmp_
     _Api.RmStartSession = _Fn(lambda *_args: 5)
     with pytest.raises(OSError):
         thor_state_holders._windows_restart_manager_holders(db_path)
+
+
+def _fake_psutil(monkeypatch, procs, files_by_pid):
+    """A psutil stub: *procs* is a list of (pid, argv); *files_by_pid* maps pid to paths."""
+    open_files_calls = []
+
+    class _FakeProcess:
+        def __init__(self, pid):
+            self._pid = pid
+
+        def open_files(self):
+            open_files_calls.append(self._pid)
+            return [SimpleNamespace(path=path) for path in files_by_pid.get(self._pid, [])]
+
+    fake = SimpleNamespace(
+        process_iter=lambda attrs: iter(
+            SimpleNamespace(info={"pid": pid, "cmdline": list(argv)}) for pid, argv in procs
+        ),
+        Process=_FakeProcess,
+    )
+    monkeypatch.setattr(thor_state_holders, "psutil", fake)
+    return open_files_calls
+
+
+def test_psutil_thor_gateway_holders_reads_cmdline_first(tmp_path, monkeypatch):
+    """The macOS holder scan finds a Thor gateway holder without enumerating every
+    process's open files: only Thor-gateway candidates get an open-files read, and a
+    Thor non-gateway, a non-Thor holder, a gateway holding another file, and our own
+    pid are all ignored."""
+    db_path = tmp_path / "state.db"
+    db_path.touch()
+    other_db = tmp_path / "other.db"
+    other_db.touch()
+    own_pid = os.getpid()
+    gateway = ["python3", "-m", "thor_cli.main", "gateway", "run"]
+    procs = [
+        (100, gateway),
+        (200, ["python3", "-m", "thor_cli.main", "chat"]),
+        (300, ["/usr/bin/other"]),
+        (400, gateway),
+        (own_pid, gateway),
+    ]
+    files_by_pid = {
+        100: [str(db_path)],
+        200: [str(db_path)],
+        300: [str(db_path)],
+        400: [str(other_db)],
+        own_pid: [str(db_path)],
+    }
+    calls = _fake_psutil(monkeypatch, procs, files_by_pid)
+
+    assert thor_state_holders._psutil_thor_gateway_holders(db_path) == [(100, str(db_path))]
+    assert calls == [100, 400]
+
+
+def test_psutil_thor_gateway_holders_fails_closed(tmp_path, monkeypatch):
+    """A scan failure is an unknown holder, never an all-clear — same as the full scan."""
+    db_path = tmp_path / "state.db"
+    db_path.touch()
+
+    def _boom(attrs):
+        raise RuntimeError("libproc exploded")
+
+    monkeypatch.setattr(
+        thor_state_holders, "psutil",
+        SimpleNamespace(process_iter=_boom, Process=lambda pid: None),
+    )
+    holders = thor_state_holders._psutil_thor_gateway_holders(db_path)
+    assert len(holders) == 1 and holders[0][0] == -1
+
+    monkeypatch.setattr(thor_state_holders, "psutil", None)
+    assert thor_state_holders._psutil_thor_gateway_holders(db_path) == [
+        (-1, "open-file scan unavailable")
+    ]
