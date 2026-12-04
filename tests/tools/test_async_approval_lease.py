@@ -38,7 +38,14 @@ def test_child_approval_after_parent_finished(monkeypatch, choice):
         approval.unregister_gateway_notify(key)
         ask.set()
         if choice != "missing":
-            assert notified.wait(2), "child approval disappeared after parent unregistered"
+            # The first gateway wait in a fresh process fires the
+            # on_human_input_request / pre_approval_request hooks, whose first
+            # invoke_hook runs a full plugin discovery (importing every
+            # bundled backend plugin — seconds on a loaded runner, and the
+            # gateway only pays it once at boot in production). The lease
+            # still delivers; the prompt is late, not lost. 30 s bounds a
+            # slow first discovery without hiding a genuinely lost prompt.
+            assert notified.wait(30), "child approval disappeared after parent unregistered"
         assert approval.resolve_gateway_approval("agent:test:chat-b", "once") == 0
         if choice in ("once", "deny"):
             assert approval.resolve_gateway_approval(key, choice) == 1

@@ -44,7 +44,10 @@ jobs:
     # every slice agrees on the split without a planning job.
     name: Run tests (${{ matrix.slice }}/3)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # rc.13 shard 3/3 was cancelled by this cap at 95.1% (started 00:02:23Z,
+    # cancelled 01:02:49Z, 24,947 passed): the suite outgrew 60 minutes on a
+    # loaded runner. 120 leaves headroom without splitting the shards.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
