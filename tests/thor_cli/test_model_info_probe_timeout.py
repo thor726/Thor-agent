@@ -39,7 +39,7 @@ def test_model_info_degrades_when_the_context_probe_exceeds_its_budget(monkeypat
     # bound even when the probe is correctly abandoned at its 0.2 s budget
     # (rc.13 CI + local: 3.09 s). The invariant is the probe budget, not
     # first-import cost, so measure only the probe path.
-    import agent.models_dev  # noqa: F401  (warmed for the timing below)
+    import agent.models_dev  # warmed for the timing below
 
     started = time.monotonic()
     info = router.get_model_info()
