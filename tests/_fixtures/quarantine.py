@@ -99,6 +99,30 @@ QUARANTINED: dict[str, str] = {
     # [kill] row passed. Passes locally 2/2 (57.6s, 57.9s). Settle time under load.
     "tests/gateway/test_worker_compression_admission.py::test_automatic_worker_rotation_retains_retry_identity_and_fifo[finish]":
         "quarantined rc.13: rc.12 40s settle deadline missed by ~10ms; passes locally 2/2",
+    # rc.14 (1/3): "timed out waiting for compute host JSON" — the
+    # compute-host subprocess did not emit its hello JSON in time on the
+    # loaded runner. Passes locally 2/2 (re-run 1 + confirmation run).
+    # Subprocess-startup time under runner load.
+    "tests/tui_gateway/test_compute_host.py::test_compute_host_line_json_hello_and_shutdown":
+        "quarantined rc.14: rc.13 'timed out waiting for compute host JSON'; passes locally 2/2",
+    # rc.14 (1/3): "context_aware no-match took Xs" over the 2.0s ceiling —
+    # a CPU-bound 10k-line scan; the ceiling leaves no headroom on a loaded
+    # runner. Passes locally 2/2 (re-run 1 + confirmation run). CPU time
+    # under runner load.
+    "tests/tools/test_fuzzy_match.py::TestContextAwareCorrectness::test_no_match_on_large_file_is_fast":
+        "quarantined rc.14: rc.13 no-match scan over the 2.0s ceiling; passes locally 2/2",
+    # rc.14 (1/3): the whole file (3 real-daemon modes) runs ~290s healthy
+    # and was SIGKILL'd at the 300s file cap with zero tests run on the
+    # first local attempt; the 3 modes then passed, twice (per-mode runs +
+    # full-file re-run 1 + confirmation run, 357.0s). Probe wall time under
+    # runner load; the file now also benefits from the duration-cache
+    # scaler (3x last observed).
+    "tests/gateway/test_kanban_recovery.py::test_owner_board_recovery[custom]":
+        "quarantined rc.14: rc.13 shard 1/3 failed; file SIGKILL'd at 300s cap locally, passes 2/2 (357s full file)",
+    "tests/gateway/test_kanban_recovery.py::test_owner_board_recovery[cross_profile]":
+        "quarantined rc.14: rc.13 shard 1/3 failed; file SIGKILL'd at 300s cap locally, passes 2/2 (357s full file)",
+    "tests/gateway/test_kanban_recovery.py::test_owner_board_recovery[restart]":
+        "quarantined rc.14: rc.13 shard 1/3 failed; file SIGKILL'd at 300s cap locally, passes 2/2 (357s full file)",
 }
 
 
