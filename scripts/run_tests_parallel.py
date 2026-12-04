@@ -226,8 +226,19 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     "tests/e2e/core/windows_update/test_gateway_across_update.py": 5400.0,
     # update_lock_tree: passed at 3222.2 s, 378 s margin; runtimes swung by
     # thousands of seconds between rc.10/rc.11/rc.12 (damaged_checkout 2330 s
-    # then 5403 s), so a 10% margin is not a bound.
-    "tests/e2e/core/windows_update/test_update_lock_tree.py": 5400.0,
+    # then 5403 s), so a 10% margin is not a bound. rc.13 run 47231143019
+    # passed in 3258.7 s but its (a) update waited 1069.9 s on the job-wide
+    # gateway-phase lock: worst case install ~1900 s + lock cap 3600 s +
+    # updates/teardown ~700 s is ~6200 s, so 7200 s, the interpreter bound.
+    "tests/e2e/core/windows_update/test_update_lock_tree.py": 7200.0,
+    # rc.13 run 47231143019: test_paths_and_acls.py was SIGKILL'd at the 3600 s
+    # flat cap with zero tests done — its fixture (one full install at up to
+    # ~1900 s on the loaded release runner, plus the job-wide gateway-phase
+    # lock wait) outgrew the cap before any test ran, so teardown never ran
+    # either and the non-ASCII profile dir plus serve.git were left behind.
+    # Same worst case as the interpreter file (install ~1900 s + lock cap
+    # 3600 s + update ~650 s + turn/checks/teardown ~500 s ≈ 6650 s); 7200 s.
+    "tests/e2e/core/windows_update/test_paths_and_acls.py": 7200.0,
     # rc.10 run 46863234956: test_interpreter.py was SIGKILL'd at 3603 s without
     # ever reaching its update step — its install took 1700 s, then the update
     # waited on the job-wide gateway-phase lock until the cap fired. rc.11 proved

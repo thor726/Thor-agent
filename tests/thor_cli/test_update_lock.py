@@ -125,6 +125,38 @@ def test_second_acquire_is_refused_while_the_first_is_live(marker, other_pid):
     assert second.acquired is False
 
 
+def test_checkout_lock_frees_when_the_holder_exits(tmp_path):
+    """The checkout lock is the holder's lifetime: a contender that arrives after the
+    holder exited acquires it, while one that arrives while it lives is refused.
+    rc.13's lock-tree failure was this premise in reverse — the E2E owner's 900 s
+    sleep ended before the (a) update's 1069.9 s gateway-phase wait, so the second
+    update legitimately ran; the hold must outlive the contender's arrival."""
+    install = tmp_path / "install"
+    (install / ".git").mkdir(parents=True)
+    holder_script = (
+        "import sys, time; sys.path.insert(0, r'" + str(REPO_ROOT) + "'); "
+        "from thor_cli.update_lock import UpdateLock; "
+        "lock = UpdateLock(install_root=r'" + str(install) + "'); "
+        "assert lock.acquire(); print('acquired', flush=True); time.sleep(5)"
+    )
+    holder = subprocess.Popen(
+        [sys.executable, "-c", holder_script],
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, stdin=subprocess.DEVNULL)
+    try:
+        assert holder.stdout is not None
+        assert holder.stdout.readline().strip() == "acquired"
+        refused = UpdateLock(install_root=install)
+        assert refused.acquire() is False, "a second update took the checkout lock while the holder lived"
+        holder.wait(timeout=30)
+        contender = UpdateLock(install_root=install)
+        assert contender.acquire() is True, "the checkout lock stayed held after its holder exited"
+        contender.release()
+    finally:
+        if holder.poll() is None:
+            holder.kill()
+        holder.wait()
+
+
 def test_refused_lock_does_not_delete_the_live_owners_marker(marker, other_pid):
     _claim(marker, other_pid)
 

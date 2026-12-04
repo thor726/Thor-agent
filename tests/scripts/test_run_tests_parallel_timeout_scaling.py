@@ -66,7 +66,13 @@ def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
     5400 s cap with all 3 tests PASSED and teardown unfinished), and two siblings
     passed with almost no margin (gateway_across_update 3550.2 s, update_lock_tree
     3222.2 s). The caps below are the measured kill points plus headroom (see
-    _FILE_TIMEOUT_OVERRIDES)."""
+    _FILE_TIMEOUT_OVERRIDES).
+
+    rc.13 run 47231143019: test_paths_and_acls.py was SIGKILL'd at the 3600 s flat
+    cap with zero tests done (install plus the job-wide gateway-phase lock wait),
+    and test_update_lock_tree.py passed in 3258.7 s but its (a) update waited
+    1069.9 s on that lock — worst case install ~1900 s + lock cap 3600 s +
+    updates/teardown ~700 s is ~6200 s, so both files carry the 7200 s bound."""
     mod = _load_runner()
     expected = {
         "tests/e2e/core/windows_update/test_crash_cells.py": 7200.0,
@@ -76,7 +82,8 @@ def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
         "tests/e2e/core/windows_update/test_git_and_holders.py": 5400.0,
         "tests/e2e/core/windows_update/test_pause_durable.py": 7200.0,
         "tests/e2e/core/windows_update/test_gateway_across_update.py": 5400.0,
-        "tests/e2e/core/windows_update/test_update_lock_tree.py": 5400.0,
+        "tests/e2e/core/windows_update/test_update_lock_tree.py": 7200.0,
+        "tests/e2e/core/windows_update/test_paths_and_acls.py": 7200.0,
         "tests/e2e/core/windows_update/test_interpreter.py": 7200.0,
     }
     for rel, bound in expected.items():
