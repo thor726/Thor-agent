@@ -125,9 +125,13 @@ def test_a_slow_idle_task_does_not_delay_the_next_chore_or_the_heartbeat(gw):
     entered, release, _calls = _register_blocking(gw)
 
     # Tick 60 runs the curator tick, then the state.db tick; tick 61 stamps the heartbeat again.
+    # 61 ticks of ~10 chores each need more than 10 s on a loaded runner
+    # (rc.13: all five tests in this file failed in CI at the 10 s join);
+    # the invariant is that the loop never waits for the idle task, not
+    # how fast 61 ticks run, so give the loop 30 s to finish them.
     loop = _serve(_Ticks(61))
     try:
-        loop.join(10)
+        loop.join(30)
         assert entered.is_set()
         assert not loop.is_alive(), "the housekeeping loop waited for the idle task"
         assert gw.after_curator == [1] and len(gw.heartbeats) == 61
@@ -144,7 +148,7 @@ def test_stop_with_a_run_going_returns_within_its_budget_and_nothing_runs_or_rec
     stop = _Stop(61)
     loop = _serve(stop)
     try:
-        assert stop.held.wait(10) and entered.wait(5)
+        assert stop.held.wait(30) and entered.wait(5)
         began = time.monotonic()
         stop.set()
         loop.join(BUDGET + 10)
@@ -174,7 +178,7 @@ def test_stop_waits_for_a_run_that_ends_within_its_budget(gw, monkeypatch):
     stop = _Stop(61)
     loop = _serve(stop)
     try:
-        assert stop.held.wait(10) and entered.wait(5)
+        assert stop.held.wait(30) and entered.wait(5)
         stop.set()
     finally:
         release.set()
@@ -189,7 +193,7 @@ def test_a_run_that_ends_before_the_stop_is_recorded(gw):
     stop = _Stop(61)
     loop = _serve(stop)
     try:
-        assert stop.held.wait(10)
+        assert stop.held.wait(30)
         state = wait_until(lambda: (s := load_state(gw.state_path))["run_count"] == 1 and s, what="the run's record")
         assert (state["last_status"], state["last_summary"]) == ("ok", "promoted 2 skills")
     finally:
@@ -202,7 +206,7 @@ def test_after_an_in_process_restart_only_the_new_housekeeping_records(gw):
     entered, release, calls = _register_blocking(gw)
     old_stop = _Stop(61)
     old = _serve(old_stop)
-    assert old_stop.held.wait(10) and entered.wait(5)
+    assert old_stop.held.wait(30) and entered.wait(5)
     old_stop.set()
     old.join(BUDGET + 10)
     assert not old.is_alive()
@@ -210,7 +214,7 @@ def test_after_an_in_process_restart_only_the_new_housekeeping_records(gw):
     new_stop = _Stop(61)
     new = _serve(new_stop)  # the multiplexer restarted in this process; the old run is still going
     try:
-        assert new_stop.held.wait(10)
+        assert new_stop.held.wait(30)
         assert calls == [0]  # its curator tick did not start a second run beside the old one
         release.set()
         wait_until(lambda: not gw.lock.exists(), what="the old run's claim released")

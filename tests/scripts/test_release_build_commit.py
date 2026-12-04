@@ -31,6 +31,10 @@ def fixture_repo(tmp_path):
     git(repo, 'remote', 'set-url', 'origin', 'https://github.com/fixture-owner/fixture-repo.git')
     shutil.copytree(ROOT / 'scripts/releases', repo / 'scripts/releases')
     for relative in ('scripts/release.py', 'scripts/release-content-types.json',
+                     # scripts/releases/stable.py imports scripts.ci.macos_starved
+                     # (rc.13 0c5bb785); the fixture must track the release path's
+                     # real import closure, and macos_starved is stdlib-only.
+                     'scripts/ci/macos_starved.py',
                      'thor_cli/__init__.py', 'thor_cli/update_channel.py',
                      'thor_cli/release_channels.py',
                      'pm/paths.py', 'pm/environments.py', 'thor_constants.py'):
