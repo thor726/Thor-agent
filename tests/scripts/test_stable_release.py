@@ -86,6 +86,8 @@ def test_gate_requires_every_success_including_real_cli(tmp_path):
     lane_set.select(without=lane_set.NAMES[5:]),
     lane_set.select(only=["windows", "docker"]),
     lane_set.select(only=[]),
+    # The rc.14 cut: --with termux --without windows --without windows-store.
+    lane_set.select(with_=["termux"], without=["windows", "windows-store"]),
 ])
 def test_gate_requires_every_lane_removed_job_to_have_skipped(tmp_path, lanes):
     required = ["admit", *lane_set.JOB_LANES]
@@ -798,6 +800,59 @@ def test_a_store_plus_macos_claim_records_only_the_macos_smoke(
     assert manifest["smoke_results"]["smoke-win32-x64"] == {"result": "skipped"}
     stable.require_smokes_match_claim(manifest, lanes)
     stable.require_targets_match_claim(manifest, lanes)
+
+
+def test_a_claim_without_either_windows_lane_assembles_a_darwin_and_termux_manifest(
+        tmp_path, release_transport, https_origin, monkeypatch):
+    """The rc.14 cut (--with termux --without windows --without windows-store):
+    no Windows handoff exists, no Store bundle is expected, and the manifest
+    carries only the darwin and Termux rows, with the Windows smokes skipped."""
+    from scripts.releases import stable
+
+    built = tmp_path / "built"
+    built.mkdir()
+    _stage_darwin_handoff(built, "arm64")
+    _stage_termux_handoff(built)
+    lanes = lane_set.select(with_=["termux"], without=["windows", "windows-store"])
+    assert lane_set.jobs_to_run(lanes)["candidate-manifest"]
+    assert not lane_set.jobs_to_run(lanes)["candidates-win32-bundle"]
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=lanes))
+    calls = _calls(lanes)
+    assert calls["candidates-win32-x64"] == {"result": "skipped"}
+    env = {**_receipt_env(tmp_path, https_origin.base), "RELEASE_NEEDS": json.dumps(calls)}
+    stable.main(["candidate-manifest"], env)
+    manifest = json.loads(https_origin.store[f"releases/tag/{ATTEMPT}/release-candidates.json"][0])
+    assert {f"{row['platform']}/{row['arch']}" for row in manifest["packages"]} == {"macos/arm64", "termux/aarch64"}
+    assert not [item for item in manifest["files"] if item["path"].endswith(".msixbundle")]
+    assert manifest["smoke_results"]["smoke-darwin-arm64"] == {"result": "success"}
+    assert manifest["smoke_results"]["smoke-win32-x64"] == {"result": "skipped"}
+    assert manifest["smoke_results"]["smoke-win32-arm64"] == {"result": "skipped"}
+    stable.validate_candidates(manifest, "v1.2.3", RECEIPT_COMMIT, https_origin.base,
+                               RELEASE_EPOCH, archive=ATTEMPT)
+    stable.require_smokes_match_claim(manifest, lanes)
+    stable.require_targets_match_claim(manifest, lanes)
+
+
+def test_complete_accepts_a_darwin_and_termux_candidate_without_windows(
+        tmp_path, release_transport, https_origin, monkeypatch):
+    """complete() validates the same darwin+Termux candidate the cut assembles:
+    the Windows smokes stay skipped and no Windows target is required. The
+    claim context stays faked throughout: the manifest's commit is the
+    fixture's, and complete()'s git-claim plumbing is covered by
+    test_complete_writes_no_final_tag_and_leaves_the_draft_on_the_attempt_ref."""
+    from scripts.releases import stable
+
+    lanes = lane_set.select(with_=["termux"], without=["windows", "windows-store"])
+    built = tmp_path / "built"
+    built.mkdir()
+    _stage_darwin_handoff(built, "arm64")
+    _stage_termux_handoff(built)
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context(lanes=lanes))
+    env = {**_receipt_env(tmp_path, https_origin.base), "RELEASE_NEEDS": json.dumps(_calls(lanes))}
+    stable.main(["candidate-manifest"], env)
+    manifest = json.loads(https_origin.store[f"releases/tag/{ATTEMPT}/release-candidates.json"][0])
+    monkeypatch.setattr(stable, "read_candidate", lambda env: manifest)
+    stable.complete({"RELEASE_TAG": "v1.2.3", "THOR_PAGES_PUBLIC_URL": https_origin.base})
 
 
 def test_the_manifest_refuses_a_windows_bundle_the_claims_lanes_did_not_build(
