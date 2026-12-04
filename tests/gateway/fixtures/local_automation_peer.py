@@ -30,7 +30,13 @@ def probe(base, source):
     cfg = {'gateway': {'multiplex_profiles': False},
         'model': {'provider': 'custom', 'default': 'local-fixture', 'base_url': url},
         'terminal': {'cwd': str(home)}, 'approvals': {'mode': 'off'},
-        'auxiliary': {'title_generation': {'enabled': False}}}
+        'auxiliary': {'title_generation': {'enabled': False}},
+        # The daemons never need an update check; without this every boot
+        # resolves the stable source release against the GitHub API (and on a
+        # rate-limited runner logs "Could not resolve the stable source
+        # release: HTTP Error 403"). check_for_updates(passive=True) returns
+        # {"reason": "disabled"} early when updates.check is False.
+        'updates': {'check': False}}
     (home / 'config.yaml').write_text(json.dumps(cfg))
     env = {k: os.environ[k] for k in ('PATH', 'LANG', 'TZ', 'TIRITH_ENABLED') if k in os.environ}
     env.update(HOME=str(user), USERPROFILE=str(user), THOR_HOME=str(home), PYTHONPATH=str(root),
