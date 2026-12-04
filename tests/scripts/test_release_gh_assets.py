@@ -1,6 +1,7 @@
 """GitHub archive transport: keys, immutability, digest-bound downloads."""
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import zlib
@@ -1233,3 +1234,153 @@ def test_asset_listing_finds_draft_beyond_first_page(tmp_path, monkeypatch):
     gh = PagedListGh()
     info = gh_assets.asset_info("upstream/sha256/aaaa", runner=gh)
     assert info == {"size": 12, "sha256": hashlib.sha256(b"pinned bytes").hexdigest()}
+
+
+class Bare422UploadGh(RecordingGh):
+    """RecordingGh whose uploads die with the bare HTTP 422 `gh api`
+    prints — no "already exists" in stderr, no body on stdout."""
+
+    def __init__(self):
+        super().__init__()
+        self.uploads = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
+            self.uploads += 1
+            return subprocess.CompletedProcess(
+                args, 1, "", "gh: Validation Failed (HTTP 422)")
+        return super().__call__(args, capture_output=capture_output, text=text)
+
+
+def test_put_refuses_asset_at_github_size_limit_without_uploading(tmp_path, monkeypatch):
+    # Regression (stable release rc.13-v0.23.6, run 47231143019): the
+    # win32-x64 Store MSIX died staging with `gh: Validation Failed
+    # (HTTP 422)` — the file was over GitHub's 2 GiB per-asset cap,
+    # which the upload endpoint validates up front from Content-Length
+    # (proven live against the rc.13 draft: a 2 GiB + 1 byte probe 422s
+    # in ~1s with `{"field": "size", "message": "size must be less than
+    # 2147483648"}`, while the exact failing asset name uploads fine at
+    # 26 bytes, and the win32-arm64 MSIX at 1,876,662,632 bytes landed in
+    # the same archive). The transport must refuse an over-limit file
+    # locally, before any API call, with the size in the error — never
+    # let a full build leg die on the opaque 422.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = Bare422UploadGh()
+    source = tmp_path / "input"
+    source.write_bytes(b"")
+    os.truncate(source, 2_147_483_648)
+    assert source.stat().st_size == 2_147_483_648
+    with pytest.raises(gh_assets.ArchiveError) as excinfo:
+        gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+    assert "2 GiB" in str(excinfo.value)
+    assert "2147483648" in str(excinfo.value)
+    assert gh.calls == []
+    assert gh.uploads == 0
+
+
+class NoReadUploadGh(RecordingGh):
+    """RecordingGh whose uploads succeed without reading the posted file
+    — a just-below-limit probe is a sparse 2 GiB file, and reading it
+    would hash two gigabytes for no reason."""
+
+    def __init__(self):
+        super().__init__()
+        self.uploads = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
+            self.uploads += 1
+            return subprocess.CompletedProcess(
+                args, 0, json.dumps({"id": 1, "name": "x"}), "")
+        return super().__call__(args, capture_output=capture_output, text=text)
+
+
+def test_put_allows_asset_one_byte_below_github_size_limit(tmp_path, monkeypatch):
+    # The cap is "must be less than 2147483648": one byte below it the
+    # upload is legal and must proceed. The digest is stubbed: the point
+    # here is the size-guard boundary, not hashing two gigabytes.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    monkeypatch.setattr(gh_assets, "file_sha256", lambda path: "0" * 64)
+    gh = NoReadUploadGh()
+    source = tmp_path / "input"
+    source.write_bytes(b"")
+    os.truncate(source, 2_147_483_647)
+    assert source.stat().st_size == 2_147_483_647
+    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+    assert gh.uploads == 1
+
+
+class Sized422UploadGh(RecordingGh):
+    """RecordingGh whose uploads die with the exact shape `gh api`
+    returns for an over-limit asset: bare stderr, error body on stdout."""
+
+    def __init__(self):
+        super().__init__()
+        self.uploads = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
+            self.uploads += 1
+            return subprocess.CompletedProcess(
+                args, 1,
+                '{"message":"Validation Failed","errors":[{"resource":"ReleaseAsset",'
+                '"code":"custom","field":"size","message":"size must be less than 2147483648"}]}',
+                "gh: Validation Failed (HTTP 422)")
+        return super().__call__(args, capture_output=capture_output, text=text)
+
+
+def test_upload_error_includes_github_response_body(tmp_path, monkeypatch):
+    # Regression (rc.13-v0.23.6): the failing leg's log showed only
+    # `gh: Validation Failed (HTTP 422)` — the field-level detail rides
+    # on gh's stdout as the API error body, and the old code threw it
+    # away. A failed upload must carry that body in the error, so the
+    # next oversize asset names its cause instead of dying cryptically.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = Sized422UploadGh()
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    with pytest.raises(gh_assets.ArchiveError) as excinfo:
+        gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+    assert "size must be less than 2147483648" in str(excinfo.value)
+    assert gh.uploads == 1
+
+
+class BodyRacingUploadGh(RecordingGh):
+    """RacingUploadGh with the real `gh api` error shape: the rival's
+    upload lands first and ours dies with a bare-stderr 422 whose
+    "already exists" lives only in the stdout error body."""
+
+    def __init__(self, rival_bytes):
+        super().__init__()
+        self.rival_bytes = rival_bytes
+        self.uploads = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        if args[1:3] == ["api", "--method"] and args[3] == "POST":
+            self.uploads += 1
+            if self.uploads == 1:
+                url = args[4]
+                asset = parse_qs(urlsplit(url).query)["name"][0]
+                tag = self._tag_for(int(urlsplit(url).path.split("/releases/")[1].split("/")[0]))
+                self.releases.setdefault(tag, {})[asset] = self.rival_bytes
+                return subprocess.CompletedProcess(
+                    args, 1,
+                    '{"message":"Validation Failed","errors":[{"resource":"ReleaseAsset",'
+                    '"code":"already_exists","field":"name","message":"name already exists"}]}',
+                    "gh: Validation Failed (HTTP 422)")
+        return super().__call__(args, capture_output=capture_output, text=text)
+
+
+def test_put_converges_on_already_exists_reported_in_response_body(tmp_path, monkeypatch):
+    # The real `gh api` duplicate error carries "already exists" only in
+    # the stdout error body — stderr is the bare `gh: Validation Failed
+    # (HTTP 422)` — so the old stderr-only error never matched
+    # `_is_already_exists_error` and a lost upload race raised instead of
+    # converging on the fresh listing. With the body in the error, a
+    # rival asset with our digest is success, as the race tests assume.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = BodyRacingUploadGh(b"pinned bytes")
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+    assert gh.uploads == 1
