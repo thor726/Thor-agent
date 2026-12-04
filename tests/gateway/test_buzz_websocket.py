@@ -281,7 +281,18 @@ async def test_websocket_loop_backs_off_and_publishes_retrying_on_clean_relay_cl
 
     task = asyncio.create_task(adapter._websocket_loop())
     try:
-        await asyncio.sleep(0.3)
+        # Wait for the disconnect to be noticed instead of sleeping a fixed
+        # 0.3 s: the notice chain (read loop -> ConnectionError -> the
+        # _mark_degraded publish) is all in-memory, but on a loaded runner
+        # the loop may not run it inside 0.3 s (rc.13 CI + local: states was
+        # still [] at 0.3 s). Polling is safe here because the 1.0 s backoff
+        # sleep only starts AFTER _mark_degraded publishes "retrying", so
+        # observing states first still leaves a full second before any
+        # reconnect can happen — the len(sockets) == 1 assert below keeps
+        # its meaning.
+        deadline = asyncio.get_running_loop().time() + 10.0
+        while states != ["retrying"] and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.05)
     finally:
         task.cancel()
         try:

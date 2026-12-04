@@ -107,8 +107,15 @@ def test_authority_route_fails_a_turn_whose_file_exceeds_the_member_cap(hosted_o
 
     runtime.start()
     try:
+        # The authority route boots a real SessionAuthority + loop thread,
+        # so the refusal takes longer to settle than the TUI route's
+        # in-process runtime: the 10 s default wait_until bound timed out
+        # twice on loaded runners (rc.13 CI + local) while the same turn
+        # settled promptly on a quiet run. The invariant is that the turn
+        # fails (not that it settles in 10 s).
         wait_until(lambda: state.get_task(room_db, identity)["status"] in state.TERMINAL_STATUSES
-                   or runtime.status()["last_error"] is not None, what="a settled refusal or an error")
+                   or runtime.status()["last_error"] is not None, timeout=30,
+                   what="a settled refusal or an error")
         status = state.get_task(room_db, identity)["status"]
     finally:
         assert runtime.stop(timeout=5.0)
