@@ -59,7 +59,13 @@ _PROBE = textwrap.dedent("""
             out["rebind"] = int((await asyncio.wait_for(reader.readline(), 10)).split()[1])
             writer.close()
             out["before_http"] = "thor_cli.web_server" in sys.modules
-            async with httpx.AsyncClient(base_url=handle.api_origin, trust_env=False) as client:
+            # The first HTTP request mounts the dashboard lazily: importing
+            # thor_cli.web_server (~690 routes) blocks the event loop, ~0.6 s
+            # on a quiet host but 12+ s measured on a loaded 1.5-CPU runner
+            # (rc.13 CI + local: httpx.ReadTimeout at the 5 s default). The
+            # invariant is that the mount happens lazily and then answers,
+            # not that it answers within httpx's default budget.
+            async with httpx.AsyncClient(base_url=handle.api_origin, trust_env=False, timeout=30) as client:
                 out["status"] = (await client.get("/api/status")).status_code
                 out["rebind_http"] = (await client.get("/api/status", headers={"Host": "attacker.invalid"})).status_code
             out["after_http"] = "thor_cli.web_server" in sys.modules
