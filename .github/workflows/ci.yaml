@@ -22,6 +22,11 @@ on:
         required: false
         type: boolean
         default: false
+      windows:
+        description: 'The claim''s windows lane: false skips the Windows install/update journey in tests-os (it tests the Windows release channel a Windows-less release does not ship). Default true.'
+        required: false
+        type: boolean
+        default: true
       strict_acceptance:
         description: "Acceptance runs only: known_failure owners whose gaps FAIL this run instead of xfailing ('upd-txn', a comma list, or '1' for every gap). Sets THOR_E2E_STRICT_ACCEPTANCE for the E2E suites (tests/e2e/core/_pending_fixes.py)."
         required: false
@@ -38,6 +43,11 @@ on:
         required: false
         type: boolean
         default: false
+      windows:
+        description: 'The claim''s windows lane: false skips the Windows install/update journey in tests-os (it tests the Windows release channel a Windows-less release does not ship). Default true.'
+        required: false
+        type: boolean
+        default: true
   pull_request:
   push:
     branches: [main]
@@ -178,6 +188,10 @@ jobs:
       desktop_updater: ${{ needs.detect.outputs.desktop_updater == 'true' }}
       e2e: ${{ needs.detect.outputs.e2e == 'true' }}
       e2e_upgrade: ${{ needs.detect.outputs.e2e_upgrade == 'true' }}
+      # The claim's windows lane: false skips the Windows install/update
+      # journey (it tests the Windows release channel a Windows-less
+      # release does not ship). The Windows code lanes keep running.
+      windows: ${{ inputs.windows }}
       strict_acceptance: ${{ inputs.strict_acceptance || '' }}
 
   lint:

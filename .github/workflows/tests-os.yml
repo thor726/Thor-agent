@@ -64,6 +64,16 @@ on:
         type: boolean
         required: false
         default: true
+      windows:
+        description: >-
+          The claim's windows lane: false skips the Windows install +
+          update journey (it tests the Windows release channel a
+          Windows-less release does not ship). The Windows code lanes
+          (platforms-marked unit tests, Windows E2E real processes) keep
+          running. Default true.
+        type: boolean
+        required: false
+        default: true
       strict_acceptance:
         description: >-
           Acceptance runs only: known_failure owners whose gaps FAIL this run instead of xfailing ('upd-txn', a comma list, or '1' for every gap). Sets THOR_E2E_STRICT_ACCEPTANCE for the E2E suites (tests/e2e/core/_pending_fixes.py).
@@ -237,8 +247,10 @@ jobs:
     # host (tests/e2e/core/windows_update): fresh install, gateway across the update,
     # interpreter selection, non-ASCII profile paths and tool ACLs, partial-clone fetch and
     # venv holders. Its own workflow so wine2e-install/** pushes can run it alone.
+    # The journey tests the Windows release channel: a release cut --without windows does
+    # not ship it, so the lane turns this job off while the Windows code lanes keep running.
     name: Windows install + update E2E
-    if: inputs.e2e_upgrade
+    if: inputs.e2e_upgrade && inputs.windows
     uses: ./.github/workflows/windows-install-update-e2e.yml
     with:
       commit: ${{ inputs.commit }}
