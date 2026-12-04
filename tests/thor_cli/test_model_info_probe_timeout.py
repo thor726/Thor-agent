@@ -33,6 +33,14 @@ def test_model_info_degrades_when_the_context_probe_exceeds_its_budget(monkeypat
 
     monkeypatch.setattr(metadata, "get_model_context_length", _hanging_probe)
 
+    # Warm the capabilities import first: get_model_info() imports
+    # agent.models_dev lazily, and that first import costs ~0.8 s quiet
+    # (3 s under load) — inside the timed region it would blow the 0.9 s
+    # bound even when the probe is correctly abandoned at its 0.2 s budget
+    # (rc.13 CI + local: 3.09 s). The invariant is the probe budget, not
+    # first-import cost, so measure only the probe path.
+    import agent.models_dev  # noqa: F401  (warmed for the timing below)
+
     started = time.monotonic()
     info = router.get_model_info()
     elapsed = time.monotonic() - started

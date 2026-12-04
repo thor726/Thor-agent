@@ -76,8 +76,17 @@ class Observer:
             elif frame.get('params', {}).get('session_id') == self.sid:
                 self.events.append(frame['params'])
                 text = frame['params'].get('payload', {}).get('text') or ''
-                if self.healthy and frame['params']['type'] == 'message.delta' and text.startswith('CHUNK_'):
-                    self.peer.acks.put(text[:11])
+                if self.healthy and frame['params']['type'] == 'message.delta' and 'CHUNK_' in text:
+                    # The first delta of a text segment can carry a leading
+                    # paragraph separator ('\n\n') before the chunk marker;
+                    # ack from the marker, not the frame start. With
+                    # startswith('CHUNK_') the first chunk was never acked,
+                    # the model peer stalled 15 s on it, the stream died, and
+                    # the 45 s b.complete budget expired on the retry (rc.13:
+                    # [blocked] failed in CI and locally, every run, while
+                    # [ordinary] passed and the turn itself completed).
+                    start = text.index('CHUNK_')
+                    self.peer.acks.put(text[start:start + 11])
                 if frame['params']['type'] == 'message.complete':
                     self.complete.set()
 

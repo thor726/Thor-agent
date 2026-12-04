@@ -77,7 +77,12 @@ def test_exit_during_the_stable_tag_lookup_leaves_no_git_behind(tmp_path):
         pids = [int(p) for p in marker.read_text().split()]
         assert child.returncode == 0, child.stderr
         assert len(pids) == 2, f"the fake git never ran: {child.stderr}"
-        wait_until(lambda: not any(map(pid_exists_stdlib, pids)), timeout=15,
+        # The supervisor's own TERM grace is 3 s, but on a loaded runner the
+        # supervisor's start + the owner's EOF + the reap can all queue behind
+        # other work: 15 s timed out twice on loaded first attempts (rc.13 CI
+        # + local) while the retry — quieter — reaped in time. The invariant
+        # is that the git dies with the CLI, not the exact second.
+        wait_until(lambda: not any(map(pid_exists_stdlib, pids)), timeout=30,
                    what="the update check's git and its helper to die with the CLI")
     finally:
         for pid in pids:
