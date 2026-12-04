@@ -79,6 +79,42 @@ def azure_signing_configured(env=os.environ) -> bool:
     )
 
 
+# macOS signing facts: the packager signs a macOS package exactly when the
+# Apple credentials are set (CSC_LINK drives electron-builder's Developer ID
+# signing; the API key drives afterSign notarization). The guard in
+# desktop-bundled-release.yml rejects a partial set before any build stages,
+# so a staged receipt only ever sees all set or all empty — and a receipt
+# staged without the vars is an unsigned build by policy, not a guess.
+APPLE_SIGNING_VARS = ("CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_API_KEY_P8",
+                      "APPLE_API_KEY_ID", "APPLE_API_ISSUER")
+
+
+def apple_signing_configured(env=os.environ) -> bool:
+    return all(env.get(name) for name in APPLE_SIGNING_VARS)
+
+
+def apple_signing_missing(env=os.environ) -> list[str]:
+    return [name for name in APPLE_SIGNING_VARS if not env.get(name)]
+
+
+def _darwin_signed_field(name: str, selected: dict[str, Path]) -> bool | None:
+    """`signed` for a macOS receipt: whether the receipt's DMG/ZIP packages
+    were Developer ID-signed by the build. None when the receipt is not
+    macOS, or when it carries no signable macOS package."""
+    if not name.startswith("darwin-"):
+        return None
+    if not any(path.endswith((".dmg", ".zip")) for path in selected):
+        return None
+    return apple_signing_configured()
+
+
+def _signed_field(name: str, selected: dict[str, Path]) -> bool | None:
+    """`signed` for a receipt: the platform's signing claim, or None when
+    the receipt names no signable package for its platform."""
+    signed = _windows_signed_field(name, selected)
+    return _darwin_signed_field(name, selected) if signed is None else signed
+
+
 def _windows_signed_field(name: str, selected: dict[str, Path]) -> bool | None:
     """`signed` for a Windows receipt: whether the receipt's non-Store
     packages were Authenticode-signed by the build. None when the receipt is
@@ -182,7 +218,7 @@ def stage_channel_build(request: dict, name: str, root: Path, includes: list[str
     selected = _select_files(root, includes)
     receipt = {"schema": 3, "request": request, "commit": request["commit"], "name": name,
                "files": _receipt_file_rows(selected)}
-    if (signed := _windows_signed_field(name, selected)) is not None:
+    if (signed := _signed_field(name, selected)) is not None:
         receipt["signed"] = signed
     validate_channel_receipt(receipt, request, name)
     return _stage(receipt, selected)
@@ -228,7 +264,7 @@ def stage(tag: str, commit: str, name: str, root: Path, includes: list[str]) -> 
     selected = _select_files(root, includes)
     receipt = {"schema": 1, "tag": tag, "commit": commit, "name": name,
                "files": _receipt_file_rows(selected)}
-    if (signed := _windows_signed_field(name, selected)) is not None:
+    if (signed := _signed_field(name, selected)) is not None:
         receipt["signed"] = signed
     validate_receipt(receipt, tag, commit, name)
     return _stage(receipt, selected)
@@ -240,7 +276,7 @@ def stage_commit_build(commit: str, name: str, root: Path, includes: list[str]) 
     selected = _select_files(root, includes)
     receipt = {"schema": 2, "commit": commit, "name": name,
                "files": _receipt_file_rows(selected)}
-    if (signed := _windows_signed_field(name, selected)) is not None:
+    if (signed := _signed_field(name, selected)) is not None:
         receipt["signed"] = signed
     validate_commit_receipt(receipt, commit, name)
     return _stage(receipt, selected)

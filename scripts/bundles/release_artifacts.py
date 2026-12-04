@@ -87,6 +87,48 @@ def require_squirrel_downloadable(package: Path) -> None:
     print(f"macOS update ZIP: {size:,} bytes, {(SQUIRREL_ZIP_LIMIT - size) / 1e6:.0f} MB under the 1 GiB limit")
 
 
+def _record_macos(root: Path, arch: str, tag: str, commit: str, *,
+                  channel_request: dict | None, row: dict) -> None:
+    """Fill a manifest row from the built macOS package."""
+    version = channel_request["version"] if channel_request is not None else tag[1:]
+    package = single(root.glob(f"*-mac-{arch}.zip"))
+    if not package.name.endswith(f"-{version}-mac-{arch}.zip"):
+        raise ValueError("macOS artifact filename differs from requested version")
+    require_squirrel_downloadable(package)
+    # The build signs exactly when the Apple credentials are set; the
+    # workflow guard rejects a partial set before building, so record()
+    # only ever sees all set or all empty — and a partial set here fails
+    # closed instead of recording an unsigned row for a build the guard
+    # should have stopped.
+    from scripts.releases.handoff import APPLE_SIGNING_VARS, apple_signing_missing
+
+    missing = apple_signing_missing()
+    if missing and len(missing) != len(APPLE_SIGNING_VARS):
+        raise ValueError("macOS signing credentials are partially configured: "
+                         f"{', '.join(missing)} missing")
+    signed = not missing
+    app = single(root.glob("mac*/*.app"))
+    team = None
+    if signed:
+        subprocess.run(["codesign", "--verify", "--strict", str(app)], check=True, timeout=60)
+        signature = subprocess.run(["codesign", "-dv", "--verbose=4", str(app)], check=True, capture_output=True, text=True, encoding="utf-8", timeout=60)
+        team = re.search(r"^TeamIdentifier=([A-Z0-9]{10})$", signature.stderr, re.MULTILINE)
+        if not team:
+            raise ValueError("Signed app has no Developer ID team")
+    with zipfile.ZipFile(package) as archive:
+        require_owner_write(archive)
+        info = plistlib.loads(archive.read(single(n for n in archive.namelist() if re.fullmatch(r"[^/]+\.app/Contents/Info.plist", n))))
+        stamp = json.loads(archive.read(single(n for n in archive.namelist() if re.fullmatch(r"[^/]+\.app/Contents/Resources/install-stamp.json", n))))
+    stamp_matches(stamp, tag, commit, channel_request=channel_request)
+    if stamp.get("receiverProtocol") == 1:
+        row["receiverProtocol"] = 1
+    row.update(identity=info["CFBundleIdentifier"], version=info["CFBundleShortVersionString"], filename=package.name, signed=signed)
+    if signed:
+        row["teamId"] = team.group(1)
+    if row["version"] != version:
+        raise ValueError("App version differs from requested version")
+
+
 def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Path,
            *, channel_request: dict | None = None) -> None:
     """Read identities from the built packages, never from the workflow matrix."""
@@ -124,27 +166,7 @@ def record(platform: str, arch: str, root: Path, tag: str, commit: str, out: Pat
         if stamp.get("receiverProtocol") == 1:
             row["receiverProtocol"] = 1
     elif platform == "macos":
-        version = channel_request["version"] if channel_request is not None else tag[1:]
-        package = single(root.glob(f"*-mac-{arch}.zip"))
-        if not package.name.endswith(f"-{version}-mac-{arch}.zip"):
-            raise ValueError("macOS artifact filename differs from requested version")
-        require_squirrel_downloadable(package)
-        app = single(root.glob("mac*/*.app"))
-        subprocess.run(["codesign", "--verify", "--strict", str(app)], check=True)
-        signature = subprocess.run(["codesign", "-dv", "--verbose=4", str(app)], check=True, capture_output=True, text=True, encoding="utf-8")
-        team = re.search(r"^TeamIdentifier=([A-Z0-9]{10})$", signature.stderr, re.MULTILINE)
-        if not team:
-            raise ValueError("Signed app has no Developer ID team")
-        with zipfile.ZipFile(package) as archive:
-            require_owner_write(archive)
-            info = plistlib.loads(archive.read(single(n for n in archive.namelist() if re.fullmatch(r"[^/]+\.app/Contents/Info.plist", n))))
-            stamp = json.loads(archive.read(single(n for n in archive.namelist() if re.fullmatch(r"[^/]+\.app/Contents/Resources/install-stamp.json", n))))
-        stamp_matches(stamp, tag, commit, channel_request=channel_request)
-        if stamp.get("receiverProtocol") == 1:
-            row["receiverProtocol"] = 1
-        row.update(identity=info["CFBundleIdentifier"], teamId=team.group(1), version=info["CFBundleShortVersionString"], filename=package.name)
-        if row["version"] != version:
-            raise ValueError("App version differs from requested version")
+        _record_macos(root, arch, tag, commit, channel_request=channel_request, row=row)
     elif platform == "termux":
         package = single((root / "deb").glob("*.deb"))
         fields = subprocess.check_output(["dpkg-deb", "--field", str(package), "Package", "Version", "Architecture"], text=True, encoding="utf-8")

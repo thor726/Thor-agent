@@ -345,3 +345,85 @@ def test_universal_assembler_skips_azure_login_without_signing_vars():
     for step in steps:
         assert not gate(step["if"], inputs, needs, vars={"AZURE_CLIENT_ID": ""}, job_if=False), step["name"]
         assert gate(step["if"], inputs, needs, vars={"AZURE_CLIENT_ID": "x"}, job_if=False), step["name"]
+
+
+APPLE_SIGNING_VARS = {
+    "CSC_LINK": "x",
+    "CSC_KEY_PASSWORD": "x",
+    "APPLE_API_KEY_P8": "x",
+    "APPLE_API_KEY_ID": "x",
+    "APPLE_API_ISSUER": "x",
+}
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_missing_apple_vars_warn_and_ship_unsigned_partial_config_refused(tmp_path: Path):
+    """The macOS signer only warns without Apple credentials; with no signing
+    credentials configured at all a downloadable build therefore warns and
+    ships UNSIGNED (unsigned-first release decision for macOS, 4 Dec 2026 —
+    the rc.13 shape: all five Apple vars missing while PAGES_REPO_TOKEN is
+    set). A partial Apple set is a misconfiguration, not a policy, so the
+    same gate still fails before building. PAGES_REPO_TOKEN is not a signing
+    credential — the feed cannot be published without it — so it still fails
+    on its own when missing."""
+    jobs = _workflow()["jobs"]
+    legs = native_builds(jobs)
+    darwin = {credential_gate(jobs[name])["run"]: credential_gate(jobs[name])
+              for (target, _), name in legs.items() if target.startswith("darwin-")}
+    assert darwin, "walk broken: no darwin build legs"
+    for step in darwin.values():
+        names = list(step["env"])
+        assert {"CSC_LINK", "CSC_KEY_PASSWORD", "APPLE_API_KEY_P8", "APPLE_API_KEY_ID",
+                "APPLE_API_ISSUER", "PAGES_REPO_TOKEN"} <= set(names)
+
+        def run(**values: str) -> subprocess.CompletedProcess:
+            env = {"PATH": os.environ["PATH"], "RUNNER_TEMP": str(tmp_path)}
+            env.update({name: "" for name in names})
+            env.update(values)
+            return subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]], env=env,
+                                  capture_output=True, text=True, timeout=60, check=False)
+
+        # The rc.13 shape: Apple credentials missing, Pages token present.
+        unsigned = run(PAGES_REPO_TOKEN="x")
+        assert unsigned.returncode == 0 and "::warning::" in unsigned.stdout
+        assert "::error::" not in unsigned.stdout and "UNSIGNED" in unsigned.stdout
+        assert "CSC_LINK" in unsigned.stdout
+        configured = run(**APPLE_SIGNING_VARS, PAGES_REPO_TOKEN="x")
+        assert configured.returncode == 0
+        assert "::warning::" not in configured.stdout and "::error::" not in configured.stdout
+        partial = run(**{name: "x" for name in APPLE_SIGNING_VARS if name != "CSC_KEY_PASSWORD"},
+                      PAGES_REPO_TOKEN="x")
+        assert partial.returncode != 0 and "::error::" in partial.stdout
+        assert "CSC_KEY_PASSWORD" in partial.stdout
+        only_one = run(CSC_LINK="x", PAGES_REPO_TOKEN="x")
+        assert only_one.returncode != 0 and "::error::" in only_one.stdout
+        assert "APPLE_API_KEY_P8" in only_one.stdout
+        no_token = run(**APPLE_SIGNING_VARS)
+        assert no_token.returncode != 0 and "::error::" in no_token.stdout
+        assert "PAGES_REPO_TOKEN" in no_token.stdout
+
+
+def test_darwin_verify_step_runs_only_when_signed_and_unsigned_build_is_recorded():
+    """The build leg verifies signature + notarization only for a signed
+    build; an unsigned build records the unsigned state instead of failing
+    the Gatekeeper checks it cannot pass. Both read the guard step's
+    `signed` output, so the wiring is testable without secrets."""
+    jobs = _workflow()["jobs"]
+    leg = jobs[native_builds(jobs)[("darwin-arm64", "release")]]
+    steps = leg["steps"]
+    (verify,) = [step for step in steps if step.get("name") == "Verify the build is signed and notarized"]
+    (unsigned,) = [step for step in steps if step.get("name") == "Record unsigned macOS build"]
+    signed = {"signing": {"outputs": {"signed": "true"}}}
+    unsigned_outputs = {"signing": {"outputs": {"signed": "false"}}}
+    for inputs in ({"upload_release": True, "build_commit": "", "channel": "", "release-phase": ""},
+                   {"upload_release": False, "build_commit": "", "channel": "", "release-phase": "candidate"}):
+        assert gate(verify["if"], inputs, {}, steps=signed, job_if=False), inputs
+        assert not gate(verify["if"], inputs, {}, steps=unsigned_outputs, job_if=False), inputs
+        assert not gate(unsigned["if"], inputs, {}, steps=signed, job_if=False), inputs
+        assert gate(unsigned["if"], inputs, {}, steps=unsigned_outputs, job_if=False), inputs
+    # A dry build runs neither: the guard never exports `signed` there.
+    dry = {"upload_release": False, "build_commit": "", "channel": "", "release-phase": ""}
+    assert not gate(verify["if"], dry, {}, steps={}, job_if=False)
+    assert not gate(unsigned["if"], dry, {}, steps={}, job_if=False)
+    assert "no packed .app found" in unsigned["run"]
+    assert "::warning::" in unsigned["run"] and "UNSIGNED" in unsigned["run"]

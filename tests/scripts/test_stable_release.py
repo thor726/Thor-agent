@@ -199,6 +199,66 @@ def test_a_receipt_is_accepted_without_smoke_results():
                                 manifest["releaseEpoch"], archive="rc.2-v1.2.4")
 
 
+def _unsigned_macos(manifest):
+    """The same manifest with its macOS row explicitly unsigned: no team, signed false."""
+    unsigned = copy.deepcopy(manifest)
+    mac = next(row for row in unsigned["packages"] if row["platform"] == "macos")
+    del mac["teamId"]
+    mac["signed"] = False
+    return unsigned
+
+
+def test_validate_candidates_accepts_an_unsigned_macos_row_without_a_team():
+    """An unsigned macOS candidate (unsigned-first release decision, 4 Dec
+    2026) carries no Developer ID team: the row validates on version and
+    app ZIP alone — as a full manifest and as its own receipt."""
+    commit = "b" * 40
+    manifest = _unsigned_macos(candidates("v1.2.4", commit, "2" * 64, archive="rc.2-v1.2.4"))
+    assert validate_candidates(manifest, manifest["tag"], commit, BASE,
+                               manifest["releaseEpoch"], archive="rc.2-v1.2.4")
+    rows = validate_receipt(_receipt_rows(manifest, {"macos/arm64"}), "darwin-arm64",
+                            manifest["tag"], commit, BASE, manifest["releaseEpoch"],
+                            archive="rc.2-v1.2.4")
+    assert rows["macos/arm64"]["signed"] is False
+
+
+def test_validate_candidates_still_requires_a_team_without_an_unsigned_claim():
+    """Fail closed: a team-less macOS row is refused unless it explicitly
+    records signed=false — an old receipt without the claim, or one that
+    claims signed, keeps the team requirement."""
+    commit = "b" * 40
+    manifest = candidates("v1.2.4", commit, "2" * 64, archive="rc.2-v1.2.4")
+    no_claim = copy.deepcopy(manifest)
+    del next(row for row in no_claim["packages"] if row["platform"] == "macos")["teamId"]
+    with pytest.raises(ValueError, match="signing team"):
+        validate_candidates(no_claim, no_claim["tag"], commit, BASE,
+                            no_claim["releaseEpoch"], archive="rc.2-v1.2.4")
+    signed_claim = copy.deepcopy(manifest)
+    mac = next(row for row in signed_claim["packages"] if row["platform"] == "macos")
+    del mac["teamId"]
+    mac["signed"] = True
+    with pytest.raises(ValueError, match="signing team"):
+        validate_candidates(signed_claim, signed_claim["tag"], commit, BASE,
+                            signed_claim["releaseEpoch"], archive="rc.2-v1.2.4")
+
+
+def test_validate_candidates_still_requires_version_and_zip_for_unsigned_macos():
+    """Unsigned relaxes only the team: version and app ZIP stay mandatory."""
+    commit = "b" * 40
+    manifest = candidates("v1.2.4", commit, "2" * 64, archive="rc.2-v1.2.4")
+    bad_version = _unsigned_macos(manifest)
+    next(row for row in bad_version["packages"] if row["platform"] == "macos")["version"] = "9.9.9"
+    with pytest.raises(ValueError, match="version"):
+        validate_candidates(bad_version, bad_version["tag"], commit, BASE,
+                            bad_version["releaseEpoch"], archive="rc.2-v1.2.4")
+    bad_zip = _unsigned_macos(manifest)
+    mac = next(row for row in bad_zip["packages"] if row["platform"] == "macos")
+    mac["artifact"]["url"] = mac["artifact"]["url"].removesuffix(".zip") + ".dmg"
+    with pytest.raises(ValueError, match="app ZIP"):
+        validate_candidates(bad_zip, bad_zip["tag"], commit, BASE,
+                            bad_zip["releaseEpoch"], archive="rc.2-v1.2.4")
+
+
 def test_the_final_manifest_still_requires_every_smoke_result():
     commit = "b" * 40
     manifest = candidates("v1.2.4", commit, "2" * 64, archive="rc.2-v1.2.4")
@@ -1092,7 +1152,7 @@ def _fake_stable_context(*, lanes=lane_set.NAMES):
     return context
 
 
-def _stage_darwin_handoff(built, arch):
+def _stage_darwin_handoff(built, arch, *, signed=True):
     from scripts.releases import handoff
 
     package = f"ThorBundled-1.2.3-mac-{arch}.zip"
@@ -1101,7 +1161,8 @@ def _stage_darwin_handoff(built, arch):
     metadata.write_text(json.dumps({
         "platform": "macos", "arch": arch, "tag": "v1.2.3", "commit": RECEIPT_COMMIT,
         "baseVersion": "1.2.3", "identity": "test.application", "version": "1.2.3",
-        "teamId": "ABCDEFGHIJ", "filename": package,
+        **({"teamId": "ABCDEFGHIJ"} if signed else {"signed": False}),
+        "filename": package,
     }), encoding="utf-8")
     handoff.stage(ATTEMPT, RECEIPT_COMMIT, f"darwin-{arch}", built, [package, metadata.name])
 
@@ -1304,6 +1365,58 @@ def test_transitions_from_the_bundle_receipt_emit_two_windows_rows(tmp_path, rel
     windows = json.loads(emitted["windows"])
     assert [row["arch"] for row in windows["include"]] == ["x64", "arm64"]
     assert macos["include"] == []
+
+
+def _stage_unsigned_darwin_receipt(tmp_path, release_transport, https_origin, monkeypatch):
+    """Stage a darwin receipt whose metadata row is explicitly unsigned."""
+    import urllib.request
+
+    from scripts.releases import stable
+
+    monkeypatch.setattr(urllib.request, "urlopen", https_origin.opener)
+    built = tmp_path / "built"
+    built.mkdir(exist_ok=True)
+    _stage_darwin_handoff(built, "arm64", signed=False)
+    monkeypatch.setattr(stable, "stable_context", _fake_stable_context())
+    stable.main(["stage-receipt", "--receipt", "darwin-arm64"], _receipt_env(tmp_path, https_origin.base))
+    key = f"releases/tag/{ATTEMPT}/darwin-arm64-receipt.json"
+    stored, _ = https_origin.store[key]
+    return f"{https_origin.base}/releases/tag/{ATTEMPT}/darwin-arm64-receipt.json", \
+        hashlib.sha256(stored).hexdigest()
+
+
+def test_transitions_plan_no_upgrade_arm_for_an_unsigned_macos_new(tmp_path, release_transport,
+                                                                   https_origin, monkeypatch, capsys):
+    """An unsigned NEW macOS package has no signed-pair upgrade arm: the
+    in-app update leg proves a signed OLD -> signed NEW pair (its driver
+    requires both teams, and Squirrel.Mac needs a signed update), so a
+    signed -> unsigned transition cannot run it. transitions() therefore
+    emits baseline none — the acceptance gate then expects the packaged
+    arm skipped, exactly like a release with no published baseline —
+    instead of failing the release on a team it cannot preserve."""
+    from scripts.releases import stable
+
+    url, digest = _stage_unsigned_darwin_receipt(tmp_path, release_transport, https_origin, monkeypatch)
+    baseline = _local_baseline(https_origin.base)
+    https_origin.store["baseline.json"] = (json.dumps(baseline).encode(), '"e"')
+    monkeypatch.setattr(stable, "output", lambda argv: json.dumps(
+        {"tagName": baseline["tag"], "isDraft": False, "isPrerelease": False}))
+    stable.main(["transitions"], _transitions_env(tmp_path, https_origin.base,
+                                                  "darwin-arm64", url, digest))
+    emitted = dict(line.split("=", 1)
+                   for line in (tmp_path / "output").read_text(encoding="utf-8").splitlines())
+    assert emitted["baseline"] == "none"
+    assert json.loads(emitted["macos"]) == json.loads(emitted["windows"]) == {"include": []}
+    assert "unsigned" in capsys.readouterr().out
+    # And the gate consequence: with baseline none the packaged arm is
+    # expected skipped, so acceptance does not block on the missing pair.
+    from scripts.releases.stable import PACKAGED_BY, require_gate
+
+    required = [*PACKAGED_BY, *PACKAGED_BY.values()]
+    needs = {name: {"result": "skipped"} for name in PACKAGED_BY}
+    needs.update({name: {"result": "success", "outputs": {"baseline": "none"}}
+                  for name in PACKAGED_BY.values()})
+    require_gate(needs, required, lanes=lane_set.NAMES)
 
 
 def test_missing_baseline_plans_no_upgrade_arm_but_a_missing_supplied_one_blocks(

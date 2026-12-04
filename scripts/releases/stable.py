@@ -317,7 +317,14 @@ def _validated_rows(manifest: dict, tag: str, commit: str, public_base: str,
             if not item.get("publisher") or not item.get("applicationId") or not url.path.endswith(".msixbundle"):
                 raise ValueError("Windows candidate needs publisher, applicationId and MSIX bundle")
         elif item["platform"] == "macos":
-            if item.get("version") != tag[1:] or not re.fullmatch(r"[A-Z0-9]{10}", item.get("teamId", "")) or not url.path.endswith(".zip"):
+            if item.get("version") != tag[1:] or not url.path.endswith(".zip"):
+                raise ValueError("macOS candidate needs matching version and app ZIP")
+            # An unsigned macOS row (unsigned-first release decision, 4 Dec
+            # 2026) carries no Developer ID team: only the version and the
+            # app ZIP bind it. A row without an explicit signed=false claim
+            # defaults to signed, so the team stays required there.
+            if item.get("signed", True) is not False and not re.fullmatch(
+                    r"[A-Z0-9]{10}", item.get("teamId", "")):
                 raise ValueError("macOS candidate needs matching version, signing team and app ZIP")
         elif item.get("version") != f"{tag[1:]}-1":
             raise ValueError("Termux candidate version differs from the admitted release")
@@ -935,6 +942,21 @@ def transitions(env: dict) -> None:
         # that left this receipt's target out has no OLD package either.
         validate_receipt(receipt_manifest, receipt, receipt_manifest.get("tag"),
                          receipt_manifest.get("commit"), base, archive=receipt_manifest.get("archive"))
+        emit({**matrices, "baseline": "none"}, env)
+        return
+    if receipt == "darwin-arm64" and any(
+            row.get("signed") is False for row in receipt_manifest.get("packages", [])):
+        # An unsigned NEW has no signed-pair upgrade arm: the packaged-app
+        # leg proves a signed OLD -> signed NEW pair (its driver requires
+        # both teams, and Squirrel.Mac needs a signed update), so a signed
+        # -> unsigned transition cannot run it. The release still ships the
+        # unsigned package — smoke installs and chats it — but without the
+        # in-app update proof; the gate then expects the packaged arm
+        # skipped, exactly like a release with no published baseline.
+        validate_receipt(receipt_manifest, receipt, receipt_manifest.get("tag"),
+                         receipt_manifest.get("commit"), base, archive=receipt_manifest.get("archive"))
+        print("::warning::darwin-arm64 NEW package is unsigned: no signed-pair "
+              "upgrade arm; the release proceeds without the macOS in-app update proof")
         emit({**matrices, "baseline": "none"}, env)
         return
     for row in plan_receipt_transitions(previous, receipt_manifest, receipt, base):

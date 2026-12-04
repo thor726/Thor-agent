@@ -53,8 +53,10 @@ name: Desktop Bundled Release
 # Payload staging is `thor pm bundle` on the native runner. There is
 # no cross-target staging. The darwin legs sign (CSC_LINK) and notarize
 # (afterSign notarize.mjs) when the release-signing environment carries the
-# Apple credentials. Downloadable commit artifacts require the same signing
-# checks as release artifacts. Unsigned tag builds cannot publish.
+# Apple credentials; with none of them set they warn and ship UNSIGNED
+# binaries (unsigned-first release decision for macOS, 4 Dec 2026 — the
+# same policy as Windows/Linux since 27 Nov 2026). Downloadable commit
+# artifacts require the same signing checks as release artifacts.
 #
 # scripts/bundles/desktop.py is the one driver. Local and CI run
 # the same command. This workflow adds caching and upload only.
@@ -868,8 +870,10 @@ jobs:
   # one driver: same `--mac dmg zip` pass a local mac build runs); there is
   # no Intel macOS leg. It signs (CSC_LINK) and notarizes (afterSign
   # notarize.mjs) when the release-signing environment carries the Apple
-  # credentials; a publishing run FAILS the leg instead of shipping unsigned
-  # (no silent unsigned publish). Binaries stage to releases/tag/<tag>/; the
+  # credentials; with none of them set it warns and ships UNSIGNED (no
+  # silent unsigned publish: the guard records signed=false on the receipt
+  # and the smoke relaxes its Gatekeeper checks only for that receipt).
+  # Binaries stage to releases/tag/<tag>/; the
   # arch-prefixed feed yml stages beside them and publish-darwin-updater turns
   # it into releases/darwin/<channel>/<channel>-mac.yml — artifacts first,
   # feed pointer last, whole channel green before anything publishes.
@@ -973,9 +977,18 @@ jobs:
           producer: desktop
           key: ${{ steps.build-cache.outputs.cache-key }}
 
-      # Commit artifacts are downloadable too. Require signing for them,
-      # candidates, and published tags before building any payload.
-      - name: Require signing credentials when publishing
+      # Commit artifacts are downloadable too. The Apple credentials sign
+      # and notarize them, candidates, and published tags when they exist.
+      # With none of them set the build only warns and ships UNSIGNED
+      # binaries (unsigned-first release decision for macOS, 4 Dec 2026) —
+      # the signer warns the same way for a fork or a local build. A
+      # partial set is a misconfiguration, not a policy, so it still fails
+      # here. PAGES_REPO_TOKEN is not a signing credential — the macOS feed
+      # cannot be published without it — so it still fails on its own when
+      # missing. If signing ever becomes mandatory again, restore the hard
+      # fail for the empty case too.
+      - name: Check macOS signing configuration
+        id: signing
         if: inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != ''
         shell: bash
         env:
@@ -992,17 +1005,28 @@ jobs:
           [ -z "$APPLE_API_KEY_P8" ] && missing+=(APPLE_API_KEY_P8)
           [ -z "$APPLE_API_KEY_ID" ] && missing+=(APPLE_API_KEY_ID)
           [ -z "$APPLE_API_ISSUER" ] && missing+=(APPLE_API_ISSUER)
-          [ -z "$PAGES_REPO_TOKEN" ] && missing+=(PAGES_REPO_TOKEN)
-          if [ ${#missing[@]} -gt 0 ]; then
+          if [ ${#missing[@]} -eq 5 ]; then
+            echo "::warning::no macOS signing/notarization credentials are set (${missing[*]}) — building UNSIGNED binaries"
+            signed=false
+          elif [ ${#missing[@]} -gt 0 ]; then
             echo "::error::required signing/notarization credentials are missing from release-signing: ${missing[*]}"
             exit 1
+          else
+            signed=true
+          fi
+          if [ -z "$PAGES_REPO_TOKEN" ]; then
+            echo "::error::PAGES_REPO_TOKEN is missing from release-signing: the macOS feed cannot be published"
+            exit 1
+          fi
+          if [ -n "${GITHUB_OUTPUT:-}" ]; then
+            echo "signed=$signed" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Write App Store Connect key for notarytool
         # notarytool takes a FILE PATH for --key; raw .p8 content in argv
         # dies with `Invalid option: ***`. The build step must NOT re-declare
         # APPLE_API_KEY in its env: step env shadows GITHUB_ENV.
-        if: inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != ''
+        if: (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '') && steps.signing.outputs.signed == 'true'
         shell: bash
         env:
           APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
@@ -1094,7 +1118,9 @@ jobs:
         # The backstop against a silent unsigned publish: assess the packed
         # app against the real Gatekeeper policy (requires a Developer ID
         # signature AND a stapled notarization ticket to pass offline).
-        if: inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != ''
+        # Runs only for a signed build; an unsigned build records its state
+        # in the step below instead of failing checks it cannot pass.
+        if: (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '') && steps.signing.outputs.signed == 'true'
         shell: bash
         run: |
           shopt -s nullglob
@@ -1108,6 +1134,24 @@ jobs:
             xcrun stapler validate "$app"
             spctl -a -vv -t exec "$app"
             echo "signed + notarized: $app"
+          done
+
+      - name: Record unsigned macOS build
+        # The unsigned leg still proves it built exactly one packed app; the
+        # receipt records signed=false and the smoke relaxes its Gatekeeper
+        # checks only for that receipt. The warning names the release
+        # consequence so an unsigned publish is never silent.
+        if: (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '') && steps.signing.outputs.signed == 'false'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          apps=(apps/desktop/release/mac*/*.app)
+          if [ ${#apps[@]} -eq 0 ]; then
+            echo "::error::no packed .app found under apps/desktop/release to verify"
+            exit 1
+          fi
+          for app in "${apps[@]}"; do
+            echo "::warning::UNSIGNED macOS build: $app ships without a Developer ID signature or notarization ticket (unsigned-first release decision, 4 Dec 2026)"
           done
 
       # Only signatures from a build Apple notarized are kept for the next run,
@@ -1143,6 +1187,14 @@ jobs:
         env:
           TARGET: ${{ matrix.target.label }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
+          # The receipt records whether this leg signed its packages
+          # (scripts/releases/handoff.py reads these at stage time); the
+          # record step reads the same vars for its metadata row.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
           python -m scripts.bundles.release_artifacts record --platform macos --arch "${TARGET##*-}" \
@@ -1160,6 +1212,14 @@ jobs:
           TARGET: ${{ matrix.target.label }}
           RELEASE_PHASE: ${{ inputs.release-phase }}
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
+          # The receipt records whether this leg signed its packages
+          # (scripts/releases/handoff.py reads these at stage time); the
+          # record step reads the same vars for its metadata row.
+          CSC_LINK: ${{ secrets.CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         # The feed input stays in the tag archive until the leg and its smoke pass.
         run: |
           args=(--include '*.dmg' --include '*.zip' --include '*.blockmap' --include '*-mac.yml')

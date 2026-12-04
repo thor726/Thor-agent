@@ -143,6 +143,19 @@ def test_darwin_call_passed_when_build_and_smoke_passed():
     assert macos_starved.classify_darwin_call(jobs).verdict == "pass"
 
 
+def test_darwin_call_passed_when_an_unsigned_build_and_smoke_passed():
+    """An unsigned darwin leg that ran and passed is a pass, never a starved
+    leg excused for lack of a runner: the classifier reads only job
+    conclusions, so the unsigned-first policy (4 Dec 2026) cannot turn a
+    tested unsigned artifact into an untested one in the downstream gates.
+    The downstream excuse only fires for a call the classifier proves
+    starved, and a successful unsigned call is not one."""
+    jobs = DARWIN_BUILD_PASSED + SMOKE_PASSED
+    result = macos_starved.classify_darwin_call(jobs)
+    assert result.verdict == "pass"
+    assert not result.starved
+
+
 def test_darwin_call_blocked_when_a_leg_ran_and_failed():
     jobs = DARWIN_BUILD_FAILED + [job(SMOKE_CALL, "skipped", 0)]
     assert macos_starved.classify_darwin_call(jobs).verdict == "blocked"

@@ -93,17 +93,27 @@ export function verifyMacMetadata(plist, stamp, { commit, tag, channelRequest })
   return version
 }
 
-function verifyMac(app, commit, tag, arch, channelRequest) {
+function verifyMac(app, commit, tag, arch, channelRequest, { unsigned = false } = {}) {
   const expected = bundleIdentity(commit, tag, channelRequest)
 
-  execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', app], { stdio: 'inherit' })
-  const display = spawnSync('/usr/bin/codesign', ['-dv', '--verbose=4', app], { encoding: 'utf8' })
-  if (display.error || display.status !== 0) throw new Error(`codesign display failed: ${display.error || display.stderr}`)
-  const signedTeam = codesignTeam(display.stderr)
-  // The admitted artifact digest pins the signed bytes. Require a real team,
-  // not a new CI identity setting that could drift from the signing certificate.
-  if (!/^[A-Z0-9]{10}$/.test(signedTeam || '')) throw new Error('Bundle has no valid signing team')
-  if (/^Identifier=(.+)$/m.exec(display.stderr)?.[1] !== expected.appId) throw new Error('Signing identifier disagrees with product identity')
+  // An unsigned candidate (receipt signed=false) has no Developer ID
+  // signature, no notarization ticket and no Gatekeeper assessment to pass.
+  // Identity, stamp, executable and architecture below still bind the
+  // installed bytes to the admitted artifact; the receipt, not this check,
+  // is what says the candidate is unsigned.
+  let signedTeam = null
+  if (unsigned) {
+    console.warn('bundle smoke: WARNING: unsigned candidate — skipping codesign, stapler and spctl checks')
+  } else {
+    execFileSync('/usr/bin/codesign', ['--verify', '--deep', '--strict', '--verbose=2', app], { stdio: 'inherit' })
+    const display = spawnSync('/usr/bin/codesign', ['-dv', '--verbose=4', app], { encoding: 'utf8' })
+    if (display.error || display.status !== 0) throw new Error(`codesign display failed: ${display.error || display.stderr}`)
+    signedTeam = codesignTeam(display.stderr)
+    // The admitted artifact digest pins the signed bytes. Require a real team,
+    // not a new CI identity setting that could drift from the signing certificate.
+    if (!/^[A-Z0-9]{10}$/.test(signedTeam || '')) throw new Error('Bundle has no valid signing team')
+    if (/^Identifier=(.+)$/m.exec(display.stderr)?.[1] !== expected.appId) throw new Error('Signing identifier disagrees with product identity')
+  }
   const plist = JSON.parse(execFileSync('/usr/bin/plutil', ['-convert', 'json', '-o', '-',
     path.join(app, 'Contents/Info.plist')], { encoding: 'utf8' }))
   const stamp = JSON.parse(fs.readFileSync(childPath(app, 'Contents/Resources/install-stamp.json'), 'utf8'))
@@ -113,8 +123,10 @@ function verifyMac(app, commit, tag, arch, channelRequest) {
   const archs = execFileSync('/usr/bin/lipo', ['-archs', exe], { encoding: 'utf8' }).trim().split(/\s+/)
   const native = { arm64: 'arm64', x64: 'x86_64' }[arch]
   if (archs.length !== 1 || archs[0] !== native) throw new Error(`Expected native ${arch}, got ${archs}`)
-  execFileSync('/usr/bin/xcrun', ['stapler', 'validate', app], { stdio: 'inherit' })
-  execFileSync('/usr/sbin/spctl', ['-a', '-vv', '-t', 'exec', app], { stdio: 'inherit' })
+  if (!unsigned) {
+    execFileSync('/usr/bin/xcrun', ['stapler', 'validate', app], { stdio: 'inherit' })
+    execFileSync('/usr/sbin/spctl', ['-a', '-vv', '-t', 'exec', app], { stdio: 'inherit' })
+  }
   const root = childPath(app, 'Contents/Resources/agent-payload')
   return { app, exe, root, arch, version, bundleIdentifier: expected.appId, teamIdentifier: signedTeam, stamp }
 }
@@ -159,7 +171,8 @@ function main() {
     identity: () => bundleIdentity(values.commit, values.tag, values.channelRequest,
       { unsigned: values.unsigned === true }),
     stamp: () => verifyBundleStamp(JSON.parse(fs.readFileSync(values.stamp, 'utf8')), values),
-    'verify-mac': () => verifyMac(values.app, values.commit, values.tag, values.arch, values.channelRequest),
+    'verify-mac': () => verifyMac(values.app, values.commit, values.tag, values.arch, values.channelRequest,
+      { unsigned: values.unsigned === true }),
     prepare: () => prepareDirectories(values.work, values.out),
   }
   if (!commands[command]) throw new Error(`Unknown command: ${command}`)
