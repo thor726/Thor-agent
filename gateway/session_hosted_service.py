@@ -1,6 +1,7 @@
 """Authority-bound hosted service; no legacy session server is constructed."""
 import asyncio
 import hashlib
+import importlib
 from contextlib import nullcontext, suppress
 from pathlib import Path
 
@@ -335,6 +336,12 @@ async def ensure_hosted_service(runner):
 
 
 async def _ensure_hosted_service(runner, authority):
+    # The first hosted create builds its member policy, which imports model_tools (tool
+    # discovery plus every builtin tool module: seconds on a cold or loaded machine).
+    # Warm that import here, off the loop and before any room worker can submit, so the
+    # first create is fast instead of stalling the room's settle window behind an
+    # event-loop import. Cached after the first call, so the per-authority repeat is free.
+    await asyncio.to_thread(importlib.import_module, 'model_tools')
     with owner_scope(authority):
         service = getattr(authority, 'hosted_room_service', None)
         if service is None:
