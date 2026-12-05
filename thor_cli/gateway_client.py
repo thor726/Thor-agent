@@ -340,8 +340,15 @@ _GATEWAY_DIAL_ATTEMPTS = 3
 _GATEWAY_DIAL_BACKOFF_S = (0.5, 1.0)
 
 
-async def _dial_gateway_ws(url, protocols, max_size):
-    """Open the gateway WebSocket, re-dialling a live-but-slow owner."""
+async def _dial_gateway_ws(url, protocols, max_size, refresh=None):
+    """Open the gateway WebSocket, re-dialling a live-but-slow owner.
+
+    ``refresh`` returns fresh ``(url, protocols)`` for a retry: each retry mints
+    a fresh single-use ticket, so a retry after a stalled first handshake never
+    reuses the ticket the first attempt may have burned (redeemed) or outlived
+    (30 s TTL vs 3 attempts x 10 s open_timeout + backoff = 31.5 s). Without
+    it, retries reuse the first attempt's ticket and the owner 403s them.
+    """
     from websockets.asyncio.client import connect
     from websockets.exceptions import ConnectionClosedError, InvalidHandshake
 
@@ -354,6 +361,8 @@ async def _dial_gateway_ws(url, protocols, max_size):
             last_error = exc
             if attempt + 1 < _GATEWAY_DIAL_ATTEMPTS:
                 await asyncio.sleep(_GATEWAY_DIAL_BACKOFF_S[attempt])
+                if refresh is not None:
+                    url, protocols = await refresh()
     raise last_error
 
 
@@ -375,10 +384,16 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=8 * 1024 * 10
 
     remote = "" if endpoint is not None else os.environ.get("THOR_TUI_GATEWAY_URL", "").strip()
     protocols = None
+    refresh = None
     if endpoint is not None:
         ticket = await asyncio.to_thread(_session_ticket, gateway_profile_home(get_thor_home()), endpoint,
                                          subject=subject)
         url, protocols = gateway_ws_target(endpoint, ticket)
+
+        async def refresh():
+            fresh = await asyncio.to_thread(_session_ticket, gateway_profile_home(get_thor_home()), endpoint,
+                                            subject=subject)
+            return gateway_ws_target(endpoint, fresh)
     elif remote:
         parsed = urlsplit(remote)
         if parsed.scheme not in {"ws", "wss"} or not parsed.hostname:
@@ -408,11 +423,21 @@ async def connect_gateway(endpoint=None, subject=None, *, max_size=8 * 1024 * 10
             raise GatewayUnavailableError(f"Gateway inaccessible: {exc.reason}" + (f" ({detail})" if detail else ""),
                                           "inaccessible", exc.reason) from exc
         url, protocols = gateway_ws_target(endpoint, ticket)
+
+        async def refresh():
+            try:
+                fresh = await asyncio.to_thread(_session_ticket, home, endpoint, **policy)
+            except DiscoveryError as exc:
+                # The control socket refused the ticket: the verdict discovery gives the same refusal.
+                detail = exc.bounded_detail(500)
+                raise GatewayUnavailableError(f"Gateway inaccessible: {exc.reason}" + (f" ({detail})" if detail else ""),
+                                              "inaccessible", exc.reason) from exc
+            return gateway_ws_target(endpoint, fresh)
     try:
         # The gateway is a loopback (or explicitly named) peer, never something to route through the
         # user's HTTP(S) proxy; websockets>=14 reads HTTP_PROXY/HTTPS_PROXY by default and a proxy that
         # cannot reach 127.0.0.1 turns every launch into a 10 s open timeout.
-        ws = await _dial_gateway_ws(url, protocols, max_size)
+        ws = await _dial_gateway_ws(url, protocols, max_size, refresh)
         try:
             if protocols and ws.subprotocol != GATEWAY_WS_PROTOCOL:
                 raise GatewayClientError("Gateway protocol mismatch; update/restart required")

@@ -21,8 +21,17 @@ async def viewer(daemon):
     # The first handshake after the daemon reports ready is slow while it warms up
     # (rc.9 §3: measured 4.5-7.0 s under moderate load vs the 10 s open_timeout);
     # dial through the product retry helper instead of failing on the first stall.
+
+    async def refresh():
+        # A fresh single-use ticket per retry: a retry after a stalled first
+        # handshake must not reuse the ticket the first attempt may have
+        # burned (redeemed) or outlived (30 s TTL vs 3 attempts x 10 s).
+        fresh = control(home, "session-ticket", {"profile_id": str(home),
+                        "instance_id": descriptor["instance_id"], "purpose": "interactive"})
+        return url, ["thor-gateway-v1", "thor-gateway-ticket." + fresh["ticket"]]
+
     ws = await _dial_gateway_ws(url, ["thor-gateway-v1", "thor-gateway-ticket." + grant["ticket"]],
-                                1024 * 1024)
+                                1024 * 1024, refresh)
     try:
         async with GatewayClient(ws) as client:
             yield client

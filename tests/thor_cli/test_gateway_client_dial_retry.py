@@ -46,6 +46,44 @@ async def test_connect_gateway_redials_after_a_stalled_first_handshake(tmp_path,
 
 
 @pytest.mark.asyncio
+async def test_connect_gateway_redial_mints_a_fresh_ticket_per_attempt(tmp_path, monkeypatch):
+    """A stalled first handshake must not burn the retry's ticket (rc.17b WS 403).
+
+    The ticket is single-use with a 30 s TTL: reusing the first attempt's
+    ticket on the retry 403s when it was redeemed by the stalled attempt or
+    outlived (3 attempts x 10 s open_timeout + backoff = 31.5 s). Each dial
+    attempt mints a fresh one. Red on base (one mint), green after the fix.
+    """
+    home = tmp_path / "state"
+    home.mkdir(mode=0o700)
+    monkeypatch.setenv("THOR_HOME", str(home))
+    from thor_cli import gateway_client
+
+    minted = []
+    real_session_ticket = gateway_client._session_ticket
+
+    def _recording_session_ticket(*args, **kwargs):
+        ticket = real_session_ticket(*args, **kwargs)
+        minted.append(ticket)
+        return ticket
+
+    monkeypatch.setattr(gateway_client, "_session_ticket", _recording_session_ticket)
+    backend, backend_port = await stub_ws_backend()
+    try:
+        async with StallingProxy(backend_port, stall=1) as proxy:
+            with ControlServer(home):
+                async with connect_gateway(_endpoint(proxy.port)) as client:
+                    assert client.websocket.subprotocol == "thor-gateway-v1"
+                    await client.websocket.ping()
+    finally:
+        backend.close()
+        await backend.wait_closed()
+    # The stub ControlServer returns the constant "test-ticket", so the mint
+    # COUNT is the proof: one mint per dial attempt, not distinct values.
+    assert len(minted) == 2
+
+
+@pytest.mark.asyncio
 async def test_connect_gateway_still_fails_when_every_handshake_stalls(tmp_path, monkeypatch):
     """A dead/silent gateway must still fail (retry must not mask it)."""
     home = tmp_path / "state"

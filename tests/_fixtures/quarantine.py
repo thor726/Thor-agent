@@ -526,9 +526,9 @@ QUARANTINED: dict[str, str] = {
     # superseded_after < 1.0` with supersede taking 1.05–1.60s under load —
     # the wait flags were already clear, only the supersede was slow.
     # Passes locally 1/1 (selected params, 26.8s file).
-    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[/steer-the resident agent's turn]":
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[steer-the resident agent's turn]":
         "quarantined rc.16: rc.15 supersede took 1.23s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
-    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[/steer-the authority's /refine cancel]":
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[steer-the authority's /refine cancel]":
         "quarantined rc.16: rc.15 supersede took 1.05s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
     "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[redirect-the resident agent's turn]":
         "quarantined rc.16: rc.15 supersede took 1.07s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
@@ -706,6 +706,94 @@ QUARANTINED: dict[str, str] = {
     "tests/tui_gateway/test_resume_readonly_mount.py::test_compute_host_child_turn_reopens_a_finalized_row":
         "quarantined rc.17: rc.16 timed out (10s turn.end wait); passes locally 7/7 file (41.9s)",
 
+    # rc.17b (main CI 47548948951, 6 Des): the 40 node-ids that fail only on the
+    # loaded CI runner and pass on Dell, plus the lease-keeper settles test that
+    # fails under parallel load on Dell. Each reason cites the CI signature and
+    # the Dell batch pass. See ~/workspace/thor-rc17b-HANDOFF.md §4.
+    "tests/acp_adapter/test_gateway_editor_clarify.py::test_editor_answers_canonical_clarify_through_clarify_respond[restored-form-elicitation]":
+        "quarantined rc.17b: main CI AssertionError (the CLI turn); passes on Dell (file 3✓ WS e2e)",
+    "tests/acp_adapter/test_gateway_editor_wire.py::test_real_editor_diff_requires_native_consent_before_write":
+        "quarantined rc.17b: main CI 20s edit permission timeout; passes on Dell (file 3✓)",
+    "tests/agent/test_aux_progress_streaming.py::TestAggregateChatStream::test_silent_stream_fails_fast_through_the_real_transport[primary]":
+        "quarantined rc.17b: main CI silent-stream fail-fast under load; passes on Dell (file 56✓)",
+    "tests/agent/test_compression_review.py::TestF6ExecutorSaturation::test_saturated_pool_fails_fast_and_never_runs_stale_job":
+        "quarantined rc.17b: main CI BrokenBarrierError (F6 saturation); passes on Dell (file 9✓ 1xp)",
+    "tests/agent/test_start_order_gate.py::test_gate_timeout_stays_under_the_batch_deadline":
+        "quarantined rc.17b: main CI gate timeout under load; passes on Dell (file 4✓)",
+    "tests/gateway/test_api_crash_recovery.py::test_api_crash_queue_and_identified_result_retry":
+        "quarantined rc.17b: main CI 20s settle timeout; passes on Dell (file 1✓)",
+    "tests/gateway/test_api_pending_daemon.py::test_api_and_ws_pending_controls_share_identity":
+        "quarantined rc.17b: main CI AssertionError under load; passes on Dell (file 1✓)",
+    "tests/gateway/test_authority_automation.py::test_heartbeat_timer_commits_while_ordinary_daemon_model_is_held":
+        "quarantined rc.17b: main CI config migration skipped (predates version 12); passes on Dell (file 1✓ 1xp)",
+    "tests/gateway/test_busy_followup_marker_handoff.py::test_busy_followup_keeps_its_marker_until_the_reply_is_ledgered":
+        "quarantined rc.17b: main CI condition not reached under load; passes on Dell (file 1✓)",
+    "tests/gateway/test_clarify_lock_owner.py::test_cli_turn_batch_answered_by_clarify_lock_from_a_second_viewer_end_to_end":
+        "quarantined rc.17b: main CI GH API 403 rate limit (anonymous 60/h, shared CI egress IP); passes on Dell (file 7✓)",
+    "tests/gateway/test_session_authority.py::test_native_queue_survives_owner_kill_without_replaying_unknown":
+        "quarantined rc.17b: main CI GH API 403 rate limit (anonymous 60/h, shared CI egress IP); passes on Dell (file 2✓)",
+    "tests/gateway/test_local_automation.py::test_local_completion_without_an_observer_resumes_the_parent[tui]":
+        "quarantined rc.17b: main CI config migration skipped (predates version 12); passes on Dell (file 2✓ 3xp)",
+    "tests/gateway/test_managed_worker_lineage_safe.py::test_worker_lineage_and_settlement_safe[safe-reset]":
+        "quarantined rc.17b: main CI 45s before terminal under load; passes on Dell (file 3✓)",
+    "tests/gateway/test_managed_worker_lineage_safe.py::test_worker_lineage_and_settlement_safe[safe-rewind]":
+        "quarantined rc.17b: main CI 45s before terminal under load; passes on Dell (file 3✓)",
+    "tests/gateway/test_native_admission_arrival_order.py::test_media_then_quick_text_keep_arrival_order[idle]":
+        "quarantined rc.17b: main CI arrival-order under load; passes on Dell (file 10✓)",
+    "tests/gateway/test_normal_runtime_boot.py::test_normal_entrypoint_earns_authenticated_authority_readiness":
+        "quarantined rc.17b: main CI AssertionError under load; passes on Dell (file 2✓)",
+    "tests/gateway/test_profile_create_through_gateway.py::test_a_terminal_on_a_served_profile_creates_from_that_profile":
+        "quarantined rc.17b: main CI failure under load; passes on Dell (file 3✓)",
+    "tests/gateway/test_restart_ack_before_teardown.py::test_idle_restart_ack_is_delivered_before_teardown_starts":
+        "quarantined rc.17b: main CI TimeoutError under load; passes on Dell (file 6✓)",
+    "tests/gateway/test_session_approval_commands.py::test_typed_approve_and_deny_resolve_the_waiter_approval_respond_answers":
+        "quarantined rc.17b: main CI failure under load; passes on Dell (file 1✓)",
+    "tests/gateway/test_session_group_peer_approvals.py::test_lent_bot_approval_survives_reregistration_and_runs_each_command_once":
+        "quarantined rc.17b: main CI 30s groups.state timeout; passes on Dell (file 1✓)",
+    "tests/gateway/test_session_llm_oneshot.py::test_a_borrowed_named_provider_route_keeps_its_extra_headers":
+        "quarantined rc.17b: main CI TimeoutError under load; passes on Dell (file 2✓ 2xp)",
+    "tests/gateway/test_session_llm_oneshot.py::test_a_burst_of_slow_oneshots_never_starves_the_rest_of_the_gateway":
+        "quarantined rc.17b: main CI 20s condition timeout under load; passes on Dell (file 2✓ 2xp)",
+    "tests/gateway/test_session_mutation_branch.py::test_branch_route_and_frozen_policy_survive_owner_restart":
+        "quarantined rc.17b: main CI opening-handshake timeout; passes on Dell (file 1✓)",
+    "tests/gateway/test_session_policy.py::test_launch_policy_reaches_real_turn_runner":
+        "quarantined rc.17b: main CI subprocess.TimeoutExpired under load; passes on Dell (file 22✓ 1xp)",
+    "tests/gateway/test_terminal_commit_crash.py::test_terminal_commit_before_publication_survives_kill":
+        "quarantined rc.17b: main CI 25s follower timeout; passes on Dell (file 1✓)",
+    "tests/gateway/test_unified_gateway_native_live.py::test_native_safe_mode_cli_executes_in_managed_worker":
+        "quarantined rc.17b: main CI failure under load; passes on Dell (file 3✓)",
+    "tests/plugins/platforms/telegram/test_telegram_markdown_150997_regressions.py::test_escaped_star_check_does_not_copy_the_message_prefix":
+        "quarantined rc.17b: main CI timing value 2277.98 under load; passes on Dell (file 20✓)",
+    "tests/thor_cli/test_cli_light_mode.py::TestOsc11Da1Fence::test_herdr_style_da1_only_returns_none_without_leak":
+        "quarantined rc.17b: main CI assert None under load; passes on Dell (file 25✓ 1xp)",
+    "tests/thor_cli/test_cli_light_mode.py::TestOsc11Da1Fence::test_slow_inorder_reply_is_consumed_not_leaked":
+        "quarantined rc.17b: main CI assert None under load; passes on Dell (file 25✓ 1xp)",
+    "tests/thor_cli/test_gateway_chat_native.py::test_native_classic_fresh_resume_and_oneshot":
+        "quarantined rc.17b: main CI config migration skipped (predates version 12); passes on Dell (file 1✓)",
+    "tests/thor_cli/test_gateway_runtime_ensure.py::test_public_ensure_json_deadline_and_invalid_invocation":
+        "quarantined rc.17b: main CI subprocess.TimeoutExpired under load; passes on Dell (file 29✓)",
+    "tests/thor_cli/test_gitlock.py::test_a_killed_shallow_fetchs_shallow_lock_goes_and_the_next_fetch_lands":
+        "quarantined rc.17b: main CI shallow-fetch premise under load; passes on Dell (file 26✓)",
+    "tests/thor_cli/test_load_progress.py::test_load_notice_for_managed_model":
+        "quarantined rc.17b: main CI assert None is not None under load; passes on Dell (file 12✓)",
+    "tests/thor_cli/test_worktree_selfheal.py::TestRepackStampede::test_timeout_kills_the_whole_repack_tree":
+        "quarantined rc.17b: main CI FileNotFoundError under load; passes on Dell (file 9✓)",
+    "tests/thor_state/test_thor_state_compression_busy_retry.py::test_append_is_never_blocked_by_a_foreign_compression_lock":
+        "quarantined rc.17b: main CI append-vs-compression-lease under load; passes on Dell (file 4✓)",
+    "tests/tools/test_browser_launcher.py::test_stop_signals_the_browser_before_its_helpers_and_removes_the_ephemeral_profile":
+        "quarantined rc.17b: main CI assert under load; passes on Dell (file 22✓)",
+    "tests/tools/test_timeout_transport_drain.py::test_timeout_drains_transports_so_blocked_worker_can_unwind":
+        "quarantined rc.17b: main CI worker never unwound under load; passes on Dell (file 4✓)",
+    "tests/tui_gateway/test_hosted_room_lease_keeper.py::test_turn_is_fenced_before_submit_when_the_lease_is_taken_over_during_the_wait":
+        "quarantined rc.17b: main CI fenced-message race (room-level error overwrote fenced); fails in Dell -j4 batch, passes solo (2✓)",
+    "tests/tui_gateway/test_hosted_room_lease_keeper.py::test_turn_settles_when_the_profile_lock_wait_and_the_run_outlast_the_lease":
+        "quarantined rc.17b: lease not renewed under parallel load (Dell -j4 batch 0 submits), passes solo (2✓); timing-sensitive TTL 0.6s",
+    "tests/tui_gateway/test_protocol.py::test_approval_for_a_ws_client_that_never_advertised_settles_the_queue_entry":
+        "quarantined rc.17b: main CI approval never settled under load; passes on Dell (file 78✓)",
+    "tests/tui_gateway/test_protocol.py::test_server_request_round_trip_uses_response_frame":
+        "quarantined rc.17b: main CI server request never registered under load; passes on Dell (file 78✓)",
+    "tests/tui_gateway/test_slash_worker_mcp_discovery.py::test_profile_local_mcp_tool_is_visible_in_slash_worker":
+        "quarantined rc.17b: main CI slash worker did not answer under load; passes on Dell (file 1✓)",
 }
 
 

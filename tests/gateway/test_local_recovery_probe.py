@@ -195,6 +195,48 @@ async def test_websocket_redials_after_a_stalled_first_handshake(tmp_path):
 
 
 @pytest.mark.asyncio
+async def test_websocket_redial_mints_a_fresh_ticket_per_attempt(tmp_path, monkeypatch):
+    """A stalled first handshake must not burn the retry's ticket (rc.17b WS 403).
+
+    The fixture dials through ``_RetryingWebSocketConnect``: a fresh
+    single-use ticket per attempt, so a retry after a stalled first handshake
+    never reuses the ticket the first attempt may have burned or outlived.
+    Red on base (one mint), green after the fix.
+    """
+    home = tmp_path / 'state'
+    home.mkdir(mode=0o700)
+    import tests.gateway.fixtures.local_recovery_probe as probe_fixture
+
+    minted = []
+    real_control = probe_fixture.control
+
+    def _recording_control(home_arg, verb, params=None):
+        result = real_control(home_arg, verb, params)
+        if verb == 'session-ticket':
+            minted.append(result['ticket'])
+        return result
+
+    monkeypatch.setattr(probe_fixture, 'control', _recording_control)
+    backend, backend_port = await stub_ws_backend()
+    try:
+        async with StallingProxy(backend_port, stall=1) as proxy:
+            with ControlServer(home):
+                desc = {'api_origin': f'http://127.0.0.1:{proxy.port}', 'instance_id': 'test-instance'}
+                ws = await websocket(home, desc, open_timeout=0.5)
+                try:
+                    assert ws.subprotocol == "thor-gateway-v1"
+                    await ws.ping()
+                finally:
+                    await ws.close()
+    finally:
+        backend.close()
+        await backend.wait_closed()
+    # The stub ControlServer returns the constant "test-ticket", so the mint
+    # COUNT is the proof: one mint per dial attempt, not distinct values.
+    assert len(minted) == 2
+
+
+@pytest.mark.asyncio
 async def test_websocket_redials_as_an_async_context_manager(tmp_path):
     """Same retry contract via ``async with`` (the style ``probe()`` uses)."""
     home = tmp_path / "state"
