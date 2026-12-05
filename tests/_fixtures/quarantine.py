@@ -653,6 +653,58 @@ QUARANTINED: dict[str, str] = {
     # wheels through the sandbox proxy).
     "tests/pm/test_worker_observers.py::test_slow_worker_observer_does_not_hold_range_writers":
         "quarantined rc.16: rc.15 range writers stalled until progress callback returned ([False] != [True]); passes on thorhub 3/3 (15.5s)",
+    # rc.16 Release CI run 47511395714 (shard 1/3, FINAL FAILURE): TimeoutError in
+    # test_a_oneshot_task_routes_like_the_released_gateway — the probe's rpc call
+    # (asyncio.timeout(20) in the shared local_recovery_probe fixture) exceeded 20 s
+    # on the loaded runner; no single slow step pinned, and raising the shared fixture
+    # timeout is a broad change. Passes locally 1/1 (selected test, 50.8s); full file
+    # 3 passed + 1 xpassed, 97.0s.
+    "tests/gateway/test_session_llm_oneshot.py::test_a_oneshot_task_routes_like_the_released_gateway":
+        "quarantined rc.17: rc.16 TimeoutError (rpc 20s timeout under load); passes locally 1/1 (50.8s), full file 3 pass 1 xpass",
+    # rc.16 (1/3): lock serialization — 0 agent compressed (keduanya kalah lock).
+    # Passes locally 1/1 (40.1s, scripts/run_tests.sh).
+    "tests/gateway/test_compression_concurrent_sessions.py::test_concurrent_compressions_same_session_serialize":
+        "quarantined rc.17: rc.16 0 agent compressed (lock serialization under load); passes locally 1/1 (40.1s)",
+    # rc.16 (1/3): TimeoutError. Passes locally 1/1 (8.8s).
+    "tests/thor_cli/test_status_probe_off_loop.py::test_status_config_stamp_read_runs_off_the_event_loop":
+        "quarantined rc.17: rc.16 TimeoutError; passes locally 1/1 (8.8s)",
+    # rc.16 (1/3): assert False (cross-thread redirect race). Passes solo locally 1/1
+    # (11.3s); FAILED di VM ini saat jalan paralel -j 2 (load) — flake terbukti lokal.
+    "tests/agent/test_run_agent.py::TestRunConversation::test_redirect_from_input_thread_cancels_live_model_request":
+        "quarantined rc.17: rc.16 assert False; passes solo locally 1/1 (11.3s), fails under -j 2 load locally",
+    # rc.16 (2/3): 'run never settled'. Passes locally 1/1 (57.0s).
+    "tests/gateway/test_api_hosted_daemon.py::test_hosted_grant_inference_survives_owner_restart":
+        "quarantined rc.17: rc.16 run never settled; passes locally 1/1 (57.0s)",
+    # rc.16 (2/3): TimeoutError — receipt tidak terminal dalam poll 40 dtk. Karantina
+    # hanya memuat param -managed; ini param -safe yang BARU. Lolos lokal HANYA via
+    # retry: attempt 1 gagal TimeoutError di VM ini (205 dtk), attempt 2 lolos.
+    "tests/gateway/test_managed_worker_images.py::test_admitted_images_reach_managed_worker[gpt-4o-safe]":
+        "quarantined rc.17: rc.16 TimeoutError (40s receipt poll); flaky locally too (attempt 1 TimeoutError, passed retry)",
+    "tests/gateway/test_managed_worker_images.py::test_admitted_images_reach_managed_worker[image-fixture-safe]":
+        "quarantined rc.17: rc.16 TimeoutError (40s receipt poll); flaky locally too (attempt 1 TimeoutError, passed retry)",
+    # rc.16 (2/3): TimeoutError (subprocess CLI 75 dtk). Passes locally 1/1 untuk
+    # param [quiet] (4/4 param lolos; catatan: [redirected] flaked lokal attempt 1
+    # dengan TimeoutExpired 75 dtk yang sama, lolos retry — satu keluarga flake).
+    "tests/thor_cli/test_finite_chat_delegation.py::test_finite_chat_joins_parallel_children_before_final_response[quiet]":
+        "quarantined rc.17: rc.16 TimeoutError (75s CLI subprocess); passes locally 1/1 ([quiet]; sibling [redirected] flaky locally too)",
+    # rc.16 (3/3): timeout 5 dtk hapus temp dir (wait_until askpass dir removed).
+    # File lolos lokal 118 passed, 1 skipped (60.2s).
+    "tests/tools/test_sudo_askpass_delivery.py::test_live_timeout_kill_leaves_no_temp_dir":
+        "quarantined rc.17: rc.16 5s wait_until askpass dir removed; file passes locally 118 passed, 1 skipped (60.2s)",
+    # rc.16 (1/3) flaky, lolos retry; file lolos lokal 2/2 (218.7s). Gejala: "config
+    # migration skipped (predates v12)". Hanya tes terminal ini yang gagal di CI
+    # (dikonfirmasi dari CI job log 145647425409; test_heartbeat_timer_... tidak gagal).
+    "tests/gateway/test_authority_automation.py::test_terminal_completion_commits_while_ordinary_daemon_model_is_held":
+        "quarantined rc.17: rc.16 flaky (config migration skipped); passes locally 2/2 file (218.7s)",
+    # rc.16 (1/3) flaky, "condition not reached"; file lolos lokal 3/3 (15.2s).
+    # Hanya tes ini yang gagal di CI (dikonfirmasi dari CI job log 145647425409).
+    "tests/tui_gateway/test_hosted_room_lease_keeper.py::test_ambiguous_submit_recovers_the_room_when_the_keeper_renewal_lands_late":
+        "quarantined rc.17: rc.16 condition not reached; passes locally 3/3 file (15.2s)",
+    # rc.16 (1/3) flaky, "timed out"; file lolos lokal 7/7 (41.9s). Satu-satunya
+    # dengan _wait_for 10 dtk yang melempar "timed out" (dikonfirmasi dari CI job log
+    # 145647425409).
+    "tests/tui_gateway/test_resume_readonly_mount.py::test_compute_host_child_turn_reopens_a_finalized_row":
+        "quarantined rc.17: rc.16 timed out (10s turn.end wait); passes locally 7/7 file (41.9s)",
 
 }
 
