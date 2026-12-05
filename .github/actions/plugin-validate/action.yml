@@ -25,7 +25,17 @@ runs:
         source=$(mktemp -d "$RUNNER_TEMP/thor-plugin-validator.XXXXXX")
         git init "$source"
         git -C "$source" remote add origin https://github.com/thor726/thor-agent.git
-        git -C "$source" fetch --depth=1 -- origin "$_THOR_REF"
+        # The fetch is network-bound: on a loaded runner it can stall past a single
+        # attempt's budget, so retry it a bounded number of times before failing.
+        fetch_attempt=0
+        until git -C "$source" fetch --depth=1 -- origin "$_THOR_REF"; do
+          fetch_attempt=$((fetch_attempt + 1))
+          if [ "$fetch_attempt" -ge 3 ]; then
+            echo "git fetch failed after 3 attempts" >&2
+            exit 1
+          fi
+          sleep 5
+        done
         git -C "$source" checkout --detach FETCH_HEAD
         printf 'source=%s\n' "$source" >> "$GITHUB_OUTPUT"
         if [ "$RUNNER_OS" = Windows ]; then bootstrap=python; else bootstrap=python3; fi
