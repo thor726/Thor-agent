@@ -36,6 +36,20 @@ def test_second_hop_update_change_dispatches_real_update_consumers(path):
         assert all(_consumers_reached(run, lane).values()), f"{path}: {lane} never reaches its consumers"
 
 
+def test_second_hop_update_change_with_windows_lane_off_skips_only_the_journey():
+    """Gate B (rc.15): a second-hop update change still dispatches the
+    e2e_upgrade lane's real consumers when the windows lane is off — only
+    the Windows install/update journey is out of scope."""
+    path = "thor_cli/local_runtime/processes.py"
+    lanes = _real_classifier([path])
+    assert lanes["e2e_upgrade"], f"{path}: classifier leaves e2e_upgrade off"
+    run = _ci_run(lanes, windows=False)
+    reached = _consumers_reached(run, "e2e_upgrade")
+    assert reached["tests/e2e-upgrade-plan"] and reached["tests/e2e-upgrade"]
+    assert not reached["tests-os/install-update-e2e/install-update"]
+    assert not reached["tests-os/install-update-e2e/crash-cells"]
+
+
 # Off the update lanes (review K132346-ci-cost: 4 of 7 replayed main commits that newly started
 # both update journeys touched only these): the journeys cannot observe code their update never runs.
 _PLUGIN_INSTALL = ("thor_cli/plugins_cmd.py", "thor_cli/plugins_cmd_install.py")
