@@ -605,6 +605,68 @@ def test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out(
     assert "last_read_at" not in _session_columns(path)
 
 
+def test_slow_holder_scan_gives_up_inside_the_browse_budget(tmp_path, monkeypatch):
+    """rc.17 (rc.16 run 47511395714, macOS-only 1/2): the [ddl] browse took 6.5 s on the
+    loaded macOS runner because the lockless gateway-holder scan — enumerating every
+    process's command line — ran past the 3 s DDL budget with nothing enforcing it, so
+    the browse answered 503 only after the scan finished. The scan must abort at the
+    budget, so the browse still answers 503 inside budget+2."""
+    import time
+    from types import SimpleNamespace
+
+    import psutil
+
+    import thor_state_holders as holders
+    from thor_state_reconcile import (
+        BROWSE_RECONCILE_BUDGET_S,
+        DeclarativeDriftError,
+        reconcile_drift_for_browse,
+    )
+
+    def slow_processes(*args, **kwargs):
+        for i in range(10):
+            time.sleep(0.6)  # health: allow HX013 -- the slow scan IS the behaviour under test
+            yield SimpleNamespace(info={"pid": 900000 + i, "cmdline": ["sleep", "100"]})
+
+    monkeypatch.setattr(psutil, "process_iter", slow_processes)
+    # Route the reconcile's holder question at the real macOS scan (Linux takes the /proc path).
+    monkeypatch.setattr(holders, "thor_gateway_holders", holders._psutil_thor_gateway_holders)
+
+    home = _profile_home(tmp_path)
+    path = _lagging_store_with_history(home, rows=400)
+    started = time.monotonic()
+    with pytest.raises(DeclarativeDriftError) as caught:
+        reconcile_drift_for_browse(path)
+    elapsed = time.monotonic() - started
+    assert elapsed < BROWSE_RECONCILE_BUDGET_S + 2, f"elapsed={elapsed}"
+    assert "too large to verify and update" in str(caught.value)
+    assert "nothing was changed" in str(caught.value)
+
+
+def test_holder_scan_aborts_at_its_deadline(monkeypatch):
+    """rc.17: _psutil_thor_gateway_holders must stop enumerating processes once its
+    deadline passes, instead of running to completion and blowing the browse budget."""
+    import time
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    import psutil
+
+    import thor_state_holders as holders
+
+    def slow_processes(*args, **kwargs):
+        for i in range(10):
+            time.sleep(0.6)  # health: allow HX013 -- the slow scan IS the behaviour under test
+            yield SimpleNamespace(info={"pid": 900000 + i, "cmdline": ["sleep", "100"]})
+
+    monkeypatch.setattr(psutil, "process_iter", slow_processes)
+    deadline = time.monotonic() + 0.5
+    started = time.monotonic()
+    with pytest.raises(holders._HolderScanTimeout):
+        holders._psutil_thor_gateway_holders(Path("/nonexistent/state.db"), deadline=deadline)
+    assert time.monotonic() - started < 2.0
+
+
 def test_begin_interrupt_becomes_budget_exceeded_not_corrupt_store(tmp_path, monkeypatch):
     """A budget interrupt landing on BEGIN IMMEDIATE reports the repair text, never the
     generic corrupt-store 503: the holder scan ahead of the DDL can eat the whole budget,
