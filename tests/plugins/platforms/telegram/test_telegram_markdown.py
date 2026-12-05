@@ -337,14 +337,18 @@ def test_no_bare_url_loses_a_character_to_formatting(wrapper):
 @pytest.mark.parametrize("unit", ["https://example.com/a ", "**see https://x.example/web/** ok "])
 def test_many_bare_urls_format_in_linear_time(unit):
     """Placeholder restoration is one pass, not one whole-message scan per URL, and deciding
-    ``/``-ended mark runs is budgeted: 10x the URLs costs about 10x the time (a per-URL scan ~100x)."""
+    ``/``-ended mark runs is budgeted: 10x the URLs costs about 10x the time (a per-URL scan ~100x).
+    The ratio is measured in process CPU time, not wall time: under a loaded runner the
+    wall clock of the large case is inflated by scheduler contention the code does not
+    control, while the per-unit CPU cost is flat (measured: ~110-190 us per URL from
+    n=1000 to n=40000), which is the linearity this test guards."""
     def best(n: int) -> float:
         text = unit * n
         runs = []
         for _ in range(3):
-            start = time.perf_counter()
+            start = time.process_time()
             telegram_markdown.to_markdown_v2(text)
-            runs.append(time.perf_counter() - start)
+            runs.append(time.process_time() - start)
         return min(runs)
 
     small, large = best(2_000), best(20_000)
