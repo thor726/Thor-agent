@@ -192,9 +192,9 @@
       "version": "0.13.0"
     },
     "liblzma": {
-      "sha256": "44e95e6e60dddb3705e60a344a4f009a1085a210797342b721eaff41b44033c0",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libl/liblzma/liblzma_5.8.4_aarch64.deb",
-      "version": "5.8.4"
+      "sha256": "941f2d822b81dd649ff921d14c024f7823ae55d9ddb085292634a9eb430b0de7",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libl/liblzma/liblzma_5.8.5_aarch64.deb",
+      "version": "5.8.5"
     },
     "libmp3lame": {
       "sha256": "59f70ad8885578063bcbea3b11e74fb69e2416ca036b47aa255c1fa4f074565e",
@@ -437,9 +437,9 @@
       "version": "4.3.0"
     },
     "vulkan-loader-generic": {
-      "sha256": "47c2147bf49093bcf6898fc202b2c5856e8dddf58b7b49f901bf28da4e5611a8",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/v/vulkan-loader-generic/vulkan-loader-generic_1.4.369_aarch64.deb",
-      "version": "1.4.369"
+      "sha256": "ab1bcfa696e275c5486c46bbaf845133adddd8a8f9f8a2e9ac1b8b4ef422db93",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/v/vulkan-loader-generic/vulkan-loader-generic_1.4.370_aarch64.deb",
+      "version": "1.4.370"
     },
     "xvidcore": {
       "sha256": "2f358b11fd750935b43ac19f09bb7c4228e007079426e0b73ee8bae1ddf26fc1",
