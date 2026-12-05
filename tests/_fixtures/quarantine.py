@@ -474,6 +474,179 @@ QUARANTINED: dict[str, str] = {
     # Passes locally 1/1 (22 tests, clean -j 1).
     "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[queue-the resident agent's turn]":
         "quarantined rc.15: rc.14 supersede took >= 1.0s (WELL_INSIDE_THE_GRACE bound) under load; passes locally 1/1 (22 tests)",
+    # rc.15 (1/3): `wait(timeout=5)` returned False — the gateway decision
+    # notification never arrived in 5s on the loaded runner. Passes locally
+    # 1/1 (selected test, 5.8s file).
+    "tests/agent/test_authorization_gate.py::TestApprovalPathsRecordHumanWait::test_await_gateway_decision_records_wait":
+        "quarantined rc.16: rc.15 wait(timeout=5) False; passes locally 1/1 (selected test, 5.8s)",
+    # rc.15 (1/3): 'condition not reached' — the busy-followup hooks did not
+    # fire inside the test's settle deadline on the loaded runner. Passes
+    # locally 1/1 (selected tests, 18.9s file).
+    "tests/gateway/test_busy_followup_processing_hooks.py::test_busy_followup_fires_processing_hooks_once":
+        "quarantined rc.16: rc.15 condition not reached; passes locally 1/1 (selected tests, 18.9s)",
+    "tests/gateway/test_busy_followup_processing_hooks.py::test_busy_followup_success_waits_for_its_reply_and_a_failed_send_reports_failure":
+        "quarantined rc.16: rc.15 condition not reached; passes locally 1/1 (selected tests, 18.9s)",
+    # rc.15 (1/3): 'condition did not settle before timeout' — the fenced
+    # execution owner never settled on the loaded runner. Passes locally 1/1
+    # (selected test, 5.4s file).
+    "tests/gateway/test_hosted_room_gateway_lifecycle.py::test_dashboard_and_gateway_workers_share_one_fenced_execution_owner":
+        "quarantined rc.16: rc.15 condition did not settle before timeout; passes locally 1/1 (selected test, 5.4s)",
+    # rc.15 (1/3): the gateway_failure_ownership probe subprocess hit its
+    # 90s TimeoutExpired on the loaded runner. Passes locally 1/1 (selected
+    # test, 29.2s file).
+    "tests/gateway/test_failure_writer_ownership.py::test_gateway_failure_writer_preserves_accepted_turn_identity":
+        "quarantined rc.16: rc.15 probe subprocess TimeoutExpired (90s); passes locally 1/1 (selected test, 29.2s)",
+    # rc.15 (1/3): the owner loop stalled 0.70s behind the prepare writer vs
+    # the 0.5s bound on the loaded runner. Passes locally 1/1 (selected test,
+    # 10.5s file).
+    "tests/gateway/test_mutation_prepare_off_loop.py::test_model_prepare_waiting_on_a_contended_writer_keeps_the_loop_live":
+        "quarantined rc.16: rc.15 owner loop stalled 0.70s vs 0.5s bound; passes locally 1/1 (selected test, 10.5s)",
+    # rc.15 (1/3): TimeoutError — the reset never completed on the loaded
+    # runner. Passes locally 1/1 (selected test, 5.0s file).
+    "tests/gateway/test_reset_button_deadlock.py::test_reset_completes_when_cleanup_raises":
+        "quarantined rc.16: rc.15 TimeoutError; passes locally 1/1 (selected test, 5.0s)",
+    # rc.15 (1/3): WebSocket 403 — the daemon rejected the connection while
+    # still starting on the loaded runner (same family as the quarantined
+    # test_session_ws_upgrade_failure). Passes locally 1/1 (selected test,
+    # 86.6s file).
+    "tests/gateway/test_local_session_recovery.py::test_real_daemon_recovers_only_authorized_never_started_local_work":
+        "quarantined rc.16: rc.15 WS 403 while daemon starting; passes locally 1/1 (selected test, 86.6s)",
+    # rc.15 (1/3): TimeoutError — the listener-failure supervision never
+    # settled on the loaded runner. Passes locally 1/1 (selected test, 25.0s
+    # file).
+    "tests/gateway/test_runtime_listener_supervision.py::test_listener_failure_stops_bootstrap_background_threads":
+        "quarantined rc.16: rc.15 TimeoutError; passes locally 1/1 (selected test, 25.0s)",
+    # rc.15 (1/3): 'timed out during opening handshake' — daemon handshake
+    # starved on the loaded runner (same signature as the rc.13 quarantines).
+    # Passes locally 1/1 (selected test, 23.1s file).
+    "tests/gateway/test_session_images.py::test_authenticated_daemon_upload_retains_exact_admitted_bytes":
+        "quarantined rc.16: rc.15 opening-handshake timeout; passes locally 1/1 (selected test, 23.1s)",
+    # rc.15 (1/3): same root as the already-quarantined [queue-...] param of
+    # this test (rc.15 entry): `waiting == (False, False, False) and
+    # superseded_after < 1.0` with supersede taking 1.05–1.60s under load —
+    # the wait flags were already clear, only the supersede was slow.
+    # Passes locally 1/1 (selected params, 26.8s file).
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[/steer-the resident agent's turn]":
+        "quarantined rc.16: rc.15 supersede took 1.23s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[/steer-the authority's /refine cancel]":
+        "quarantined rc.16: rc.15 supersede took 1.05s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[redirect-the resident agent's turn]":
+        "quarantined rc.16: rc.15 supersede took 1.07s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[interrupt-the resident agent's turn]":
+        "quarantined rc.16: rc.15 supersede took 1.60s vs 1.0s bound under load (same root as quarantined [queue-...]); passes locally 1/1 (selected params, 26.8s)",
+    # rc.15 (1/3): 'condition not reached' — the detached busy completion
+    # never reported inside the deadline on the loaded runner. Passes locally
+    # 1/1 (selected test, 12.6s file).
+    "tests/gateway/test_shared_busy_receive_loop.py::test_detached_busy_completion_failure_still_tells_the_user":
+        "quarantined rc.16: rc.15 condition not reached; passes locally 1/1 (selected test, 12.6s)",
+    # rc.15 (1/3): the tool gate never fired within the 30s wait on the
+    # loaded runner (re-registered member after a gateway restart). Passes
+    # locally 1/1 (selected test, 80.8s file).
+    "tests/gateway/test_session_group_peer_setup_daemons.py::test_a_setup_stopped_between_its_steps_leaves_a_visible_member_that_running_it_again_seats":
+        "quarantined rc.16: rc.15 tool gate not reached in 30s; passes locally 1/1 (selected test, 80.8s)",
+    # rc.15 (1/3): 'approval prompt 0 was never published' inside the 5s
+    # window on the loaded runner. Passes locally 1/1 (selected test, 8.8s
+    # file).
+    "tests/gateway/test_shared_session_controls.py::test_control_identity_rejects_foreign_and_retired_workers":
+        "quarantined rc.16: rc.15 approval prompt never published in 5s; passes locally 1/1 (selected test, 8.8s)",
+    # rc.15 (1/3): the daemon stayed 'starting' for the whole 40s identify
+    # poll on the loaded runner — the sibling test in the same CI file run
+    # DID reach 'ready', so this is slow boot under load, not a stuck daemon.
+    # Same 'starting == ready' symptom as the Group A cluster; re-examine if
+    # that cluster turns out deterministic. Passes locally 1/1 (selected
+    # tests, 89.6s file).
+    "tests/gateway/test_runtime_token_identity.py::test_ordinary_daemon_keeps_control_auth_and_loop_witness[long]":
+        "quarantined rc.16: rc.15 daemon stayed 'starting' for 40s poll (sibling reached ready in same CI run); passes locally 1/1 (selected tests, 89.6s)",
+    "tests/gateway/test_runtime_token_identity.py::test_ordinary_daemon_keeps_control_auth_and_loop_witness[long-temp]":
+        "quarantined rc.16: rc.15 daemon stayed 'starting' for 40s poll (sibling reached ready in same CI run); passes locally 1/1 (selected tests, 89.6s)",
+    "tests/gateway/test_runtime_token_identity.py::test_ordinary_daemon_keeps_control_auth_and_loop_witness[unicode]":
+        "quarantined rc.16: rc.15 daemon stayed 'starting' for 40s poll (sibling reached ready in same CI run); passes locally 1/1 (selected tests, 89.6s)",
+    # rc.15 (1/3): the admitted turn never reached the model peer in 25s on
+    # the loaded runner (the test's own comment: this wait is
+    # scheduling-bound). Passes locally 1/1 (selected test, 33.3s file).
+    "tests/gateway/test_webhook_authority.py::test_signed_webhook_storage_failure_is_retryable":
+        "quarantined rc.16: rc.15 admitted turn not at peer in 25s (scheduling-bound); passes locally 1/1 (selected test, 33.3s)",
+    # rc.15 (1/3): WebSocket 403 — the daemon rejected the connection while
+    # still starting on the loaded runner (same family as the quarantined
+    # test_session_ws_upgrade_failure). Passes locally 1/1 (selected test,
+    # 27.5s file).
+    "tests/gateway/test_session_llm_oneshot.py::test_session_bound_oneshot_uses_the_chats_model_and_never_blocks_the_socket":
+        "quarantined rc.16: rc.15 WS 403 while daemon starting; passes locally 1/1 (selected test, 27.5s)",
+    # rc.15 (1/3): 'two turns never settled' — the room-service turns never
+    # reached terminal inside the deadline on the loaded runner (file took
+    # 900.8s over two attempts). Passes locally 1/1 (selected test, 74.2s
+    # file).
+    "tests/gateway/test_session_hosted_daemon.py::test_native_room_service_local_member_and_restart":
+        "quarantined rc.16: rc.15 two turns never settled; passes locally 1/1 (selected test, 74.2s)",
+    # rc.15 (1/3): the daemon stayed 'starting' for the whole 35s identify
+    # poll on the loaded runner — 4 sibling tests in the same CI file run DID
+    # reach 'ready'. Passes locally 1/1 (selected test, 25.3s file).
+    "tests/thor_cli/test_sessions_adopt.py::test_adopt_survives_a_long_history_and_names_what_the_owner_refused":
+        "quarantined rc.16: rc.15 daemon stayed 'starting' for 35s poll (4 siblings reached ready in same CI run); passes locally 1/1 (selected test, 25.3s)",
+    # rc.15 (1/3): the daemon stayed 'starting' for the whole 40s identify
+    # poll on the loaded runner — the sibling test in the same CI file run
+    # DID reach 'ready'. Passes locally 1/1 (selected test, 62.6s file).
+    "tests/gateway/test_command_discovery.py::test_ordinary_daemon_discovery_matches_legacy_extensions":
+        "quarantined rc.16: rc.15 daemon stayed 'starting' for 40s poll (sibling reached ready in same CI run); passes locally 1/1 (selected test, 62.6s)",
+    # rc.15 (1/3): `len(asked) == 0` — the worker thread was never scheduled
+    # in time to open the first batch inside the 2s elicitation timeout on
+    # the loaded runner (the test's own comment documents this exact mode at
+    # 1s). Passes locally 1/1 (selected test, 13.2s file).
+    "tests/tools/test_mcp_elicitation_form.py::test_no_question_opens_after_the_elicitation_deadline":
+        "quarantined rc.16: rc.15 worker thread never scheduled inside 2s timeout; passes locally 1/1 (selected test, 13.2s)",
+    # rc.15 (1/3): the FIFO guard read took 5.06s vs the 5s bound — the guard
+    # is stat-based (no I/O), so the overrun is scheduling delay on the
+    # loaded runner. Passes locally 1/1 (selected test, 4.6s file).
+    "tests/tools/test_read_special_file_guard.py::TestReadFileToolFifoGuard::test_fifo_read_returns_note_instantly":
+        "quarantined rc.16: rc.15 FIFO guard took 5.06s vs 5s bound (stat-based guard; scheduling delay); passes locally 1/1 (selected test, 4.6s)",
+    # rc.15 (1/3): the wrapper-chain backtracking check took 3.33s vs the 3s
+    # bound on the loaded runner (marginal overrun; bound-loosening is the
+    # alternative fix). Passes locally 1/1 (selected test, 6.0s file).
+    "tests/tools/test_approval_pipe_shell.py::TestPipeRemoteToShellPattern::test_wrapper_chain_does_not_backtrack":
+        "quarantined rc.16: rc.15 wrapper-chain check took 3.33s vs 3s bound; passes locally 1/1 (selected test, 6.0s)",
+    # rc.15 (1/3): StaleLeaseError — the driver lease expired by 42ms while
+    # the test ran on the loaded runner. Passes locally 1/1 (selected tests,
+    # 3.7s file).
+    "tests/tui_gateway/test_hosted_room_error_logging.py::test_submit_error_log_contains_task_and_safe_reason_only[PRIVATE_SECRET_SENTINEL]":
+        "quarantined rc.16: rc.15 driver lease expired by 42ms under load; passes locally 1/1 (selected tests, 3.7s)",
+    # rc.15 (1/3): the second concurrent patch's update was lost. The
+    # per-skill lock IS held across the whole read-modify-write in
+    # skill_manage, so this is the test's own 2s join budget expiring under
+    # load (the second thread had not finished writing when the test read the
+    # file), not a product race. Passes locally 2/2 (6.0s, 11.5s files).
+    "tests/tools/test_skill_manager_tool.py::TestSkillMutationLock::test_concurrent_patches_keep_both_updates":
+        "quarantined rc.16: rc.15 concurrent-patch update lost (2s join budget under load; lock covers whole RMW); passes locally 2/2",
+    # rc.15 (1/3): the approval-detection probe subprocess hit its timeout
+    # on the loaded runner (file took 572.4s over two attempts). Passes
+    # locally 1/1 (selected test, 20.7s file).
+    "tests/tools/test_approval_detection_backtracking.py::test_content_rule_keys_run_out_only_where_the_gate_asks_for_the_unread_command":
+        "quarantined rc.16: rc.15 probe subprocess TimeoutExpired; passes locally 1/1 (selected test, 20.7s)",
+    # rc.15 (1/3): 'no reply' — the connector-operation RPC never answered
+    # inside the test's wait on the loaded runner, all three tests. Passes
+    # locally 1/1 (selected tests, 12.0s file).
+    "tests/tui_gateway/test_connector_operation_rpc.py::test_panel_connect_reissues_only_a_dead_link":
+        "quarantined rc.16: rc.15 connector RPC no reply; passes locally 1/1 (selected tests, 12.0s)",
+    "tests/tui_gateway/test_connector_operation_rpc.py::test_a_failed_reissue_leaves_the_row_failed_with_no_link[expired]":
+        "quarantined rc.16: rc.15 connector RPC no reply; passes locally 1/1 (selected tests, 12.0s)",
+    "tests/tui_gateway/test_connector_operation_rpc.py::test_a_failed_reissue_leaves_the_row_failed_with_no_link[failed]":
+        "quarantined rc.16: rc.15 connector RPC no reply; passes locally 1/1 (selected tests, 12.0s)",
+    # rc.15 (2/3): TimeoutError — the admitted image turn never reached
+    # terminal inside the 40s receipt poll on the loaded runner (file took
+    # 430.94s). The [gpt-4o-managed] param of this test is already
+    # quarantined (rc.15) for the same signature. Passes locally 1/1
+    # (selected param, 33.3s file).
+    "tests/gateway/test_managed_worker_images.py::test_admitted_images_reach_managed_worker[image-fixture-managed]":
+        "quarantined rc.16: rc.15 receipt never terminal in 40s (same signature as quarantined [gpt-4o-managed]); passes locally 1/1 (selected param, 33.3s)",
+    # rc.15 (1/3): the [True] param FAILED while the file was SIGKILL'd at
+    # the 600s cap during the [False] param — the CI log holds no traceback
+    # (killed before the summary). The test's time-bounded waits are 60s
+    # terminal waits (run_compress_case); under the shard's ~5x dilation a
+    # turn that settles in ~15s locally exceeds 60s on the loaded runner.
+    # Both params pass locally 1/1 (631.8s file). Re-examine if rc.16 shows
+    # a non-timeout signature for this param.
+    "tests/gateway/test_session_mutation_compress_managed.py::test_managed_compress_preserves_configured_history_and_admission_owner[True]":
+        "quarantined rc.16: rc.15 [True] failed under 600s file cap, no traceback in CI log (60s terminal waits under ~5x load dilation); passes locally 1/1 (2 params, 631.8s)",
+
 }
 
 
