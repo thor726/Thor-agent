@@ -87,7 +87,10 @@ def test_real_cli_miss_hit_and_staging_use_the_same_archived_bytes(tmp_path, ups
     assert inputs.main([]) == 0
     assert archive_gh.get_bytes(object_key(digest)) == body
     assert archive_gh.uploads() == [object_key(digest)]
-    assert archive_gh.calls[-1][1:3] == ["release", "download"]
+    # The last call is the get_bytes download, fetched by asset id from
+    # the canonical release — never `gh release download <tag>`, which
+    # resolves the tag through GraphQL to a different duplicate draft.
+    assert archive_gh.calls[-1][1:2] == ["api"] and "/releases/assets/" in archive_gh.calls[-1][2]
     assert not (repo / ".archive-inputs").exists()
     (root / "lib.deb").unlink()
     archive_gh.calls.clear()

@@ -27,8 +27,8 @@ class DiskFakeGh:
     """In-memory-on-disk `gh` stand-in: state_dir/<tag>/<asset> files.
 
     Implements the exact `gh` surface scripts.releases.gh_assets uses
-    (release view/create/download + api releases/tags, the release list,
-    by-id asset reads, by-id uploads through uploads.github.com, and
+    (release create + api releases/tags, the release list, by-id asset
+    reads and downloads, by-id uploads through uploads.github.com, and
     by-id deletes). Release and asset ids derive from the (tag, asset)
     pair, so a fresh instance over the same state agrees.
     """
@@ -119,28 +119,27 @@ class DiskFakeGh:
 
     def downloads(self) -> list[str]:
         """Object keys downloaded through the gh surface, in call order."""
-        return [gh_assets.key_for_asset_name(c[c.index("--pattern") + 1])
-                for c in self.calls if c[1:3] == ["release", "download"]]
+        keys = []
+        for c in self.calls:
+            if c[1:3] == ["release", "download"]:
+                keys.append(gh_assets.key_for_asset_name(c[c.index("--pattern") + 1]))
+            elif c[1:2] == ["api"] and "/releases/assets/" in c[2]:
+                asset_id = int(c[2].rsplit("/", 1)[-1])
+                for tag_dir in sorted(self.state_dir.iterdir()) if self.state_dir.is_dir() else []:
+                    if not tag_dir.is_dir():
+                        continue
+                    for path in tag_dir.iterdir():
+                        if path.is_file() and self._asset_id(tag_dir.name, path.name) == asset_id:
+                            keys.append(gh_assets.key_for_asset_name(path.name))
+        return keys
 
     # -- gh CLI surface ----------------------------------------------------
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh", args
         self.calls.append(list(args))
         cmd = args[1:]
-        if cmd[:2] == ["release", "view"]:
-            ok = (self.state_dir / cmd[2]).is_dir()
-            return subprocess.CompletedProcess(args, 0 if ok else 1, "", "" if ok else "not found")
         if cmd[:2] == ["release", "create"]:
             (self.state_dir / cmd[2]).mkdir(parents=True, exist_ok=True)
-            return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:2] == ["release", "download"]:
-            tag = cmd[2]
-            asset = cmd[cmd.index("--pattern") + 1]
-            directory = cmd[cmd.index("--dir") + 1]
-            source = self.state_dir / tag / asset
-            if not source.is_file():
-                return subprocess.CompletedProcess(args, 1, "", "asset not found")
-            Path(directory, asset).write_bytes(source.read_bytes())
             return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
             if cmd[1:3] == ["--method", "POST"]:
@@ -172,6 +171,15 @@ class DiskFakeGh:
             endpoint = cmd[1]
             if "rate_limit" in endpoint:
                 return subprocess.CompletedProcess(args, 1, "", "HTTP 403: API rate limit exceeded")
+            if "/releases/assets/" in endpoint:
+                asset_id = int(endpoint.rsplit("/", 1)[-1])
+                for tag_dir in sorted(self.state_dir.iterdir()) if self.state_dir.is_dir() else []:
+                    if not tag_dir.is_dir():
+                        continue
+                    for path in tag_dir.iterdir():
+                        if path.is_file() and self._asset_id(tag_dir.name, path.name) == asset_id:
+                            return subprocess.CompletedProcess(args, 0, path.read_bytes(), b"")
+                return subprocess.CompletedProcess(args, 1, b"", b"HTTP 404: Not Found")
             if "/releases/tags/" in endpoint:
                 tag = endpoint.rsplit("/", 1)[-1]
                 return subprocess.CompletedProcess(args, 0, json.dumps(self._asset_rows(tag)), "")
@@ -188,6 +196,14 @@ class DiskFakeGh:
 def install_fake_gh(monkeypatch, state_dir: Path) -> DiskFakeGh:
     """Point scripts.releases.gh_assets at a DiskFakeGh for this process."""
     fake = DiskFakeGh(state_dir)
+    # The archive release already exists in every scenario these fixtures
+    # model (ci-archive is long-lived; a tag release is created once by
+    # the workflow before any lane stages into it) — so pre-create it.
+    # Otherwise ensure_release's draft-indexing probe waits out the lag
+    # (5/10/20s of real time) on the first put of every fresh fixture.
+    # The create path itself is covered by test_release_gh_assets.py's
+    # ensure tests, which pass a sleep recorder.
+    (fake.state_dir / "ci-archive").mkdir(parents=True, exist_ok=True)
     originals = {name: getattr(gh_assets, name)
                  for name in ("put", "get_bytes", "download", "asset_info", "ensure_release")}
     monkeypatch.setattr(gh_assets, "put",

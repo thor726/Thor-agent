@@ -58,15 +58,6 @@ class FakeGh:
         if cmd[:2] == ["release", "create"]:
             self.releases.setdefault(cmd[2], {})
             return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:2] == ["release", "download"]:
-            tag = cmd[2]
-            asset = cmd[cmd.index("--pattern") + 1]
-            directory = cmd[cmd.index("--dir") + 1]
-            data = self.releases.get(tag, {}).get(asset)
-            if data is None:
-                return subprocess.CompletedProcess(args, 1, "", "asset not found")
-            open(f"{directory}/{asset}", "wb").write(data)
-            return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
             if cmd[1:3] == ["--method", "POST"]:
                 url = cmd[3]
@@ -79,6 +70,13 @@ class FakeGh:
                 self.releases[tag][name] = source.read_bytes()
                 return subprocess.CompletedProcess(args, 0, json.dumps({"id": 1, "name": name}), "")
             endpoint = cmd[1]
+            if "/releases/assets/" in endpoint:
+                asset_id = int(endpoint.rsplit("/", 1)[-1])
+                for tag, assets in self.releases.items():
+                    for name, data in assets.items():
+                        if self._asset_id(tag, name) == asset_id:
+                            return subprocess.CompletedProcess(args, 0, data, b"")
+                return subprocess.CompletedProcess(args, 1, b"", b"HTTP 404: Not Found")
             if "/releases/tags/" in endpoint:
                 tag = endpoint.rsplit("/", 1)[-1]
                 return subprocess.CompletedProcess(args, 0, json.dumps(self._rows(tag)), "")
@@ -194,7 +192,7 @@ def test_put_uploads_under_key_encoded_name_not_source_basename(tmp_path, monkey
     source = tmp_path / "input"
     source.write_bytes(b"toolchain bytes")
     key = "upstream/sha256/23871b1702bfd550fb5f901778fd4290ecf2ee034a45a889fbe96d89b188086d"
-    gh_assets.put(key, str(source), immutable=True, runner=gh)
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
     (spec,) = gh.upload_specs()
     assert spec == gh_assets.asset_name_for(key)
     assert list(gh.releases["ci-archive"]) == [gh_assets.asset_name_for(key)]
@@ -208,7 +206,7 @@ def test_put_two_keys_same_source_name_do_not_collide(tmp_path, monkeypatch):
         source = tmp_path / f"stage{i}" / "input"
         source.parent.mkdir()
         source.write_bytes(f"bytes {i}".encode())
-        gh_assets.put(key, str(source), immutable=True, runner=gh)
+        gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
     names = gh.upload_specs()
     assert names == [gh_assets.asset_name_for(k) for k in keys]
     assert set(gh.releases["ci-archive"]) == set(names)
@@ -227,8 +225,8 @@ def test_put_get_download_and_immutable_refusal(tmp_path, monkeypatch):
     source = tmp_path / "app.msix"
     source.write_bytes(b"package bytes")
     key = "releases/tag/v1.2.3/app.msix"
-    gh_assets.put(key, str(source), immutable=True, runner=gh)
-    gh_assets.put(key, str(source), immutable=True, runner=gh)  # idempotent retry
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)  # idempotent retry
     assert gh_assets.get_bytes(key, runner=gh) == b"package bytes"
     assert gh_assets.get_bytes("releases/tag/v1.2.3/missing.msix", runner=gh) is None
     target = tmp_path / "out" / "app.msix"
@@ -306,48 +304,64 @@ def test_asset_listing_is_cached_per_runner(tmp_path, monkeypatch):
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
-    gh_assets.put(key, str(source), immutable=True, runner=gh)
-    assert gh_assets.asset_info(key, runner=gh)["size"] == 12
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
+    assert gh_assets.asset_info(key, runner=gh, sleep=lambda _: None)["size"] == 12
     assert gh_assets.asset_info(key, runner=gh)["size"] == 12
     asset_listings = [c for c in gh.calls if c[1:2] == ["api"] and "/releases/tags/" in c[2]]
     assert len(asset_listings) == 1
+    # The release-id lookup runs once per (runner, tag) too, but the
+    # first put pays for it twice over: the ensure probe reads the list
+    # four times while waiting out the draft-indexing lag (the release
+    # does not exist yet), then the id lookup reads it once and caches
+    # it. The later asset_info calls add no further lookups.
     release_lookups = [c for c in gh.calls if c[1:2] == ["api"] and "/releases?" in c[2]]
-    assert len(release_lookups) == 1
+    assert len(release_lookups) == 5
 
 
 def test_ensure_release_checks_existence_once_per_runner(tmp_path, monkeypatch):
     # Regression (face96b7 push runs, 2026-11-26): put() called
-    # ensure_release per object, and each call ran `gh release view` — one
-    # API call per pinned input on top of the listing — until the
+    # ensure_release per object, and each call ran a releases-list lookup
+    # — one API call per pinned input on top of the listing — until the
     # installation rate limit (HTTP 403) failed the archive step. The
-    # existence check must run once per (runner, tag) per process.
+    # existence check must run once per (runner, tag) per process. The
+    # first check waits out the draft-indexing lag (5/10/20s) before
+    # concluding the release is missing and creating it.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = RecordingGh()
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
-    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
-    gh_assets.put("upstream/sha256/bbbb", str(source), immutable=True, runner=gh)
+    delays = []
+    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh, sleep=delays.append)
+    gh_assets.put("upstream/sha256/bbbb", str(source), immutable=True, runner=gh, sleep=delays.append)
     views = [c for c in gh.calls if c[1:3] == ["release", "view"]]
     creates = [c for c in gh.calls if c[1:3] == ["release", "create"]]
-    assert len(views) == 1
+    assert views == []
     assert len(creates) == 1
+    assert delays == [5.0, 10.0, 20.0]
 
 
 class RateLimitedCreateGh:
     """Fake `gh` whose release creation dies on the installation API rate
-    limit (HTTP 403), then succeeds — the rc.5 stable-release failure."""
+    limit (HTTP 403), then succeeds — the rc.5 stable-release failure.
+    No release exists yet, so the list-based existence probe reads
+    empty until the create lands."""
 
     def __init__(self, failures=2):
         self.failures = failures
         self.creates = 0
-        self.views = 0
+        self.lists = 0
 
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
         cmd = args[1:]
-        if cmd[:2] == ["release", "view"]:
-            self.views += 1
-            return subprocess.CompletedProcess(args, 1, "", "not found")
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases?" in endpoint:
+                self.lists += 1
+                return subprocess.CompletedProcess(args, 0, json.dumps([]), "")
+            if "rate_limit" in endpoint:
+                return subprocess.CompletedProcess(
+                    args, 1, "", "HTTP 403: API rate limit exceeded for installation")
         if cmd[:2] == ["release", "create"]:
             self.creates += 1
             if self.creates <= self.failures:
@@ -362,21 +376,23 @@ def test_ensure_release_retries_create_on_rate_limit():
     # three pre-build lanes died creating ci-archive with HTTP 403 (API
     # rate limit exceeded) — the create had no retry while put()'s upload
     # did. A rate-limit failure creating the release must wait and retry
-    # with the same growing backoff instead of failing fast.
+    # with the same growing backoff instead of failing fast. The
+    # existence probe first waits out the draft-indexing lag (5/10/20s)
+    # before concluding the release is missing.
     gh = RateLimitedCreateGh(failures=2)
     delays = []
     assert gh_assets.ensure_release("ci-archive", runner=gh, sleep=delays.append) == "ci-archive"
-    assert gh.views == 1
+    assert gh.lists == 4
     assert gh.creates == 3
-    assert len(delays) == 2
-    assert delays[0] < delays[1]
-    assert 30.0 <= delays[0] <= 60.0
-    assert 90.0 <= delays[1] <= 120.0
+    assert len(delays) == 5
+    assert delays[:3] == [5.0, 10.0, 20.0]
+    assert 30.0 <= delays[3] <= 60.0
+    assert 90.0 <= delays[4] <= 120.0
 
 
 class FlakyGh:
     """Fake `gh` whose first asset download fails transiently (a concurrent
-    run's --clobber upload replaced the asset between listing and download)."""
+    run's upload replaced the asset between listing and download)."""
 
     def __init__(self, data):
         self.data = data
@@ -386,76 +402,25 @@ class FlakyGh:
         assert args[0] == "gh"
         cmd = args[1:]
         if cmd[:1] == ["api"]:
-            assets = [{"name": "upstream__sha256__aaaa", "size": len(self.data),
+            endpoint = cmd[1]
+            if "/releases/assets/" in endpoint:
+                self.downloads += 1
+                if self.downloads == 1:
+                    return subprocess.CompletedProcess(args, 1, b"", b"HTTP 404: Not Found")
+                return subprocess.CompletedProcess(args, 0, self.data, b"")
+            assets = [{"id": 424242, "name": "upstream__sha256__aaaa", "size": len(self.data),
                        "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
             return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
-        if cmd[:2] == ["release", "download"]:
-            self.downloads += 1
-            if self.downloads == 1:
-                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
-            directory = cmd[cmd.index("--dir") + 1]
-            open(f"{directory}/upstream__sha256__aaaa", "wb").write(self.data)
-            return subprocess.CompletedProcess(args, 0, "", "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
 def test_download_retries_once_on_transient_failure(tmp_path, monkeypatch):
     # Regression (archive-inputs run #10, 2026-11-26): three runs staging
-    # into the same ci-archive release raced — one run's --clobber upload
-    # replaced an asset another run was downloading (HTTP 404 on the old
-    # asset id). One retry re-resolves the asset by name.
+    # into the same ci-archive release raced — one run's upload replaced
+    # an asset another run was downloading (HTTP 404 on the old asset
+    # id). One retry re-lists and re-downloads by id.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = FlakyGh(b"pinned bytes")
-    target = tmp_path / "out"
-    gh_assets.download("upstream/sha256/aaaa", target, expected_size=12,
-                       expected_sha256=hashlib.sha256(b"pinned bytes").hexdigest(),
-                       runner=gh)
-    assert target.read_bytes() == b"pinned bytes"
-    assert gh.downloads == 2
-
-
-class PartialDownloadGh:
-    """Fake `gh` modelling rc.4's termux pre-build failure: the first
-    download writes the asset then dies, so the immediate retry re-runs
-    `gh release download` into a temp dir where the file already exists.
-    Real gh refuses that unless --clobber is passed."""
-
-    def __init__(self, data):
-        self.data = data
-        self.downloads = 0
-
-    def __call__(self, args, capture_output=True, text=True):
-        assert args[0] == "gh"
-        cmd = args[1:]
-        if cmd[:1] == ["api"]:
-            assets = [{"name": "upstream__sha256__aaaa", "size": len(self.data),
-                       "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
-            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
-        if cmd[:2] == ["release", "download"]:
-            self.downloads += 1
-            directory = cmd[cmd.index("--dir") + 1]
-            target = Path(directory) / "upstream__sha256__aaaa"
-            if self.downloads > 1 and target.is_file() and "--clobber" not in cmd:
-                return subprocess.CompletedProcess(
-                    args, 1, "",
-                    "upstream__sha256__aaaa already exists (use --clobber to overwrite)")
-            target.write_bytes(self.data)
-            if self.downloads == 1:
-                return subprocess.CompletedProcess(args, 1, "", "HTTP 500: Internal Server Error")
-            return subprocess.CompletedProcess(args, 0, "", "")
-        raise AssertionError(f"unexpected gh call: {cmd}")
-
-
-def test_download_retries_over_a_partially_written_asset(tmp_path, monkeypatch):
-    # Regression (stable release rc.4-v0.23.6, run 46123512806, 2026-11-28):
-    # the termux pre-build job died in archive_inputs with
-    # "upstream__sha256__fab38e47... already exists (use --clobber...)".
-    # _download_asset retries attempt 0 unconditionally, so when attempt 0
-    # wrote the file before failing, attempt 1 re-ran `gh release download`
-    # into the same temp dir and gh refused. --clobber lets the retry
-    # overwrite; size + sha256 still bind the bytes that land.
-    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
-    gh = PartialDownloadGh(b"pinned bytes")
     target = tmp_path / "out"
     gh_assets.download("upstream/sha256/aaaa", target, expected_size=12,
                        expected_sha256=hashlib.sha256(b"pinned bytes").hexdigest(),
@@ -491,6 +456,11 @@ def test_put_retries_once_on_transient_upload_failure(tmp_path, monkeypatch):
     # upload lands identical bytes.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = FlakyUploadGh()
+    # The retry under test is the upload retry: the archive release
+    # already exists in that scenario, so pre-create it — otherwise the
+    # ensure probe waits out the draft-indexing lag before the first
+    # create and its sleeps pollute the delay assertion below.
+    gh.releases["ci-archive"] = {}
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
@@ -537,7 +507,7 @@ def test_put_treats_existing_same_digest_asset_as_success(tmp_path, monkeypatch)
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
-    gh_assets.put(key, str(source), immutable=True, runner=gh)
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
     assert gh.uploads == 1
     assert gh.releases["ci-archive"] == {gh_assets.asset_name_for(key): b"pinned bytes"}
 
@@ -551,7 +521,7 @@ def test_put_retries_when_existing_asset_digest_differs(tmp_path, monkeypatch):
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
-    gh_assets.put(key, str(source), immutable=False, runner=gh)
+    gh_assets.put(key, str(source), immutable=False, runner=gh, sleep=lambda _: None)
     assert gh.uploads == 2
     deletes = [c for c in gh.calls if c[1:3] == ["api", "--method"] and c[3] == "DELETE"]
     assert len(deletes) == 1
@@ -568,7 +538,7 @@ def test_put_refuses_to_replace_immutable_asset_after_422(tmp_path, monkeypatch)
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
     with pytest.raises(gh_assets.ArchiveError, match="Refusing to replace immutable"):
-        gh_assets.put(key, str(source), immutable=True, runner=gh)
+        gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
     assert gh.uploads == 1
     deletes = [c for c in gh.calls if c[1:3] == ["api", "--method"] and c[3] == "DELETE"]
     assert deletes == []
@@ -602,6 +572,11 @@ def test_put_retries_rate_limit_with_growing_backoff(tmp_path, monkeypatch):
     # retry with growing backoff instead of failing fast.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = RateLimitedUploadGh(failures=2)
+    # The retry under test is the upload retry: the archive release
+    # already exists in that scenario, so pre-create it — otherwise the
+    # ensure probe waits out the draft-indexing lag before the first
+    # create and its sleeps pollute the delay assertion below.
+    gh.releases["ci-archive"] = {}
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
@@ -640,6 +615,11 @@ def test_put_retries_persistent_upload_conflict_with_short_backoff(tmp_path, mon
     # error waiting cannot fix.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = Always422UploadGh()
+    # The retry under test is the upload retry: the archive release
+    # already exists in that scenario, so pre-create it — otherwise the
+    # ensure probe waits out the draft-indexing lag before the first
+    # create and its sleeps pollute the delay assertion below.
+    gh.releases["ci-archive"] = {}
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
@@ -665,14 +645,20 @@ class RateLimitedDownloadGh:
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
         cmd = args[1:]
-        if cmd[:2] == ["release", "download"]:
-            self.downloads += 1
-            if self.downloads <= self.failures:
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "rate_limit" in endpoint:
                 return subprocess.CompletedProcess(
                     args, 1, "", "HTTP 403: API rate limit exceeded for installation")
-            directory = cmd[cmd.index("--dir") + 1]
-            open(f"{directory}/upstream__sha256__aaaa", "wb").write(self.data)
-            return subprocess.CompletedProcess(args, 0, "", "")
+            if "/releases/assets/" in endpoint:
+                self.downloads += 1
+                if self.downloads <= self.failures:
+                    return subprocess.CompletedProcess(
+                        args, 1, b"", b"HTTP 403: API rate limit exceeded for installation")
+                return subprocess.CompletedProcess(args, 0, self.data, b"")
+            assets = [{"id": 424242, "name": "upstream__sha256__aaaa", "size": len(self.data),
+                       "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
+            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
@@ -712,13 +698,16 @@ class NotFoundDownloadGh:
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
         cmd = args[1:]
-        if cmd[:2] == ["release", "download"]:
-            self.downloads += 1
-            if self.downloads <= self.failures:
-                return subprocess.CompletedProcess(args, 1, "", "release not found")
-            directory = cmd[cmd.index("--dir") + 1]
-            open(f"{directory}/upstream__sha256__aaaa", "wb").write(self.data)
-            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases/assets/" in endpoint:
+                self.downloads += 1
+                if self.downloads <= self.failures:
+                    return subprocess.CompletedProcess(args, 1, b"", b"release not found")
+                return subprocess.CompletedProcess(args, 0, self.data, b"")
+            assets = [{"id": 424242, "name": "upstream__sha256__aaaa", "size": len(self.data),
+                       "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
+            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
@@ -748,13 +737,21 @@ class Always401DownloadGh:
 
     def __init__(self):
         self.downloads = 0
+        # Listed so the download is attempted (the by-id download needs
+        # a row to read); the GET always 401s, so the bytes never land.
+        self.data = b"pinned bytes"
 
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
         cmd = args[1:]
-        if cmd[:2] == ["release", "download"]:
-            self.downloads += 1
-            return subprocess.CompletedProcess(args, 1, "", "HTTP 401: Bad credentials")
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases/assets/" in endpoint:
+                self.downloads += 1
+                return subprocess.CompletedProcess(args, 1, b"", b"HTTP 401: Bad credentials")
+            assets = [{"id": 424242, "name": "upstream__sha256__aaaa", "size": len(self.data),
+                       "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
+            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
@@ -815,6 +812,11 @@ def test_put_waits_until_rate_limit_reset_then_succeeds(tmp_path, monkeypatch):
     # the reset instead of sleeping through a fixed backoff.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = ResetAwareRateLimitedUploadGh(failures=2, reset_in_seconds=120.0)
+    # The retry under test is the upload retry: the archive release
+    # already exists in that scenario, so pre-create it — otherwise the
+    # ensure probe waits out the draft-indexing lag before the first
+    # create and its sleeps pollute the delay assertion below.
+    gh.releases["ci-archive"] = {}
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
@@ -856,6 +858,11 @@ def test_put_falls_back_to_backoff_when_rate_limit_endpoint_fails(tmp_path, monk
     # fail), the upload retry falls back to the growing backoff.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
     gh = UnavailableRateLimitGh(failures=2)
+    # The retry under test is the upload retry: the archive release
+    # already exists in that scenario, so pre-create it — otherwise the
+    # ensure probe waits out the draft-indexing lag before the first
+    # create and its sleeps pollute the delay assertion below.
+    gh.releases["ci-archive"] = {}
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     key = "upstream/sha256/aaaa"
@@ -868,62 +875,65 @@ def test_put_falls_back_to_backoff_when_rate_limit_endpoint_fails(tmp_path, monk
     assert 90.0 <= delays[1] <= 120.0
 
 
-class RateLimitedViewGh:
-    """Fake `gh` whose release view dies on the installation rate limit,
+class RateLimitedListGh:
+    """Fake `gh` whose releases list dies on the installation rate limit,
     then reports the release exists — the rc.7 termux-checks failure."""
 
     def __init__(self, failures=2):
         self.failures = failures
-        self.views = 0
+        self.lists = 0
         self.creates = 0
 
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
         cmd = args[1:]
-        if cmd[:2] == ["release", "view"]:
-            self.views += 1
-            if self.views <= self.failures:
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases?" in endpoint:
+                self.lists += 1
+                if self.lists <= self.failures:
+                    return subprocess.CompletedProcess(
+                        args, 1, "", "HTTP 403: API rate limit exceeded for installation")
+                rows = [{"id": 458580629, "tag_name": "ci-archive", "draft": True}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+            if "rate_limit" in endpoint:
                 return subprocess.CompletedProcess(
                     args, 1, "", "HTTP 403: API rate limit exceeded for installation")
-            return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:2] == ["release", "create"]:
             self.creates += 1
             return subprocess.CompletedProcess(args, 0, "", "")
-        if cmd[:1] == ["api"] and "rate_limit" in cmd[1]:
-            return subprocess.CompletedProcess(
-                args, 1, "", "HTTP 403: API rate limit exceeded for installation")
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
-def test_ensure_release_retries_view_on_rate_limit_without_creating():
+def test_ensure_release_retries_list_on_rate_limit_without_creating():
     # Regression (stable release rc.7-v0.23.6, run 46449070764, 2026-11-30):
     # termux-checks "Verify bionic runtime tools" failed in `gh release
     # create ci-archive` with HTTP 403 — the lookup had failed on the rate
     # limit, the code read that as "release does not exist" and tried to
     # create it, which hit the same limit. A 403 on the lookup must wait
-    # and re-check existence; only a 404/not-found may create.
-    gh = RateLimitedViewGh(failures=2)
+    # and re-check existence; only a list that stays empty may create.
+    gh = RateLimitedListGh(failures=2)
     delays = []
     assert gh_assets.ensure_release("ci-archive", runner=gh, sleep=delays.append) == "ci-archive"
-    assert gh.views == 3
+    assert gh.lists == 3
     assert gh.creates == 0
     assert len(delays) == 2
     assert 30.0 <= delays[0] <= 60.0
     assert 90.0 <= delays[1] <= 120.0
 
 
-class FailingViewGh:
-    """Fake `gh` whose release view always fails with an auth error."""
+class FailingListGh:
+    """Fake `gh` whose releases list always fails with an auth error."""
 
     def __init__(self):
-        self.views = 0
+        self.lists = 0
         self.creates = 0
 
     def __call__(self, args, capture_output=True, text=True):
         assert args[0] == "gh"
         cmd = args[1:]
-        if cmd[:2] == ["release", "view"]:
-            self.views += 1
+        if cmd[:1] == ["api"] and "/releases?" in cmd[1]:
+            self.lists += 1
             return subprocess.CompletedProcess(args, 1, "", "HTTP 401: Bad credentials")
         if cmd[:2] == ["release", "create"]:
             self.creates += 1
@@ -931,14 +941,14 @@ class FailingViewGh:
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
-def test_ensure_release_raises_without_creating_on_view_auth_failure():
+def test_ensure_release_raises_without_creating_on_list_auth_failure():
     # A lookup failure that is neither a rate limit nor a not-found must
     # fail fast: creating a release on an auth failure (or any other
     # unexpected lookup error) only adds a second failing call.
-    gh = FailingViewGh()
+    gh = FailingListGh()
     with pytest.raises(gh_assets.ArchiveError):
         gh_assets.ensure_release("ci-archive", runner=gh, sleep=lambda _: None)
-    assert gh.views == 1
+    assert gh.lists == 1
     assert gh.creates == 0
 
 
@@ -963,7 +973,7 @@ class RateLimitedListingGh:
             if self.listings <= self.failures:
                 return subprocess.CompletedProcess(
                     args, 1, "", "HTTP 403: API rate limit exceeded for installation")
-            assets = [{"name": "upstream__sha256__aaaa", "size": len(self.data),
+            assets = [{"id": 424242, "name": "upstream__sha256__aaaa", "size": len(self.data),
                        "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
             return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
         raise AssertionError(f"unexpected gh call: {cmd}")
@@ -1142,7 +1152,12 @@ def test_put_retries_release_id_lookup_while_draft_indexes(tmp_path, monkeypatch
 def test_put_still_raises_when_archive_release_never_lists(tmp_path, monkeypatch):
     # The retry is bounded: a draft that never appears in the releases
     # list still raises "archive release not found" after the last try,
-    # instead of waiting forever or uploading against a guessed id.
+    # instead of waiting forever or uploading against a guessed id. The
+    # wait now runs in two stages — the ensure probe waits out the
+    # indexing lag before creating (5/10/20s), then the release-id
+    # lookup waits the same window again (5/10/20s) before giving up —
+    # so a list that never catches up still fails loudly, after one
+    # create attempt and no upload.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "archive-rc.12-v0.23.6")
     gh = ByIdGh(tag="archive-rc.12-v0.23.6", release_id=468157711, list_delay=99)
     source = tmp_path / "input"
@@ -1152,7 +1167,8 @@ def test_put_still_raises_when_archive_release_never_lists(tmp_path, monkeypatch
         gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True,
                       runner=gh, sleep=delays.append)
     assert gh.uploads == 0
-    assert delays == [5.0, 10.0, 20.0]
+    assert delays == [5.0, 10.0, 20.0, 5.0, 10.0, 20.0]
+    assert len([c for c in gh.calls if c[1:3] == ["release", "create"]]) == 1
 
 
 def test_put_retries_transient_upload_404_with_short_backoff(tmp_path, monkeypatch):
@@ -1306,7 +1322,7 @@ def test_put_allows_asset_one_byte_below_github_size_limit(tmp_path, monkeypatch
     source.write_bytes(b"")
     os.truncate(source, 2_147_483_647)
     assert source.stat().st_size == 2_147_483_647
-    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh, sleep=lambda _: None)
     assert gh.uploads == 1
 
 
@@ -1340,7 +1356,7 @@ def test_upload_error_includes_github_response_body(tmp_path, monkeypatch):
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
     with pytest.raises(gh_assets.ArchiveError) as excinfo:
-        gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+        gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh, sleep=lambda _: None)
     assert "size must be less than 2147483648" in str(excinfo.value)
     assert gh.uploads == 1
 
@@ -1382,5 +1398,183 @@ def test_put_converges_on_already_exists_reported_in_response_body(tmp_path, mon
     gh = BodyRacingUploadGh(b"pinned bytes")
     source = tmp_path / "input"
     source.write_bytes(b"pinned bytes")
-    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
+    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh, sleep=lambda _: None)
     assert gh.uploads == 1
+
+
+# ---------------------------------------------------------------------------
+# rc.15 split-brain: duplicate draft releases + diverging resolution
+# ---------------------------------------------------------------------------
+
+
+class DuplicateDraftGh:
+    """Fake `gh` modelling the rc.15 ci-archive split: TWO draft releases
+    share the tag (racing ensure_release calls minted the second), the
+    REST releases list is newest-first, and the by-tag endpoint 404s
+    (drafts have no tag ref). The older draft is the one `gh release
+    download` resolves to through its GraphQL draft lookup."""
+
+    def __init__(self):
+        self.releases = {467687868: {}, 458580629: {}}
+        self.uploads = []
+
+    def _rows(self, release_id):
+        return [{"id": 1000 + index, "name": name, "size": len(data),
+                 "digest": "sha256:" + hashlib.sha256(data).hexdigest()}
+                for index, (name, data) in enumerate(self.releases[release_id].items())]
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "view"]:
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+        if cmd[:2] == ["release", "create"]:
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:1] == ["api"]:
+            if cmd[1:3] == ["--method", "POST"]:
+                url = cmd[3]
+                name = parse_qs(urlsplit(url).query)["name"][0]
+                source = Path(cmd[cmd.index("--input") + 1])
+                release_id = int(urlsplit(url).path.split("/releases/")[1].split("/")[0])
+                if name in self.releases[release_id]:
+                    return subprocess.CompletedProcess(
+                        args, 1, "", "HTTP 422: ReleaseAsset.name already exists")
+                self.releases[release_id][name] = source.read_bytes()
+                self.uploads.append((release_id, name))
+                return subprocess.CompletedProcess(
+                    args, 0, json.dumps({"id": 1, "name": name}), "")
+            endpoint = cmd[1]
+            if "/releases/tags/" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+            if "/releases?" in endpoint:
+                rows = [{"id": 467687868, "tag_name": "ci-archive", "draft": True},
+                        {"id": 458580629, "tag_name": "ci-archive", "draft": True}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+            if "/releases/" in endpoint and "/assets" in endpoint:
+                release_id = int(endpoint.split("/releases/")[1].split("/")[0])
+                return subprocess.CompletedProcess(args, 0, json.dumps(self._rows(release_id)), "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_put_uploads_into_the_oldest_duplicate_draft(tmp_path, monkeypatch):
+    # Regression (stable release rc.15-v0.23.6, run 47485016451): five
+    # draft releases share the tag `ci-archive` (racing ensure_release
+    # calls minted duplicates on 2026-11-25 and 2026-12-03), and the
+    # code resolved the tag to the NEWEST list entry while `gh release
+    # download` resolves it through GraphQL to the OLDEST — so the three
+    # repinned digests (uv 0.13.13, liblzma 5.8.5, vulkan-loader-generic
+    # 1.4.370) landed in the newer drafts and every download of them
+    # died with "no assets match the file pattern". The tag must resolve
+    # to one canonical release — the lowest id, which is the draft the
+    # GraphQL lookup returns — so uploads and downloads can never split
+    # across duplicates again.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = DuplicateDraftGh()
+    source = tmp_path / "input"
+    source.write_bytes(b"pinned bytes")
+    key = "upstream/sha256/aaaa"
+    gh_assets.put(key, str(source), immutable=True, runner=gh)
+    assert gh.uploads == [(458580629, gh_assets.asset_name_for(key))]
+    assert gh_assets.asset_name_for(key) in gh.releases[458580629]
+    assert gh_assets.asset_name_for(key) not in gh.releases[467687868]
+
+
+class SplitBrainDownloadGh:
+    """Fake `gh` modelling the rc.15 download split-brain: the REST
+    releases list resolves ci-archive to the draft holding the asset,
+    while `gh release download` resolves it to an older duplicate that
+    does not — and fails with "no assets match the file pattern"."""
+
+    def __init__(self, data):
+        self.data = data
+        self.downloads = 0  # `gh release download` calls
+        self.api_downloads = 0  # by-id asset GETs
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "download"]:
+            self.downloads += 1
+            return subprocess.CompletedProcess(
+                args, 1, "", "no assets match the file pattern")
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases/assets/" in endpoint:
+                self.api_downloads += 1
+                return subprocess.CompletedProcess(args, 0, self.data, b"")
+            if "/releases/tags/" in endpoint:
+                return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+            if "/releases?" in endpoint:
+                rows = [{"id": 111, "tag_name": "ci-archive", "draft": True}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+            if "/releases/111/assets" in endpoint:
+                rows = [{"id": 7, "name": "upstream__sha256__aaaa", "size": len(self.data),
+                         "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_download_reads_from_the_release_the_listing_resolves(tmp_path, monkeypatch):
+    # Regression (stable release rc.15-v0.23.6, run 47485016451): the
+    # three repinned digests were visible in the API asset listing but
+    # `gh release download` could not see them — it resolves the tag
+    # through GraphQL to a different duplicate draft — so the download
+    # retried five times over ~6.5 minutes and still failed. A download
+    # must read from the same release id the listing and the upload
+    # resolve to, by asset id, never through `gh release download`'s
+    # own tag resolution.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = SplitBrainDownloadGh(b"pinned bytes")
+    target = tmp_path / "out"
+    delays = []
+    gh_assets.download("upstream/sha256/aaaa", target, expected_size=12,
+                       expected_sha256=hashlib.sha256(b"pinned bytes").hexdigest(),
+                       runner=gh, sleep=delays.append)
+    assert target.read_bytes() == b"pinned bytes"
+    assert gh.downloads == 0
+    assert gh.api_downloads == 1
+    assert delays == []
+
+
+class BlindViewGh:
+    """Fake `gh` modelling the real CLI against a draft archive release:
+    `gh release view` 404s — the by-tag endpoint never returns drafts —
+    while the releases list sees the draft."""
+
+    def __init__(self):
+        self.views = 0
+        self.creates = 0
+        self.lists = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:2] == ["release", "view"]:
+            self.views += 1
+            return subprocess.CompletedProcess(args, 1, "", "HTTP 404: Not Found")
+        if cmd[:2] == ["release", "create"]:
+            self.creates += 1
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:1] == ["api"]:
+            endpoint = cmd[1]
+            if "/releases?" in endpoint:
+                self.lists += 1
+                rows = [{"id": 458580629, "tag_name": "ci-archive", "draft": True}]
+                return subprocess.CompletedProcess(args, 0, json.dumps(rows), "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_ensure_release_does_not_create_when_a_draft_exists():
+    # Regression (stable release rc.15-v0.23.6, run 47485016451):
+    # ensure_release checked existence with `gh release view`, which
+    # 404s on every draft, so every lane that staged an asset minted
+    # ANOTHER ci-archive draft with the same tag — five duplicates by
+    # rc.15 (2026-11-25: 458580629/630/640; 2026-12-03: 467687867/868).
+    # Existence must be checked through the releases list, which is
+    # the only endpoint that sees drafts; only a list that shows no
+    # release with the tag may create one.
+    gh = BlindViewGh()
+    assert gh_assets.ensure_release("ci-archive", runner=gh) == "ci-archive"
+    assert gh.views == 0
+    assert gh.creates == 0
+    assert gh.lists >= 1

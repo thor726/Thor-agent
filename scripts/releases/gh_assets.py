@@ -79,7 +79,7 @@ def _run(runner: Runner, args: list[str]) -> subprocess.CompletedProcess:
 
 
 # put() ensures the release per object; without this cache every pinned
-# input costs a `gh release view` API call on top of its upload — hundreds
+# input costs a releases-list lookup on top of its upload — hundreds
 # per staging run — and exhausts the installation rate limit (face96b7
 # push runs, HTTP 403). Keyed by runner identity like _assets_cache so
 # injected fakes never share state. The lock is held across view+create:
@@ -110,31 +110,30 @@ def _is_not_found_text(message: str) -> bool:
 
 def _ensure_release_exists(runner: Runner, name: str,
                            sleep: Callable[[float], None]) -> None:
-    """Re-check existence across a rate limit; create only on a 404.
+    """Create the archive release when the list shows no release with the tag.
+
+    The list is the only existence check that sees drafts: `gh release
+    view` resolves through the by-tag endpoint, which 404s on every
+    draft, so the old view-based check read "draft exists" as "release
+    does not exist" and minted ANOTHER ci-archive draft in every lane
+    that staged an asset — five duplicates by rc.15-v0.23.6 (run
+    47485016451). The probe waits out the same indexing lag as the
+    release-id lookup (a draft created a second ago may not list yet),
+    so a lagging list never mints a duplicate either; only a list that
+    stays empty after the retries may create. A first-ever create still
+    costs that ~35s probe — once per archive release.
 
     rc.7-v0.23.6 (run 46449070764): termux-checks "Verify bionic runtime
     tools" failed in `gh release create ci-archive` with HTTP 403 — the
     lookup had failed on the rate limit, the old code read any lookup
     failure as "release does not exist" and tried to create it, which hit
-    the same limit. A 403 waits and re-checks; only a 404 may create; any
-    other lookup failure (auth, bad tag) fails fast instead of adding a
-    second failing call.
+    the same limit. A rate-limit exhaustion still propagates instead of
+    creating; any other lookup failure (auth, bad tag) fails fast
+    instead of adding a second failing call.
     """
-    for attempt in range(4):
-        view = runner(["gh", "release", "view", name], capture_output=True, text=True)
-        if view.returncode == 0:
-            return
-        stderr = view.stderr or ""
-        if _is_rate_limit_text(stderr):
-            if attempt == 3:
-                break
-            _rate_limit_delay(runner, attempt, sleep)
-            continue
-        if _is_not_found_text(stderr):
-            _create_release_with_rate_limit_retry(runner, name, sleep)
-            return
-        raise ArchiveError(f"gh release view {name} failed: {stderr.strip()}")
-    raise ArchiveError(f"gh release view {name} failed: API rate limit exceeded")
+    if _try_resolve_release_id(name, runner, sleep) is not None:
+        return
+    _create_release_with_rate_limit_retry(runner, name, sleep)
 
 
 def _create_release_with_rate_limit_retry(runner: Runner, name: str,
@@ -204,7 +203,18 @@ def _find_release_id(tag: str, runner: Runner) -> int | None:
     to resolve a draft archive release — and the list is newest-first, so
     a single page is not enough once the repo holds more than 100
     releases. One pass only: callers retry rate limits.
+
+    Duplicates decide the id: several draft releases may share one tag
+    (rc.15-v0.23.6 run 47485016451: five drafts tagged ci-archive — the
+    list-first match resolved uploads to a 2026-12-03 draft while `gh
+    release download` resolved the same tag through GraphQL to the
+    2026-11-25 draft, so the three repinned digests were invisible to
+    every download). The canonical release is the LOWEST id among the
+    matches — ids are allocated in creation order, so that is the
+    earliest-created duplicate, the one the GraphQL draft lookup
+    returns — and it can never change as newer duplicates appear.
     """
+    found: int | None = None
     page = 1
     while True:
         listing = runner(["gh", "api", f"repos/{{owner}}/{{repo}}/releases?per_page=100&page={page}"],
@@ -214,9 +224,11 @@ def _find_release_id(tag: str, runner: Runner) -> int | None:
         rows = json.loads(listing.stdout or "[]")
         for row in rows:
             if row.get("tag_name") == tag:
-                return row["id"]
+                release_id = row["id"]
+                if found is None or release_id < found:
+                    found = release_id
         if len(rows) < 100:
-            return None
+            return found
         page += 1
 
 
@@ -239,23 +251,13 @@ _ARCHIVE_DRAFT_TRIES = 4
 _ARCHIVE_DRAFT_DELAY_SECONDS = 5.0
 
 
-def _resolve_release_id(tag: str, runner: Runner,
-                        sleep: Callable[[float], None] = time.sleep) -> int:
-    """The numeric id of the archive release, resolved by tag, never by-tag.
+def _try_resolve_release_id(tag: str, runner: Runner,
+                            sleep: Callable[[float], None] = time.sleep) -> int | None:
+    """The numeric id of the archive release, or None when it never lists.
 
-    rc.11-v0.23.6 (run 47096746988): `gh release upload ci-archive`
-    died with "release not found" while draft 458580629 existed — the
-    by-tag endpoint 404s on drafts, and the CLI resolves the release
-    through it. The list endpoint always returns drafts, so match
-    ``tag_name`` here instead.
-
-    The list is eventually indexed: a draft created moments ago may be
-    missing from the first read, so a lookup that finds nothing retries
-    with doubling backoff instead of raising at once — rc.12-v0.23.6
-    (run 47161995973) died exactly that way, one second after the
-    archive draft was created. A rate limit still waits out the reset;
-    any other lookup failure raises at once. A draft that never lists
-    still raises after the last try.
+    Same retries as _resolve_release_id; the None return lets callers
+    that may create the release (ensure_release) tell "not there yet"
+    from "never there" without catching the raise.
     """
     key = (runner, tag)
     with _release_ids_lock:
@@ -277,7 +279,31 @@ def _resolve_release_id(tag: str, runner: Runner,
             if attempt + 1 < _ARCHIVE_DRAFT_TRIES:
                 sleep(wait)
                 wait *= 2
+        return None
+
+
+def _resolve_release_id(tag: str, runner: Runner,
+                        sleep: Callable[[float], None] = time.sleep) -> int:
+    """The numeric id of the archive release, resolved by tag, never by-tag.
+
+    rc.11-v0.23.6 (run 47096746988): `gh release upload ci-archive`
+    died with "release not found" while draft 458580629 existed — the
+    by-tag endpoint 404s on drafts, and the CLI resolves the release
+    through it. The list endpoint always returns drafts, so match
+    ``tag_name`` here instead.
+
+    The list is eventually indexed: a draft created moments ago may be
+    missing from the first read, so a lookup that finds nothing retries
+    with doubling backoff instead of raising at once — rc.12-v0.23.6
+    (run 47161995973) died exactly that way, one second after the
+    archive draft was created. A rate limit still waits out the reset;
+    any other lookup failure raises at once. A draft that never lists
+    still raises after the last try.
+    """
+    release_id = _try_resolve_release_id(tag, runner, sleep)
+    if release_id is None:
         raise ArchiveError(f"archive release not found: {tag}")
+    return release_id
 
 
 def _list_assets_once(tag: str, runner: Runner) -> dict[str, dict]:
@@ -595,16 +621,15 @@ def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
 
 
 def _is_transient_download_error(error: ArchiveError) -> bool:
-    """True when a failed `gh release download` is worth waiting out.
+    """True when a failed asset download is worth waiting out.
 
     rc.3-v0.23.6 (run 46024985528) died on all three of these at once:
     the installation API quota exhausted mid-burst (HTTP 403 rate limit),
-    and a rival job's --clobber upload replacing the asset between our
-    listing and our download (HTTP 404 on the old asset id, or 'no assets
-    match the file pattern' while the replacement is still landing). All
-    three clear on their own within minutes; anything else (auth, a bad
-    tag, a missing release) fails fast instead of sleeping through the
-    backoff.
+    and a rival job's upload replacing the asset between our listing and
+    our download (HTTP 404 on the old asset id, or 'no assets match the
+    file pattern' while the replacement is still landing). All three
+    clear on their own within minutes; anything else (auth, a bad tag, a
+    missing release) fails fast instead of sleeping through the backoff.
 
     rc.5-v0.23.6 (run 46152351081) added a fourth: 'release not found'
     when the release itself does not exist yet because the create in
@@ -620,24 +645,55 @@ def _is_transient_download_error(error: ArchiveError) -> bool:
             or "release not found" in message)
 
 
+def _download_asset_once(runner: Runner, name: str, asset: str, directory: str,
+                         sleep: Callable[[float], None]) -> None:
+    """Download one asset from the canonical release, by asset id.
+
+    rc.15-v0.23.6 (run 47485016451): `gh release download <tag>` resolves
+    the tag through GraphQL to the earliest-created duplicate draft,
+    while the listing and the upload resolve it through the REST list —
+    so an asset that only the newer drafts hold failed with "no assets
+    match the file pattern" five times in a row. This reads a fresh
+    listing of the same release id put() uploads to and fetches the
+    asset by id, so upload and download can never resolve to different
+    releases. A fresh listing per attempt (not the cached one) sees a
+    rival's upload that landed after our snapshot; the bytes land only
+    on a successful call, so a failed attempt never leaves a partial
+    file behind.
+    """
+    listing = _list_assets(name, runner, sleep)
+    with _assets_lock:
+        if (runner, name) in _assets_cache:
+            _assets_cache[(runner, name)] = listing
+    row = listing.get(asset)
+    if row is None:
+        raise ArchiveError(f"gh release download {name} failed: no assets match the file pattern")
+    asset_id = row["id"]
+    result = runner(["gh", "api",
+                     f"repos/{{owner}}/{{repo}}/releases/assets/{asset_id}",
+                     "--header", "Accept: application/octet-stream"],
+                    capture_output=True)
+    if result.returncode != 0:
+        stderr = result.stderr
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", "replace")
+        raise ArchiveError(f"gh api releases/assets/{asset_id} failed: {(stderr or '').strip()}")
+    if not isinstance(result.stdout, (bytes, bytearray)):
+        raise ArchiveError(f"gh api releases/assets/{asset_id} failed: non-bytes response")
+    (Path(directory) / asset).write_bytes(bytes(result.stdout))
+
+
 def _download_asset(runner: Runner, name: str, asset: str, directory: str,
                     sleep: Callable[[float], None]) -> None:
-    """Run `gh release download`, retrying transient failures with backoff.
+    """Download one asset by id, retrying transient failures with backoff.
 
     The first retry is immediate (the pre-existing behaviour: a rival
-    --clobber upload usually lands within a second, so the fast race
-    stays fast). Later retries wait before each further attempt: a
-    rate-limit failure waits until the quota reset (see
-    _rate_limit_delay), any other transient failure uses put()'s growing
-    backoff (30/90/240s plus jitter); any other failure raises after
-    the immediate retry.
+    upload usually lands within a second, so the fast race stays fast).
+    Later retries wait before each further attempt: a rate-limit failure
+    waits until the quota reset (see _rate_limit_delay), any other
+    transient failure uses put()'s growing backoff (30/90/240s plus
+    jitter); any other failure raises after the immediate retry.
     """
-    args = ["release", "download", name, "--pattern", asset, "--dir", directory,
-            # --clobber: attempt 0 may have written the file before failing, and
-            # the immediate retry downloads into the same temp dir — without
-            # it gh refuses ("already exists"). The temp dir is fresh per
-            # download() and size + sha256 still bind the bytes that land.
-            "--clobber"]
     # Attempts: the initial try, the immediate retry, then one retry per
     # backoff step.
     attempts = 2 + len(_RATE_LIMIT_BACKOFF_SECONDS)
@@ -650,7 +706,7 @@ def _download_asset(runner: Runner, name: str, asset: str, directory: str,
                 sleep(_RATE_LIMIT_BACKOFF_SECONDS[attempt - 2]
                       + random.uniform(0.0, _RATE_LIMIT_JITTER_SECONDS))
         try:
-            _run(runner, args)
+            _download_asset_once(runner, name, asset, directory, sleep)
             return
         except ArchiveError as error:
             if attempt == 0:
@@ -683,11 +739,11 @@ def download(key: str, path: Path, *, expected_size: int, expected_sha256: str,
     asset = asset_name_for(key)
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=path.parent) as directory:
-        # A concurrent run's --clobber upload can replace the asset
-        # between listing and download (HTTP 404 on the old asset id);
-        # _download_asset retries that immediately, and waits out a
-        # rate-limit storm or a replacement still landing. Size + sha256
-        # below still bind the bytes that land.
+        # A concurrent run's upload can replace the asset between
+        # listing and download (HTTP 404 on the old asset id);
+        # _download_asset re-lists fresh and retries that immediately,
+        # and waits out a rate-limit storm or a replacement still
+        # landing. Size + sha256 below still bind the bytes that land.
         _download_asset(runner, name, asset, directory, sleep)
         downloaded = Path(directory) / asset
         if not downloaded.is_file():
