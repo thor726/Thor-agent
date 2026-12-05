@@ -1093,8 +1093,8 @@ def _load_durations(repo_root: Path) -> dict[str, float]:
         return {}
     try:
         return json.loads(path.read_text(encoding="utf-8-sig"))
-    except (json.JSONDecodeError, OSError):
-        print("[ERROR] Failed to load json durations file! {e}")
+    except (json.JSONDecodeError, OSError) as exc:
+        print(f"[ERROR] Failed to load json durations file! {exc}")
         return {}
 
 

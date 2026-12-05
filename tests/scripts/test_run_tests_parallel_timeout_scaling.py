@@ -103,3 +103,20 @@ def test_only_first_attempt_clean_durations_feed_the_cache() -> None:
     kept = mod._clean_pass_durations(file_times, failures, flaky_results)
 
     assert kept == [(clean, 12.0)]
+
+
+def test_corrupt_duration_cache_falls_back_empty_and_names_the_error(tmp_path, capsys) -> None:
+    """A torn or hand-edited ``test_durations.json`` must not poison the run:
+    the reader falls back to an empty cache (cold LPT, flat caps) and says
+    WHY, so the next save can rewrite a valid cache. Regression: the error
+    line printed the literal text ``{e}`` — the exception was never
+    interpolated, so a corrupt cache failed silently."""
+    mod = _load_runner()
+    (tmp_path / "test_durations.json").write_text("{not json", encoding="utf-8")
+
+    assert mod._load_durations(tmp_path) == {}
+
+    out = capsys.readouterr().out
+    assert "Failed to load json durations file" in out
+    assert "{e}" not in out
+    assert "Expecting property name" in out
