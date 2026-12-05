@@ -38,7 +38,11 @@ def test_heartbeat_carries_only_new_output_and_stops_at_exit(tmp_path, monkeypat
     monkeypatch.setattr(pr, "HEARTBEAT_MIN_SECONDS", 1)
     monkeypatch.setattr(pr, "HEARTBEAT_TICK_SECONDS", 0.1)
     registry = ProcessRegistry()
-    session = registry.spawn_local("echo first; sleep 2.5; echo second; sleep 2.5", cwd=str(tmp_path))
+    # One line every 0.7 s, not two lines 2.5 s apart: with a 1 s heartbeat interval a
+    # stalled heartbeat thread could merge both lines into a single beat and fail the
+    # "at least two beats" assertion below (rc.16). Seven lines keep that margin while
+    # the delta and ordering invariants stay exactly as before.
+    session = registry.spawn_local("for i in 1 2 3 4 5 6 7; do echo line$i; sleep 0.7; done", cwd=str(tmp_path))
     session.notify_on_complete = True
     assert registry.arm_heartbeat(session, 1) == 1
 
@@ -55,12 +59,28 @@ def test_heartbeat_carries_only_new_output_and_stops_at_exit(tmp_path, monkeypat
     assert all(b["session_id"] == session.id and b["interval"] == 1 for b in beats)
     # Output is a delta: every produced line appears in exactly one heartbeat, never twice.
     joined = "".join(b["output"] for b in beats)
-    assert joined.count("first") == 1 and joined.count("second") == 1, [b["output"] for b in beats]
+    assert all(joined.count(f"line{i}") == 1 for i in range(1, 8)), [b["output"] for b in beats]
     assert len(completion) == 1
     # Heartbeats never outlive the process: nothing after the completion notice.
     assert events.index(completion[0]) > events.index(beats[-1])
     assert not _wait_until(lambda: any(e.get("type") == "heartbeat" for e in list(registry.completion_queue.queue)),
                            timeout=2.5)
+
+
+def test_an_exited_session_gets_no_heartbeat_even_with_new_output():
+    """A heartbeat must never land after the completion: the loop checks ``exited`` under the
+    registry lock but the exit is recorded under the session lock, so a thread descheduled
+    between the two could queue a heartbeat after the completion (rc.16)."""
+    registry = ProcessRegistry()
+    session = pr.ProcessSession(id="proc_exited", command="sleep 600", notify_on_complete=True)
+    session._heartbeat_last = 0.0
+    session.output_buffer += "late line\n"
+    session.total_output_chars += len("late line\n")
+    session.exited = True
+
+    registry._emit_heartbeat(session, now=100.0)
+    assert _drain(registry.completion_queue) == []
+    assert session._heartbeat_seq == 0
 
 
 def test_a_tick_with_no_new_output_queues_nothing():

@@ -24,10 +24,9 @@ def _load_guard():
 
 def test_all_tui_subprocess_calls_have_stdin():
     """Every subprocess.run/Popen in TUI-context code must set stdin=."""
-    # The check AST-walks the whole TUI tree: 19.3 s even on a quiet runner
-    # (CPU-bound), so the 30 s bound left ~10 s of headroom and breached
-    # under any load (rc.13 CI + local, twice). The check itself is fast
-    # to judge once it runs; 90 s bounds a slow walk without hiding a
+    # The check text-prefilters the TUI tree and AST-parses only files that name an
+    # inheriting API (~7 s locally; rc.17, after the full-tree walk breached the 90 s
+    # bound under CI load in rc.16). 90 s still bounds a slow walk without hiding a
     # real hang (the script has no network or subprocess of its own).
     result = subprocess.run(
         [sys.executable, str(SCRIPT)],
@@ -92,6 +91,19 @@ def test_splatted_kwargs_helper_counts_only_when_it_sets_stdin():
     assert len(guard.find_subprocess_calls(unsafe_const, "x.py")) == 1
     assert len(guard.find_subprocess_calls(undefined, "x.py")) == 1
     assert [v["line"] for v in guard.find_subprocess_calls(unrelated_later, "x.py")] == [3]
+
+
+def test_prefilter_skips_files_that_cannot_hold_an_inheriting_call():
+    """The text pre-filter (rc.17: the full-tree AST walk blew the 90 s bound under CI load)
+    only skips files whose text cannot spell a flaggable call; anything the AST check could
+    flag still reaches the parser, including a spaced ``os . system``."""
+    guard = _load_guard()
+    assert guard._may_contain_inheriting_call("import subprocess\nsubprocess.run(['ls'])\n")
+    assert guard._may_contain_inheriting_call("import asyncio\nawait asyncio.create_subprocess_exec('ls')\n")
+    assert guard._may_contain_inheriting_call("import os\nos.system('ls')\n")
+    assert guard._may_contain_inheriting_call("import os\nos . system('ls')\n")
+    assert not guard._may_contain_inheriting_call("import os\nprint(os.environ)\n")
+    assert not guard._may_contain_inheriting_call("x = 1\n# nothing that spawns here\n")
 
 
 def test_call_with_arguments_on_the_next_line_is_checked():

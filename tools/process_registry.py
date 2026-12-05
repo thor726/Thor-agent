@@ -756,30 +756,30 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
                 self._emit_heartbeat(session, now)
 
     def _emit_heartbeat(self, session: ProcessSession, now: float) -> None:
-        """Queue a heartbeat carrying the output since the last one. A tick with nothing new is
-        skipped outright: every queued event costs the owner a full model turn, and "still running,
-        no output" is already visible on the process surfaces (status stack, /agents dock)."""
+        """Queue a heartbeat carrying the output since the last one; a tick with nothing new is
+        skipped outright (every queued event costs the owner a full model turn)."""
         session._heartbeat_last = now
         with session._lock:
+            # Never queue after the completion: the loop checks ``exited`` under the registry
+            # lock but the exit records under this lock (rc.16); hold it through the put.
+            if session.exited:
+                return
             delta = session.total_output_chars - session._heartbeat_total_at_last
             output = session.output_buffer[-delta:] if delta > 0 else ""
             session._heartbeat_total_at_last = session.total_output_chars
-        if not output:
-            return
-        output, omitted = heartbeat_output_tail(output)
-        session._heartbeat_seq += 1
-        notification = {
-            **self._watch_event_base(session),
-            "type": "heartbeat",
-            "seq": session._heartbeat_seq,
-            "interval": session.heartbeat_seconds,
-            "elapsed": int(now - session.started_at) if session.started_at else 0,
-            "output": output,
-            "omitted": omitted,
-            "started_at": session.started_at,
-        }
-        _redact_process_result(notification)
-        self.completion_queue.put(notification)
+            if not output:
+                return
+            output, omitted = heartbeat_output_tail(output)
+            session._heartbeat_seq += 1
+            notification = {
+                **self._watch_event_base(session),
+                "type": "heartbeat", "seq": session._heartbeat_seq,
+                "interval": session.heartbeat_seconds,
+                "elapsed": int(now - session.started_at) if session.started_at else 0,
+                "output": output, "omitted": omitted, "started_at": session.started_at,
+            }
+            _redact_process_result(notification)
+            self.completion_queue.put(notification)  # unbounded queue: put never blocks
 
     @staticmethod
     def _clean_shell_noise(text: str) -> str:

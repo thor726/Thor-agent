@@ -77,5 +77,10 @@ def test_over_window_wait_is_bounded_by_one_inactivity_budget():
         assert result[0] is msgs
         return time.monotonic() - started
 
-    assert waited(request_exceeds_window=True) < 1.5   # one idle budget (0.4s), not the 2s ceiling
+    # 2.0 s, not 1.5 s: the nominal path is ~0.45 s (one 0.4 s idle budget + worker-exit
+    # join), but the first call under load pays ~1.2 s of scheduling delay — 1.66 s in rc.16,
+    # 1.62 s reproduced locally under 3 CPU hogs — and 1.5 s is below the repo's own 2 s floor
+    # for wall-clock bounds. The ceiling path cannot return before 2.0 s by construction, so
+    # 2.0 s still separates it from the idle-budget path it guards against.
+    assert waited(request_exceeds_window=True) < 2.0   # one idle budget (0.4s), not the 2s ceiling
     assert waited(request_exceeds_window=False) >= 1.9  # a fitting request keeps the full ceiling

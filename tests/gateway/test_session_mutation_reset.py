@@ -5,12 +5,19 @@ import sqlite3
 
 import pytest
 from websockets.asyncio.client import connect
+from tests.gateway.fixtures.local_recovery_probe import _RetryingWebSocketConnect
 from tests.gateway.test_native_http_auth import daemon, ticket
 
 
 async def reset_round(home, descriptor, previous=None):
-    async with connect(descriptor['api_origin'].replace('http:', 'ws:') + '/api/ws', subprotocols=[
-            'thor-gateway-v1', 'thor-gateway-ticket.' + ticket(home, descriptor, 'interactive')]) as ws:
+    # The first dial after the daemon reports ready takes 4.5-7 s locally under load, so a
+    # single connect (default open_timeout=10 s) has almost no headroom on a loaded runner
+    # (rc.16: TimeoutError opening handshake). Retry the dial like the fixture's websocket().
+    # The ticket logic stays this test's own: it uses str(home.resolve()), unlike the
+    # fixture helper's str(home).
+    async with _RetryingWebSocketConnect(lambda: connect(
+            descriptor['api_origin'].replace('http:', 'ws:') + '/api/ws', subprotocols=[
+            'thor-gateway-v1', 'thor-gateway-ticket.' + ticket(home, descriptor, 'interactive')])) as ws:
         async def rpc(method, **params):
             await ws.send(json.dumps({'id': 1, 'method': method, 'params': params}))
             while True:

@@ -161,6 +161,9 @@ async def test_rewritten_busy_followup_preserves_processing_hooks(monkeypatch):
     await _wait_for(lambda: _statuses(authority).get('rewritten two') == 'queued')
     assert not any(h[0] == 'm2' for h in adapter.hooks)
     gate.set()
-    await _wait_for(lambda: 'reply to rewritten two' in adapter.sent and not adapter._background_tasks, 15)
+    # 30 s, not 15 s: the drain is an asyncio task that claims from SQLite, runs the agent turn
+    # and delivers, which on a loaded runner exceeds 15 s (rc.16: condition not reached). The
+    # invariant is that the rewritten follow-up is answered once with its hooks fired, not speed.
+    await _wait_for(lambda: 'reply to rewritten two' in adapter.sent and not adapter._background_tasks, 30)
     assert [h for h in adapter.hooks if h[0] == 'm2'] == [
         ('m2', 'start'), ('m2', 'complete', ProcessingOutcome.SUCCESS)]

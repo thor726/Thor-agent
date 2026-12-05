@@ -455,7 +455,10 @@ def test_repair_outcome_is_recorded_while_cross_process_lock_is_held(
         )
         probe.start()
         try:
-            observed.append(result.get(timeout=5))
+            # 30 s, not 5 s: the child spawns a fresh interpreter and imports thor_state
+            # before it can answer, which on a loaded runner exceeds 5 s (rc.16:
+            # _queue.Empty). The invariant is lock ordering, not spawn speed.
+            observed.append(result.get(timeout=30))
         finally:
             probe.join(5)
             if probe.is_alive():

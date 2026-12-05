@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import ast
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -151,6 +152,21 @@ def _call_is_safe(call: ast.Call, tree: ast.AST) -> bool:
     return False
 
 
+# A file can only violate the guard when its text names an inheriting API: the
+# AST check only flags ``subprocess.<fn>``, ``os.system`` and
+# ``asyncio.create_subprocess_*`` calls, each of which spells its module in the
+# source (the ``os.system`` arm allows whitespace around the dot, as the AST
+# does). Parsing every file only to prove it contains no such call cost ~19 s
+# on a quiet runner and blew the 90 s bound under CI load (rc.16); the text
+# scan below is sub-millisecond per file (1459 files -> ~179 parsed).
+_MAYBE_INHERITING_RE = re.compile(r"subprocess|create_subprocess|\bos\s*\.\s*system\b")
+
+
+def _may_contain_inheriting_call(content: str) -> bool:
+    """True when *content* could hold a call :func:`find_subprocess_calls` flags."""
+    return _MAYBE_INHERITING_RE.search(content) is not None
+
+
 def find_subprocess_calls(content: str, filepath: str) -> list[dict]:
     """Find all subprocess/os/asyncio calls missing stdin= in content."""
     lines = content.split("\n")
@@ -214,6 +230,8 @@ def main() -> int:
                 continue
 
             content = py_file.read_text(encoding="utf-8-sig")
+            if not _may_contain_inheriting_call(content):
+                continue
             violations = find_subprocess_calls(content, rel)
             all_violations.extend(violations)
 
@@ -239,6 +257,8 @@ def main() -> int:
             try:
                 content = py_file.read_text(encoding="utf-8-sig")
             except Exception:
+                continue
+            if not _may_contain_inheriting_call(content):
                 continue
             violations = find_subprocess_calls(content, rel)
             all_violations.extend(violations)
