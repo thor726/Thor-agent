@@ -308,7 +308,11 @@ def _server():
     return SimpleNamespace(_methods={}, _sessions={}, _sessions_lock=threading.Lock())
 
 
-def _wait_for(predicate, timeout=2.0):
+def _wait_for(predicate, timeout=10.0):
+    # rc.16: the 2.0 s default flaked on the loaded CI shard ("condition was
+    # not reached") — background service threads starve under shard load, so
+    # the bound must leave headroom like the sibling files' 10 s waits
+    # (test_hosted_room_lease_keeper, test_resume_readonly_mount).
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if predicate():

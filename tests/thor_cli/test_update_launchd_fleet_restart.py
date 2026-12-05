@@ -286,6 +286,19 @@ def _fleet(monkeypatch, tmp_path, *, current, labels, located,
 
     monkeypatch.setattr(gw, "_launchd_kickstart", fake_kickstart)
 
+    # The fleet restart's left-pending check reads the REAL process table
+    # (``_signalled_identity`` + ``os.kill(pid, 0)``): a fake sibling PID that
+    # happens to be a live process on the test host is skipped as "still
+    # running live work" and never kickstarted. The 100/200/300 stand-ins
+    # collided with a live uid-501 process on the macOS runner (rc.16: the
+    # pid-300 siblings were skipped, ``[]`` vs ``['gui/501/...']``). The
+    # restart pass under test never means to consult the live table — its
+    # PIDs are launchd-reported stand-ins — so the identity seam is stubbed
+    # to "no recorded identity" and every fake sibling is kickstarted.
+    import thor_cli.update_cmd_fleet as fleet_mod
+
+    monkeypatch.setattr(fleet_mod, "_signalled_identity", lambda pid: None)
+
     def fake_wait(label, old_pid, timeout, domain):
         rec.waits.append(f"{domain}/{label}")
         return (wait_results or {}).get(label, True)
@@ -350,6 +363,35 @@ class TestRestartMacosLaunchdGateways:
         assert failed == []
         # Siblings were drained before the hard kickstart.
         assert set(rec.drains) == {100, 300}
+
+    def test_live_pid_sibling_is_still_kickstarted(self, monkeypatch, tmp_path):
+        """rc.16 regression: the fake sibling PIDs (100/200/300) collided with
+        a live uid-501 process on the macOS runner, so the restart pass's
+        left-pending check (real process table) skipped the pid-300 siblings
+        and the kickstart assertions saw ``[]``. A sibling whose PID is a
+        live process on this host must still be kickstarted: the fleet
+        fixture stubs the identity seam, so launchd-reported PIDs are
+        stand-ins and never consult the live table."""
+        import os
+
+        rec = _fleet(
+            monkeypatch,
+            tmp_path,
+            current="ai.thor.gateway",
+            labels=["ai.thor.gateway", "ai.thor.gateway-live"],
+            located={
+                "ai.thor.gateway": (f"gui/{UID}", 100),
+                "ai.thor.gateway-live": (f"gui/{UID}", os.getpid()),
+            },
+        )
+        restarted: list[str] = []
+        failed: list[str] = []
+
+        _restart_macos_launchd_gateways(restarted, failed, drain_budget=0.0)
+
+        assert rec.kickstarts == [f"gui/{UID}/ai.thor.gateway-live"]
+        assert restarted == ["ai.thor.gateway", "ai.thor.gateway-live"]
+        assert failed == []
 
     def test_current_profile_without_plist_makes_no_launchctl_calls(
         self, monkeypatch, tmp_path
