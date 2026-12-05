@@ -13,6 +13,7 @@ import logging
 import os
 import sqlite3
 import sys
+import time
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Set, Tuple
 
@@ -564,7 +565,14 @@ def foreign_state_db_holders(db_path: Path) -> list[tuple[int, str]]:
     return holders
 
 
-def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
+class _HolderScanTimeout(RuntimeError):
+    """The Thor-gateway holder scan could not finish inside its deadline. The caller must
+    fail closed (refuse the write) rather than proceed without knowing whether a legacy
+    gateway holds the store: on a loaded macOS runner enumerating every process's command
+    line can take longer than the browse reconcile budget."""
+
+
+def _psutil_thor_gateway_holders(db_path: Path, *, deadline: float | None = None) -> list[tuple[int, str]]:
     """Thor ``gateway`` processes holding *db_path*, via a cmdline-first psutil scan.
 
     The macOS ``foreign_state_db_holders`` path enumerates every process's open files
@@ -575,6 +583,11 @@ def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
     scan for that question: a non-Thor holder, or a Thor process not running
     ``gateway``, is ignored either way. A scan failure is an unknown holder, as in
     :func:`foreign_state_db_holders`.
+
+    *deadline* is a ``time.monotonic`` deadline: the scan aborts with
+    :class:`_HolderScanTimeout` once it passes, so a caller holding a time budget
+    (the browse reconcile) fails closed with a 503 instead of blowing the budget
+    and then running the DDL anyway.
     """
     db_path_str = os.path.realpath(os.fspath(db_path))
     watched = {canonical_sqlite_path(candidate) for candidate in _sqlite_family(db_path_str)}
@@ -584,6 +597,8 @@ def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
     try:
         candidates: list[int] = []
         for process in psutil.process_iter(["pid", "cmdline"]):
+            if deadline is not None and time.monotonic() >= deadline:
+                raise _HolderScanTimeout("Thor-gateway holder scan exceeded its deadline")
             info = process.info
             pid = int(info["pid"])
             if pid == os.getpid():
@@ -592,6 +607,8 @@ def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
             if argv and _looks_like_thor(argv) and "gateway" in argv[1:]:
                 candidates.append(pid)
         for pid in candidates:
+            if deadline is not None and time.monotonic() >= deadline:
+                raise _HolderScanTimeout("Thor-gateway holder scan exceeded its deadline")
             try:
                 opened = psutil.Process(pid).open_files()
             except psutil.Error:
@@ -601,6 +618,8 @@ def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
                 if path and canonical_sqlite_path(os.path.realpath(path)) in watched:
                     holders.append((pid, path))
                     break
+    except _HolderScanTimeout:
+        raise
     except Exception as exc:
         logger.warning(
             "Could not prove state.db has no foreign Thor gateway holders; "
@@ -612,7 +631,7 @@ def _psutil_thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
     return holders
 
 
-def thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
+def thor_gateway_holders(db_path: Path, *, deadline: float | None = None) -> list[tuple[int, str]]:
     """Foreign Thor ``gateway`` holders of *db_path* (or a WAL sidecar), cheaply.
 
     Only the question :func:`thor_state_reconcile._lockless_gateway_holder` asks —
@@ -622,10 +641,14 @@ def thor_gateway_holders(db_path: Path) -> list[tuple[int, str]]:
     this delegates; on the psutil path (macOS) it reads command lines first and opens
     file lists only for Thor-gateway candidates, which is what keeps a loaded macOS
     runner's browse reconcile inside its time budget.
+
+    *deadline* (a ``time.monotonic`` deadline) only binds the psutil path: there the
+    scan aborts with :class:`_HolderScanTimeout` once it passes, so the caller fails
+    closed instead of blowing its budget.
     """
     if sys.platform.startswith("linux") or _IS_WINDOWS:
         return foreign_state_db_holders(db_path)
-    return _psutil_thor_gateway_holders(db_path)
+    return _psutil_thor_gateway_holders(db_path, deadline=deadline)
 
 
 def in_process_state_db_holders(

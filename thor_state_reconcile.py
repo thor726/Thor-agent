@@ -108,8 +108,10 @@ def _reconcile_locked(path, backup, report):
 # `thor sessions repair` (repair_declarative_schema: same additive catch-up, no time limit). The
 # scan is tied to the file's (size, mtime) signature: if the store changed by the time the lock is
 # held, the scan no longer vouches for it and nothing is written. Under the lock only the cheap drift
-# re-check and the DDL run, cut off by BROWSE_RECONCILE_BUDGET_S (a sqlite progress handler; the DDL
-# rolls back). Busy waiting does not run the progress handler, so each connection's busy timeout is
+# re-check, the holder scan and the DDL run, cut off by BROWSE_RECONCILE_BUDGET_S (a sqlite progress
+# handler for the DDL; the holder scan checks the same deadline while it enumerates processes, so a
+# slow scan fails closed with the 503 instead of blowing the budget and then running the DDL anyway).
+# Busy waiting does not run the progress handler, so each connection's busy timeout is
 # capped at the remaining budget. Gateway boot waits this budget out (gateway.run_bootstrap).
 BROWSE_RECONCILE_BUDGET_S = 3.0
 BROWSE_INTEGRITY_BUDGET_S = BROWSE_RECONCILE_BUDGET_S
@@ -162,13 +164,28 @@ def _owning_gateway_restart(home: Path) -> str:
     return _owner_remedy(home)[1]
 
 
-def _lockless_gateway_holder(path: Path) -> str | None:
+def _lockless_gateway_holder(path: Path, budget: "_Budget | None" = None) -> str | None:
     """A Thor gateway process holding *path* open without this profile's gateway.lock: a pre-v0.22.1
     multiplexer serves named profiles without reserving their per-profile lock, so the lock alone
     misses it. Only holders whose command line is a Thor ``gateway`` run count; plain readers
-    (Desktop, sibling browses, CLI reads) are not owners. Returns a description, else None."""
-    from thor_state_holders import _looks_like_thor, _read_proc_argv, describe_holder_pid, thor_gateway_holders
-    for pid, _target in thor_gateway_holders(path):
+    (Desktop, sibling browses, CLI reads) are not owners. Returns a description, else None.
+
+    *budget* bounds the scan: it runs while holding gateway.lock under the browse reconcile
+    budget, and enumerating every process's command line on a loaded macOS runner can eat the
+    whole budget. On expiry raise :class:`BrowseBudgetExceeded` (fail closed with the repair
+    503) instead of running the DDL after the deadline."""
+    from thor_state_holders import (
+        _HolderScanTimeout,
+        _looks_like_thor,
+        _read_proc_argv,
+        describe_holder_pid,
+        thor_gateway_holders,
+    )
+    try:
+        holders = thor_gateway_holders(path, deadline=budget.deadline if budget is not None else None)
+    except _HolderScanTimeout as exc:
+        raise BrowseBudgetExceeded("browse schema catch-up exceeded its time budget") from exc
+    for pid, _target in holders:
         if pid <= 0:
             continue
         argv = _read_proc_argv(pid)
@@ -460,7 +477,7 @@ def reconcile_drift_for_browse(path: Path) -> bool:
                 if current:
                     return False
                 budget = _Budget(BROWSE_RECONCILE_BUDGET_S)
-                if holder := _lockless_gateway_holder(path):  # a legacy gateway started during the scan
+                if holder := _lockless_gateway_holder(path, budget):  # a legacy gateway started during the scan
                     raise owned(reason, holder)
                 if _store_signature(path) != signature:
                     # Written since the scan (a gateway that came and went): the scan no longer
