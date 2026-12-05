@@ -129,7 +129,23 @@ jobs:
       - name: Save per-file duration cache (main only)
         # Only green first-attempt durations are written by the runner, so
         # a hang on main cannot ratchet its own bound upward.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('test_durations.json') != ''
+        #
+        # always(): a failed shard must still save the durations its clean
+        # files earned. Without it the step carries the default success()
+        # check and is skipped whenever Run tests fails — rc.16 proved the
+        # loop that creates: the save skipped in all three shards, so no
+        # cache was ever written on main, the next restore stayed empty,
+        # and every Slice line read "~5366s estimated of 16098s total"
+        # (run 47511395714). LPT and the 3x scaler can never activate
+        # while a red run writes nothing.
+        #
+        # The guards that stay: main pushes only, and only when the runner
+        # actually wrote a cache file (hashFiles != ''). A run killed before
+        # the runner's end-of-run save, or one with zero clean first-attempt
+        # passes, writes nothing, so the step stays skipped instead of
+        # shadowing the previous good entry — each save uses a fresh
+        # run-id key, so a skipped save never evicts the last good cache.
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('test_durations.json') != ''
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: test_durations.json
