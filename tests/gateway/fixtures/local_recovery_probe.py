@@ -70,10 +70,17 @@ class _RetryingWebSocketConnect:
 
 
 def websocket(home, desc, **kw):
-    grant = control(home, 'session-ticket', {'profile_id': str(home), 'instance_id': desc['instance_id'], 'purpose': 'interactive'})
     url = desc['api_origin'].replace('http:', 'ws:') + '/api/ws'
-    subprotocols = ['thor-gateway-v1', 'thor-gateway-ticket.' + grant['ticket']]
-    return _RetryingWebSocketConnect(lambda: connect(url, subprotocols=subprotocols, **kw))
+
+    def make_connect():
+        # A fresh single-use ticket per attempt: a retry after a stalled first
+        # handshake must not reuse the ticket the first attempt may have burned
+        # (redeemed) or outlived (30 s TTL vs 3 attempts x 10 s open_timeout).
+        grant = control(home, 'session-ticket', {'profile_id': str(home), 'instance_id': desc['instance_id'], 'purpose': 'interactive'})
+        subprotocols = ['thor-gateway-v1', 'thor-gateway-ticket.' + grant['ticket']]
+        return connect(url, subprotocols=subprotocols, **kw)
+
+    return _RetryingWebSocketConnect(make_connect)
 
 
 class Model(BaseHTTPRequestHandler):

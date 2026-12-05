@@ -157,9 +157,9 @@
       "version": "2.11.0"
     },
     "libffi": {
-      "sha256": "24e32ef321a2c8969cece066422d94928b1062f8fb4ed44b2e3d55bd85903863",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libf/libffi/libffi_3.8.2_aarch64.deb",
-      "version": "3.8.2"
+      "sha256": "b02d4d1ce52c70c621f2c550d4b79b465b5ab4b89a0f29719657ccef946de73b",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libf/libffi/libffi_3.8.3_aarch64.deb",
+      "version": "3.8.3"
     },
     "libgraphite": {
       "sha256": "15ac85737a35150cecb9e46ecb32567ae2a4fc28071cdf58fb95e1b77d7889d9",
