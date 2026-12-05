@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'vitest'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
-import { builderNodeOptions, runElectronBuilder } from './run-electron-builder.mjs'
+import { builderEnv, builderNodeOptions, runElectronBuilder } from './run-electron-builder.mjs'
 import fs from 'node:fs'
 import os from 'node:os'
 import { publishPackagingInputs } from './prepared-packaging.mjs'
@@ -127,4 +127,51 @@ test('source builds hand every child the builder heap without rewriting inherite
   const quoted = '--require "/tmp/sp  ace/p.cjs"'
   assert.ok(builderNodeOptions(quoted).startsWith(quoted))
   assert.match(builderNodeOptions('--max-old-space-size=16384 --max-old-space-size=4096'), heap)
+})
+
+test('blank Apple signing vars never reach electron-builder; real ones pass through', async () => {
+  const source = path.resolve(import.meta.dirname, '../../..')
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'builder-signing-env-'))
+  const toolsRoot = path.join(source, 'apps/desktop/build/prepared-packaging-tools')
+  const names = ['CSC_LINK', 'CSC_INSTALLER_LINK', 'CSC_KEY_PASSWORD', 'CSC_INSTALLER_KEY_PASSWORD']
+  const saved = Object.fromEntries(names.map(name => [name, process.env[name]]))
+  try {
+    const electron = path.join(out, 'electron.zip')
+    fs.writeFileSync(electron, 'fixture archive')
+    const toolsets = { sevenZip: path.join(out, 'sevenZip'), icons: path.join(out, 'icons') }
+    for (const dir of Object.values(toolsets)) fs.mkdirSync(dir)
+    const manifest = await publishPackagingInputs({ source, out, target: `${process.platform}-${process.arch}`, formats: ['dir'], electron, toolsets })
+    const nativeDeps = path.join(out, 'native')
+    fs.mkdirSync(path.join(nativeDeps, 'node-pty'), { recursive: true })
+    fs.writeFileSync(path.join(nativeDeps, 'node-pty/package.json'), '{}')
+    recordNativeInputs({ source, out: nativeDeps, platform: process.platform, arch: process.arch })
+    // A missing GitHub secret arrives as an empty string: electron-builder
+    // resolves "" against the project dir and fails "<dir> not a file"
+    // instead of skipping signing, so the wrapper must drop it.
+    process.env.CSC_LINK = ''
+    process.env.CSC_INSTALLER_LINK = ''
+    process.env.CSC_KEY_PASSWORD = '   '
+    process.env.CSC_INSTALLER_KEY_PASSWORD = ''
+    let captured
+    const spawn = (_node, _args, options) => { captured = options.env; return { status: 0 } }
+    assert.equal(runElectronBuilder(['--prepared', manifest, '--native-deps', nativeDeps, '--dir'], { spawn }), 0)
+    for (const name of names) assert.equal(captured[name], undefined, `${name} must not reach electron-builder`)
+    // A real credential still reaches the builder untouched.
+    process.env.CSC_LINK = 'file:///tmp/thor-signing.p12'
+    process.env.CSC_KEY_PASSWORD = 's3cret'
+    assert.equal(runElectronBuilder(['--prepared', manifest, '--native-deps', nativeDeps, '--dir'], { spawn }), 0)
+    assert.equal(captured.CSC_LINK, 'file:///tmp/thor-signing.p12')
+    assert.equal(captured.CSC_KEY_PASSWORD, 's3cret')
+    // Pure helper contract: only blank values are dropped, nothing else moves.
+    assert.deepEqual(builderEnv({ CSC_LINK: '', KEEP: 'x' }), { KEEP: 'x' })
+    assert.deepEqual(builderEnv({ CSC_LINK: '  ', KEEP: 'x' }), { KEEP: 'x' })
+    assert.deepEqual(builderEnv({ CSC_LINK: 'real', KEEP: 'x' }), { CSC_LINK: 'real', KEEP: 'x' })
+  } finally {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[name]
+      else process.env[name] = value
+    }
+    fs.rmSync(out, { recursive: true, force: true })
+    fs.rmSync(toolsRoot, { recursive: true, force: true })
+  }
 })

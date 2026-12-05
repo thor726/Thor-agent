@@ -28,6 +28,25 @@ export function builderNodeOptions(inherited = process.env.NODE_OPTIONS ?? '') {
   return `${inherited} ${HEAP_FLAG}`.trim()
 }
 
+// electron-builder resolves a present-but-empty CSC_LINK as a certificate
+// path: app-builder-lib's importCertificate resolves "" against the project
+// dir and throws "<project dir> not a file". GitHub Actions injects a missing
+// secret as an empty string, so an unsigned CI build arrives with CSC_LINK=""
+// and dies before identity auto-discovery can skip signing (rc.16: bundled
+// darwin-arm64 failed exactly there). Drop blank Apple signing vars so the
+// builder sees them as absent and skips signing; a real value passes through
+// untouched, so a signed build still signs.
+const BLANK_APPLE_SIGNING_VARS = ['CSC_LINK', 'CSC_INSTALLER_LINK', 'CSC_KEY_PASSWORD', 'CSC_INSTALLER_KEY_PASSWORD']
+
+/** @param {NodeJS.ProcessEnv} [env] @returns {NodeJS.ProcessEnv} */
+export function builderEnv(env = process.env) {
+  const next = { ...env }
+  for (const name of BLANK_APPLE_SIGNING_VARS) {
+    if (typeof next[name] === 'string' && next[name].trim() === '') delete next[name]
+  }
+  return next
+}
+
 /** @param {string[]} args @param {string} name @returns {string | undefined} */
 function takeOption(args, name) {
   const index = args.findIndex(arg => arg === name || arg.startsWith(`${name}=`))
@@ -102,7 +121,7 @@ function runSourceBuilds(args, nativeDeps, spawn) {
   const requested = [...new Set(args.filter(arg => architectures.includes(arg)))]
   if (requested.includes('--universal')) throw new Error('No prepared universal native payload; use --x64 --arm64 for separate packages')
   if (nativeDeps && requested.length > 1) throw new Error('--native-deps selects one architecture, not multiple source targets')
-  const env = { ...process.env, NODE_OPTIONS: builderNodeOptions() }
+  const env = builderEnv({ ...process.env, NODE_OPTIONS: builderNodeOptions() })
   for (const flag of requested.length ? requested : [`--${process.arch}`]) {
     const arch = flag.slice(2)
     const target = `${platform}-${arch}`
@@ -160,8 +179,8 @@ export function runElectronBuilder(args, { spawn = spawnSync } = {}) {
     preloads.push('--require', path.join(import.meta.dirname, 'dmgbuild-diagnostics.cjs'))
   }
   /** @type {NodeJS.ProcessEnv} */
-  const env = { ...process.env, NODE_OPTIONS: builderNodeOptions(), THOR_PREPARED_PACKAGING: manifest,
-    THOR_PREPARED_NATIVE_DEPS: nativeDeps, THOR_PREPARED_TARGET: inputs.target }
+  const env = builderEnv({ ...process.env, NODE_OPTIONS: builderNodeOptions(), THOR_PREPARED_PACKAGING: manifest,
+    THOR_PREPARED_NATIVE_DEPS: nativeDeps, THOR_PREPARED_TARGET: inputs.target })
   if (inputs.dmgbuild) env.CUSTOM_DMGBUILD_PATH = inputs.dmgbuild
   if (inputs.windows?.dotnetRoot) env.DOTNET_ROOT = inputs.windows.dotnetRoot
   const result = spawn(process.execPath, [...preloads, path.join(builder, bin), ...args,
