@@ -90,7 +90,11 @@ def test_ws_orphan_reap_tears_down_under_the_sessions_profile(served_home, monke
         server._sessions[sid] = session
     try:
         server._schedule_ws_orphan_reap(sid)
-        assert done.wait(timeout=10), "reap timer never tore the session down"
+        # 30 s, not 10 s: the reap timer itself fires promptly, but teardown runs
+        # _finalize_session, whose first-call plugin-hook invocation (discovery/loading)
+        # takes ~9-12 s on a loaded runner (rc.16 failed at 10 s; reproduced locally under
+        # 3 CPU hogs). The invariant is scope-correct teardown, not speed.
+        assert done.wait(timeout=30), "reap timer never tore the session down"
     finally:
         with server._sessions_lock:
             server._sessions.pop(sid, None)

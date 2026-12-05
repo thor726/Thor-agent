@@ -983,6 +983,27 @@ def _start_supervisor_locked():
     return proc
 
 
+def ensure_supervisor() -> bool:
+    """Start the owner-death supervisor if none is running; True when one is running afterwards.
+
+    Call BEFORE spawning an owned child: registration after the spawn is then only a pipe
+    write, so a process that exits the moment the child starts cannot outrun the coverage.
+    A cold registration spawns the supervisor (fork+exec of ``/bin/sh``, ~68 ms under load)
+    between the child's spawn and its registration, and a daemon-thread spawn cut off by
+    interpreter shutdown in that window leaves the child unregistered forever — the passive
+    update check's ``git ls-remote`` leaked exactly this way when ``/exit`` landed there
+    (rc.16: the git and its helper survived the CLI). A supervisor that cannot start is
+    not fatal: registration after the spawn retries the start, as before.
+    """
+    if os.name != "posix":
+        return False
+    with _supervisor_lock:
+        proc = _supervisor
+        if proc is not None and proc.poll() is None:
+            return True
+        return _start_supervisor_locked() is not None
+
+
 def is_owner_death_supervisor(argv: Sequence[str]) -> bool:
     """True when a direct child's ``argv`` is this install's supervisor (``sh <script> <pgid>``).
     Another family's child discovery (MCP's before/after child-pid delta) can catch it starting and
@@ -1081,6 +1102,10 @@ def spawn_owned(argv, *, purpose: str, **popen_kwargs) -> subprocess.Popen:
     """
     if os.name != "posix":
         return subprocess.Popen(argv, **popen_kwargs)
+    # Before the spawn, not after: a cold registration forks the supervisor
+    # between the child's start and its coverage, and a process that exits in
+    # that window leaves the child unregistered (see ensure_supervisor).
+    ensure_supervisor()
     proc = subprocess.Popen(argv, start_new_session=True, **popen_kwargs)
     own_process_groups([proc.pid])
     register_child(proc.pid, purpose)

@@ -303,7 +303,10 @@ async def test_plugin_frontend_gets_schema_checked_json_from_its_own_task_with_i
             monkeypatch.setattr(threading.Thread, 'start', start)
         jobs = [(await write(session_id='s', text=f'revenue by month, key {secret}'))['job'] for _ in range(4)]
         # All four answered while their model calls are still held: none waits on the model.
-        await async_wait_until(lambda: len(model.requests) == 4, timeout=20, what='the four held model calls')
+        # 40 s, not 20 s: under load the plugin turn-pool threads / RPC dispatch starve and the
+        # four concurrent calls take longer to arrive (rc.16: timed out at 20 s, in_process
+        # only). The contract is concurrency, not the arrival bound.
+        await async_wait_until(lambda: len(model.requests) == 4, timeout=40, what='the four held model calls')
         assert not model.release.is_set()
         assert (await write(session_id='s', text='fifth'))['data']['reason'] == 'plugin_rpc_failed'
         assert written == []

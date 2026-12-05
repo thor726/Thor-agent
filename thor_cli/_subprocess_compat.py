@@ -871,6 +871,15 @@ def bounded_probe_run(
     # detached-spawn: ok — awaited probe; a timeout or failure tree-kills its group (kill_and_drain)
     _popen_kwargs: dict = {"creationflags": windows_hide_flags()} if IS_WINDOWS else {"process_group": 0}
     job = None
+    owned = owned and not IS_WINDOWS
+    if owned:
+        # The supervisor must already be running before the child starts: a cold
+        # registration forks it between the spawn and the coverage, and a process
+        # that exits in that window (a daemon-thread probe cut off by /exit)
+        # leaves the child unregistered (see ensure_supervisor).
+        from thor_cli.process_identity import ensure_supervisor
+
+        ensure_supervisor()
     try:
         # Windows: contain the probe in a Job Object. `taskkill /T` walks LIVE parent pids, and a
         # Cygwin/MSYS `exec` lets the forked stub exit once the new image runs, so a Git Bash grandchild
@@ -887,7 +896,6 @@ def bounded_probe_run(
         if raise_on_spawn_failure:
             raise
         return None
-    owned = owned and not IS_WINDOWS
     if owned:
         from thor_cli.process_identity import own_process_groups, release_process_group_once_empty
 

@@ -932,6 +932,29 @@ def test_an_idle_supervisor_stays_for_the_next_command_and_exits_after_the_grace
     wait_until(lambda: first.returncode is not None, timeout=10, what="the idle supervisor to exit and be reaped")
 
 
+def test_ensure_supervisor_starts_one_and_reuses_it(monkeypatch):
+    """ensure_supervisor is the pre-spawn half of the fix: the supervisor must already be running
+    before the owned child starts, so a process that exits the moment the child spawns cannot outrun
+    the coverage (rc.16: the update check's git leaked that way)."""
+    spawned = []
+
+    def _spawn():
+        fake = _FakeSupervisor()
+        spawned.append(fake)
+        return fake
+
+    monkeypatch.setattr(process_identity, "_spawn_supervisor", _spawn)
+    assert process_identity.ensure_supervisor() is True
+    assert len(spawned) == 1
+    assert process_identity.ensure_supervisor() is True
+    assert len(spawned) == 1, "a running supervisor must be reused, not respawned"
+
+
+def test_ensure_supervisor_reports_a_supervisor_that_cannot_start(monkeypatch):
+    monkeypatch.setattr(process_identity, "_spawn_supervisor", lambda: None)
+    assert process_identity.ensure_supervisor() is False
+
+
 def test_a_process_that_cannot_start_a_thread_still_gets_its_child_and_releases_at_once(monkeypatch):
     """The idle grace and the waiter each start a thread. A failure there (thread limit, a patched
     Thread) must never escape spawn_owned after its Popen: the caller would lose the child's handle."""
