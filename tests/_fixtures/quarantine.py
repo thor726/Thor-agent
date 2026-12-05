@@ -646,6 +646,13 @@ QUARANTINED: dict[str, str] = {
     # a non-timeout signature for this param.
     "tests/gateway/test_session_mutation_compress_managed.py::test_managed_compress_preserves_configured_history_and_admission_owner[True]":
         "quarantined rc.16: rc.15 [True] failed under 600s file cap, no traceback in CI log (60s terminal waits under ~5x load dilation); passes locally 1/1 (2 params, 631.8s)",
+    # rc.15 (1/3): AssertionError — "range writers stalled until the
+    # progress callback returned" (assert [False] == [True]); the file took
+    # 98.7s on the loaded runner. Passes on thorhub 3/3 (15.5s file) during
+    # rc.16 verification; never ran locally (uv sync fixture fails to fetch
+    # wheels through the sandbox proxy).
+    "tests/pm/test_worker_observers.py::test_slow_worker_observer_does_not_hold_range_writers":
+        "quarantined rc.16: rc.15 range writers stalled until progress callback returned ([False] != [True]); passes on thorhub 3/3 (15.5s)",
 
 }
 
