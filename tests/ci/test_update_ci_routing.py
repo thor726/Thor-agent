@@ -123,13 +123,34 @@ def _inputs_for(called: str, given: dict[str, Any]) -> dict[str, Any]:
     return {name: given.get(name, spec.get("default")) for name, spec in declared.items()}
 
 
+def _declared_input_defaults(workflow: dict) -> dict[str, Any]:
+    """Declared ``on.workflow_dispatch`` / ``on.workflow_call`` input defaults.
+
+    A manual dispatch applies the declared default for every input the
+    dispatcher omits — GitHub does, so the replay must. Gate B's ``windows``
+    input (default true) otherwise reaches tests-os as null when the replay
+    passes no inputs at all, and the install/update journey then reads as
+    skipped even though a real dispatch runs it. Dispatch wins on a
+    conflicting default: the replay models a dispatch, not a call."""
+    on = _on(workflow)
+    defaults: dict[str, Any] = {}
+    for trigger in ("workflow_dispatch", "workflow_call"):
+        for name, spec in ((on.get(trigger) or {}).get("inputs") or {}).items():
+            defaults.setdefault(name, spec.get("default"))
+    return defaults
+
+
 def _run_workflow(rel: str, *, inputs: dict[str, Any], detect: dict[str, Any] | None = None) -> dict:
     """Which jobs of ``rel`` run on a pull request, recursing into called workflows.
 
     Returns ``{job: {"inputs": ..., "jobs": <child result>}}`` for every job that runs.
     ``detect`` (ci.yaml only) is the replayed ``detect`` job's outputs.
+    An explicitly passed input wins; an omitted one takes the workflow's
+    declared default (see ``_declared_input_defaults``).
     """
-    jobs = _yaml(rel)["jobs"]
+    workflow = _yaml(rel)
+    jobs = workflow["jobs"]
+    inputs = {**_declared_input_defaults(workflow), **inputs}
     ran: dict[str, dict] = {}
     done: set[str] = set()
     pending = list(jobs)
@@ -177,8 +198,16 @@ def _run_workflow(rel: str, *, inputs: dict[str, Any], detect: dict[str, Any] | 
     return ran
 
 
-def _ci_run(lanes: dict[str, bool]) -> dict:
-    return _run_workflow(".github/workflows/ci.yaml", inputs={}, detect=_detect_outputs(lanes))
+def _ci_run(lanes: dict[str, bool], *, windows: bool | None = None) -> dict:
+    """Replay ci.yaml as a manual dispatch.
+
+    ``windows`` is the claim's windows lane (gate B, rc.15): ``None`` lets
+    the workflow's declared default (true) apply, so omitting it dispatches
+    the install/update journey exactly like rc.14; ``False`` replays a
+    release cut --without windows, where the journey is out of scope but the
+    Windows code lanes keep running."""
+    inputs = {} if windows is None else {"windows": windows}
+    return _run_workflow(".github/workflows/ci.yaml", inputs=inputs, detect=_detect_outputs(lanes))
 
 
 def _reached(run: dict, *path: str) -> dict | None:
@@ -283,6 +312,24 @@ def test_every_set_lane_reaches_its_consumer_whatever_the_other_lanes_say(combo)
             assert all(reached.values()), f"{lane}=true but not dispatched: {reached}"
         elif lane != "desktop_updater":
             assert not any(reached.values()), f"{lane}=false but ran anyway: {reached}"
+
+
+def test_windows_lane_off_skips_only_the_install_update_journey():
+    """Gate B (rc.15): a release cut --without windows ships no Windows
+    package, so the install/update journey is out of scope — but the
+    e2e_upgrade lane's other consumers and the Windows code lanes still run.
+    The replay defaults the lane on (the workflow's declared default), so
+    omitting it dispatches the journey: that is what failed here when the
+    model did not know the input."""
+    lanes = cc.classify([])  # a dispatch has no diff: every lane on
+    run = _ci_run(lanes, windows=False)
+    reached = _consumers_reached(run, "e2e_upgrade")
+    assert reached["tests/e2e-upgrade-plan"] and reached["tests/e2e-upgrade"]
+    assert not reached["tests-os/install-update-e2e/install-update"]
+    assert not reached["tests-os/install-update-e2e/crash-cells"]
+    # The journey's skip is not a Windows skip: the code lanes keep running.
+    assert _reached(run, "tests-os", "os-tests") is not None
+    assert _reached(run, "tests-os", "e2e-windows") is not None
 
 
 # One-file changes from the review's direct classifier run (acceptance/classifier.json),
