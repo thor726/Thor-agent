@@ -267,6 +267,45 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # 900 s is ~2.4x the measured runtimes.
     "tests/gateway/test_session_hosted_daemon.py": 900.0,
     "tests/gateway/test_local_automation.py": 900.0,
+    # rc.15 run 47485016451, shard 1/3 (job 145564720112): the duration cache
+    # was empty (every shard estimated exactly 2683 x 2.0 s defaults), so the
+    # 3x scaler was inert and these ten healthy files were SIGKILL'd at the
+    # 600 s flat cap while progressing (dots captured mid-file, zero test
+    # failures). Each value is the CI partial run rate (tests done at the
+    # kill, linearly extrapolated — per-test cost is dominated by the
+    # fresh-Python spawn under load, so the rate is near-linear) plus ~1.3x
+    # headroom, floored by the local full-file duration (loaded 1.5-CPU VM,
+    # -j 2, measured while a sibling worker ran concurrently).
+    # auxiliary_error_policy: 101/134 tests in 601.9 s -> ~800 s; local 120.0 s.
+    "tests/agent/test_auxiliary_error_policy.py": 1200.0,
+    # compression_rotation_state: 25/40 tests in 601.1 s -> ~960 s; local 122.1 s.
+    "tests/agent/test_compression_rotation_state.py": 1200.0,
+    # run_agent: 42/276 tests in 602.3 s -> ~3950 s; local 802.7 s.
+    "tests/agent/test_run_agent.py": 5400.0,
+    # hosted_group_members: all 7 tests done at the kill (x...... [100%]) but
+    # the process never exited inside the cap — the tests finished, the tail
+    # (teardown/finalization) did not; local 51.1 s.
+    "tests/gateway/test_hosted_group_members.py": 900.0,
+    # session_mutation_compress_managed: 2 managed-worker compress turns,
+    # local 631.8 s for the file (already past the flat cap on a quiet box);
+    # CI killed it mid-[False] after [True] failed on a 60s terminal wait
+    # ([True] is quarantined rc.16 separately).
+    "tests/gateway/test_session_mutation_compress_managed.py": 1800.0,
+    # session_tui_ops: 8/12 tests in 602.2 s -> ~900 s; local 310.1 s.
+    "tests/gateway/test_session_tui_ops.py": 1200.0,
+    # stream_consumer_long_secret_holdback: 3/8 tests in 600.3 s -> ~1600 s;
+    # local 170.2 s.
+    "tests/gateway/test_stream_consumer_long_secret_holdback.py": 2400.0,
+    # icon_flavors: 2/12 tests in 604.7 s -> ~3600 s; each build runs
+    # generate-icons.mjs with a 180 s subprocess timeout, and the
+    # module-scoped fixture provisions a fresh PM runtime first. Locally
+    # unverifiable (fixture download fails on this VM's proxy SSL error).
+    "tests/scripts/test_icon_flavors.py": 3600.0,
+    # gateway_tickets: 33/56 tests in 600.6 s -> ~1020 s; local 262.6 s.
+    "tests/thor_cli/test_gateway_tickets.py": 1500.0,
+    # approval_scan_fallback_coverage: 20/33 tests in 600.2 s -> ~990 s;
+    # local 186.2 s.
+    "tests/tools/test_approval_scan_fallback_coverage.py": 1500.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
