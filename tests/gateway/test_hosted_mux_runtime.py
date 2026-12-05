@@ -202,7 +202,10 @@ def test_room_coordinator_submits_once_to_destination_authority(mux, monkeypatch
             {'member_id': 'helper', 'profile': 'beta', 'handle': 'helper'}])
         service.send(room_id='room', event_id='input',
                      payload={'text': '@helper hello', 'thread_id': 'thread'})
-    deadline = time.monotonic() + 5
+    # Settle is a multi-hop chain (create RPC, submit, claim, attest, execute):
+    # 4.6-6.1s under a loaded runner, so 5s assumes a quiet one. 15s still fails
+    # a wedged room fast (half the 30s RPC timeout).
+    deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         events = hosted_rooms.read_events(source.db.db_path, room_id='room')['events']
         if any(event['kind'] == 'room.activity' and event['payload'].get('status') == 'settled'
@@ -274,7 +277,8 @@ def test_startup_preserves_queued_work_until_ready(mux, monkeypatch):
         runner.session_api = SimpleNamespace(task=loop.create_future())
         publish_gateway_runtime_ready(runner)
     call(ready())
-    deadline = time.monotonic() + 5
+    # Same loaded-runner allowance as the coordinator test above.
+    deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         current = tasks.get_task(source.db.db_path, queued['identity'])
         if current['status'] == 'settled':

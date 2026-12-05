@@ -94,7 +94,12 @@ class HostedRoomAuthorityRPC:
         agent = dict(config.get('agent') or {})
         agent['disabled_toolsets'] = sorted(
             set(parse_config_string_list(agent.get('disabled_toolsets'))) | {'clarify'})
-        policy = build_policy({'source': 'gui'}, {**config, 'agent': agent}, private_secrets=private)
+        # build_policy imports model_tools on first use (tool discovery plus every
+        # builtin tool module); never run it on the event loop, or a cold create
+        # freezes the control socket for seconds and the room's settle window expires.
+        # to_thread carries the owner scope (contextvars) into the worker.
+        policy = await asyncio.to_thread(
+            build_policy, {'source': 'gui'}, {**config, 'agent': agent}, private_secrets=private)
         policy = replace(policy, source='bot_room', platform='bot_room',
                          model=policy.model or _resolve_gateway_model(policy.config()),
                          toolsets=tuple(sorted(set(policy.toolsets) | {'bot_room'})))
