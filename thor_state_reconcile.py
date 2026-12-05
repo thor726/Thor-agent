@@ -438,16 +438,19 @@ def reconcile_drift_for_browse(path: Path) -> bool:
             f'history is untouched: nothing was changed and the list was not cleared. Run '
             f'`{_repair_command(home)}` to bring it up to date (it has no time limit), then reload.')
 
-    # A gateway already owns it: never scan or write, refuse by name at once. Probe the flock itself
-    # (a record left by a released holder still names a live PID), holding it for no work at all.
+    # A gateway already owns it: refuse by name at once. Probe the flock itself (a record
+    # left by a released holder still names a live PID), holding it for no work at all.
+    # No lockless process scan here: scanning every process is the slowest part of this
+    # path on a loaded machine, and the under-lock scan below still refuses a legacy
+    # gateway that started during the integrity scan. A legacy-owned store whose scan
+    # is too slow is reported as "too large, run repair" instead of naming the gateway;
+    # the repair command is still the right next step.
     try:
         with _reserving(home):
             pass
     except OwnershipConflict as exc:
         if live_runtime_owner(home) is not None:
             raise owned(reason) from exc
-    if holder := _lockless_gateway_holder(path):
-        raise owned(reason, holder)
     with _path_scan_lock(path):  # one scan per store per process; concurrent polls wait for it
         if schema_drift_reason(path) is None:
             return False
