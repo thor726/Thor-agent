@@ -136,3 +136,66 @@ async def test_a_drain_that_began_while_the_handler_loaded_refuses_the_attach(tm
         runner._draining = True
     handled, sent = await _attach_while_loading(tmp_path, monkeypatch, during_load=drain)
     assert not handled and sent[-1] == {'type': 'websocket.close', 'code': 1013, 'reason': ''}
+
+
+@pytest.mark.asyncio
+async def test_a_ticket_survives_a_client_that_left_while_its_handler_loaded(tmp_path, monkeypatch):
+    """rc.16 WS 403 cluster: the first dial's open_timeout fires while ``tui_gateway.ws`` still
+    imports, so the client retries with the same ticket. The ticket must still redeem on the
+    retry: the handler loads BEFORE the redeem, never after it — redeeming first burns the
+    single-use ticket, the retry falls through to the dashboard gate, and uvicorn answers
+    the pre-accept close as HTTP 403."""
+    from gateway.run_api import GatewayRuntimeAPI
+    from gateway.runtime_bootstrap import TicketStore
+    from thor_cli import web_server as web
+    from thor_cli import web_server_chat
+
+    tickets = TicketStore('owner', [str(tmp_path)])
+    ticket = tickets.mint(profile_id=str(tmp_path), subject='human', purpose='interactive')
+    authority = SimpleNamespace(db=SimpleNamespace(db_path=tmp_path / 'state.db'), profile_id=str(tmp_path), runner=None)
+    runner = SimpleNamespace(_draining=False, session_runtime_descriptor={'state': 'ready'},
+                             session_authority=authority, session_ticket_store=tickets)
+    entered, gate, handled, fell_through = asyncio.Event(), asyncio.Event(), [], []
+
+    async def loading_handler():
+        entered.set()
+        if not gate.is_set():
+            await gate.wait()
+
+        async def handle(ws, **kwargs):
+            handled.append(True)
+            await ws.close()
+        return handle
+    monkeypatch.setattr(run_api, 'session_socket_handler', loading_handler)
+    monkeypatch.setattr(web, '_DASHBOARD_EMBEDDED_CHAT_ENABLED', True)
+    monkeypatch.setattr(web_server_chat, '_ws_request_is_allowed', lambda ws: True)
+
+    async def dashboard_fallback(scope, receive, send):
+        # The dashboard gate a consumed ticket falls through to: it refuses the native
+        # ticket (no token/cookie) with a pre-accept close, which uvicorn answers as HTTP 403.
+        fell_through.append(True)
+        await send({'type': 'websocket.close', 'code': 4401})
+
+    def attach():
+        incoming = iter([{'type': 'websocket.connect'}])
+
+        async def receive():
+            return next(incoming)
+        sent = []
+
+        async def send(value):
+            sent.append(value)
+        return GatewayRuntimeAPI(dashboard_fallback, runner, web.app)(_attach_scope(ticket), receive, send), sent
+
+    # First dial: the client gives up (open_timeout) while the handler still loads.
+    first, _ = attach()
+    task = asyncio.create_task(first)
+    await asyncio.wait_for(entered.wait(), timeout=10)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    # The import is done now: the retry's fetch returns at once, as in production.
+    gate.set()
+    second, sent = attach()
+    await second
+    assert handled == [True] and not fell_through, sent

@@ -488,6 +488,15 @@ class GatewayRuntimeAPI:
                 or ws.headers.get('origin') or not native_peer):
             await ws.close(code=4403)
             return
+        # Load the session socket handler BEFORE redeeming the ticket: the import
+        # (~0.7 s CPU, more on a loaded runner) runs before accept, and a client
+        # whose open_timeout fires during it must still hold a valid ticket for
+        # its retry — redeeming first burns the single-use ticket, so the retry
+        # falls through to the dashboard gate and 403s (rc.16 WS 403 cluster).
+        # Counted like the attach below, so an idle-exit gateway cannot exit
+        # under this first connection while the handler loads.
+        with attached_client(self.runner):
+            handle_ws = await session_socket_handler()
         operator = True
         try:
             grant = self.runner.session_ticket_store.redeem(ticket, profile_id=None, purpose='interactive')
@@ -523,10 +532,9 @@ class GatewayRuntimeAPI:
         scope['thor.session_authority'] = authority
         from gateway.session_contract import CANONICAL_GATEWAY_PROTOCOL
         from gateway.session_authorities import owner_scope
-        # Counted before the handler fetch yields: the ticket is already redeemed, so an idle check
-        # in between would otherwise see no client and exit under this first connection.
+        # The ticket is already redeemed, so an idle check in between would otherwise
+        # see no client and exit under this first connection.
         with attached_client(self.runner):
-            handle_ws = await session_socket_handler()
             if refused():  # a drain or stop that began while the handler loaded
                 await ws.close(code=1013)
                 return
