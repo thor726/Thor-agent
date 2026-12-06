@@ -191,7 +191,7 @@ jobs:
       # The claim's windows lane: false skips the Windows install/update
       # journey (it tests the Windows release channel a Windows-less
       # release does not ship). The Windows code lanes keep running.
-      windows: ${{ inputs.windows }}
+      windows: ${{ github.event_name != 'workflow_call' || inputs.windows }}
       strict_acceptance: ${{ inputs.strict_acceptance || '' }}
 
   lint:
