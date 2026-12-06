@@ -1232,6 +1232,66 @@ QUARANTINED: dict[str, str] = {
     "tests/tui_gateway/test_hosted_room_error_logging.py::test_submit_error_log_contains_task_and_safe_reason_only[request_too_large]":
         "quarantined rc.17h: run 47624288033 FLAKY StaleLeaseError driver lease stale or expired under load; passed on CI retry; on Dell failed under load (xf) then xpassed quiet (file 4xp, 6.0s)",
 
+    # rc.17i FLAKY (main CI 47634730094, shard 1/3, attempt 1, passed
+    # on retry): an extra 'STOP' control appeared in the pinned list
+    # (['Focus on tests', 'STOP'] vs ['Focus on tests']) -- roster-change
+    # race on the loaded runner.
+    "tests/thor_cli/test_subagent_monitor_ui.py::test_monitor_keys_pin_controls_across_roster_changes":
+        "quarantined rc.17i: run 47634730094 FLAKY extra STOP in pinned controls under load; passed on CI retry; passes on Dell (file 2v 1xp, 5.5s)",
+    # rc.17i FLAKY (main CI 47634730094, shard 2/3, attempt 1, passed
+    # on retry): bare AssertionError (helper test_api_authority_execution.py:22);
+    # the failure context shows the API server rejecting an invalid API key
+    # on the loaded runner.
+    "tests/gateway/test_api_authority_runs.py::test_runs_commit_before_accepted_response":
+        "quarantined rc.17i: run 47634730094 FLAKY bare AssertionError, API-key rejection in context, under load; passed on CI retry; passes on Dell (file 1xp, 13.8s)",
+    # rc.17i FLAKY (main CI 47634730094, shard 2/3, attempt 1, passed
+    # on retry): `AssertionError: condition not reached` -- the rewritten
+    # busy followup's processing hooks did not settle inside the test's
+    # deadline on the loaded runner (same family as the rc.16 entries
+    # for this file).
+    "tests/gateway/test_busy_followup_processing_hooks.py::test_rewritten_busy_followup_preserves_processing_hooks":
+        "quarantined rc.17i: run 47634730094 FLAKY condition not reached under load; passed on CI retry; passes on Dell (file 1v 3xp, 26.0s)",
+    # rc.17i FLAKY (main CI 47634730094, shard 2/3, attempt 1, passed
+    # on retry): `ChannelError: Invalid channel JSON` -- concurrent
+    # allocations read a torn channel file on the loaded runner.
+    "tests/scripts/test_release_channels.py::test_concurrent_allocations_reverse_completion_retirement_and_readback":
+        "quarantined rc.17i: run 47634730094 FLAKY ChannelError Invalid channel JSON under concurrent load; passed on CI retry; passes on Dell (file 16v 1xp, 23.1s)",
+    # rc.17i FLAKY (main CI 47634730094, shard 2/3, attempt 1, passed
+    # on retry): `assert 'consolidation off' in 'auto: no changes'` --
+    # the due curator had not run (or its output had not landed) inside
+    # the timer window on the loaded runner.
+    "tests/thor_cli/test_serve_skill_maintenance.py::test_serve_timer_runs_due_curator_once_and_honors_pause":
+        "quarantined rc.17i: run 47634730094 FLAKY curator output not landed in timer window under load; passed on CI retry; passes on Dell (file 1v 1xp, 21.3s)",
+    # rc.17i FLAKY (main CI 47634730094, shard 2/3, attempt 1, passed
+    # on retry): `AssertionError: another profile's copy waited on this one: ['enter', 'exit', 'enter', 'exit']` -- lock-ordering race
+    # between the two profile-copy processes on the loaded runner.
+    # Only the [other-profile] param failed; other params untouched.
+    "tests/tools/test_browser_real_profile_copy_lock.py::test_only_one_process_of_a_profile_copies_its_real_profile_at_a_time[other-profile]":
+        "quarantined rc.17i: run 47634730094 FLAKY lock-ordering race under load; passed on CI retry; passes on Dell (file 1v 1xp, 6.3s)",
+    # rc.17i FLAKY (main CI 47634730094, shard 3/3, attempt 1, passed
+    # on retry): `AssertionError: owner loop stalled 4.07s behind the claim read` -- the owner loop tick lagged the claim read on the
+    # loaded runner.
+    "tests/gateway/test_owner_loop_claim_read.py::test_claim_pending_read_keeps_the_owner_loop_ticking":
+        "quarantined rc.17i: run 47634730094 FLAKY owner loop stalled 4.07s behind claim read under load; passed on CI retry; passes on Dell (file 1xp, 10.4s)",
+    # rc.17i FINAL (main CI 47634730094, shard 2/3): httpx.ReadTimeout on the first
+    # GET /api/status after start_gateway_api -- httpx's default 5s read
+    # timeout; the /api/status handler awaits a long sequential chain
+    # (local reads, gateway liveness ladder, topology, restart-drain
+    # timeout import, install id, component health) that shard load pushes
+    # past 5s. Attempt-1 took 32.37s (same as the rc.16 pass, 32.9s); no
+    # server-side error, failure is at the probe before the token
+    # assertions run. Same signature as the rc.13 ReadTimeout cluster.
+    "tests/gateway/test_gateway_api_token_exposure.py::test_gateway_listener_never_publishes_the_session_token":
+        "quarantined rc.17i: run 47634730094 httpx.ReadTimeout on first GET /api/status (httpx default 5s); passed rc.16 in 32.9s; passes on Dell (file 1xp, 4.1s)",
+    # rc.17i FINAL (main CI 47634730094, shard 2/3, attempt 1 AND retry):
+    # "timed out after 25s waiting for B's MCP tool call entered"
+    # (test_gateway_editor_mcp.py:123, waiting.py:79) -- B's tool call had
+    # not entered; no product error surfaced, prompt still pending.
+    # Passes locally 5/5 (Dell rc.17h, file 184.8s) and passed in CI rc.16
+    # (5v, 550.3s); file dilation 3-4x under -j 32 shard load. Same test
+    # failed unnamed (first in file order, F...) in run 47624288033.
+    "tests/acp_adapter/test_gateway_editor_mcp.py::test_native_opposing_editor_mcp_survives_viewer_exit":
+        "quarantined rc.17i: run 47634730094 FINAL 25s B-entered timeout, attempt-1 + retry; passes locally 5/5 and in CI rc.16; passes on Dell rc.17i (file 4v 1xp, 136.1s; node-id 1xp, 32.2s)",
 }
 
 

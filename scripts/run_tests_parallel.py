@@ -384,6 +384,17 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # cost ~31.6 s, remaining 17 tests ~538 s, so ~1138 s expected;
     # local 130.1 s. max(1138, 130) x 1.3 = 1480 -> 1500.
     "tests/thor_cli/test_web_server_messaging_profiles.py": 1500.0,
+    # rc.17i run 47634730094, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with 5/8 tests done (.xxx., 2 pass + 3 xfail) --
+    # per-test cost ~120 s, remaining 3 tests ~360 s, so ~961 s expected
+    # for one attempt; local 211.7 s (5v 3xp). The last completed CI
+    # attempts took 545.7-569.2 s and the retry-summed wall was 1130.9 s
+    # (run 47624288033, FLAKY on [rate_limit]). The entry was missing
+    # because the FLAKY run wrote no duration and shard 2 never won the
+    # most-recent cache restore (see tests.yml). max(1130.9, 211.7) x 1.3
+    # = 1470 -> 1500; the per-attempt route agrees (max(961, 212) x 1.3
+    # = 1249 -> 1500, next rung up).
+    "tests/gateway/test_session_kanban.py": 1500.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
