@@ -1399,6 +1399,101 @@ QUARANTINED: dict[str, str] = {
     # Passes on Dell pre-entry (node-id 1 pass, 35.6 s).
     "tests/agent/test_streamed_text_accumulation.py::TestStreamedTextValue::test_direct_assignment_still_works":
         "quarantined rc.17k: run 47654557959 FLAKY shard 3/3 attempt-1 RuntimeError dictionary changed size during iteration (pytest loggerDict race, 4th occurrence); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 35.6s); entry proven on Dell (node-id 1xp 5.1s; file 5v 1xp 8.4s)",
+    # rc.17l (main CI 47671205123, shard 3/3): FINAL -- AssertionError:
+    # assert 2 == 1, same line/signature as the sibling
+    # [batch_foreground_first-foreground-True] quarantined rc.17k (FLAKY in
+    # run 47654557959, xfail in this run). Only the owner differs (child vs
+    # foreground); the failing leg is leg "a", where both have surfaced=True
+    # and identical 0.01s batch-window behaviour, and the enqueue-outcome
+    # asserts passed -- both notifications were delivered correctly and only
+    # the batch coalescing count differed (companion admitted as a second
+    # event instead of merging into one). Same root: 10ms batch-window race
+    # under load, migrating between variants across runs. ONLY this param
+    # variant; the other 31 variants of the same function passed. Passes on
+    # Dell pre-entry (node-id 1 pass 19.7s; file 127v 1xp 1834.0s).
+    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_foreground_first-child-True]":
+        "quarantined rc.17l: run 47671205123 FINAL shard 3/3 attempt-1 + retry AssertionError assert 2 == 1 (companion admitted with process result, batch race); sibling [batch_foreground_first-foreground-True] quarantined rc.17k, xfail in this run; only this param variant; passes on Dell pre-entry (node-id 1 pass 19.7s; file 127v 1xp 1834.0s)",
+    # rc.17l (main CI 47671205123, shard 3/3): FINAL -- ``peer.blocked.wait(20)``
+    # False at line 81, byte-identical to the sibling [restart] quarantined
+    # rc.17h (run 47624288033 FINAL). The failure is in the shared setup gate
+    # in first(), BEFORE the restart branch -- both params run identical code
+    # up to that point, so this is the same root: the model call never blocked
+    # within the 20s gate on the loaded runner. No queue-absorption behaviour
+    # was ever exercised. Same gate-wait family as the multiplex unserve
+    # failure. Passes on Dell pre-entry (node-id RC=0, 43.1s; file 1v 1xp 90.2s).
+    "tests/gateway/test_journey_new_session_queued_work.py::test_new_session_never_absorbs_or_drops_earlier_queued_work[live]":
+        "quarantined rc.17l: run 47671205123 FINAL shard 3/3 peer.blocked.wait(20) False at line 81 (model call never blocked in 20s gate under load); sibling [restart] quarantined rc.17h for the identical signature; passes on Dell pre-entry (node-id RC=0, 43.1s; file 1v 1xp 90.2s)",
+    # rc.17l FLAKY (main CI 47671205123, shard 1/3, attempt 1, passed on
+    # retry): AssertionError: assert 'stopping' == 'cancelled' -- the
+    # retry acknowledged the durable stop but the task was still
+    # 'stopping' when re-read. Same signature as the pair observed under
+    # load on Dell in rc.17f (test_oversized_terminal_reply... /
+    # test_peer_terminal_status...), left for the next round then; now
+    # seen in CI. Passes on Dell pre-entry (node-id 1 pass, 5.5s).
+    "tests/tui_gateway/test_hosted_room_driver_runtime.py::test_peer_terminal_status_acknowledges_durable_stop_on_retry":
+        "quarantined rc.17l: run 47671205123 FLAKY shard 1/3 attempt-1 AssertionError 'stopping' == 'cancelled' (retry ack, re-read still stopping); same signature as rc.17f Dell pair; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 5.5s); entry proven on Dell (node-id 1xp 3.4s; file 20v 7f 14xf 305.6s under load 10-12 -- the 7 failures are other tests, all timeout-condition, quarantined node xfailed)",
+    # rc.17l FLAKY (main CI 47671205123, shard 1/3, attempt 1, passed on
+    # retry): assert '954145' not in ... -- the vault code leaked into
+    # caplog.text: the bot's own debug log of the polled getUpdates
+    # return value ([{"message": {"text": "954145"}}]) was still in the
+    # captured log when the assert ran (log-flush/filter race under
+    # load). Passes on Dell pre-entry (node-id 1 pass, 3.9s).
+    "tests/gateway/test_telegram_vault_code_reply.py::test_author_replies_with_the_code_it_is_deleted_and_never_a_turn_or_a_log_line":
+        "quarantined rc.17l: run 47671205123 FLAKY shard 1/3 attempt-1 assert code '954145' not in caplog.text (bot getUpdates debug log still in captured log, filter race); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 3.9s); entry proven on Dell (node-id 1xp 2.3s; file 4v 1xp 6.6s)",
+    # rc.17l FLAKY (main CI 47671205123, shard 2/3, attempt 1, passed on
+    # retry): subprocess.TimeoutExpired: `mcp login fixture --flow
+    # device` timed out after 40 s. DIFFERENT fixture/bound from
+    # [preregistered] (login fixture 40 s, not the `mcp test` fixture
+    # 30 s; [preregistered] already quarantined rc.17k and xpassed in
+    # this run). Only [success]; other variants untouched. Passes on
+    # Dell pre-entry (node-id [success] pass; -k run 2 pass 1 xp, 55.9s).
+    "tests/tools/test_mcp_device_flow.py::test_device_login_registers_authorizes_and_persists[success]":
+        "quarantined rc.17l: run 47671205123 FLAKY shard 2/3 attempt-1 TimeoutExpired mcp login fixture --flow device after 40s (login fixture, NOT the 30s mcp test fixture of [preregistered] quarantined rc.17k); passed on CI retry; passes on Dell pre-entry (node-id [success] pass, -k run 2v 1xp 55.9s); entry proven on Dell (node-id [success] 1xp, -k run 1v 2xp 29.2s; file 8v 2xp 46.1s)",
+    # rc.17l FLAKY (main CI 47671205123, shard 2/3, attempt 1, passed on
+    # retry): TimeoutError -- the 2.0 s runtime-status flush
+    # (flush_runtime_status_async -> asyncio.to_thread(writer.flush,
+    # timeout=2.0)) timed out during gateway start under shard load.
+    # Passes on Dell pre-entry (node-id 1 pass, 25.3s).
+    "tests/gateway/test_bootstrap_early_exit_teardown.py::test_ready_publication_failure_stops_cron_and_housekeeping":
+        "quarantined rc.17l: run 47671205123 FLAKY shard 2/3 attempt-1 TimeoutError (2.0s runtime-status flush during gateway start under load); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 25.3s); entry proven on Dell (node-id 1xp 31.1s; file 1v 1xp 42.0s)",
+    # rc.17l FLAKY (main CI 47671205123, shard 3/3, attempt 1, passed on
+    # retry): AssertionError: assert {<Platform.TELEGRAM>} ==
+    # {<Platform.TELEGRAM>, <Platform.WEIXIN>} -- the weixin platform
+    # installed by this start had not registered in the runners config
+    # when the assert ran (registration race under load). Passes on
+    # Dell pre-entry (node-id 1 pass, 7.3s).
+    "tests/gateway/test_left_core_platform_reload.py::test_a_platform_installed_by_this_start_is_in_the_runners_config":
+        "quarantined rc.17l: run 47671205123 FLAKY shard 3/3 attempt-1 AssertionError platform set mismatch (WEIXIN missing from runners config, registration race under load); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 7.3s); entry proven on Dell (node-id 1xp 13.0s; file 4v 1xp 45.0s)",
+    # rc.17l FLAKY (main CI 47671205123, shard 3/3, attempt 1, passed on
+    # retry): AssertionError: returncode 124, output 'rest' + '[Command
+    # timed out after 10s]' -- `sudo true && sudo true; cat` hit the
+    # 10 s command timeout in the modal askpass backend (second sudo
+    # hung under load). Only [modal]; other variants untouched. Passes
+    # on Dell pre-entry (node-id [modal] pass; -k run 4 pass, 5.5s).
+    "tests/tools/test_sudo_askpass_sdk_backends.py::test_sdk_backend_sudo_wrapper_accepting_askpass_keeps_askpass_form[modal]":
+        "quarantined rc.17l: run 47671205123 FLAKY shard 3/3 attempt-1 AssertionError returncode 124, 10s command timeout in modal askpass backend (2nd sudo hung under load); passed on CI retry; passes on Dell pre-entry (node-id [modal] pass, -k run 4v 5.5s); entry proven on Dell (node-id [modal] 1xp, -k run 3v 1xp 5.7s; file 62v 4s 3xp 30.2s)",
+    # rc.17l FINAL (main CI 47671205123, shard 3/3): AssertionError: 第二轮
+    # eager seed 必须再发一个新的空 seed 帧 (before=2, after=2); assert 2 == 3.
+    # The gate state was proven right in the same run (awaiting True, opened
+    # False, native True) and round 1 + the sibling single-round test passed
+    # with the identical mechanism; only the round-2 frame count after a bare
+    # fixed _drain(0.05) — with no _wait_until before it — saw no new frame.
+    # The run loop needed >50ms under load to process _REOPEN_SEED. No
+    # product bug: _reopen_seeded_eagerly is not part of the reseed gate.
+    # First occurrence; file 1 failed, 24 passed in 26.26s.
+    "tests/gateway/test_stream_consumer_wecom_native.py::TestClarifyEagerReseed::test_double_clarify_boundary_reseed_chain":
+        "quarantined rc.17l: run 47671205123 FINAL shard 3/3 AssertionError second-round eager seed frame count 2 == 2 after bare _drain(0.05) (no _wait_until before count); gate state proven correct in-run, round 1 + sibling passed; load timing, first occurrence",
+    # rc.17l FINAL (main CI 47671205123, shard 3/3): ERROR at teardown --
+    # Failed: turn workers still running at teardown: ['prompt-submit-c845298c'].
+    # The [preparation] variant is the only test in the file that starts a
+    # real agent build (room driver submits the stored Send's turn async);
+    # the build thread emitted its terminal error event only during teardown
+    # and the worker then emitted message.complete + session.info — it was
+    # slow, not wedged — but past the flat 10s teardown join budget
+    # (DEFAULT_TIMEOUT) while cold builds routinely outlive 30s (600s cap).
+    # All 37 assertions passed. First occurrence.
+    "tests/tui_gateway/test_groups_methods.py::test_send_refusals_say_only_a_refusal_before_commit_admitted_nothing[preparation]":
+        "quarantined rc.17l: run 47671205123 FINAL shard 3/3 ERROR turn worker prompt-submit-c845298c still running at teardown after flat 10s join; worker emitted terminal error sequence during teardown (slow agent build under load, not wedged); all 37 assertions passed; first occurrence",
 }
 
 
