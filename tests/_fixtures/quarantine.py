@@ -1340,6 +1340,65 @@ QUARANTINED: dict[str, str] = {
     # (gateway_plugin_commands.py) -- see handoff.
     "tests/thor_cli/test_gateway_setting_commands.py::test_ctrl_c_during_a_cron_wait_prints_the_stopped_line_and_propagates":
         "quarantined rc.17j: run 47642827246 setup ERROR RuntimeError dictionary changed size during iteration (contextlib.py:141); same pytest loggerDict race as async_approval_lease; passed on CI retry 6 passed; entry proven on Dell (node-id 1xp 1.7s; file 5v 1xp 2.0s)",
+    # rc.17k FINAL (main CI 47654557959, shard 2/3, attempt 1 AND retry):
+    # subprocess.TimeoutExpired -- `thor mcp test fixture` (refresh probe
+    # after a forced-expire login) timed out after 30 s
+    # (evals/mcp_device_flow.py:160). The CLI had already printed
+    # "Connected (17596ms)" + "Tools discovered: 1" + the tool table, so
+    # the product behaviour (refresh_token grant, connect, tools/list)
+    # COMPLETED; the kill landed while the process finished under load.
+    # Only [preregistered] failed; [success] + [multi_issuer] passed in
+    # the same file run. Why this param is the slowest sibling: it runs
+    # `reauth` (not `login`) and its refresh carries client_secret against
+    # metadata with no authorization_endpoint / registration_endpoint;
+    # locally its Connected is ~2x the siblings (1.9-2.2 s vs 1.2 s) and
+    # its `mcp test` subprocess 4.7-8.7 s vs 2.8-3.2 s, with high
+    # startup/shutdown variance at identical Connected times. The 30 s
+    # test-side bound covers interpreter startup (~3 s import) + probe +
+    # shutdown, so under the runner's -j 4 contention the probe's 8x
+    # dilation (2.2 s -> 17.6 s) leaves no headroom. Wire proof (Dell):
+    # single refresh POST -> 200, no 401 retry loop, no extra round
+    # trips vs siblings. No product bug found -- load flake, not a fix.
+    # Passes on Dell pre-entry (node-id 1 pass; file 3v 50.4 s; timed
+    # fixture `mcp test` 4.7 s no-load, 7.4 s / 5.2 s under 3 hogs).
+    "tests/tools/test_mcp_device_flow.py::test_device_login_registers_authorizes_and_persists[preregistered]":
+        "quarantined rc.17k: run 47654557959 FINAL TimeoutExpired thor mcp test fixture after 30s (evals/mcp_device_flow.py:160); CLI had printed Connected (17596ms) + Tools discovered: 1; passes on Dell pre-entry (node-id 1 pass; file 3v 50.4s; timed fixture mcp test 4.7s no-load, 7.4s/5.2s under 3 hogs); siblings [success]/[multi_issuer] green in same CI run",
+    # rc.17k FLAKY (main CI 47654557959, shard 2/3, attempt 1, passed on
+    # retry): AssertionError: 9.14695150099999 (assert elapsed < 8; the
+    # watchdog itself is 40 s). Attempt-1: 1 failed, 116 passed, 1 skipped,
+    # 1 xpassed in 411.90 s; retry: 117 passed, 1 skipped, 1 xpassed in
+    # 394.60 s. Pure timing dilation under shard load, no product bug.
+    # Passes on Dell pre-entry (node-id 1 pass, 10.3 s).
+    "tests/tools/test_sudo_askpass_delivery.py::test_live_background_sudo_and_wait_return_promptly":
+        "quarantined rc.17k: run 47654557959 FLAKY shard 2/3 attempt-1 AssertionError 9.147 (assert elapsed < 8, watchdog 40s); passed on CI retry 117 passed; passes on Dell pre-entry (node-id 1 pass 10.3s); entry proven on Dell (node-id 1xp 9.6s; file 115v 2xp 108.4s, 1 unrelated failure noclobber, deterministic Dell-only, see handoff)",
+    # rc.17k FLAKY (main CI 47654557959, shard 2/3, attempt 1, passed on
+    # retry): AssertionError: assert session.get("inflight_turn") is None --
+    # the turn was still {'assistant': '', 'streaming': True, ...} when the
+    # assert ran, i.e. the agent-ready/error event raced the in-flight turn
+    # teardown. Same file already carries the rc.17j position-17 quarantine;
+    # this is a different node-id in the same timing-sensitive file.
+    # Passes on Dell pre-entry (node-id 1 pass, 6.8 s).
+    "tests/tui_gateway/test_tui_gateway_server.py::test_session_not_running_before_agent_ready_emits_error_event":
+        "quarantined rc.17k: run 47654557959 FLAKY shard 2/3 attempt-1 AssertionError inflight_turn still streaming at assert; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 6.8s); entry proven on Dell (node-id 1xp 13.4s; file 635v 2xp 1181.5s)",
+    # rc.17k FLAKY (main CI 47654557959, shard 3/3, attempt 1, passed on
+    # retry): AssertionError: assert 2 == 1 -- both the process result and
+    # its companion were admitted where only one should be (batch window
+    # race: the companion slipped into the same batch as the process
+    # result). ONLY this param variant; the other 31 variants of the same
+    # function passed. File 128v 1681.7 s in CI. Passes on Dell pre-entry
+    # (full file 128 pass, 1983.2 s, incl. this variant -- the runner's
+    # `--` node-id passthrough unions with the file arg, so the exact
+    # variant is proven post-entry with -k instead).
+    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_foreground_first-foreground-True]":
+        "quarantined rc.17k: run 47654557959 FLAKY shard 3/3 attempt-1 AssertionError assert 2 == 1 (companion admitted with process result, batch race); only this param variant; passed on CI retry; passes on Dell pre-entry (file 128 pass 1983.2s); entry proven on Dell (node-id 1xp 12.9s via -k; file 127v 1xp 809.4s)",
+    # rc.17k FLAKY (main CI 47654557959, shard 3/3, attempt 1, passed on
+    # retry): RuntimeError: dictionary changed size during iteration --
+    # the pytest loggerDict race (catching_logs iterates loggerDict live
+    # while a background thread imports modules). 4th occurrence of this
+    # signature (rc.17c, rc.17h, rc.17j, now). Not a product bug.
+    # Passes on Dell pre-entry (node-id 1 pass, 35.6 s).
+    "tests/agent/test_streamed_text_accumulation.py::TestStreamedTextValue::test_direct_assignment_still_works":
+        "quarantined rc.17k: run 47654557959 FLAKY shard 3/3 attempt-1 RuntimeError dictionary changed size during iteration (pytest loggerDict race, 4th occurrence); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 35.6s); entry proven on Dell (node-id 1xp 5.1s; file 5v 1xp 8.4s)",
 }
 
 

@@ -405,6 +405,23 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # from a 1-test run). After one clean pass the cache learns ~746 s
     # and the 3x scaler (~2238 s) takes over.
     "tests/tui_gateway/test_tui_gateway_server.py": 1500.0,
+    # rc.17k run 47654557959, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no override; no cache entry -- the 526.0 s clean pass from rc.17i
+    # run 47642827246 shard 2/3 never entered a restored cache: shard 1
+    # won the restore and shard 2's clean entries were discarded, so the
+    # bound was max(600, 3xNone) = 600) with 5/26 tests done, 0 failed --
+    # per-test cost ~120.1 s, so ~3122 s by the uniform per-test
+    # extrapolation. That overstates it: the file's work is 200 _settle
+    # calls concentrated in the first 8 items (the last 18 params do no
+    # settles), and the 5 dots already cover 142 settles -- ~4.23 s/settle
+    # on the loaded shard, so ~850 s for the whole file; the rc.17i clean
+    # pass took 526.0 s (26v). Locally the first attempt died at the 300 s
+    # default cap with 4/26 done (108 settles, ~2.78 s/settle) -> ~556 s
+    # expected. max(850, 556) x 1.3 = 1105 -> 1200 by the formula, rounded
+    # up one rung to 1500: the rc.17i->rc.17j rate swung 1.6x, and at
+    # 1.6x the rc.17j rate the file needs ~1400 s. After one clean pass
+    # the cache learns the real duration and the 3x scaler takes over.
+    "tests/tui_gateway/test_hosted_room_discussion_limits.py": 1500.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
