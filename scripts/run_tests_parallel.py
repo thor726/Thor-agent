@@ -306,6 +306,50 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # approval_scan_fallback_coverage: 20/33 tests in 600.2 s -> ~990 s;
     # local 186.2 s.
     "tests/tools/test_approval_scan_fallback_coverage.py": 1500.0,
+    # rc.17g run 47609370988, shard 1/3: SIGKILL'd at its 813 s scaler
+    # bound (3x the 271 s cached duration) with 40/52 tests done, 0
+    # failed -- per-test cost ~20.3 s, remaining 12 tests ~244 s, so
+    # ~1057 s expected; local 106 s idle / 204 s under 3 hogs.
+    # max(1057, 204) x 1.3 = 1374 -> 1500.
+    "tests/thor_cli/test_plugin_validate.py": 1500.0,
+    # rc.17g run 47609370988, shard 1/3: SIGKILL'd at its 831 s scaler
+    # bound (3x the 277 s cached duration) with 15/16 tests done, 0
+    # failed -- per-test cost ~55.4 s, remaining 1 test ~55 s, so ~886 s
+    # expected. Local VALID duration (uv on PATH) 1139 s -- download
+    # dominated (~76 MB per test, fresh HOME/cache each, slow Dell link);
+    # max(886, 1139) x 1.3 = 1481 -> 1500 (1200 would leave only 61 s
+    # headroom over the measured local duration).
+    "tests/pm/test_pip_check.py": 1500.0,
+    # rc.17g run 47609370988, shard 1/3: SIGKILL'd at its 936 s scaler
+    # bound (3x the 312 s cached duration) with 8/9 tests done (4 pass,
+    # 1 fail, 3 pass) -- per-test cost ~117 s, remaining 1 test ~117 s,
+    # so ~1053 s expected; local 326 s idle / 373 s under 3 hogs.
+    # max(1053, 373) x 1.3 = 1369 -> 1500. (The one F is quarantined
+    # rc.17g.)
+    "tests/gateway/test_multiplex_hot_serve_live.py": 1500.0,
+    # rc.17g run 47609370988, shard 1/3: SIGKILL'd at its 895 s scaler
+    # bound (3x the 298 s cached duration) with 14/16 tests done (12
+    # pass, 2 skipped) -- per-test cost ~63.9 s, remaining 2 tests
+    # ~128 s, so ~1023 s expected; local 134 s idle / 177 s under
+    # 3 hogs. max(1023, 177) x 1.3 = 1330 -> 1500.
+    "tests/thor_cli/test_update_finish.py": 1500.0,
+    # rc.17g run 47609370988, shard 1/3: SIGKILL'd at its 985 s scaler
+    # bound (3x the 328 s cached duration) with only 8/22 tests done, 0
+    # failed -- per-test cost ~123 s, remaining 14 tests ~1723 s, so
+    # ~2708 s expected; local 228 s idle / 432 s under 3 hogs.
+    # max(2708, 432) x 1.3 = 3520 -> 3600.
+    "tests/tools/test_approval_scan_incomplete_human_only.py": 3600.0,
+    # rc.17g run 47609370988, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with 2/3 tests done, 0 failed -- per-test cost
+    # ~300 s, remaining 1 test ~300 s, so ~900 s expected; local 316 s
+    # idle / 343 s under 3 hogs. max(900, 343) x 1.3 = 1170 -> 1200.
+    "tests/gateway/test_session_mutation_compress.py": 1200.0,
+    # rc.17g run 47609370988, shard 3/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with 6/7 tests done (2 pass, 3 fail, 1 pass) --
+    # per-test cost ~100 s, remaining 1 test ~100 s, so ~700 s expected;
+    # local 248 s idle / 293 s under 3 hogs. max(700, 293) x 1.3 = 910
+    # -> 1200 (next ladder rung). (The three Fs are quarantined rc.17g.)
+    "tests/gateway/test_managed_worker_launch.py": 1200.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
