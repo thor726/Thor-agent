@@ -1064,6 +1064,27 @@ QUARANTINED: dict[str, str] = {
     "tests/gateway/test_session_kanban.py::test_real_dispatcher_lifecycle[timeout]":
         "quarantined rc.17f: main CI single dispatch_once tick returned all-empty DispatchResult under load (attempt + retry); transient spawn deferral by design, next tick spawns; passes on Dell ([timeout] 1✓)",
 
+    # rc.17f (main CI 47600018359, shard 1/3): ``AssertionError: condition
+    # was not reached before timeout`` -- ``_wait_for(lambda:
+    # state.get_task(db, identity)["status"] == "failed")`` with the 10s
+    # bound (turn_timeout_seconds=0.05, active_poll_interval_seconds=0.01,
+    # auto_complete=False); the task status never became "failed" within
+    # 10s on the loaded runner (attempt + retry). 13th hosted_room node-id
+    # (11 rc.17c + post_submit rc.17d + this). Passes on Dell: solo 1✓
+    # 3.1s, full file quiet 29✓ 6xf 6xp 0 failed (99.0s); fails under load
+    # with the same signature (full file 22✓ 7✗ 12xf, 428.6s at load ~6-10).
+    "tests/tui_gateway/test_hosted_room_driver_runtime.py::test_turn_deadline_stops_exact_attempt_and_publishes_durable_failure":
+        "quarantined rc.17f: main CI _wait_for 10s timeout under load (13th hosted_room node-id); passes on Dell solo 1✓ and full file quiet 29✓",
+    # rc.17f (main CI 47600018359, shard 3/3): ``TimeoutError: timed out``
+    # -- ``_settled(home)`` -> ``control(home, "identify")`` ->
+    # ``stream.readline()``; after renaming profile gamma->delta the
+    # gateway never answered identify "ready" in time on the loaded
+    # runner (attempt + retry). Sibling gateway_tickets entry quarantined
+    # rc.17c (httpx.ReadTimeout on /api/config). Passes on Dell: solo 1✓
+    # 47.9s, full file 55✓ 1xp 0 failed (228.1s).
+    "tests/thor_cli/test_gateway_tickets.py::test_the_gateway_takes_profile_management_tickets_on_their_own_routes_only":
+        "quarantined rc.17f: main CI control-socket TimeoutError waiting for gateway ready after profile rename under load; passes on Dell (file 55✓ 1xp)",
+
 }
 
 
