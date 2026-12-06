@@ -1085,6 +1085,56 @@ QUARANTINED: dict[str, str] = {
     "tests/thor_cli/test_gateway_tickets.py::test_the_gateway_takes_profile_management_tickets_on_their_own_routes_only":
         "quarantined rc.17f: main CI control-socket TimeoutError waiting for gateway ready after profile rename under load; passes on Dell (file 55✓ 1xp)",
 
+    # rc.17g (main CI 47609370988, shard 1/3): F at position 5 of 9
+    # (dots ....F...) inside test_multiplex_hot_serve_live.py, which was
+    # then SIGKILL'd at its 936s scaler bound before the summary -- no
+    # traceback in the log. The test stops a secondary during a primary
+    # turn and waits 10s for the turn to reach the model
+    # (peer.blocked.wait, 10). Passes on Dell: solo 1✓ 47.4s; full file
+    # 9✓ 326s idle / 373s loaded.
+    "tests/gateway/test_multiplex_hot_serve_live.py::test_stop_secondary_keeps_host_and_survives_host_restart":
+        "quarantined rc.17g: run 47609370988 F inside file killed at 936s scaler bound (no traceback; 10s primary-turn wait under load); passes on Dell solo 1✓ 47.4s",
+    # rc.17g (main CI 47609370988, shard 3/3): F at positions 3, 4, 5 of 7
+    # (dots ..FFF.) inside test_managed_worker_launch.py, which was then
+    # SIGKILL'd at the 600s flat cap before the summary -- no tracebacks
+    # in the log. [detach], [kill], [background] passed in the same run.
+    # Passes on Dell: 3✓ 95.9s; full file 7✓ 248s idle / 293s loaded.
+    "tests/gateway/test_managed_worker_launch.py::test_ordinary_owner_launches_tool_worker_and_detach_does_not_cancel[controls]":
+        "quarantined rc.17g: run 47609370988 F inside file killed at 600s flat cap (no traceback; sibling params passed in the same run); passes on Dell 3✓ 95.9s",
+    "tests/gateway/test_managed_worker_launch.py::test_ordinary_owner_launches_tool_worker_and_detach_does_not_cancel[stop]":
+        "quarantined rc.17g: run 47609370988 F inside file killed at 600s flat cap (no traceback; sibling params passed in the same run); passes on Dell 3✓ 95.9s",
+    "tests/gateway/test_managed_worker_launch.py::test_ordinary_owner_launches_tool_worker_and_detach_does_not_cancel[history]":
+        "quarantined rc.17g: run 47609370988 F inside file killed at 600s flat cap (no traceback; sibling params passed in the same run); passes on Dell 3✓ 95.9s",
+    # rc.17g (main CI 47609370988): 9 setup ERROR [macos], semua akar sama --
+    # fixture setup line 45 AssertionError berisi `TimeoutError: timed out
+    # during opening handshake` dari probe webapp_listener_peer.py
+    # (websockets client handshake timeout di bawah beban); lolos retry.
+    # Passes on Dell: -k macos 9✓ 9.9s.
+    "tests/gateway/test_gateway_serves_webapp.py::test_the_listener_serves_the_webapp_bundle_without_the_credential[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_the_listener_binds_the_configured_port_and_native_clients_dial_it[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_the_launch_link_from_the_control_socket_hands_over_the_credential_once[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_the_host_terminal_runs_with_the_listener[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_the_browser_credential_survives_a_gateway_restart[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_signing_out_cuts_off_the_old_browser_credential[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_signing_out_closes_the_browser_sockets_and_keeps_native_clients[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_each_browser_socket_ticket_opens_only_its_own_socket[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_gateway_serves_webapp.py::test_a_browser_with_the_credential_opens_a_gateway_session[macos]":
+        "quarantined rc.17g: run 47609370988 fixture-setup TimeoutError during websockets opening handshake under load (attempt 1, passed retry); passes locally on Dell (-k macos 9✓ 9.9s)",
+    "tests/gateway/test_active_session_command_authz.py::test_a_drain_started_under_a_settled_refusal_releases_the_session":
+        "quarantined rc.17g: run 47609370988 AssertionError timed out after 5s waiting for the condition under load (attempt 1, passed retry); passes locally on Dell (1✓ 2.3s)",
+    "tests/gateway/test_hosted_group_members.py::test_a_bot_this_gateway_does_not_serve_is_refused_by_name":
+        "quarantined rc.17g: run 47609370988 assert False -- hosted_room_service.stop(timeout=5) did not stop within 5s under load (attempt 1, passed retry); passes locally on Dell (1✓ 10.1s)",
+    "tests/tools/test_approval_pipe_shell.py::TestPipeRemoteToShellPattern::test_many_fetch_pipes_scan_in_linear_time":
+        "quarantined rc.17g: run 47609370988 assert wide < max(2.0, base*8) -- 12.46s vs 8.18s bound under load, scaling assert (attempt 1, passed retry); passes locally on Dell (1✓ 15.3s)",
+
 }
 
 
