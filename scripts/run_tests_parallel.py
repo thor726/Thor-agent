@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# health: allow FILE_LINES -- rc.17h file-timeout overrides (+33 lines): 5 files hit the 600s flat cap / 1144s scaler bound under load; the override table grows by design
 """Per-file parallel test runner.
 
 The minimum-viable replacement for pytest-xdist + a subprocess-isolation
@@ -350,6 +351,39 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # local 248 s idle / 293 s under 3 hogs. max(700, 293) x 1.3 = 910
     # -> 1200 (next ladder rung). (The three Fs are quarantined rc.17g.)
     "tests/gateway/test_managed_worker_launch.py": 1200.0,
+    # rc.17h run 47624288033, shard 3/3: SIGKILL'd at its 1144 s scaler
+    # bound (3x the 381 s cached duration) with 19/128 tests done, 0
+    # failed -- per-test cost ~60.6 s (fresh-Python spawn + gateway rig
+    # with SQLite DDL fsyncs per leg, dilating ~8.8x vs local under shard
+    # load), remaining 109 tests ~6605 s, so ~7755 s expected; local
+    # 885.3 s idle (-j 1, uv on PATH). max(7755, 885) x 1.3 = 10081 ->
+    # 10800. NOTE: at the observed CI rate the file alone exceeds the
+    # 120-min job timeout, so this bound only helps on a less-loaded run;
+    # if it passes, the cache learns the real duration and the scaler
+    # takes over from the override.
+    "tests/gateway/test_child_notice_profile_admission.py": 10800.0,
+    # rc.17h run 47624288033, shard 3/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with all 6 tests done (.xx.xx [100%], 2 pass +
+    # 4 xfail) -- the tests finished, the teardown/finalization tail did
+    # not exit inside the cap; local 192.8 s. max(602, 193) x 1.3 = 783
+    # -> 900 (rc.15 hosted_group_members precedent: same shape, 900).
+    "tests/gateway/test_managed_worker_images.py": 900.0,
+    # rc.17h run 47624288033, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with 4/5 tests done (1 fail + 3 pass) -- per-test
+    # cost ~150 s, remaining 1 test ~150 s, so ~751 s expected; local
+    # 184.8 s, 5/5 pass (the CI F does not reproduce locally -- load
+    # artifact). max(751, 185) x 1.3 = 977 -> 1200.
+    "tests/acp_adapter/test_gateway_editor_mcp.py": 1200.0,
+    # rc.17h run 47624288033, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with 8/20 tests done, 0 failed -- per-test cost
+    # ~75.5 s, remaining 12 tests ~906 s, so ~1510 s expected; local
+    # 220.9 s. max(1510, 221) x 1.3 = 1963 -> 2400.
+    "tests/gateway/test_pre_command_in_gateway.py": 2400.0,
+    # rc.17h run 47624288033, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no cache entry) with 19/36 tests done [52%], 0 failed -- per-test
+    # cost ~31.6 s, remaining 17 tests ~538 s, so ~1138 s expected;
+    # local 130.1 s. max(1138, 130) x 1.3 = 1480 -> 1500.
+    "tests/thor_cli/test_web_server_messaging_profiles.py": 1500.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
