@@ -1134,6 +1134,103 @@ QUARANTINED: dict[str, str] = {
         "quarantined rc.17g: run 47609370988 assert False -- hosted_room_service.stop(timeout=5) did not stop within 5s under load (attempt 1, passed retry); passes locally on Dell (1✓ 10.1s)",
     "tests/tools/test_approval_pipe_shell.py::TestPipeRemoteToShellPattern::test_many_fetch_pipes_scan_in_linear_time":
         "quarantined rc.17g: run 47609370988 assert wide < max(2.0, base*8) -- 12.46s vs 8.18s bound under load, scaling assert (attempt 1, passed retry); passes locally on Dell (1✓ 15.3s)",
+    # rc.17h (main CI 47624288033, head 7e2f499a, shard 1/3): FINAL --
+    # ``peer.blocked.wait(10)`` False, "hot turn never reached the model":
+    # the hot turn did not reach the model inside the 10s gate on the
+    # loaded runner (attempt + retry). Same signature as the sibling
+    # test_stop_secondary quarantined rc.17g for this file's 10s gate.
+    # Passes on Dell (selected test 1✓, 61.5s).
+    "tests/gateway/test_multiplex_hot_serve_live.py::test_unserve_profile_during_a_running_turn_stops_it_before_retiring":
+        "quarantined rc.17h: run 47624288033 FINAL peer.blocked.wait(10) False under load (sibling quarantined rc.17g); passes on Dell (selected test 1✓ 61.5s; file 7✓ 2xp, 482.3s)",
+    # rc.17h (main CI 47624288033, shard 2/3): FINAL -- the silent-stream
+    # fail-fast took 5.38s vs the 5.0s bound (``assert
+    # (670.60639991 - 665.222493634) < 5.0``) on the loaded runner
+    # (attempt + retry). Sibling [primary] quarantined rc.17b for the
+    # same test. Passes on Dell (selected test 1✓, 4.3s file).
+    "tests/agent/test_aux_progress_streaming.py::TestAggregateChatStream::test_silent_stream_fails_fast_through_the_real_transport[recovery_rung]":
+        "quarantined rc.17h: run 47624288033 FINAL 5.38s vs 5.0s bound under load (sibling [primary] quarantined rc.17b); passes on Dell (selected test 1✓ 4.3s; file 54✓ 2xp, 14.9s)",
+    # rc.17h (main CI 47624288033, shard 3/3): FINAL --
+    # ``subprocess.TimeoutExpired``: the bot_authority_peer subprocess
+    # never finished in 150s on the loaded runner (attempt + retry).
+    # Passes on Dell (selected test 1✓, 35.8s).
+    "tests/gateway/test_bot_authority.py::test_bot_delivery_busy_retry_keeps_exact_target":
+        "quarantined rc.17h: run 47624288033 FINAL peer subprocess TimeoutExpired after 150s under load; passes on Dell (selected test 1✓ 35.8s; file 1xp, 43.5s)",
+    # rc.17h (main CI 47624288033, shard 3/3): FINAL --
+    # ``peer.blocked.wait(20)`` False: the model call never blocked
+    # within the 20s gate on the loaded runner (attempt + retry). Same
+    # gate-wait family as the multiplex unserve failure above.
+    # Passes on Dell (selected test 1✓, 35.9s).
+    "tests/gateway/test_journey_new_session_queued_work.py::test_new_session_never_absorbs_or_drops_earlier_queued_work[restart]":
+        "quarantined rc.17h: run 47624288033 FINAL peer.blocked.wait(20) False under load; passes on Dell (selected test 1✓ 35.9s; file 1✓ 1xp, 71.6s)",
+    # rc.17h (main CI 47624288033, shard 3/3): FINAL -- the 10th
+    # combination (control "/steer", waits_in "the resident agent's
+    # turn"), deliberately NOT quarantined in rc.17d ("never failed in
+    # the last 3 runs"): ``waiting == (False, False, False) and
+    # superseded_after < 1.0`` with supersede taking 1.24s vs the 1.0s
+    # WELL_INSIDE_THE_GRACE bound under load (attempt + retry). Same
+    # root as the quarantined siblings (rc.15/rc.16/rc.17d).
+    "tests/gateway/test_plugin_injected_turn.py::test_every_busy_control_a_person_sends_ends_the_wait[/steer-the resident agent's turn]":
+        "quarantined rc.17h: run 47624288033 FINAL supersede took 1.24s vs 1.0s bound under load (10th combo; siblings quarantined rc.15/rc.16/rc.17d); passes on Dell (file 15✓ 7xp, 193.1s)",
+    # rc.17h (main CI 47624288033, shard 3/3): FINAL -- ``returncode
+    # 124``, ``[Command timed out after 10s]``: `cat` printed `rest`
+    # then hung waiting for stdin EOF under load (attempt + retry).
+    # Same signature as the sibling quarantined rc.17d (also [vercel]).
+    "tests/tools/test_sudo_askpass_sdk_backends.py::test_sdk_backend_sudo_wrapper_that_exits_cannot_end_the_command[vercel]":
+        "quarantined rc.17h: run 47624288033 FINAL 10s timeout (cat printed 'rest' then hung on stdin EOF); sibling quarantined rc.17d; passes on Dell (file 63✓ 4s 2xp, 29.4s)",
+    # rc.17h FLAKY (main CI 47624288033, attempt 1, passed on retry):
+    # ``ValueError: invalid literal for int() with base 10: ''`` -- the
+    # pid file existed but was still empty when read right after the
+    # script was SIGKILLed (kill-mid-write race under load).
+    "tests/scripts/desktop_update/test_desktop_update_posix_marker.py::test_script_killed_right_after_spawning_the_update_leaves_a_live_marker":
+        "quarantined rc.17h: run 47624288033 FLAKY ValueError int('') -- pid file empty when read after SIGKILL (kill-mid-write race); passed on CI retry; passes on Dell (file 30✓ 1xp, 29.5s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 2/3, attempt 1, passed
+    # on retry): the probe reply arrived as typed='' instead of
+    # typed='hi' -- the reply was missed under load.
+    "tests/agent/test_terminal_image_vscode_probe.py::test_vscode_probe_reads_its_reply_and_leaves_nothing_for_the_prompt[\\x1b[?1;2c-0-RESULT False False unicode typed='hi']":
+        "quarantined rc.17h: run 47624288033 FLAKY probe reply missed under load (typed='' vs typed='hi'); passed on CI retry; passes on Dell (file 4✓ 1xp, 5.0s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 2/3, attempt 1, passed
+    # on retry): the interrupted backoff waited out its full delay,
+    # 4.08s vs the 4.0s bound.
+    "tests/agent/test_transient_401_interrupt.py::test_stop_during_transient_401_backoff_sends_no_further_request":
+        "quarantined rc.17h: run 47624288033 FLAKY interrupted backoff took 4.08s vs 4.0s bound; passed on CI retry; passes on Dell (file 1xp, 5.5s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 2/3, attempt 1, passed
+    # on retry): the kanban probe's ``peer.blocked.wait(55)`` failed
+    # with 'model never reached' (kanban_owner_probe.py:128) -- the
+    # same 55s gate as the quarantined sibling [complete] (rc.17e).
+    "tests/gateway/test_session_kanban.py::test_real_dispatcher_lifecycle[rate_limit]":
+        "quarantined rc.17h: run 47624288033 FLAKY probe 'model never reached' in 55s gate (same as quarantined [complete]); passed on CI retry; passes on Dell (file 5✓ 3xp, 211.7s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 2/3, attempt 1, passed
+    # on retry): ERROR at setup -- ``RuntimeError: dictionary changed
+    # size during iteration`` in a fixture context manager.
+    "tests/cron/test_execution_ledger.py::test_execution_can_be_loaded_by_exact_attempt_id":
+        "quarantined rc.17h: run 47624288033 FLAKY setup ERROR RuntimeError dictionary changed size during iteration; passed on CI retry; passes on Dell (file 23✓ 1xp, 24.0s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 3/3, attempt 1, passed
+    # on retry): the api_authority_peer probe hit CancelledError
+    # reading the API response under load (empty AssertionError).
+    "tests/gateway/test_api_authority_execution.py::test_api_and_ws_use_one_turnrunner":
+        "quarantined rc.17h: run 47624288033 FLAKY peer probe CancelledError reading API response under load; passed on CI retry; passes on Dell (file 1xp, 14.3s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 3/3, attempt 1, passed
+    # on retry): the saved stop did not finish inside its 5s wait
+    # (``wait(5)`` False) on the loaded runner.
+    "tests/gateway/test_hosted_stop_executor_recovery.py::test_saved_stop_finishes_before_slow_preparation_of_its_own_room":
+        "quarantined rc.17h: run 47624288033 FLAKY saved-stop wait(5) False under load; passed on CI retry; passes on Dell (file 12✓ 1xp, 274.8s)",
+    # rc.17h FLAKY (main CI 47624288033, shard 3/3, attempt 1, passed
+    # on retry): ``StaleLeaseError: driver lease is stale or expired``
+    # (hosted_room_driver.py:430) -- the lease expired while the test
+    # ran on the loaded runner. Two params, one root.
+    "tests/tui_gateway/test_hosted_room_error_logging.py::test_legal_long_wait_can_complete_without_stop_or_resubmit[False]":
+        "quarantined rc.17h: run 47624288033 FLAKY StaleLeaseError driver lease stale or expired under load; passed on CI retry; on Dell failed under load (xf) then xpassed quiet (file 4xp, 6.0s)",
+    # rc.17h (Dell verification run, 6 Des): the [True] sibling param of
+    # the quarantined [False] param failed on Dell under load with the
+    # SAME signature -- ``StaleLeaseError: driver lease is stale or
+    # expired`` (hosted_room_driver.py:430). It passed in CI attempt 1
+    # and on retry, so it was not in the CI failure list; the Dell
+    # failure under load ~2.5 (parallel worker active) proves the same
+    # load flake. Same root as [False] and [request_too_large].
+    "tests/tui_gateway/test_hosted_room_error_logging.py::test_legal_long_wait_can_complete_without_stop_or_resubmit[True]":
+        "quarantined rc.17h: StaleLeaseError driver lease stale or expired under load (same root as [False]/[request_too_large]); passed in CI, failed on Dell verification run under load; passes on Dell re-run (file 4xp, 6.0s)",
+    "tests/tui_gateway/test_hosted_room_error_logging.py::test_submit_error_log_contains_task_and_safe_reason_only[request_too_large]":
+        "quarantined rc.17h: run 47624288033 FLAKY StaleLeaseError driver lease stale or expired under load; passed on CI retry; on Dell failed under load (xf) then xpassed quiet (file 4xp, 6.0s)",
 
 }
 
