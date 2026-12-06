@@ -1,3 +1,4 @@
+# health: allow FILE_LINES -- rc.17d final-heartbeat flush fix (+8 lines): tail output was lost at exit; the file is already over target and the growth is only that fix
 """Process Registry -- in-memory registry for background processes spawned via
 terminal(background=true): rolling 200KB output buffer, poll/log/wait/kill, JSON
 checkpoint for crash recovery, session-scoped tracking for gateway reset protection.
@@ -1556,6 +1557,14 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
     def _finish_exited(self, session: ProcessSession, exit_code, reason: str = "exited", source: str = "") -> bool:
         """Mark an observed exit and finish; returns whether this call recorded the result. Under the
         session lock (like kill_process's commit) so the check-and-write is atomic against other finishers."""
+        # A heartbeat session tail output - produced after the last due tick - would
+        # otherwise never reach a beat: the loop stops at exit, so the final <interval
+        # of output is only in the completion event. Flush it as one last beat BEFORE
+        # the exit is recorded, so nothing lands after the completion (rc.16) and the
+        # per-beat delta still covers every produced line exactly once. No-op when
+        # nothing new arrived, and skipped for sessions without an armed heartbeat.
+        if session.heartbeat_seconds > 0:
+            self._emit_heartbeat(session, time.time())
         with session._lock:
             recorded = session.mark_exited(exit_code, reason, source)
         self._move_to_finished(session)
