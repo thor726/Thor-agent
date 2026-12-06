@@ -3373,7 +3373,7 @@ def _finish_compaction_boundary(
     _cc = compressor.compression_count
     if _cc >= 2:
         _cc_msg = (
-            f"{agent.log_prefix}⚠️  Session compressed {_cc} times — accuracy may degrade. Consider /new to start fresh."
+            f"{getattr(agent, 'log_prefix', '')}⚠️  Session compressed {_cc} times — accuracy may degrade. Consider /new to start fresh."
         )
         agent._compression_warning = _cc_msg
         agent._emit_warning(_cc_msg)
