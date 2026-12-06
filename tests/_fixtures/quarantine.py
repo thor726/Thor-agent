@@ -1292,6 +1292,54 @@ QUARANTINED: dict[str, str] = {
     # failed unnamed (first in file order, F...) in run 47624288033.
     "tests/acp_adapter/test_gateway_editor_mcp.py::test_native_opposing_editor_mcp_survives_viewer_exit":
         "quarantined rc.17i: run 47634730094 FINAL 25s B-entered timeout, attempt-1 + retry; passes locally 5/5 and in CI rc.16; passes on Dell rc.17i (file 4v 1xp, 136.1s; node-id 1xp, 32.2s)",
+    # rc.17j FLAKY (main CI 47642827246, shard 2/3): file SIGKILL'd at the
+    # 600 s flat cap with 1 F at progress position 17, unnamed -- no
+    # traceback, no FAILED line in the log (pytest killed before the
+    # summary). Position 17 in the deterministic --collect-only order
+    # (verified 4x on Dell, md5 identical) is this test. The test itself
+    # documents its flake class (a prior session's _build can still be
+    # finishing when the next test starts, so a 2 s Event wait flakes;
+    # bound already raised to built.wait(15) / ready.wait(5)). The
+    # ready.wait(5) covers real post-build work (profile session db,
+    # allowlist load, announce) and is the tightest bound -- the most
+    # plausible failure under the measured 5.4x per-test dilation.
+    # Neighbours #16 and #18 (same discovery logic, identical 15/5 s
+    # bounds) passed in the same run. Residual risk, stated plainly:
+    # which assert failed is unknown from the log, so if the failing
+    # assert was the logic check (seen == [profile_home]) this entry
+    # would hide a real bug; that logic is also covered by #16/#18,
+    # which passed. Passes on Dell (node-id 1 pass, 7.9 s; file 637
+    # pass, 1007.1 s).
+    "tests/tui_gateway/test_tui_gateway_server.py::test_profile_scoped_agent_build_starts_mcp_discovery_in_profile_home":
+        "quarantined rc.17j: run 47642827246 position-17 F (unnamed, file SIGKILL 600s); passes on Dell pre-entry (node-id 1 pass 7.9s; file 637 pass 1007.1s); entry proven (node-id 1xp 6.8s; file 636v 1xp 981.8s); residual risk: failing assert unknown from log, see handoff",
+    # rc.17j FLAKY (main CI 47642827246, shard 2/3, attempt 1, passed on
+    # retry): ERROR at setup, RuntimeError: dictionary changed size
+    # during iteration (contextlib.py:141). The dict is pytest's own
+    # logging.Logger.manager.loggerDict, iterated live (no snapshot) by
+    # _pytest catching_logs.__enter__ during every setup; the mutator is
+    # a background thread still importing modules (logging.getLogger
+    # inserts into loggerDict). Proven for this test: the previous param
+    # [once] runs plugin discovery in a child thread that keeps
+    # importing while the [deny] setup iterates loggerDict. Not a Thor
+    # fixture and not a product bug. Same signature already quarantined
+    # in rc.17c (test_session.py) and rc.17h (execution_ledger).
+    # Passes on Dell pre-entry (pattern run 5 pass, 35.6 s).
+    "tests/tools/test_async_approval_lease.py::test_child_approval_after_parent_finished[deny]":
+        "quarantined rc.17j: run 47642827246 setup ERROR RuntimeError dictionary changed size during iteration (contextlib.py:141); pytest loggerDict race, mutator proven (plugin discovery thread from [once]); passed on CI retry 8 passed; entry proven on Dell (node-id 1xp 6.1s; file 7v 1xp 26.4s)",
+    # rc.17j FLAKY (main CI 47642827246, shard 2/3, attempt 1, passed on
+    # retry): ERROR at setup, RuntimeError: dictionary changed size
+    # during iteration (contextlib.py:141) -- same signature, frame,
+    # and phase as the async_approval_lease entry above: pytest
+    # catching_logs iterates loggerDict live while a background thread
+    # imports modules. The specific trigger thread is NOT identified
+    # from the log for this test (honest caveat); the mechanism, the
+    # identical signature, and the 3 precedents (rc.17c, rc.17h, rc.15)
+    # make quarantine the right call. Not a product bug. Passes on Dell
+    # (node-id 1 pass, 2.1 s). Separate watch item (not this failure):
+    # the thor-command-choices thread leaks in call_unbounded
+    # (gateway_plugin_commands.py) -- see handoff.
+    "tests/thor_cli/test_gateway_setting_commands.py::test_ctrl_c_during_a_cron_wait_prints_the_stopped_line_and_propagates":
+        "quarantined rc.17j: run 47642827246 setup ERROR RuntimeError dictionary changed size during iteration (contextlib.py:141); same pytest loggerDict race as async_approval_lease; passed on CI retry 6 passed; entry proven on Dell (node-id 1xp 1.7s; file 5v 1xp 2.0s)",
 }
 
 

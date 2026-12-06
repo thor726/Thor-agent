@@ -395,6 +395,16 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # = 1470 -> 1500; the per-attempt route agrees (max(961, 212) x 1.3
     # = 1249 -> 1500, next rung up).
     "tests/gateway/test_session_kanban.py": 1500.0,
+    # rc.17j run 47642827246, shard 2/3: SIGKILL'd at the 600 s flat cap
+    # (no override; cached 138.7 s -> bound max(600, 3x138.7=416) = 600)
+    # with 516/637 tests done (1 F at position 17, unnamed) -- per-test
+    # cost ~1.17 s, remaining 121 tests ~142 s, so ~746 s expected for
+    # one attempt; local 1007.1 s (637 pass, 0 failed). max(746, 1007)
+    # x 1.3 = 1309 -> 1500. The local run confirms the cap bites: the
+    # first local attempt died at the 300 s default cap (cached 7.9 s
+    # from a 1-test run). After one clean pass the cache learns ~746 s
+    # and the 3x scaler (~2238 s) takes over.
+    "tests/tui_gateway/test_tui_gateway_server.py": 1500.0,
 }
 
 # One-shot retry of failing test FILES. A file that exits non-zero is re-run
