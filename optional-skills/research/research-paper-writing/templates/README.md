@@ -80,7 +80,7 @@ latexmk -pdf -pvc main.tex
 **"File not found" errors:**
 ```bash
 # Ensure you're in the template directory
-cd templates/icml2026
+cd optional-skills/research/research-paper-writing/templates/icml2026
 pdflatex example_paper.tex
 ```
 

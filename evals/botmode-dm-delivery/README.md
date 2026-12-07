@@ -47,9 +47,7 @@ The probe now admits the named Beta destination from the default scheduler, then
 changes the ticker's `HOME` to a different existing directory before drain.
 Published head `c91dfcbfe810c` fails with `Profile 'beta' does not exist`, leaving
 zero sentinel inputs in Beta. The follow-up pins the admitted home and ID; Beta
-renders one input and reply. Set `BOT_DM_CORRUPT=1` to add one malformed JSON
-record alongside the valid admission: before the follow-up the real tick raises
-`JSONDecodeError`; afterward the damaged record stays on disk while Beta delivers.
+renders one input and reply.
 
 Fresh built native run with both root change and corruption: **2 passed (1.4m)**,
 including the existing nested `message_agent` control. Receipts/screenshots:

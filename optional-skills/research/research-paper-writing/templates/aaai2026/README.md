@@ -26,7 +26,7 @@
 
 我已经将AAAI 2026的两个版本（匿名投稿版本和camera-ready版本）**完整合并**成一个统一的模板文件 `aaai2026-unified-template.tex`。
 
-该模板包含了原始两个模板的**所有完整内容**（共886行，比原始文件更全面），包括：
+该模板包含了原始两个模板的**所有完整内容**（共951行，比原始文件更全面），包括：
 - 所有格式化说明和要求
 - 完整的示例代码和表格
 - 图片处理指南
@@ -61,7 +61,6 @@
 - `aaai2026.sty` - AAAI 2026 样式文件（两个版本完全相同）
 - `aaai2026.bst` - 参考文献样式文件（两个版本完全相同）
 - `aaai2026.bib` - 示例参考文献文件
-- `figure1.pdf` 和 `figure2.pdf` - 示例图片文件
 
 所有这些文件在两个版本中都是相同的，因此统一模板可以正常工作。
 
@@ -115,8 +114,6 @@
 - `aaai2026.sty` - AAAI 2026 LaTeX 样式文件
 - `aaai2026.bst` - 参考文献样式文件  
 - `aaai2026.bib` - 示例参考文献文件
-- `figure1.pdf` - 示例图片1
-- `figure2.pdf` - 示例图片2
 - `README.md` - 本说明文档
 
 ### 补充材料模板 (Supplementary Material Template)
@@ -276,7 +273,7 @@ pdflatex aaai2026-unified-template.tex
 
 I have **completely merged** the two AAAI 2026 versions (anonymous submission and camera-ready) into a single unified template file `aaai2026-unified-template.tex`.
 
-This template contains **all complete content** from both original templates (886 lines total, more comprehensive than the original files), including:
+This template contains **all complete content** from both original templates (951 lines total, more comprehensive than the original files), including:
 - All formatting instructions and requirements
 - Complete example codes and tables
 - Image processing guidelines
@@ -311,7 +308,6 @@ By comparing the two original templates, the main differences are:
 - `aaai2026.sty` - AAAI 2026 style file (identical in both versions)
 - `aaai2026.bst` - Bibliography style file (identical in both versions)
 - `aaai2026.bib` - Sample bibliography file
-- `figure1.pdf` and `figure2.pdf` - Sample image files
 
 All these files are identical in both versions, so the unified template works properly.
 
@@ -365,8 +361,6 @@ The main directory now contains the following files:
 - `aaai2026.sty` - AAAI 2026 LaTeX style file
 - `aaai2026.bst` - Bibliography style file
 - `aaai2026.bib` - Sample bibliography file
-- `figure1.pdf` - Sample image 1
-- `figure2.pdf` - Sample image 2
 - `README.md` - This documentation
 
 ### Supplementary Material Template
