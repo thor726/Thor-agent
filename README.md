@@ -133,8 +133,6 @@ If you would rather buy tokens than manage a provider account, **[ThorHub](https
 
 ThorHub is a paid token store, not a free tier — and it only covers model tokens, not web search, image generation, TTS, or a cloud browser. Those tools each need their own key, which you add with `thor tools`.
 
-> Nous Portal, Thor Labs's old unified subscription gateway, has been **removed from Thor Agent**. There is no Portal OAuth login and no `thor setup --portal` anymore.
-
 ---
 
 ## CLI vs Messaging Quick Reference

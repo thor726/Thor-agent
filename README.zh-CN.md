@@ -80,8 +80,6 @@ Thor 始终允许你使用任意服务商，这点不会改变。运行 `thor se
 
 ThorHub 是付费 Token 商店，不是免费套餐——它只覆盖模型 Token，不包括网页搜索、图像生成、TTS 或云浏览器。这些工具各自需要自己的 Key，用 `thor tools` 添加。
 
-> Nous Portal（Thor Labs 旧的统一订阅网关）已从 Thor Agent 中**移除**。不再有 Portal OAuth 登录，也不再有 `thor setup --portal`。
-
 ---
 
 ## CLI 与消息平台 快速对照
