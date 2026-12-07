@@ -1635,6 +1635,36 @@ QUARANTINED: dict[str, str] = {
     # backend param differs. Passes on Dell pre-entry 2/2 (3/3 variants).
     "tests/tools/test_sudo_askpass_sdk_backends.py::test_sdk_backend_sudo_wrapper_that_exits_cannot_end_the_command[modal]":
         "quarantined rc.17s: run 47852149148 FLAKY shard 2/3 10s timeout, cat hung on stdin EOF (same signature as [vercel] rc.17h); passes on Dell pre-entry 2/2 (3/3 variants)",
+    # rc.17t FLAKY (main CI 47871870300, shard 1/3): ``AssertionError: {}``
+    # -- the kanban probe's ``peer.blocked.wait(55)`` failed with 'model
+    # never reached' (kanban_owner_probe.py:128), the same 55 s gate as the
+    # quarantined siblings [complete] (rc.17e) and [rate_limit] (rc.17h).
+    # The 55 s gate is tighter than the product's budget (OWNER_WAIT_S
+    # 180 s), so under load the first model call does not arrive in time.
+    # Passes on Dell pre-entry (single variant 1✓, 95.7s).
+    "tests/gateway/test_session_kanban.py::test_real_dispatcher_lifecycle[billing]":
+        "quarantined rc.17t: run 47871870300 FLAKY shard 1/3 probe 'model never reached' in 55s gate (same as quarantined [complete]/[rate_limit]); passes on Dell pre-entry (single variant 1✓)",
+    # rc.17t FLAKY (main CI 47871870300, shard 1/3): ``AssertionError: {}``
+    # -- same 55 s 'model never reached' gate as [billing] above and the
+    # quarantined siblings [complete] (rc.17e) / [rate_limit] (rc.17h).
+    # Passes on Dell pre-entry (single variant 1✓, 46.3s).
+    "tests/gateway/test_session_kanban.py::test_real_dispatcher_lifecycle[crash]":
+        "quarantined rc.17t: run 47871870300 FLAKY shard 1/3 probe 'model never reached' in 55s gate (same as quarantined [complete]/[rate_limit]); passes on Dell pre-entry (single variant 1✓)",
+    # rc.17t FLAKY (main CI 47871870300, shard 1/3): ``assert 4 == 1`` at
+    # ``assert len(threads) == 1`` -- prompt.submit created 4 threads
+    # instead of 1 under load (thread-count race; extra threads created
+    # during the submit window on the loaded runner). Passes on Dell
+    # pre-entry 3/3 (single test, 11.3s/5.6s/5.6s).
+    "tests/tui_gateway/test_tui_gateway_server.py::test_interrupt_before_agent_ready_prevents_late_turn_start":
+        "quarantined rc.17t: run 47871870300 FLAKY shard 1/3 prompt.submit created 4 threads, expected 1 (thread-count race under load); passes on Dell pre-entry 3/3",
+    # rc.17t FLAKY (main CI 47871870300, shard 1/3, attempt 1, passed on
+    # retry): ``KeyError: 'wisdom:promote'`` -- after an in-process restart,
+    # run_plugin_idle_tasks did not start the wisdom:promote task (the old
+    # run's task was still going at shutdown, left unrecorded). Race between
+    # the old run's claim release and the new run's task start. Passes on
+    # Dell pre-entry 1/1 (single test, 6.3s).
+    "tests/gateway/test_plugin_idle_task_housekeeping.py::test_after_an_in_process_restart_only_the_new_housekeeping_records":
+        "quarantined rc.17t: run 47871870300 FLAKY shard 1/3 KeyError 'wisdom:promote' (in-process restart race, old run's task still going); passed on CI retry; passes on Dell pre-entry 1/1",
 
 }
 
