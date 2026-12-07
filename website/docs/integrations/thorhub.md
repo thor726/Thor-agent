@@ -1,63 +1,60 @@
 ---
-title: ThorHub — Beli Token AI untuk Thor
+title: ThorHub — Buy AI Tokens for Thor
 ---
 
 # ThorHub
 
-ThorHub adalah toko token AI di **https://llm.thormarket.site**.
-Pembeli mendapat Sub-API Key (`sk-thor-...`) dengan kuota token, dan
-memakainya lewat API yang kompatibel dengan OpenAI di
-`https://llm.thormarket.site/v1`.
+ThorHub is an AI token store at **https://llm.thormarket.site**.
+Buyers get a sub-API key (`sk-thor-...`) with a token quota, and use it
+through the OpenAI-compatible API at `https://llm.thormarket.site/v1`.
 
-ThorHub adalah **dagangan berbayar, bukan gratis**. Untuk pemakaian
-gratis, pembeli memilih provider gratis langsung saat setup Thor
-(misalnya provider gratis yang mereka punya key-nya sendiri).
+ThorHub is **paid merchandise, not free**. For free use, buyers pick a
+free provider directly during Thor setup (for example a free provider
+they already have a key for).
 
-## Beli dan top-up
+## Buy and top up
 
-- Toko: https://llm.thormarket.site/beli
-- Paket: 10 juta token Rp 5.000, 20 juta Rp 10.000, 50 juta Rp 25.000,
-  100 juta Rp 48.000, 200 juta Rp 93.000, 500 juta Rp 225.000,
-  1 miliar Rp 435.000 (cek harga terbaru di toko, karena harga dapat
-  berubah).
-- Bayar via QRIS dengan jumlah persis = harga paket + kode unik
-  Rp 1–999. Jangan tutup halaman sampai selesai.
-- Key baru muncul di halaman dan dikirim ke email pembeli.
-  Masa aktif key 25 hari sejak diterbitkan.
-- Top-up key lama: tab "Top-up Key Saya" di halaman /beli, atau
-  https://llm.thormarket.site/beli/topup. Kuota ditambahkan ke key
-  yang sama dan masa aktif diperpanjang 25 hari.
-- Konfirmasi pembayaran otomatis bergantung pada ponsel admin +
-  MacroDroid yang sedang online. Pembayaran kurang dari jumlah yang
-  diminta tidak otomatis terkonfirmasi dan perlu konfirmasi manual admin.
+- Store: https://llm.thormarket.site/beli
+- Packages: 10 million tokens Rp 5,000, 20 million Rp 10,000,
+  50 million Rp 25,000, 100 million Rp 48,000, 200 million Rp 93,000,
+  500 million Rp 225,000, 1 billion Rp 435,000 (check the latest prices
+  in the store, as prices can change).
+- Pay via QRIS with the exact amount = package price + unique code
+  Rp 1–999. Do not close the page until it finishes.
+- A new key appears on the page and is sent to the buyer's email.
+  Keys are valid for 25 days from issuance.
+- Top up an existing key: the "Top-up Key Saya" tab on the /beli page, or
+  https://llm.thormarket.site/beli/topup. Quota is added to the same key
+  and its validity is extended by 25 days.
+- Automatic payment confirmation depends on the admin phone +
+  MacroDroid being online. A payment below the requested amount is not
+  auto-confirmed and needs manual confirmation by the admin.
 
-## Memakai key ThorHub di Thor
+## Using a ThorHub key in Thor
 
-Setiap pembeli mengatur Thor-nya sendiri lewat full setup Thor
-(`thor setup`). Tidak ada settingan bawaan yang disalin dari
-instalasi orang lain — pembeli memilih provider, model, dan key
-mereka sendiri.
+Each buyer configures their own Thor through Thor's full setup
+(`thor setup`). No defaults are copied from anyone else's install —
+buyers pick their own provider, model, and key.
 
-Untuk memakai ThorHub sebagai salah satu provider:
+To use ThorHub as one provider:
 
-1. Beli paket di https://llm.thormarket.site/beli dan simpan key
-   `sk-thor-...` milik sendiri.
-2. Di Thor, tambahkan provider custom (OpenAI-compatible) dengan:
+1. Buy a package at https://llm.thormarket.site/beli and save your own
+   `sk-thor-...` key.
+2. In Thor, add a custom (OpenAI-compatible) provider with:
    - `base_url: https://llm.thormarket.site/v1`
-   - API key: key ThorHub milik sendiri.
-3. Ganti provider/model dengan `/model` di dalam sesi Thor, sesuai
-   pilihan sendiri.
+   - API key: your own ThorHub key.
+3. Switch provider/model with `/model` inside a Thor session, per your
+   own choice.
 
-## Cek saldo
+## Check your balance
 
-Buka https://llm.thormarket.site/portal dan login dengan key ThorHub
-milik sendiri. Terlihat sisa kuota (`tokens_remaining`) dan sisa masa
-aktif key. Di Thor, perintah `/saldo` menjelaskan cara ini. Bila key ThorHub sudah
-terpasang di Thor, `/topup` menampilkan sisa kuota langsung.
+Open https://llm.thormarket.site/portal and log in with your own ThorHub
+key. It shows the remaining quota (`tokens_remaining`) and the key's
+remaining validity. When a ThorHub key is set in Thor, `/topup` shows
+the remaining quota directly.
 
-## Jangan
+## Don't
 
-- Jangan menempel key `sk-thor-...` di Discord, DM, atau chat apa pun.
-  Key hanya ditempel di halaman web ThorHub atau di file `.env` Thor
-  milik sendiri.
-- Jangan meminta key orang lain untuk dicekkan.
+- Don't paste your `sk-thor-...` key in Discord, DMs, or any chat.
+  Keys only go on the ThorHub web page or in your own Thor `.env` file.
+- Don't ask for someone else's key to have it checked for you.
