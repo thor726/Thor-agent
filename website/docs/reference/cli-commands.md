@@ -657,7 +657,7 @@ Run a local OpenAI-compatible HTTP server that forwards requests to an upstream 
 
 | Subcommand | Description |
 |------------|-------------|
-| `start` | Run the proxy in the foreground. Flags: `--provider <thor\|xai>` (default `thor`; `nous` is still accepted as a legacy alias for ThorHub), `--host <addr>` (default `127.0.0.1`; use `0.0.0.0` to expose on LAN), `--port <int>` (default `8645`). |
+| `start` | Run the proxy in the foreground. Flags: `--provider <thor\|thorhub\|nous\|xai>` (default `nous`; `thor`, `thorhub`, and `nous` all select the same ThorHub adapter), `--host <addr>` (default `127.0.0.1`; use `0.0.0.0` to expose on LAN), `--port <int>` (default `8645`). |
 | `status` | Show which proxy upstreams are ready (credentials present, OAuth valid). |
 | `providers` | List available proxy upstream providers. |
 
@@ -1034,7 +1034,7 @@ Outputs a compact, plain-text summary of your entire Thor setup. Designed to be 
 | **Identity** | Active profile name, THOR_HOME path |
 | **Model** | Configured default model and provider |
 | **Terminal** | Backend type (local, docker, ssh, etc.) |
-| **API keys** | Presence check for all 22 provider/tool API keys |
+| **API keys** | Presence check for all 27 provider/tool API keys |
 | **Features** | Enabled toolsets, MCP server count, memory provider |
 | **Services** | Gateway status, configured messaging platforms |
 | **Workload** | Cron job counts, installed skill count |
@@ -1044,10 +1044,10 @@ Outputs a compact, plain-text summary of your entire Thor setup. Designed to be 
 
 ```
 --- thor dump ---
-version:          0.8.0 (2026.4.8) [af4abd2f]
+version:          0.23.5
 os:               Linux 6.14.0-37-generic x86_64
-python:           3.11.14
-openai_sdk:       2.24.0
+python:           3.14.9
+openai_sdk:       2.54.0
 profile:          default
 thor_home:      ~/.thor
 model:            anthropic/claude-opus-4.6
@@ -1752,8 +1752,8 @@ Subcommands:
 
 | Subcommand | Description |
 |------------|-------------|
-| `install` | Run the upstream cua-driver installer (macOS, Windows, and Linux). |
-| `install --upgrade` | Re-run the installer even if cua-driver is already on PATH. The upstream script always pulls the latest release, so this performs an in-place upgrade. |
+| `install` | Install (or reconcile to) the PM-pinned `cua-driver` (macOS, Windows, and Linux). |
+| `install --upgrade` | Re-run the PM-pinned install even if cua-driver is already on PATH. |
 | `status` | Print whether `cua-driver` is on `$PATH` and which version is installed. |
 | `doctor [--include CHECK] [--skip CHECK] [--json]` | Run cua-driver's health report and show its platform checks. |
 | `permissions status [--json]` | Report macOS Accessibility and Screen Recording grants. |
@@ -1761,15 +1761,15 @@ Subcommands:
 
 `thor computer-use install` is the stable entry point for installing the
 [cua-driver](https://github.com/trycua/cua) binary used by the
-`computer_use` toolset. It runs the same upstream installer that
+`computer_use` toolset. It runs the same PM-pinned install that
 `thor tools` invokes when you first enable Computer Use, so it's safe
 to use for re-running the install if the toolset toggle didn't trigger
 it (for example, on returning-user setups).
 
 If cua-driver is already present, Thor checks its version and runtime
-manifest. A compatible 0.20.0 or newer installation is left in place. An old or
-incomplete standard installation is repaired with the current upstream
-installer. Thor never replaces a custom binary selected through
+manifest. An installation matching the PM pin (`cua-driver-rs-v0.21.0` in `pm/lock.json`) is left in place. An old or
+incomplete standard installation is repaired with the current PM-pinned
+install. Thor never replaces a custom binary selected through
 `THOR_CUA_DRIVER_CMD`; update that binary directly or remove the override.
 `thor computer-use status` reports when repair is required.
 
@@ -1784,9 +1784,9 @@ belong to runtime launch. In bounded mode Thor passes Cua's canonical
 transport owns a private lifecycle session inside its runtime. Public session
 names label cursor and session state; they do not own or share the runtime.
 
-`thor update` automatically re-runs the upstream installer at the end
+`thor update` automatically re-runs the PM-pinned install at the end
 of the update if cua-driver is on PATH, so most users will not need to
-call `--upgrade` manually. Use it when upstream ships a fix you want
+call `--upgrade` manually. Use it when a new pin ships a fix you want
 right now without waiting for the next Thor update.
 
 ## `thor clipboard`
@@ -2185,7 +2185,7 @@ Additional behavior:
 - **Update receipts + fleet version check.** Every run writes a machine-readable receipt to `~/.thor/logs/update_receipts/` in the root Thor home, even from a sticky profile (pre-update fleet plan, steps, skips with reasons, restart outcome, follow-ups; `latest.json` points at the newest and reads `running` while an update is in progress). After the restart phase the updater verifies each live gateway's running code against the updated checkout and prints a per-profile version matrix. A gateway still on pre-update code does not fail the update once the new code is in place: the update prints a `⚠` line with the exact restart command, exits 0, records a `gateway_restart` follow-up, and keeps the restart owed — every CLI start warns about it and the next `thor update` retries it.
 - **Local source changes.** For git installs, dirty tracked files are auto-stashed before branch checkout or pull, together with any untracked file at a path the update adds. Other untracked files and folders stay where they are, untouched, because they cannot block the update. Interactive terminal updates ask "Keep these changes after updating?" before anything is stashed: yes stashes them and puts them back after the pull, no deletes them right away, so no stash entry is left behind. A run with nothing to pull does not ask. Non-interactive updates restore it by default; set `updates.non_interactive_local_changes: discard` only on managed installs where local source edits should be thrown away after a successful pull. If stash restore conflicts or the pull fails, the stash is left in place for manual recovery.
 - **npm lockfile churn.** Before stashing or switching branches, Thor makes a best-effort cleanup of tracked `package-lock.json` diffs that npm installs leave in the npm projects (the WhatsApp bridge and the Photon sidecar). `pnpm-lock.yaml` is never reverted: installs do not rewrite it. Commit or manually stash intentional lockfile edits before running `thor update`.
-- **Pairing data snapshot.** Even when `--backup` is off, `thor update` takes a lightweight snapshot of `~/.thor/pairing/` and the Feishu comment rules before `git pull`. You can roll it back with `thor backup restore --state pre-update` if a pull rewrites a file you were editing.
+- **Pairing data snapshot.** Even when `--backup` is off, `thor update` takes a lightweight snapshot of `~/.thor/pairing/` and the Feishu comment rules before `git pull`. You can roll it back with `/snapshot restore <id>` in chat if a pull rewrites a file you were editing.
 - **Legacy `thor.service` warning.** If Thor detects a pre-rename `thor.service` systemd unit (instead of the current `thor-gateway.service`), it prints a one-time migration hint so you can avoid flap-loop issues.
 - **Old backend notice.** If an older `thor dashboard` / `thor serve` backend still serves this profile, `thor update` names it and points at the dry run that plans its move (`thor gateway migrate --backends --apply --dry-run`); it changes nothing itself, and a backend already migrated away stays stopped. See [Moving a dashboard backend to the gateway](../user-guide/features/web-dashboard.md#moving-a-dashboard-backend-to-the-gateway).
 - **Exit codes.** `0` on success, `1` on pull/install/post-install errors, `2` on unexpected working-tree changes that block `git pull`.

@@ -36,11 +36,7 @@ description: "与 Thor Agent 的第一次对话——从安装到开始聊天，
 
 ## 1. 安装 Thor Agent
 
-### 在 macOS 或 Windows 上使用 Thor Desktop 安装器（推荐）
-
-如需同时安装命令行与桌面应用，请从我们的官网[下载 Thor Desktop 安装器](https://github.com/thor726/Thor-agent/)并运行。
-
-### 不使用 Thor Desktop：
+### 命令行安装（推荐）
 
 仅安装命令行版本（跟踪 main 分支）：
 
@@ -62,6 +58,10 @@ source ~/.bashrc   # 或 source ~/.zshrc
 ```
 
 详细的安装选项、前置条件和故障排查，请参阅 [安装指南](./installation.md)。
+
+### Thor Desktop 安装器（macOS 或 Windows，备选）
+
+如需同时安装命令行与桌面应用，请从我们的官网[下载 Thor Desktop 安装器](https://github.com/thor726/Thor-agent/)并运行。
 
 ## 2. 选择 Provider
 

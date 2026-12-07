@@ -298,8 +298,7 @@ model:
   default: "us.anthropic.claude-sonnet-4-6"
 bedrock:
   region: "us-east-1"          # 或设置 AWS_REGION
-  # profile: "myprofile"       # 或设置 AWS_PROFILE
-  # discovery: true            # 从 IAM 自动发现区域
+  # discovery: {enabled: true} # 通过 ListFoundationModels 自动发现模型
   # guardrail:                 # 可选的 Bedrock Guardrails
   #   guardrail_identifier: "your-guardrail-id"
   #   guardrail_version: "DRAFT"
@@ -375,7 +374,7 @@ model:
   default: "MiniMax-M2.7"
 ```
 
-支持的模型：`MiniMax-M2.7`（主模型）和 `MiniMax-M2.7-highspeed`（默认辅助模型）。OAuth 路径忽略 `MINIMAX_API_KEY` / `MINIMAX_BASE_URL`。
+支持的模型：`MiniMax-M2.7`（主模型）和 `MiniMax-M2.7-highspeed`；默认辅助模型是 `MiniMax-M2.7`。OAuth 路径忽略 `MINIMAX_API_KEY` / `MINIMAX_BASE_URL`。
 
 :::tip MiniMax OAuth 与 API key
 `minimax-oauth` 使用 MiniMax 面向消费者的 portal，通过 OAuth 登录——无需设置计费。`minimax` 和 `minimax-cn` 提供商使用 `MINIMAX_API_KEY` / `MINIMAX_CN_API_KEY`——用于程序化访问。完整流程参见 [MiniMax OAuth 指南](../guides/minimax-oauth.md)。
@@ -482,7 +481,7 @@ Thor Agent 可与**任何 OpenAI 兼容 API 端点**配合使用。只要服务�
 **交互式配置（推荐）：**
 ```bash
 thor model
-# 选择"Custom endpoint (self-hosted / VLLM / etc.)"
+# 选择"Custom endpoint"
 # 输入：API 基础 URL、API key、模型名称
 ```
 
@@ -551,7 +550,7 @@ ollama serve   # 在端口 11434 启动
 
 ```bash
 thor model
-# 选择"Custom endpoint (self-hosted / VLLM / etc.)"
+# 选择"Custom endpoint"
 # 输入 URL：http://localhost:11434/v1
 # 跳过 API key（Ollama 不需要）
 # 输入模型名称（如 qwen2.5-coder:32b）
@@ -628,7 +627,7 @@ vllm serve meta-llama/Llama-3.1-70B-Instruct \
 
 ```bash
 thor model
-# 选择"Custom endpoint (self-hosted / VLLM / etc.)"
+# 选择"Custom endpoint"
 # 输入 URL：http://localhost:8000/v1
 # 跳过 API key（或输入你配置 vLLM 时设置的 --api-key）
 # 输入模型名称：meta-llama/Llama-3.1-70B-Instruct
@@ -669,7 +668,7 @@ python -m sglang.launch_server \
 
 ```bash
 thor model
-# 选择"Custom endpoint (self-hosted / VLLM / etc.)"
+# 选择"Custom endpoint"
 # 输入 URL：http://localhost:30000/v1
 # 输入模型名称：meta-llama/Llama-3.1-70B-Instruct
 ```
@@ -705,7 +704,7 @@ cmake -B build && cmake --build build --config Release
 
 ```bash
 thor model
-# 选择"Custom endpoint (self-hosted / VLLM / etc.)"
+# 选择"Custom endpoint"
 # 输入 URL：http://localhost:8080/v1
 # 跳过 API key（本地服务器不需要）
 # 输入模型名称——或留空以在只加载一个模型时自动检测

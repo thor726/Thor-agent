@@ -365,8 +365,7 @@ model:
   default: "us.anthropic.claude-sonnet-4-6"
 bedrock:
   region: "us-east-1"          # or set AWS_REGION
-  # profile: "myprofile"       # or set AWS_PROFILE
-  # discovery: true            # auto-discover region from IAM
+  # discovery: {enabled: true} # auto-discover models via ListFoundationModels
   # guardrail:                 # optional Bedrock Guardrails
   #   guardrail_identifier: "your-guardrail-id"
   #   guardrail_version: "DRAFT"
@@ -469,7 +468,7 @@ model:
   default: "MiniMax-M2.7"
 ```
 
-Supported models: `MiniMax-M2.7` (main) and `MiniMax-M2.7-highspeed` (wired as the default auxiliary model). The OAuth path ignores `MINIMAX_API_KEY` / `MINIMAX_BASE_URL`.
+Supported models: `MiniMax-M2.7` (main) and `MiniMax-M2.7-highspeed`; the default auxiliary model is `MiniMax-M2.7`. The OAuth path ignores `MINIMAX_API_KEY` / `MINIMAX_BASE_URL`.
 
 :::tip MiniMax OAuth vs API key
 `minimax-oauth` uses MiniMax's consumer-facing portal with OAuth login — no billing setup required. The `minimax` and `minimax-cn` providers use `MINIMAX_API_KEY` / `MINIMAX_CN_API_KEY` — for programmatic access. See the [MiniMax OAuth guide](../guides/minimax-oauth.md) for a full walkthrough.
@@ -644,7 +643,7 @@ Three ways to configure a custom endpoint:
 **Interactive setup (recommended):**
 ```bash
 thor model
-# Select "Custom endpoint (self-hosted / VLLM / etc.)"
+# Select "Custom endpoint"
 # Enter: API base URL, API key, Model name
 ```
 
@@ -714,7 +713,7 @@ Then configure Thor:
 
 ```bash
 thor model
-# Select "Custom endpoint (self-hosted / VLLM / etc.)"
+# Select "Custom endpoint"
 # Enter URL: http://localhost:11434/v1
 # Skip API key (Ollama doesn't need one)
 # Enter model name (e.g. qwen2.5-coder:32b)
@@ -791,7 +790,7 @@ Then configure Thor:
 
 ```bash
 thor model
-# Select "Custom endpoint (self-hosted / VLLM / etc.)"
+# Select "Custom endpoint"
 # Enter URL: http://localhost:8000/v1
 # Skip API key (or enter one if you configured vLLM with --api-key)
 # Enter model name: meta-llama/Llama-3.1-70B-Instruct
@@ -834,7 +833,7 @@ Then configure Thor:
 
 ```bash
 thor model
-# Select "Custom endpoint (self-hosted / VLLM / etc.)"
+# Select "Custom endpoint"
 # Enter URL: http://localhost:30000/v1
 # Enter model name: meta-llama/Llama-3.1-70B-Instruct
 ```
@@ -870,7 +869,7 @@ Then configure Thor to point at it:
 
 ```bash
 thor model
-# Select "Custom endpoint (self-hosted / VLLM / etc.)"
+# Select "Custom endpoint"
 # Enter URL: http://localhost:8080/v1
 # Skip API key (local servers don't need one)
 # Enter model name — or leave blank to auto-detect if only one model is loaded
