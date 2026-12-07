@@ -1,20 +1,13 @@
 ---
 title: "Tool Gateway（工具网关）"
-description: "托管的 Nous Tool Gateway 已移除。各工具现在使用你自己的服务商 Key。"
+description: "各工具使用你自己的服务商 Key 直连。"
 sidebar_label: "Tool Gateway"
 sidebar_position: 2
 ---
 
 # Tool Gateway（工具网关）
 
-:::danger 托管网关已移除
-
-Nous Tool Gateway——通过 Nous Portal 订阅路由的网页搜索、图像生成、TTS 和云浏览器自动化——已从 Thor Agent 中**移除**。不再有 "Nous Subscription" 后端，`thor setup --portal` 也不存在了。
-:::
-
-## 改用什么
-
-每个工具现在使用你自己配置的服务商直连 Key：
+Thor Agent 的工具——网页搜索、图像生成、TTS 和云浏览器自动化——通过你自己配置的服务商 Key 直连运行。选择工具，再选择服务商并输入 Key。
 
 | 工具 | 直连方式 |
 |---|---|
@@ -29,7 +22,7 @@ Nous Tool Gateway——通过 Nous Portal 订阅路由的网页搜索、图像�
 thor tools          # 每个工具类别的交互式选择器
 ```
 
-选择工具，再选择直连服务商并输入 Key。工具费用不经过 Thor 或 ThorHub 结算——ThorHub 只出售推理 Token；工具服务商直接向你收费。
+工具费用不经过 Thor 或 ThorHub 结算——ThorHub 只出售推理 Token；工具服务商直接向你收费。
 
 ## 查看当前状态
 
