@@ -1,20 +1,13 @@
 ---
 title: "Tool Gateway"
-description: "The managed Nous Tool Gateway has been removed. Tools now use your own direct provider keys."
+description: "Connect each tool to your own direct provider key."
 sidebar_label: "Tool Gateway"
 sidebar_position: 2
 ---
 
 # Tool Gateway
 
-:::danger Managed gateway removed
-
-The Nous Tool Gateway — web search, image generation, TTS, and cloud browser automation routed through a Nous Portal subscription — has been **removed from Thor Agent**. There is no "Nous Subscription" backend anymore, and `thor setup --portal` no longer exists.
-:::
-
-## What to use instead
-
-Each tool now uses a direct vendor key that you configure yourself:
+Thor Agent's tools — web search, image generation, text-to-speech, and cloud browser automation — run through direct provider keys that you configure yourself. Pick the tool, then pick a provider and enter its key.
 
 | Tool | Direct route |
 |---|---|
@@ -29,7 +22,7 @@ Configure each tool at any time with:
 thor tools          # Interactive picker for each tool category
 ```
 
-Pick the tool, then pick a direct provider and enter its key. Nothing is billed through Thor or ThorHub for tools — ThorHub sells inference tokens only; tool vendors bill you directly.
+Nothing is billed through Thor or ThorHub for tools — ThorHub sells inference tokens only; tool vendors bill you directly.
 
 ## Checking what is active
 
