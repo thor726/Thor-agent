@@ -1623,6 +1623,18 @@ QUARANTINED: dict[str, str] = {
     # under load, not a product assertion. Passes on Dell pre-entry 2/2.
     "tests/gateway/test_profile_create_through_gateway.py::test_a_url_terminal_on_work_clones_the_gateways_work_not_its_launch_profile":
         "quarantined rc.17s: run 47832282107 FLAKY shard 3/3 gateway still 'starting' at 60 s deadline (slow startup under load); passes on Dell pre-entry 2/2",
+    # rc.17s FLAKY (main CI 47852149148, shard 2/3): AssertionError timed out
+    # after 25s waiting for turn inside the MCP tool -- the submitted turn
+    # never entered the MCP tool within 25 s on the loaded shard. Passes on
+    # Dell pre-entry 2/2.
+    "tests/acp_adapter/test_gateway_editor_mcp.py::test_editor_mcp_mutation_is_fenced_idle_only_and_secret_free":
+        "quarantined rc.17s: run 47852149148 FLAKY shard 2/3 timed out after 25s waiting for turn inside the MCP tool; passes on Dell pre-entry 2/2",
+    # rc.17s FLAKY (main CI 47852149148, shard 2/3): AssertionError returncode
+    # 124, thor_timed_out after 10s -- `cat` printed 'rest' then hung on stdin
+    # EOF. Same signature as the [vercel] variant quarantined rc.17h; only the
+    # backend param differs. Passes on Dell pre-entry 2/2 (3/3 variants).
+    "tests/tools/test_sudo_askpass_sdk_backends.py::test_sdk_backend_sudo_wrapper_that_exits_cannot_end_the_command[modal]":
+        "quarantined rc.17s: run 47852149148 FLAKY shard 2/3 10s timeout, cat hung on stdin EOF (same signature as [vercel] rc.17h); passes on Dell pre-entry 2/2 (3/3 variants)",
 
 }
 
