@@ -6,7 +6,7 @@ description: "将 Thor Agent 配置为飞书或 Lark 机器人"
 
 # 飞书 / Lark 配置
 
-本页的 Python 依赖命令使用 [PM 准备的源码环境](/docs/reference/package-management.md#developer-workflow)。
+本页的 Python 依赖命令使用 [PM 准备的源码环境](../../reference/package-management.md#developer-workflow)。
 依赖变更后，请重新激活该 checkout 并重启 Thor。
 
 Thor Agent 可作为全功能机器人与飞书和 Lark 集成。连接后，你可以在私信或群聊中与 Agent 对话，在 home chat 中接收 cron job 结果，并通过标准 gateway 流程发送文本、图片、音频和文件附件。
@@ -212,7 +212,7 @@ FEISHU_GROUP_POLICY=allowlist   # 默认
 FEISHU_REQUIRE_MENTION=false
 ```
 
-如需按群控制，在 `group_rules` 条目中设置 `require_mention`——参见下方[按群访问控制](/docs/user-guide/messaging/feishu.md#per-group-access-control)。
+如需按群控制，在 `group_rules` 条目中设置 `require_mention`——参见下方[按群访问控制](./feishu.md#per-group-access-control)。
 
 ### 机器人身份
 
@@ -514,7 +514,7 @@ platforms:
 | `THOR_FEISHU_TEXT_BATCH_MAX_CHARS` | — | `4000` | 每批文本合并的最大字符数 |
 | `THOR_FEISHU_MEDIA_BATCH_DELAY_SECONDS` | — | `0.8` | 媒体突发防抖静默期 |
 
-WebSocket 和按群 ACL 设置通过 `config.yaml` 的 `platforms.feishu.extra` 配置（参见上方 [WebSocket 调优](#websocket-tuning) 和[按群访问控制](/docs/user-guide/messaging/feishu.md#per-group-access-control)）。
+WebSocket 和按群 ACL 设置通过 `config.yaml` 的 `platforms.feishu.extra` 配置（参见上方 [WebSocket 调优](#websocket-tuning) 和[按群访问控制](./feishu.md#per-group-access-control)）。
 
 ## 故障排查
 
