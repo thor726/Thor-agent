@@ -93,8 +93,6 @@ Si prefieres comprar tokens en lugar de gestionar una cuenta de proveedor, **[Th
 
 ThorHub es una tienda de tokens de pago, no un plan gratuito — y solo cubre tokens de modelo, no la búsqueda web, la generación de imágenes, el TTS ni un navegador en la nube. Esas herramientas necesitan su propia clave, que se añade con `thor tools`.
 
-> Nous Portal, la antigua pasarela de suscripción unificada de Thor Labs, ha sido **eliminado de Thor Agent**. Ya no hay inicio de sesión OAuth del Portal ni `thor setup --portal`.
-
 ---
 
 ## Referencia rápida: CLI vs Mensajería
