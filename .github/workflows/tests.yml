@@ -10,7 +10,51 @@ on:
       # The E2E jobs below are slow lanes (scripts/ci/classify_changes.py).
       # ci.yaml passes the classifier's answer; a caller that passes nothing
       # gets every job.
-      e2e:
+      merge-durations:
+    name: Merge per-file duration caches
+    # The per-slice saves are each complete only for their own slice;
+    # restore returns a single winner, so without this job a slice's
+    # fresh durations never reach the next run (rc.17i §2: shard 2 never
+    # won the restore race in 6 runs, and session_kanban died at the flat
+    # cap). This job merges all three slices' files (max on conflict) into
+    # one cache under test-durations-merged-, which the restore step
+    # prefers. The cache is an optimization, never a gate: the job can
+    # never fail the run (continue-on-error), and a failed or skipped
+    # merge simply leaves the previous merged cache in place.
+    needs: [test]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - name: Download per-slice duration artifacts
+        # No artifacts (e.g. every shard cancelled before saving) fails
+        # this action, so the failure is tolerated: the merge script then
+        # finds nothing to merge and exits quietly without writing.
+        continue-on-error: true
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: test-durations-*
+          path: durations
+          merge-multiple: false
+      - name: Merge duration caches
+        id: merge
+        run: python3 scripts/merge_test_durations.py durations test_durations.json
+      - name: Save merged duration cache (main only)
+        # Only when the merge actually wrote a file: a skipped or failed
+        # merge leaves no file, and the step stays skipped instead of
+        # saving an empty cache over the previous good merged entry.
+        if: steps.merge.outcome == 'success' && hashFiles('test_durations.json') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test_durations.json
+          key: test-durations-merged-${{ github.run_id }}
+
+  e2e:
         description: Run the e2e job (tests/e2e except the upgrade suite).
         type: boolean
         required: false
@@ -98,14 +142,15 @@ jobs:
         # and laundered into a FLAKY retry. The scaler reads
         # test_durations.json from the checkout; without this restore the
         # file is absent on a fresh runner and the scaler is inert.
-        # Exact key never matches (run_id differs); restore-keys picks the
-        # most recent cache saved by a main push. PRs read, only main writes.
+        # Exact key never matches (run_id differs); restore-keys prefers
+        # the merged cache, falling back to a per-shard cache when no merged cache exists yet. PRs read, only main writes.
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: test_durations.json
           key: test-durations-never-exact
           restore-keys: |
-            test-durations-
+                      test-durations-merged-
+                     test-durations-
 
       - name: Run tests
         # Per-file isolation via scripts/run_tests.sh: each test file runs
@@ -149,9 +194,21 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: test_durations.json
-          # Per-slice key: each slice's file keeps the restored entries for the other
-          # slices' files and refreshes its own, so the cache stays complete.
+          # Per-slice key: each slice's save is complete only for its own
+          # slice, plus the entries it restored; only the merge job produces a complete cache.
           key: test-durations-${{ github.run_id }}-${{ matrix.slice }}
+      - name: Upload per-file duration cache (main only)
+        # Input for the merge-durations job: the same file the save step
+        # writes, as an artifact so the merge job can read all three
+        # slices' files (actions/cache restore can only return one).
+        # Same guards as the save step; retention 1 day is enough — the
+        # merge job runs minutes later in the same workflow run.
+        if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main' && hashFiles('test_durations.json') != ''
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: test-durations-${{ matrix.slice }}
+          path: test_durations.json
+          retention-days: 1
 
       - name: Check the checkout is clean
         # Last step of every job (tests/ci/test_clean_worktree_check.py): a test or CI step that
@@ -159,6 +216,50 @@ jobs:
         # every earlier step passed: a step that failed midway can leave its own temp files
         # (a half-extracted download, a worktree its later cleanup never removed).
         uses: ./.github/actions/check-clean-worktree
+
+  merge-durations:
+    name: Merge per-file duration caches
+    # The per-slice saves are each complete only for their own slice;
+    # restore returns a single winner, so without this job a slice's
+    # fresh durations never reach the next run (rc.17i §2: shard 2 never
+    # won the restore race in 6 runs, and session_kanban died at the flat
+    # cap). This job merges all three slices' files (max on conflict) into
+    # one cache under test-durations-merged-, which the restore step
+    # prefers. The cache is an optimization, never a gate: the job can
+    # never fail the run (continue-on-error), and a failed or skipped
+    # merge simply leaves the previous merged cache in place.
+    needs: [test]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
+        with:
+          ref: ${{ inputs.commit }}
+      - name: Download per-slice duration artifacts
+        # No artifacts (e.g. every shard cancelled before saving) fails
+        # this action, so the failure is tolerated: the merge script then
+        # finds nothing to merge and exits quietly without writing.
+        continue-on-error: true
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          pattern: test-durations-*
+          path: durations
+          merge-multiple: false
+      - name: Merge duration caches
+        id: merge
+        run: python3 scripts/merge_test_durations.py durations test_durations.json
+      - name: Save merged duration cache (main only)
+        # Only when the merge actually wrote a file: a skipped or failed
+        # merge leaves no file, and the step stays skipped instead of
+        # saving an empty cache over the previous good merged entry.
+        if: steps.merge.outcome == 'success' && hashFiles('test_durations.json') != ''
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: test_durations.json
+          key: test-durations-merged-${{ github.run_id }}
 
   e2e:
     # The core suites spawn real serve / gateway / tui_gateway / MCP / SQLite
