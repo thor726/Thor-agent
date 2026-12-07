@@ -48,7 +48,7 @@ Thor Web Dashboard（`thor dashboard`）在设计上支持换肤和扩展，无�
   - [插件发现与重载](#plugin-discovery--reload)
 - [主题 + 插件组合演示](#combined-theme--plugin-demo)
 - [API 参考](#api-reference)
-- [故障排查](#troubleshooting)
+- [故障排查](/docs/user-guide/features/extending-the-dashboard.md#troubleshooting)
 
 ---
 

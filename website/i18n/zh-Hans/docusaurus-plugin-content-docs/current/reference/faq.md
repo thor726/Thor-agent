@@ -6,7 +6,7 @@ description: "Thor Agent 常见问题解答及常见问题解决方案"
 
 # 常见问题与故障排查
 
-本页的 Python 依赖命令使用 [PM 准备的源码环境](./package-management.md#developer-workflow)。
+本页的 Python 依赖命令使用 [PM 准备的源码环境](/docs/reference/package-management.md#developer-workflow)。
 依赖变更后，请重新激活该 checkout 并重启 Thor。
 
 针对最常见问题的快速解答与修复方法。
@@ -20,7 +20,7 @@ description: "Thor Agent 常见问题解答及常见问题解决方案"
 Thor Agent 可与任何兼容 OpenAI 的 API 配合使用。支持的提供商包括：
 
 - **[OpenRouter](https://openrouter.ai/)** — 通过一个 API key 访问数百个模型（推荐，灵活性强）
-- **[ThorHub](../integrations/thorhub.md)** — Thor 自有 token 商店——购买 token 套餐并将 key 用作自定义提供商（希望一张账单的新手推荐）
+- **[ThorHub](/docs/integrations/thorhub.md)** — Thor 自有 token 商店——购买 token 套餐并将 key 用作自定义提供商（希望一张账单的新手推荐）
 - **OpenAI** — GPT-5.4、GPT-5-codex、GPT-4.1、GPT-4o 等
 - **Anthropic** — Claude 模型（直接 API、通过 `thor auth add anthropic` 进行 OAuth、OpenRouter 或任何兼容代理）
 - **Google** — Gemini 模型（通过 `gemini` 提供商直接调用 API、OpenRouter 或兼容代理）

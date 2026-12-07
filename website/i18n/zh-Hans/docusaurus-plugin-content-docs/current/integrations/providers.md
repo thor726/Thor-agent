@@ -51,7 +51,7 @@ sidebar_position: 1
 
 ### ThorHub
 
-[ThorHub](https://llm.thormarket.site) 是 Thor 自己的 Token 商店：在 https://llm.thormarket.site/beli 购买 Token 套餐（QRIS 支付），获得子 Key（`sk-thor-...`），再以自定义服务商的方式添加到 Thor 中。用 `/topup`（已配置 ThorHub Key 时）或 `/skill saldo` 查看余额，在 https://llm.thormarket.site/beli/topup 充值。
+[ThorHub](https://llm.thormarket.site) 是 Thor 自己的 Token 商店：在 https://llm.thormarket.site/beli 购买 Token 套餐（QRIS 支付），获得子 Key（`sk-thor-...`），再以自定义服务商的方式添加到 Thor 中。用 `/topup`（已配置 ThorHub Key 时）查看余额，在 https://llm.thormarket.site/beli/topup 充值。
 
 ```bash
 thor setup --portal     # 一键 ThorHub 设置指南：购买 ThorHub Key 并添加为自定义服务商
@@ -1337,7 +1337,7 @@ openrouter:
 - 设置为空字符串（或删除该行）让 OpenRouter 选择最强的可用编程模型——这是省略 plugins 块时的文档行为。
 - 在给定日期内，按分数选择是确定性的，但随着 Pareto 前沿移动（新模型、基准更新），实际选择的模型可能变化。
 - 参见 OpenRouter 的 [Pareto Router 文档](https://openrouter.ai/docs/guides/routing/routers/pareto-router) 了解完整路由器行为。
-- 要将 Pareto Code 路由器用于特定**辅助任务**（压缩、视觉等）而非主智能体，在该任务下设置 `extra_body.plugins`——参见[辅助模型 → OpenRouter 路由与辅助任务的 Pareto Code](../user-guide/configuration.md#openrouter-routing--pareto-code-for-auxiliary-tasks)。
+- 要将 Pareto Code 路由器用于特定**辅助任务**（压缩、视觉等）而非主智能体，在该任务下设置 `extra_body.plugins`——参见[辅助模型 → OpenRouter 路由与辅助任务的 Pareto Code](#openrouter-pareto-code-路由器)。
 
 ## 故障转移提供商
 
