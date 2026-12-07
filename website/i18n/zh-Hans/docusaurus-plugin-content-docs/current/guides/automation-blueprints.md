@@ -10,7 +10,7 @@ description: "开箱即用的自动化蓝图——定时任务、GitHub 事件�
 
 所有蓝图适用于**任意模型**——不绑定单一提供商。
 
-如需带表单的参数化蓝图（无需手写 cron 语法），请参阅[自动化蓝图目录](/docs/reference/automation-blueprints-catalog.mdx)。
+如需带表单的参数化蓝图（无需手写 cron 语法），请参阅[自动化蓝图目录](../reference/automation-blueprints-catalog.mdx)。
 
 :::tip 三种触发类型
 | 触发方式 | 方式 | 工具 |

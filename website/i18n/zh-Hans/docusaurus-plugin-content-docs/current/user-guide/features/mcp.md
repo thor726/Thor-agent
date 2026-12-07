@@ -6,7 +6,7 @@ description: "通过 MCP 将 Thor Agent 连接到外部工具服务器，并精�
 
 # MCP（模型上下文协议）
 
-本页的 Python 依赖命令使用 [PM 准备的源码环境](/docs/reference/package-management.md#developer-workflow)。
+本页的 Python 依赖命令使用 [PM 准备的源码环境](../../reference/package-management.md#developer-workflow)。
 依赖变更后，请重新激活该 checkout 并重启 Thor。
 
 MCP 让 Thor Agent 连接到外部工具服务器，使 agent 能够使用 Thor 本身之外的工具——GitHub、数据库、文件系统、浏览器栈、内部 API 等等。
@@ -319,7 +319,7 @@ MCP 服务器可以在运行时通过发送 `notifications/tools/list_changed` �
 /reload-mcp
 ```
 
-这会从配置重新加载 MCP 服务器并刷新可用工具列表。对于服务器主动推送的运行时工具变更，请参阅上方的[动态工具发现](/docs/user-guide/features/mcp.md#dynamic-tool-discovery)。
+这会从配置重新加载 MCP 服务器并刷新可用工具列表。对于服务器主动推送的运行时工具变更，请参阅上方的[动态工具发现](./mcp.md#dynamic-tool-discovery)。
 
 ### 工具集
 

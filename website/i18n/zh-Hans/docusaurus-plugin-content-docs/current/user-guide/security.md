@@ -665,4 +665,4 @@ thor config set security.allow_lazy_installs false
 官方 Docker 镜像还通过内部策略关闭按需安装，仅更改配置不能覆盖它。
 
 用 `thor tools` 和 `thor doctor` 检查缺失需求。
-不要向签名载荷或系统 Python 执行 pip 安装。详见[包管理](/docs/reference/package-management.md)。
+不要向签名载荷或系统 Python 执行 pip 安装。详见[包管理](../reference/package-management.md)。

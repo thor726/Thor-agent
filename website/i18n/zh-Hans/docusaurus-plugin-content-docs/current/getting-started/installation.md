@@ -39,7 +39,7 @@ iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/insta
 `Thor-Setup.exe` 则是下载并配置源码的引导安装程序。
 
 macOS 的 DMG 包含应用；将它复制到 Applications 后启动。
-其自动更新使用包含已签名应用的 ZIP。详情见 [桌面指南](/docs/user-guide/desktop.md)。
+其自动更新使用包含已签名应用的 ZIP。详情见 [桌面指南](../user-guide/desktop.md)。
 
 ### Android / Termux
 
@@ -61,7 +61,7 @@ Dashboard 终端使用 `pywinpty`/ConPTY，不再是尚未实现的 POSIX-only �
 
 `THOR_HOME` 选择数据目录。POSIX 的 `--dir` 单独选择源码目录。
 以 root 身份运行不再自动选择 `/usr/local/lib` 的 FHS 布局。
-PM 的工具和 Python 环境代际位于独立目录，详见 [包管理](/docs/reference/package-management.md)。
+PM 的工具和 Python 环境代际位于独立目录，详见 [包管理](../reference/package-management.md)。
 不要为了修复应用而删除整个数据目录。
 
 ### 安装后

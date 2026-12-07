@@ -279,7 +279,7 @@ thor -z "Generate an image of a corgi in a spacesuit"
 my-backend-imggen = "my_backend_imggen_package"
 ```
 
-`my_backend_imggen_package` 必须暴露一个顶层 `register` 函数。完整配置请参阅通用插件指南中的 [通过 pip 分发](/docs/developer-guide/plugins/index.md#distribute-via-pip)。
+`my_backend_imggen_package` 必须暴露一个顶层 `register` 函数。完整配置请参阅通用插件指南中的 [通过 pip 分发](./plugins/index.md#distribute-via-pip)。
 
 ## 相关页面
 
