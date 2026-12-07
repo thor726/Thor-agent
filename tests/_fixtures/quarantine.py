@@ -1494,6 +1494,27 @@ QUARANTINED: dict[str, str] = {
     # All 37 assertions passed. First occurrence.
     "tests/tui_gateway/test_groups_methods.py::test_send_refusals_say_only_a_refusal_before_commit_admitted_nothing[preparation]":
         "quarantined rc.17l: run 47671205123 FINAL shard 3/3 ERROR turn worker prompt-submit-c845298c still running at teardown after flat 10s join; worker emitted terminal error sequence during teardown (slow agent build under load, not wedged); all 37 assertions passed; first occurrence",
+    # rc.17n FLAKY (main CI 47696176294, attempt 1, passed on retry):
+    "tests/gateway/test_webapp_bundle.py::test_an_unbuilt_webapp_is_unavailable_and_says_how_to_build_it":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 2/3 attempt-1 ERROR at setup subprocess.TimeoutExpired 120s in unbuilt fixture (webapp_fallback_peer.py:59 communicate); passed on CI retry (EEEE.... -> 4 passed); passes on Dell pre-entry (node-id 1 pass 13.7s); entry proven on Dell (node-id 1xp 8.4s; file 4v 4xp 15.8s)",
+    "tests/gateway/test_webapp_bundle.py::test_an_unbuilt_webapp_mints_no_launch_link":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 2/3 attempt-1 ERROR at setup subprocess.TimeoutExpired 120s in unbuilt fixture (webapp_fallback_peer.py:59 communicate); passed on CI retry (EEEE.... -> 4 passed); passes on Dell pre-entry (node-id 1 pass 9.3s); entry proven on Dell (node-id 1xp 8.4s; file 4v 4xp 15.8s)",
+    "tests/gateway/test_webapp_bundle.py::test_an_unbuilt_webapp_page_names_the_webapps_build":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 2/3 attempt-1 ERROR at setup subprocess.TimeoutExpired 120s in unbuilt fixture (webapp_fallback_peer.py:59 communicate); passed on CI retry (EEEE.... -> 4 passed); passes on Dell pre-entry (node-id 1 pass 8.3s); entry proven on Dell (node-id 1xp 8.4s; file 4v 4xp 15.8s)",
+    "tests/gateway/test_webapp_bundle.py::test_the_webapp_is_served_once_built_without_a_restart":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 2/3 attempt-1 ERROR at setup subprocess.TimeoutExpired 120s in unbuilt fixture (webapp_fallback_peer.py:59 communicate); passed on CI retry (EEEE.... -> 4 passed); passes on Dell pre-entry (node-id 1 pass 8.4s); entry proven on Dell (node-id 1xp 8.4s; file 4v 4xp 15.8s)",
+    "tests/gateway/test_authority_events.py::test_full_observer_cannot_block_real_authority_execution":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError in authority_events_peer.py:101 assert ready.wait(30), errors [] (observer-ready gate never fired under load); passed on CI retry (2 passed); passes on Dell pre-entry (node-id 1 pass 11.8s); entry proven on Dell (node-id 1xp 10.8s; file 1v 1xp 15.7s)",
+    "tests/thor_cli/test_update_old_backend_notice.py::test_an_old_backend_of_this_home_gets_one_paragraph_with_the_plan_command_and_nothing_changes":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError out.startswith(old-backend paragraph) with out == '' (notice subprocess printed nothing under load, rc 0); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 11.6s); entry proven on Dell (node-id 1xp 6.0s; file 42v 1s 1xp 10.7s)",
+    "tests/tools/test_sudo_askpass_sdk_backends.py::test_sdk_backend_sudo_wrapper_that_execs_cannot_end_the_command_early[vercel]":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError returncode 124, 10s command timeout (2nd sudo hung under load); passed on CI retry; sibling [vercel] of absolute_sudo_accepting_askpass quarantined rc.17h and [modal] of accepting_askpass quarantined rc.17l; passes on Dell pre-entry (node-id [vercel] 1 pass 3.9s); entry proven on Dell (node-id [vercel] 1xp 3.4s; file 61v 4s 4xp 28.9s)",
+    "tests/thor_cli/test_gateway_tickets.py::test_the_gateway_takes_a_named_profiles_ticket_on_that_profiles_routes_only":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError assert 'starting' == 'ready' (gateway descriptor still starting when polled under load); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 37.0s); entry proven on Dell (node-id 1xp 32.6s; file 53v 3xp 222.6s)",
+    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_foreground_first-handoff-False]":
+        "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError assert 2 == 1 (companion admitted as second event, 10ms batch-window race); 4th variant (siblings [foreground-True] rc.17k, [child-True] rc.17l); ONLY this variant; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 5.9s); entry proven on Dell (node-id 1xp 5.9s; file 125v 3xp 803.5s)",
+    "tests/agent/test_terminal_image_vscode_probe.py::test_vscode_probe_reads_its_reply_and_leaves_nothing_for_the_prompt[\\x1b[?1;0;4096S\\x1b[?62;4;9;22c-0.08-RESULT True True iterm typed='hi']":
+        "quarantined rc.17n: run 47696176294 FLAKY macOS 1/2 attempt-1 assert _run(reply, 0.08) == expected, got RESULT False False unicode (late reply missed the probe drain under load); passed on CI retry; sibling [?1;2c variant quarantined earlier, xpassed in this run; passes on Dell pre-entry (node-id 1 pass 1.9s); entry proven on Dell (node-id 1xp 1.9s; file 3v 2xp 4.8s)",
 }
 
 
