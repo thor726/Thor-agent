@@ -1515,6 +1515,28 @@ QUARANTINED: dict[str, str] = {
         "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError assert 2 == 1 (companion admitted as second event, 10ms batch-window race); 4th variant (siblings [foreground-True] rc.17k, [child-True] rc.17l); ONLY this variant; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 5.9s); entry proven on Dell (node-id 1xp 5.9s; file 125v 3xp 803.5s)",
     "tests/agent/test_terminal_image_vscode_probe.py::test_vscode_probe_reads_its_reply_and_leaves_nothing_for_the_prompt[\\x1b[?1;0;4096S\\x1b[?62;4;9;22c-0.08-RESULT True True iterm typed='hi']":
         "quarantined rc.17n: run 47696176294 FLAKY macOS 1/2 attempt-1 assert _run(reply, 0.08) == expected, got RESULT False False unicode (late reply missed the probe drain under load); passed on CI retry; sibling [?1;2c variant quarantined earlier, xpassed in this run; passes on Dell pre-entry (node-id 1 pass 1.9s); entry proven on Dell (node-id 1xp 1.9s; file 3v 2xp 4.8s)",
+    # rc.17o FINAL (main CI 47748790954, shard 1/3): same worker-thread
+    # submit/settle waits too tight under runner load as the 11 rc.17c
+    # siblings in this file (thread scheduling + SQLite contention).
+    # n1 also flaked on Dell pre-entry (attempt-1 _wait_for timeout, passed
+    # on retry) -- intermittent, not deterministic.
+    "tests/tui_gateway/test_hosted_room_driver_runtime.py::test_bounded_scheduler_eventually_runs_later_room":
+        "quarantined rc.17o: run 47748790954 FINAL shard 1/3 _wait_for 10s timeout (condition not reached); passes on Dell pre-entry (attempt-1 same timeout, passed on retry 11.4s+2.3s)",
+    "tests/tui_gateway/test_hosted_room_driver_runtime.py::test_existing_canonical_session_is_resumed_not_duplicated":
+        "quarantined rc.17o: run 47748790954 FINAL shard 1/3 _wait_for 10s timeout (task never settled); passes on Dell pre-entry (node-id 1 pass 2.3s)",
+    "tests/tui_gateway/test_hosted_room_driver_runtime.py::test_oversized_terminal_reply_is_bounded_without_waiting_for_deadline":
+        "quarantined rc.17o: run 47748790954 FINAL shard 1/3 rpc.submitted.wait(5.0) -> False under load; passes on Dell pre-entry (node-id 1 pass 2.4s)",
+    # rc.17o FLAKY (main CI 47748790954, shard 1/3, attempt 1, passed on
+    # retry): 60s owner-receipt timeout under load + the pytest
+    # catching_logs loggerDict race (contextlib.py:141) already proven as
+    # the root cause in rc.17j; the [gateway] setup error is the cascade
+    # of the [owned-jobs] teardown error.
+    "tests/tools/test_terminal_owned_jobs.py::test_owner_sigkill_takes_its_jobs_and_commands_not_a_live_owners":
+        "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 timed out after 60s waiting for owner receipt control.json; passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 6.1s)",
+    "tests/tools/test_terminal_owned_jobs.py::test_a_failed_handoff_leaves_the_foreground_owner_its_group[owned-jobs]":
+        "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 ERROR at teardown RuntimeError dictionary changed size during iteration (contextlib.py:141); same pytest loggerDict race as rc.17j; passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 2.3s)",
+    "tests/tools/test_terminal_owned_jobs.py::test_a_failed_handoff_leaves_the_foreground_owner_its_group[gateway]":
+        "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 ERROR at setup previous item was not torn down properly (cascade of the [owned-jobs] teardown error above); passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 2.2s)",
 }
 
 
