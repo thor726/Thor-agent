@@ -1537,6 +1537,18 @@ QUARANTINED: dict[str, str] = {
         "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 ERROR at teardown RuntimeError dictionary changed size during iteration (contextlib.py:141); same pytest loggerDict race as rc.17j; passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 2.3s)",
     "tests/tools/test_terminal_owned_jobs.py::test_a_failed_handoff_leaves_the_foreground_owner_its_group[gateway]":
         "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 ERROR at setup previous item was not torn down properly (cascade of the [owned-jobs] teardown error above); passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 2.2s)",
+    # rc.17p (main CI 47763008777, shard 1/3): three load timeouts, all
+    # first occurrences in the rc.17 series. n1: 35s aiohttp total timeout
+    # on the first loopback POST to the in-process API server (FINAL).
+    # n2: websockets opening-handshake timeout (FLAKY, passed on CI retry).
+    # n3: socket recv timeout inside the 120s parked wait_until (FLAKY,
+    # passed on CI retry).
+    "tests/gateway/test_api_authority_retry.py::test_api_busy_fifo_retries_observe_one_durable_result":
+        "quarantined rc.17p: run 47763008777 FINAL shard 1/3 AssertionError (empty): inner aiohttp POST hit the 35s total timeout on the very first loopback request to the in-process API server under load; first occurrence in the rc.17 series; sibling _probe (non-advanced) passed in the same run; passes on Dell pre-entry (node-id 1 pass 23.2s)",
+    "tests/gateway/test_unified_gateway_native_live.py::test_native_owner_hard_kill_recovers_queued_admission_once":
+        "quarantined rc.17p: run 47763008777 FLAKY shard 1/3 attempt-1 TimeoutError timed out during opening handshake (websockets); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 38.9s)",
+    "tests/gateway/test_multiplex_hot_serve_live.py::test_invalid_hot_profile_config_is_parked_and_unserved":
+        "quarantined rc.17p: run 47763008777 FLAKY shard 1/3 attempt-1 TimeoutError (socket recv) inside wait_until 120s for invalid-hot parked after rescan; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 54.3s)",
     # rc.17n FINAL (main CI 47696176294, Windows-only arm64 2/2): OSError
     # from taskkill: PID 6100 "could not be terminated... no running
     # instance of the task". The identity guard passed (fingerprint read
