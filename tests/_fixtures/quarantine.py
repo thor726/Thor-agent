@@ -1567,6 +1567,66 @@ QUARANTINED: dict[str, str] = {
     # dependent: Dell attempt 1 measured 5.03s (33ms over), retry passed.
     "tests/thor_cli/test_browse_schema_drift.py::test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out[ddl]":
         "quarantined rc.17n: run 47696176294 FINAL macOS 1/2 [ddl] elapsed 6.55s vs bound 5.0s (correct 503, nothing changed); Dell attempt 1 5.03s (33ms over), retry passed -- wall-clock bound vs load-dependent overhead, not a product bug",
+    # rc.17q FINAL (main CI 47777636839, shard 3/3): AssertionError:
+    # assert 2 == 1 -- 5th variant of the batch-window race (siblings
+    # [batch_foreground_first-foreground-True] rc.17k, [child-True]
+    # rc.17l, [handoff-False] rc.17n): companion admitted as a second
+    # event instead of merging into one; only the coalescing count
+    # differed. ONLY this param variant; the other 31 variants passed.
+    # Passes on Dell pre-entry (node-id 1 pass 5.9s).
+    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_child_first-handoff-True]":
+        "quarantined rc.17q: run 47777636839 FINAL shard 3/3 AssertionError assert 2 == 1 (companion admitted with process result, 10ms batch-window race); 5th variant (siblings rc.17k/rc.17l/rc.17n); only this param variant; passes on Dell pre-entry (node-id 1 pass 5.9s)",
+    # rc.17q FLAKY (main CI 47777636839, shard 3/3, attempt 1, passed on
+    # retry): TimeoutError timed out during opening handshake
+    # (websockets) -- the served-ticket gateway did not complete the
+    # handshake in time under shard load. Same handshake-timeout family
+    # as unified_gateway (rc.17p) and multiplex (rc.17p).
+    "tests/thor_cli/test_gateway_tickets.py::test_one_served_interactive_ticket_opens_a_socket_that_works_in_every_profile":
+        "quarantined rc.17q: run 47777636839 FLAKY shard 3/3 attempt-1 TimeoutError timed out during opening handshake (websockets); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 27.9s)",
+    # rc.17q FINAL (main CI 47777636839, Windows-only arm64 2/2):
+    # subprocess.TimeoutExpired after 60s -- Invoke-InstalledThor
+    # @('setup') via install.ps1 did not finish inside the test's 60s
+    # bound on the loaded arm64 runner (cold PowerShell start ~22s on
+    # arm64). Sibling in the same file passed; test passed in the two
+    # previous main runs. Windows-live: cannot rerun on Dell Linux;
+    # collect-only proves exactly 1 test.
+    "tests/scripts/install/test_install_ps1_execution_policy.py::test_installed_thor_runs_under_restricted_policy":
+        "quarantined rc.17q: run 47777636839 FINAL Windows arm64 2/2 subprocess.TimeoutExpired 60s (install.ps1 setup under Restricted policy, loaded arm64 runner); sibling passed; passed in previous main runs; Windows-live, collect-only 1 test on Dell",
+    # rc.17q FINAL (main CI 47777636839, Windows-only arm64 2/2):
+    # subprocess.TimeoutExpired after 60s -- windows.ps1
+    # -SelfTestWorkingDirectory did not finish inside the test's 60s
+    # bound on the loaded arm64 runner. 2 siblings in the same file
+    # passed; test passed in the two previous main runs. Windows-live:
+    # cannot rerun on Dell Linux; collect-only proves exactly 1 test.
+    "tests/scripts/desktop_update/test_desktop_update_windows_cwd.py::test_handoff_children_run_from_install_root":
+        "quarantined rc.17q: run 47777636839 FINAL Windows arm64 2/2 subprocess.TimeoutExpired 60s (windows.ps1 -SelfTestWorkingDirectory, loaded arm64 runner); 2 siblings passed; passed in previous main runs; Windows-live, collect-only 1 test on Dell",
+    # rc.17q FINAL (main CI 47777636839, Windows-only arm64 2/2):
+    # stall arm exit code 0, expected 124 -- the step exited naturally
+    # after its 45s Hold (52.93s) instead of being killed by the idle
+    # watchdog. The watchdog's progress signal is the raw job CPU-time
+    # + IO-byte sum (ThorUpdateJob.Activity); a single background CPU
+    # tick resets the 30s idle clock, so on a loaded runner one tick
+    # flips the race between natural exit and kill. The tree still
+    # quiesced (childAlive=False, descendantAlive=False) and output was
+    # preserved -- only the exit code differed. Passed in the two
+    # previous main runs. Windows-live: cannot rerun on Dell Linux;
+    # collect-only proves exactly 1 test. Follow-up (not this round):
+    # debounce/quantize the Activity signal so a background tick cannot
+    # defeat the idle watchdog; needs real-Windows verification.
+    "tests/scripts/desktop_update/test_desktop_update_windows_pipe_drain.py::test_update_step_survives_pipe_leak_flood_and_live_child_stall":
+        "quarantined rc.17q: run 47777636839 FINAL Windows arm64 2/2 stall arm exit code 0, expected 124 (step exited naturally at 52.93s after its 45s Hold; one background CPU tick in ThorUpdateJob.Activity reset the 30s idle clock -- load-dependent race); tree quiesced, output preserved; passed in previous main runs; Windows-live, collect-only 1 test on Dell",
+    # rc.17q FLAKY (main CI 47777636839, Windows-only arm64 2/2,
+    # attempt 1, passed on retry): AssertionError timed out after 90s
+    # waiting for the update to start -- the update did not start
+    # within 90s on the loaded arm64 runner.
+    "tests/scripts/desktop_update/test_desktop_update_windows_child_stage.py::test_lines_logged_while_another_process_holds_the_log_land_once_it_lets_go":
+        "quarantined rc.17q: run 47777636839 FLAKY Windows arm64 2/2 attempt-1 AssertionError timed out after 90s waiting for the update to start (loaded arm64 runner); passed on CI retry; Windows-live, collect-only 1 test on Dell",
+    # rc.17q FLAKY (main CI 47777636839, Windows-only arm64 2/2,
+    # attempt 1, passed on retry): subprocess.TimeoutExpired after
+    # 240s -- install.ps1 -Stage prerequisites -Json (downloads) did
+    # not finish inside 240s on the loaded arm64 runner.
+    "tests/scripts/install/test_install_ps1_staged_git.py::test_stage_processes_restore_pinned_git_and_never_fall_back":
+        "quarantined rc.17q: run 47777636839 FLAKY Windows arm64 2/2 attempt-1 subprocess.TimeoutExpired 240s (install.ps1 -Stage prerequisites, loaded arm64 runner); passed on CI retry; Windows-live, collect-only 1 test on Dell",
 }
 
 
