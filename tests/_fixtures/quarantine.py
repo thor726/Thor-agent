@@ -1381,17 +1381,6 @@ QUARANTINED: dict[str, str] = {
     "tests/tui_gateway/test_tui_gateway_server.py::test_session_not_running_before_agent_ready_emits_error_event":
         "quarantined rc.17k: run 47654557959 FLAKY shard 2/3 attempt-1 AssertionError inflight_turn still streaming at assert; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 6.8s); entry proven on Dell (node-id 1xp 13.4s; file 635v 2xp 1181.5s)",
     # rc.17k FLAKY (main CI 47654557959, shard 3/3, attempt 1, passed on
-    # retry): AssertionError: assert 2 == 1 -- both the process result and
-    # its companion were admitted where only one should be (batch window
-    # race: the companion slipped into the same batch as the process
-    # result). ONLY this param variant; the other 31 variants of the same
-    # function passed. File 128v 1681.7 s in CI. Passes on Dell pre-entry
-    # (full file 128 pass, 1983.2 s, incl. this variant -- the runner's
-    # `--` node-id passthrough unions with the file arg, so the exact
-    # variant is proven post-entry with -k instead).
-    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_foreground_first-foreground-True]":
-        "quarantined rc.17k: run 47654557959 FLAKY shard 3/3 attempt-1 AssertionError assert 2 == 1 (companion admitted with process result, batch race); only this param variant; passed on CI retry; passes on Dell pre-entry (file 128 pass 1983.2s); entry proven on Dell (node-id 1xp 12.9s via -k; file 127v 1xp 809.4s)",
-    # rc.17k FLAKY (main CI 47654557959, shard 3/3, attempt 1, passed on
     # retry): RuntimeError: dictionary changed size during iteration --
     # the pytest loggerDict race (catching_logs iterates loggerDict live
     # while a background thread imports modules). 4th occurrence of this
@@ -1399,20 +1388,6 @@ QUARANTINED: dict[str, str] = {
     # Passes on Dell pre-entry (node-id 1 pass, 35.6 s).
     "tests/agent/test_streamed_text_accumulation.py::TestStreamedTextValue::test_direct_assignment_still_works":
         "quarantined rc.17k: run 47654557959 FLAKY shard 3/3 attempt-1 RuntimeError dictionary changed size during iteration (pytest loggerDict race, 4th occurrence); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 35.6s); entry proven on Dell (node-id 1xp 5.1s; file 5v 1xp 8.4s)",
-    # rc.17l (main CI 47671205123, shard 3/3): FINAL -- AssertionError:
-    # assert 2 == 1, same line/signature as the sibling
-    # [batch_foreground_first-foreground-True] quarantined rc.17k (FLAKY in
-    # run 47654557959, xfail in this run). Only the owner differs (child vs
-    # foreground); the failing leg is leg "a", where both have surfaced=True
-    # and identical 0.01s batch-window behaviour, and the enqueue-outcome
-    # asserts passed -- both notifications were delivered correctly and only
-    # the batch coalescing count differed (companion admitted as a second
-    # event instead of merging into one). Same root: 10ms batch-window race
-    # under load, migrating between variants across runs. ONLY this param
-    # variant; the other 31 variants of the same function passed. Passes on
-    # Dell pre-entry (node-id 1 pass 19.7s; file 127v 1xp 1834.0s).
-    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_foreground_first-child-True]":
-        "quarantined rc.17l: run 47671205123 FINAL shard 3/3 attempt-1 + retry AssertionError assert 2 == 1 (companion admitted with process result, batch race); sibling [batch_foreground_first-foreground-True] quarantined rc.17k, xfail in this run; only this param variant; passes on Dell pre-entry (node-id 1 pass 19.7s; file 127v 1xp 1834.0s)",
     # rc.17l (main CI 47671205123, shard 3/3): FINAL -- ``peer.blocked.wait(20)``
     # False at line 81, byte-identical to the sibling [restart] quarantined
     # rc.17h (run 47624288033 FINAL). The failure is in the shared setup gate
@@ -1511,8 +1486,6 @@ QUARANTINED: dict[str, str] = {
         "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError returncode 124, 10s command timeout (2nd sudo hung under load); passed on CI retry; sibling [vercel] of absolute_sudo_accepting_askpass quarantined rc.17h and [modal] of accepting_askpass quarantined rc.17l; passes on Dell pre-entry (node-id [vercel] 1 pass 3.9s); entry proven on Dell (node-id [vercel] 1xp 3.4s; file 61v 4s 4xp 28.9s)",
     "tests/thor_cli/test_gateway_tickets.py::test_the_gateway_takes_a_named_profiles_ticket_on_that_profiles_routes_only":
         "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError assert 'starting' == 'ready' (gateway descriptor still starting when polled under load); passed on CI retry; passes on Dell pre-entry (node-id 1 pass 37.0s); entry proven on Dell (node-id 1xp 32.6s; file 53v 3xp 222.6s)",
-    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_foreground_first-handoff-False]":
-        "quarantined rc.17n: run 47696176294 FLAKY shard 3/3 attempt-1 AssertionError assert 2 == 1 (companion admitted as second event, 10ms batch-window race); 4th variant (siblings [foreground-True] rc.17k, [child-True] rc.17l); ONLY this variant; passed on CI retry; passes on Dell pre-entry (node-id 1 pass 5.9s); entry proven on Dell (node-id 1xp 5.9s; file 125v 3xp 803.5s)",
     "tests/agent/test_terminal_image_vscode_probe.py::test_vscode_probe_reads_its_reply_and_leaves_nothing_for_the_prompt[\\x1b[?1;0;4096S\\x1b[?62;4;9;22c-0.08-RESULT True True iterm typed='hi']":
         "quarantined rc.17n: run 47696176294 FLAKY macOS 1/2 attempt-1 assert _run(reply, 0.08) == expected, got RESULT False False unicode (late reply missed the probe drain under load); passed on CI retry; sibling [?1;2c variant quarantined earlier, xpassed in this run; passes on Dell pre-entry (node-id 1 pass 1.9s); entry proven on Dell (node-id 1xp 1.9s; file 3v 2xp 4.8s)",
     # rc.17o FINAL (main CI 47748790954, shard 1/3): same worker-thread
@@ -1567,15 +1540,6 @@ QUARANTINED: dict[str, str] = {
     # dependent: Dell attempt 1 measured 5.03s (33ms over), retry passed.
     "tests/thor_cli/test_browse_schema_drift.py::test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out[ddl]":
         "quarantined rc.17n: run 47696176294 FINAL macOS 1/2 [ddl] elapsed 6.55s vs bound 5.0s (correct 503, nothing changed); Dell attempt 1 5.03s (33ms over), retry passed -- wall-clock bound vs load-dependent overhead, not a product bug",
-    # rc.17q FINAL (main CI 47777636839, shard 3/3): AssertionError:
-    # assert 2 == 1 -- 5th variant of the batch-window race (siblings
-    # [batch_foreground_first-foreground-True] rc.17k, [child-True]
-    # rc.17l, [handoff-False] rc.17n): companion admitted as a second
-    # event instead of merging into one; only the coalescing count
-    # differed. ONLY this param variant; the other 31 variants passed.
-    # Passes on Dell pre-entry (node-id 1 pass 5.9s).
-    "tests/gateway/test_child_notice_profile_admission.py::test_batched_completions_follow_the_owning_profile[batch_child_first-handoff-True]":
-        "quarantined rc.17q: run 47777636839 FINAL shard 3/3 AssertionError assert 2 == 1 (companion admitted with process result, 10ms batch-window race); 5th variant (siblings rc.17k/rc.17l/rc.17n); only this param variant; passes on Dell pre-entry (node-id 1 pass 5.9s)",
     # rc.17q FLAKY (main CI 47777636839, shard 3/3, attempt 1, passed on
     # retry): TimeoutError timed out during opening handshake
     # (websockets) -- the served-ticket gateway did not complete the
@@ -1627,6 +1591,24 @@ QUARANTINED: dict[str, str] = {
     # not finish inside 240s on the loaded arm64 runner.
     "tests/scripts/install/test_install_ps1_staged_git.py::test_stage_processes_restore_pinned_git_and_never_fall_back":
         "quarantined rc.17q: run 47777636839 FLAKY Windows arm64 2/2 attempt-1 subprocess.TimeoutExpired 240s (install.ps1 -Stage prerequisites, loaded arm64 runner); passed on CI retry; Windows-live, collect-only 1 test on Dell",
+    # rc.17r FLAKY (main CI 47792744903, shard 3/3, attempt 1,
+    # passed on retry): AssertionError timed out after 5s waiting
+    # for stall notice -- the background runtime poll (0.02s) did
+    # not write the member.unavailable notice within the 5s bound
+    # on the loaded 32-worker shard. Both params failed identically.
+    "tests/gateway/test_hosted_room_handoff_send.py::test_a_room_whose_members_cannot_be_woken_says_so_once_and_stops_retrying[tui_gateway]":
+        "quarantined rc.17r: run 47792744903 FLAKY shard 3/3 attempt-1 AssertionError timed out after 5s waiting for stall notice (background poll thread, loaded shard); passed on CI retry (4 passed); passes on Dell pre-entry (both params 2 passed)",
+    "tests/gateway/test_hosted_room_handoff_send.py::test_a_room_whose_members_cannot_be_woken_says_so_once_and_stops_retrying[gateway]":
+        "quarantined rc.17r: run 47792744903 FLAKY shard 3/3 attempt-1 AssertionError timed out after 5s waiting for stall notice (background poll thread, loaded shard); passed on CI retry (4 passed); passes on Dell pre-entry (both params 2 passed)",
+    # rc.17r FLAKY (main CI 47792744903, shard 3/3): ERROR at teardown,
+    # RuntimeError: dictionary changed size during iteration
+    # (contextlib.py:141) -- the pytest catching_logs race already
+    # proven in rc.17j (a background thread still importing modules
+    # mutates logging.Logger.manager.loggerDict while pytest iterates
+    # it). Test itself passed; passed on CI retry.
+    "tests/cron/test_bot_chat_legacy_isolation.py::test_corrupt_legacy_record_is_isolated_and_due_job_still_fires":
+        "quarantined rc.17r: run 47792744903 FLAKY shard 3/3 ERROR at teardown RuntimeError dictionary changed size during iteration (pytest catching_logs race, rc.17j signature); test itself passed; passed on CI retry (1 passed 6.36s); passes on Dell pre-entry (node-id 1 pass)",
+
 }
 
 
