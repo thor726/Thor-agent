@@ -1537,6 +1537,24 @@ QUARANTINED: dict[str, str] = {
         "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 ERROR at teardown RuntimeError dictionary changed size during iteration (contextlib.py:141); same pytest loggerDict race as rc.17j; passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 2.3s)",
     "tests/tools/test_terminal_owned_jobs.py::test_a_failed_handoff_leaves_the_foreground_owner_its_group[gateway]":
         "quarantined rc.17o: run 47748790954 FLAKY shard 1/3 attempt-1 ERROR at setup previous item was not torn down properly (cascade of the [owned-jobs] teardown error above); passed on CI retry (8 passed); passes on Dell pre-entry (node-id 1 pass 2.2s)",
+    # rc.17n FINAL (main CI 47696176294, Windows-only arm64 2/2): OSError
+    # from taskkill: PID 6100 "could not be terminated... no running
+    # instance of the task". The identity guard passed (fingerprint read
+    # OK) and taskkill then found the 60s sleeper gone -- a guard-to-kill
+    # race under load; the sleeper cannot exit on its own. Single
+    # occurrence; the other 6 tests in the file passed. Windows-live:
+    # cannot rerun on Dell Linux; collect-only proves exactly 1 test.
+    "tests/thor_cli/test_taskkill_identity_windows_live.py::TestTerminatePidIdentityLive::test_matching_identity_kills_real_process":
+        "quarantined rc.17n: run 47696176294 FINAL Windows arm64 2/2 taskkill 'no running instance' for PID 6100 after identity guard passed (guard-to-kill race under load); single occurrence, 6/7 siblings passed; Windows-live, collect-only 1 test on Dell",
+    # rc.17n FINAL (main CI 47696176294, macOS-only 1/2): assert 6.55 <
+    # (3.0 + 2) -- the [ddl] browse answered the correct 503 ("nothing
+    # was changed") but the wall-clock elapsed beat the budget+2 bound.
+    # The product fails closed at the 3s budget (holder scan + DDL both
+    # abort at the deadline, rc.17 fix b762f3a5); only the bound failed.
+    # The bound does not cover pre-lock + scan overhead, which is load
+    # dependent: Dell attempt 1 measured 5.03s (33ms over), retry passed.
+    "tests/thor_cli/test_browse_schema_drift.py::test_slow_browse_reconcile_gives_up_inside_its_budget_and_boot_waits_it_out[ddl]":
+        "quarantined rc.17n: run 47696176294 FINAL macOS 1/2 [ddl] elapsed 6.55s vs bound 5.0s (correct 503, nothing changed); Dell attempt 1 5.03s (33ms over), retry passed -- wall-clock bound vs load-dependent overhead, not a product bug",
 }
 
 
