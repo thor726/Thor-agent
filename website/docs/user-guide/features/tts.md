@@ -13,7 +13,7 @@ After a dependency change, reactivate the checkout and restart Thor.
 Thor Agent supports both text-to-speech output and voice message transcription across all messaging platforms.
 
 :::tip Pick a TTS provider
-OpenAI TTS needs your own OpenAI API key — set it up in `thor tools`. The old Nous Portal / Tool Gateway managed TTS has been removed from Thor Agent.
+OpenAI TTS needs your own OpenAI API key — set it up in `thor tools`.
 :::
 
 ## Text-to-Speech

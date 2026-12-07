@@ -12,7 +12,7 @@ description: "跨所有平台的文字转语音与语音消息转录"
 Thor Agent 支持跨所有消息平台的文字转语音（TTS）输出和语音消息转录（STT）。
 
 :::tip TTS 需要你自己的 Key
-OpenAI TTS 需要你自己的 OpenAI API Key——在 `thor tools` 中设置。旧的 Nous Portal / Tool Gateway 托管 TTS 已从 Thor Agent 中移除。
+OpenAI TTS 需要你自己的 OpenAI API Key——在 `thor tools` 中设置。
 :::
 
 ## 文字转语音（TTS）

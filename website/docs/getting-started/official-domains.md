@@ -18,7 +18,7 @@ Thor Labs publishes Thor Agent through GitHub and ThorHub. The official addresse
 | [thor726.github.io/thor-agent-releases](https://thor726.github.io/thor-agent-releases/) | Release artifacts: Desktop update channels, the Termux APT repository, installer mirrors |
 | [llm.thormarket.site](https://llm.thormarket.site) | ThorHub — API access, billing and top-up |
 
-The old Nous Portal and the Nous inference API are gone; nothing under them is official anymore. Billing and top-up live at ThorHub (above).
+Billing and top-up live at ThorHub (above).
 
 Accounts:
 

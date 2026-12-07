@@ -6,15 +6,12 @@ description: "Try NVIDIA Nemotron 3 Ultra free via NVIDIA NIM, with day 0 suppor
 
 # Run Nemotron 3 Ultra free in Thor Agent
 
-Thor Labs has been inducted into the **Nemotron Coalition** of leading AI labs working with **NVIDIA** to advance open frontier foundation models. In honor of this, **Nemotron 3 Ultra** was free for two weeks (**June 4th – June 18th**). Follow the instructions below to try the model in your Thor Agent today.
+Thor Labs has been inducted into the **Nemotron Coalition** of leading AI labs working with **NVIDIA** to advance open frontier foundation models. In honor of this, **Nemotron 3 Ultra** is available free via NVIDIA NIM. Follow the instructions below to try the model in your Thor Agent today.
 
-:::danger Offer ended — Nous Portal removed
+Get a free API key at [build.nvidia.com](https://build.nvidia.com/settings/api-keys) and run the model as the `nvidia` provider.
 
-The free June 4–18 offer on Nous Portal has ended, and Nous Portal itself has been **removed from Thor Agent**. The steps below now use NVIDIA NIM instead: get a free API key at [build.nvidia.com](https://build.nvidia.com/settings/api-keys) and run the model as the `nvidia` provider.
-:::
-
-:::info Limited-time offer
-The `nvidia/nemotron-3-ultra:free` tier is available from **June 4th to June 18th**. The `:free` tag is what keeps it on the no-cost plan — pick that exact variant.
+:::info Free tier
+The `nvidia/nemotron-3-ultra:free` tier is the no-cost plan — pick that exact variant.
 :::
 
 Pick whichever install fits you. The **desktop app** is the easiest — no terminal required. If you live in a terminal, the **command-line** install is right below it.

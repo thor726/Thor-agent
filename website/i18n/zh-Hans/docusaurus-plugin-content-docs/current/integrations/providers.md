@@ -61,8 +61,6 @@ thor portal info        # 随时查看登录状态和路由信息
 
 ThorHub 是付费 Token 商店，不是免费套餐——它只覆盖模型 Token。完整详情见专属的 [ThorHub 集成页面](https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs/integrations/thorhub)。
 
-> Nous Portal（Thor Labs 旧的统一订阅网关）已从 Thor Agent 中**移除**。不再有 Portal OAuth 登录。
-
 :::info Codex 说明
 OpenAI Codex 提供商通过设备码（device code）认证——打开一个 URL 并输入验证码。Thor 将生成的凭据存储在 `~/.thor/auth.json` 的自有认证存储中，并在存在 `~/.codex/auth.json` 时可导入现有的 Codex CLI 凭据。无需安装 Codex CLI。
 
