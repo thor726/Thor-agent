@@ -197,7 +197,14 @@ def test_the_windows_lane_reaches_the_install_update_journeys():
     assert gate["env"]["WINDOWS_LANE"] == "${{ inputs.windows }}"
     ci = workflow("ci.yaml")
     assert ci["on"]["workflow_call"]["inputs"]["windows"]["default"] == "true"
-    assert ci["jobs"]["tests-os"]["with"]["windows"] == "${{ inputs.windows }}"
+    # Not a bare ${{ inputs.windows }} passthrough: on push/PR the inputs
+    # context is empty, so a bare passthrough hands null to a boolean input
+    # and the reusable-workflow call fails validation (rc.17m). toJSON
+    # distinguishes "not given" (null -> default true) from an explicit
+    # lane-off (false) — a raw == null check cannot, since GitHub loose
+    # equality coerces false == null to 0 == 0. This pin keeps the wiring
+    # exact so the lane still reaches the journey.
+    assert ci["jobs"]["tests-os"]["with"]["windows"] == "${{ toJSON(inputs.windows) == 'null' && true || inputs.windows }}"
     os_tests = workflow("tests-os.yml")
     assert os_tests["on"]["workflow_call"]["inputs"]["windows"]["default"] == "true"
     assert os_tests["jobs"]["install-update-e2e"]["if"] == "inputs.e2e_upgrade && inputs.windows"
