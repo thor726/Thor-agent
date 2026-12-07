@@ -101,8 +101,3 @@ better), then register it in `scenarios/index.mjs`. If it's `ci`, add a
 - `scenarios/` — one module per measurement.
 - `run.mjs` — entrypoint. `serve.mjs` — standalone isolated launcher.
 
-## Not migrated (kept as dev utilities)
-
-`eval.mjs`, `reload.mjs`, `reload-renderer.mjs`, `probe-renderer.mjs`,
-`probe-thread.mjs`, `click-session.mjs`, `diag-*.mjs` are interactive dev
-helpers, not benchmarks. They can adopt `lib/cdp.mjs` in a follow-up.

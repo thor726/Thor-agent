@@ -2,7 +2,7 @@
 
 Curated Thor plugins. Each YAML file in this directory
 (except `removed.yaml`) is one catalog entry, discoverable via
-`thor plugins catalog` / `thor plugins search` and installable with
+`thor plugins browse` / `thor plugins search` and installable with
 `thor plugins install <name>`.
 
 ## Admission policy
@@ -251,7 +251,7 @@ so the Desktop catalog and the docs site never fetch from third-party hosts;
 pin the raw URL to the entry's commit and the picture is as immutable as the
 code.
 
-Every entry gets a page at `https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs/plugins/<name>`
+Every entry gets a page at `https://thor726.github.io/Thor-agent/docs/plugins/<name>`
 and every maintainer a page at `/docs/plugins/by/<maintainer>`, both generated
 from these files at docs build time. `screenshots:` fills the page's gallery;
 the build fetches the README (from `subdir` if set, else the repo root) **at the

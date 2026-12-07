@@ -102,7 +102,7 @@ bytes through the public archive and installs the actual artifact before chat:
 
 | Native target | Independently installed formats |
 |---|---|
-| macOS arm64 and x64 | DMG, ZIP |
+| macOS arm64 | DMG, ZIP |
 | Windows arm64 and x64 | MSIX, universal MSIXBUNDLE |
 
 The macOS smoke verifies the app's code signature again after the chat: a file

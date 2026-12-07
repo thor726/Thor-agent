@@ -39,7 +39,7 @@ It builds and launches the GUI against your existing install — same config, ke
 
 ### Prebuilt installers
 
-Prebuilt installers are built and distributed via [the Thor Desktop website.](https://github.com/thor726/Thor-agent/).
+Prebuilt installers are built and distributed via [the Thor Agent repository.](https://github.com/thor726/Thor-agent/releases)
 
 ---
 

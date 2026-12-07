@@ -34,5 +34,5 @@ janedoe
   (directory entries win on duplicates).
 - GitHub noreply emails (`<id>+<login>@users.noreply.github.com` and
   `<login>@users.noreply.github.com`) auto-resolve — no file needed.
-- The `Contributor Attribution Check` CI job fails a PR whose commits carry
+- The `Check for unmapped contributor emails` step of the `Repository guards` CI job fails a PR whose commits carry
   an unmapped email; the failure message prints the exact command to run.
