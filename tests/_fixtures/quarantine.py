@@ -1608,6 +1608,21 @@ QUARANTINED: dict[str, str] = {
     # it). Test itself passed; passed on CI retry.
     "tests/cron/test_bot_chat_legacy_isolation.py::test_corrupt_legacy_record_is_isolated_and_due_job_still_fires":
         "quarantined rc.17r: run 47792744903 FLAKY shard 3/3 ERROR at teardown RuntimeError dictionary changed size during iteration (pytest catching_logs race, rc.17j signature); test itself passed; passed on CI retry (1 passed 6.36s); passes on Dell pre-entry (node-id 1 pass)",
+    # rc.17s FLAKY (main CI 47832282107, shard 1/3): AssertionError assert
+    # [('original_resize', 8)] == [('original_resize', 4)] -- the "late"
+    # paint was classified "settled" (8 = 1+3+1+3). Mechanism: _RESIZE_PAINT_MARGIN
+    # is 0.01 s and the test sets _resize_seen_at only margin/2 (5 ms) ahead, so
+    # a scheduling gap over 5 ms under load flips the classification. Passes
+    # on Dell pre-entry 2/2 (all 7 variants each run).
+    "tests/thor_cli/test_cli_force_redraw.py::TestForceFullRedraw::test_resize_never_loses_or_reprints_a_row[True-90-40-late]":
+        "quarantined rc.17s: run 47832282107 FLAKY shard 1/3 resize 8 vs 4 (5 ms wall-clock margin race); passes on Dell pre-entry 2/2 (7/7 variants)",
+    # rc.17s FLAKY (main CI 47832282107, shard 3/3): multiplex_daemon setup
+    # assert descriptor 'starting' == 'ready' -- the gateway subprocess had
+    # not reached ready within the 60 s deadline on the loaded shard (log
+    # shows only "No messaging platforms enabled"). Slow daemon startup
+    # under load, not a product assertion. Passes on Dell pre-entry 2/2.
+    "tests/gateway/test_profile_create_through_gateway.py::test_a_url_terminal_on_work_clones_the_gateways_work_not_its_launch_profile":
+        "quarantined rc.17s: run 47832282107 FLAKY shard 3/3 gateway still 'starting' at 60 s deadline (slow startup under load); passes on Dell pre-entry 2/2",
 
 }
 

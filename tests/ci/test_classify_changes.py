@@ -679,6 +679,12 @@ def test_real_update_suites_gate_the_merge_when_their_lane_fires(caller, job, ca
     root = job if caller == "ci.yaml" else "tests-os"
     assert root in ci["jobs"]["all-checks-pass"]["needs"]
     for name, body in _yaml(f".github/workflows/{called}")["jobs"].items():
+        if called == "tests.yml" and name == "merge-durations":
+            # Exempt: main-only cache maintenance, not a merge gate. Its
+            # `if:` confines it to pushes on main, so it never runs on a PR
+            # and cannot gate -- or fail -- a merge; `continue-on-error` is
+            # the design there (a cache failure must never redden main).
+            continue
         assert not body.get("continue-on-error"), f"{called}::{name} cannot fail the merge"
 
 
