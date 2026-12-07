@@ -105,8 +105,8 @@ jobs:
           path: test_durations.json
           key: test-durations-never-exact
           restore-keys: |
-                      test-durations-merged-
-                     test-durations-
+            test-durations-merged-
+            test-durations-
 
       - name: Run tests
         # Per-file isolation via scripts/run_tests.sh: each test file runs
