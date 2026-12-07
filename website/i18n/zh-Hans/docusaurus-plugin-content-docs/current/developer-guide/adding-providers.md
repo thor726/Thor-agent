@@ -351,7 +351,7 @@ scripts/run_tests.sh tests/ -q
 
 ## 第 9 步：实时验证
 
-测试通过后，按照 [PM 开发流程](../reference/package-management.md#developer-workflow)
+测试通过后，按照 [PM 开发流程](/docs/reference/package-management.md#developer-workflow)
 使用独立开发数据目录，从源码检出运行真实冒烟测试。先退出测试 venv，再激活 PM。
 
 ```bash

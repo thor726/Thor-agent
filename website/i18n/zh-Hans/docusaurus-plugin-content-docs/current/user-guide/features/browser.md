@@ -232,7 +232,7 @@ browser:
 
 ### 定时与无人值守运行 {#scheduled-and-unattended-runs}
 
-真实 profile 会话可以让 `cronjob` 操作您已登录的网站。开启开关，为任务提供 browser 工具集（`cronjob(action="create", enabled_toolsets=["browser", ...], ...)`），并预先在[凭据保险库](./credential-vault.md#headless-sessions)中保存无法仅靠同步 Cookie 使用的网站凭据（包括验证器密钥）——无人值守的会话无法回答任何提示。
+真实 profile 会话可以让 `cronjob` 操作您已登录的网站。开启开关，为任务提供 browser 工具集（`cronjob(action="create", enabled_toolsets=["browser", ...], ...)`），并预先在[凭据保险库](/docs/user-guide/features/credential-vault.md#headless-sessions)中保存无法仅靠同步 Cookie 使用的网站凭据（包括验证器密钥）——无人值守的会话无法回答任何提示。
 
 ## Lightpanda 本地引擎
 
@@ -330,7 +330,7 @@ google-chrome \
 
 ## Bot Desktop 屏幕
 
-当 gateway 运行 [Bot Desktop 屏幕](bot-screen.md)时，机器人的浏览器与 Dock 上的 **Browser** 图标是同一个有头 Chromium，每个机器人一个持久 profile，因此您可以接管、登录某个网站，再把会话交还给 Agent。profile 位置以及 `browser.executable_path` / `browser.user_data_dir` 在那里的作用，请参阅该页面。
+当 gateway 运行 [Bot Desktop 屏幕](/docs/user-guide/features/bot-screen.md)时，机器人的浏览器与 Dock 上的 **Browser** 图标是同一个有头 Chromium，每个机器人一个持久 profile，因此您可以接管、登录某个网站，再把会话交还给 Agent。profile 位置以及 `browser.executable_path` / `browser.user_data_dir` 在那里的作用，请参阅该页面。
 
 ## 配套工具
 
@@ -384,7 +384,7 @@ browser_cdp(method="Network.getAllCookies")
 
 ### `browser_vault`
 
-在当前页面使用已保存的登录信息、密码、银行卡、地址和一次性验证码，机密信息永远不会进入对话。Agent 调用 `browser_vault(action="list")` 以句柄形式查看已保存条目，然后使用 `fill`、`save_login`、`enter_code` 或 `unlock`（1Password / Bitwarden）。页面来源与已保存条目不匹配时拒绝填充。设置、密码管理器后端以及无头使用方式请参阅[凭据保险库](credential-vault.md)。
+在当前页面使用已保存的登录信息、密码、银行卡、地址和一次性验证码，机密信息永远不会进入对话。Agent 调用 `browser_vault(action="list")` 以句柄形式查看已保存条目，然后使用 `fill`、`save_login`、`enter_code` 或 `unlock`（1Password / Bitwarden）。页面来源与已保存条目不匹配时拒绝填充。设置、密码管理器后端以及无头使用方式请参阅[凭据保险库](/docs/user-guide/features/credential-vault.md)。
 
 ## 关闭浏览功能
 

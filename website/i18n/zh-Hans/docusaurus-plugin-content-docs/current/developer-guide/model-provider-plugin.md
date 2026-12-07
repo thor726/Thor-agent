@@ -368,7 +368,7 @@ acme-inference = "acme_thor_plugin:register"
 
 ……其中 `acme_thor_plugin:register` 是一个调用 `register_provider(profile)` 的函数。通用 PluginManager 在 `discover_and_load()` 期间会拾取入口点插件。对于 `kind: model-provider` 的 pip 插件，你仍需在 manifest 中声明 kind（或依赖源码文本启发式检测）。
 
-完整的入口点设置请参阅 [构建 Thor 插件](./plugins/index.md#distribute-via-pip)。
+完整的入口点设置请参阅 [构建 Thor 插件](/docs/developer-guide/plugins/index.md#distribute-via-pip)。
 
 ## 相关页面
 
