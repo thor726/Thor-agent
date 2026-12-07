@@ -58,52 +58,13 @@ Version `0.2.x` expands the catalog to 60+ achievements, including model/provide
 
 ## Install
 
-Clone into your Thor plugins directory:
-
-```bash
-git clone https://github.com/PCinkusz/thor-achievements ~/.thor/plugins/thor-achievements
-```
-
-For local development, keep the repo elsewhere and symlink it:
-
-```bash
-git clone https://github.com/PCinkusz/thor-achievements ~/thor-achievements
-ln -s ~/thor-achievements ~/.thor/plugins/thor-achievements
-```
-
-Then rescan dashboard plugins:
-
-```bash
-curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
-```
-
-If backend API routes 404, restart `thor dashboard`; plugin APIs are mounted at dashboard startup.
+Bundled with Thor Agent — no install step. The plugin ships in `plugins/thor-achievements/` and auto-registers as a dashboard tab on first `thor dashboard` launch.
 
 ## Updating
 
-If you installed with git:
+Updates ship with Thor Agent itself; there is no separate upstream checkout to pull.
 
-```bash
-cd ~/.thor/plugins/thor-achievements
-git pull --ff-only
-curl http://127.0.0.1:9119/api/dashboard/plugins/rescan
-```
-
-If the update changes backend routes or `plugin_api.py`, restart `thor dashboard` after pulling.
-
-As of 2026-04-29, updating is strongly recommended because scan performance changed significantly:
-- removed duplicate `/overview` scan path
-- added cached `/achievements` snapshot
-- added incremental checkpoint reuse for unchanged sessions
-
-Achievement unlock state is stored locally in `state.json` and is not overwritten by git updates. New achievements are evaluated from your existing Thor session history. Achievement IDs are stable and should not be renamed casually because they are the unlock-state keys.
-
-Releases are tagged in git, for example:
-
-```bash
-git fetch --tags
-git checkout v0.2.0
-```
+Achievement unlock state is stored locally in `state.json` and is not overwritten by updates. New achievements are evaluated from your existing Thor session history. Achievement IDs are stable and should not be renamed casually because they are the unlock-state keys.
 
 ## Files
 

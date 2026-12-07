@@ -30,9 +30,7 @@ under Apache-2.0. Categories:
 | Supply chain | `<script src="https://..."` without `integrity=` SRI hash |
 | CI/CD injection | GitHub Actions workflow files using `${{ github.event.* }}` in `run:` |
 
-The pattern data uses Python regex + literal-substring matching. Each rule
-carries a per-extension `path_filter` lambda — Python-only rules skip `.js`,
-JS rules skip `.py`, all rules skip `.md/.txt/.rst/.json/.yaml`. Lookbehind
+The pattern data uses Python regex + literal-substring matching. Each rule may carry a per-extension `path_filter` lambda — Python-only rules skip `.js`, JS rules skip `.py`. Only the `eval(` rule skips `.md/.txt/.rst/.json/.yaml` (via `_NOT_DOCS`); rules without a `path_filter` scan every path. Lookbehind
 assertions exclude method calls (so `model.eval()` and `redis.eval()` don't
 trip the `eval(` rule). False-positive rate is mediocre but tolerable; the
 plugin is warn-by-default precisely because of that.

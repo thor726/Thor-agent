@@ -1,6 +1,6 @@
 # RetainDB Memory Provider
 
-Cloud memory API with hybrid search (Vector + BM25 + Reranking) and 7 memory types.
+Cloud memory API with hybrid search (Vector + BM25 + Reranking) and 6 memory types.
 
 ## Requirements
 
@@ -38,3 +38,8 @@ All config via environment variables in `.env`:
 | `retaindb_context` | Task-relevant context |
 | `retaindb_remember` | Store a fact with type + importance |
 | `retaindb_forget` | Delete a memory by ID |
+| `retaindb_upload_file` | Upload a file to the shared file store |
+| `retaindb_list_files` | List files in the shared file store |
+| `retaindb_read_file` | Read a stored file by ID |
+| `retaindb_ingest_file` | Chunk, embed, and extract memories from a stored file |
+| `retaindb_delete_file` | Delete a stored file by ID |

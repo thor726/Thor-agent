@@ -40,6 +40,6 @@ evals/tool_search/out/
   _summary.json               # one-line summary across all runs
 ```
 
-The 2026-05 baseline run is checked in for reference. Re-running may produce
+The 2026-05 baseline run is not checked in (`evals/tool_search/out/` is gitignored and regenerated on each run). Re-running may produce
 slightly different transcripts (the model is non-deterministic) but the
 expected_underlying_tools assertions should remain satisfied.

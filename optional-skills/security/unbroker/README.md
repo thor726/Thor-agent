@@ -112,7 +112,7 @@ The underlying CLI (run via `terminal`, as `python3 scripts/pdd.py <cmd>`):
   CCPA/CPRA in California, GDPR in the EU/UK, a general right-to-delete request otherwise. It never
   cites a right the subject cannot invoke.
 - **Coverage that matches or exceeds commercial services.** Two lanes: (1) people-search sites with
-  per-site opt-out mechanics (19 curated records, including FamilyTreeNow, Radaris, and Nuwber, plus
+  per-site opt-out mechanics (22 curated records, including FamilyTreeNow, Radaris, and Nuwber, plus
   a live pull from [BADBOOL](https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List)), and
   (2) the **state data-broker registries** as a distinct legal-coverage lane: the **California Data
   Broker Registry** (~545 registered brokers, the authoritative universe the commercial services draw
@@ -133,7 +133,7 @@ The underlying CLI (run via `terminal`, as `python3 scripts/pdd.py <cmd>`):
 
 ## Tests
 
-42 hermetic tests (no network, browser, or email; SMTP and IMAP are exercised through injected
+50 hermetic tests (no network, browser, or email; SMTP and IMAP are exercised through injected
 fakes):
 
 ```bash
@@ -158,7 +158,7 @@ python3 tests/skills/test_unbroker_skill.py                        # dependency-
 
 **v1.0.** The deterministic engine, the autonomous loop, the verified cluster-parent deletion lanes,
 and full broker-registry coverage (the CA Data Broker Registry plus the DROP one-shot) are built and
-covered by 42 hermetic tests. The skill ships placeholder data only. Live agent-driven submission
+covered by 50 hermetic tests. The skill ships placeholder data only. Live agent-driven submission
 against broker sites is the active field-testing frontier.
 
 ## Credits and license

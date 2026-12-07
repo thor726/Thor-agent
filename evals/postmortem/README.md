@@ -82,7 +82,6 @@ the peak-concurrency window). The tracking issue quotes the second and says so.
 | `review_probes/context_cap_probe.py` | #103513 | cap holds through repeated compression + persistence; config validation |
 | `live_ab/nested_delegate_deadline.py` | #103486 | 40 s deadline + 75 s leaf: result delivered (main: lost) |
 | `review_probes/deadline_probe.py` | #103486 | same through actual dispatch |
-| `live_ab/auth_stampede.py <repo> 40` | #103526 | `401s=0` (main: 40) |
 | `live_ab/batch_failure_notice.py` | #103549 | `TASK_FAILURE_NOTICE` at t+0.3 s, `BATCH_FINAL` after |
 | `review_probes/notice_delivery_probe.py` | #103549 | gateway receives notice, notice, final; busy-parent final claim succeeds |
 | `review_probes/cache_estimator_probe.py` | #103476 | preflight ≈ wire estimate; `should_compress` agrees |
@@ -102,15 +101,14 @@ response id, upstream provider and prefix shas are logged, and consecutive pairs
 
 ```bash
 # ~$50 per 20x6 arm on Fable 5.1 at the 5m tier
-python -m evals.postmortem.live_ab.cache_concurrency_probe --repo . --provider nous --workers 20 --calls 6 --out /tmp/p.jsonl
-python -m evals.postmortem.live_ab.cache_concurrency_probe --repo . --provider nous --wire native --workers 20 --calls 6 --out /tmp/p.jsonl
+python -m evals.postmortem.live_ab.cache_concurrency_probe --repo . --provider thor --workers 20 --calls 6 --out /tmp/p.jsonl
+python -m evals.postmortem.live_ab.cache_concurrency_probe --repo . --provider thor --wire native --workers 20 --calls 6 --out /tmp/p.jsonl
 python -m evals.postmortem.live_ab.cache_concurrency_probe --repo . --provider openrouter --pin anthropic --workers 20 --calls 6 --out /tmp/p.jsonl
 ```
 
 Reference results (2026-09-05/06): Nous native wire 13.9% stuck (14–20% over 4 runs, unchanged by the
 portal's provider pin or a 2 s settle); Nous chat wire 0/320; OpenRouter pinned 0/161; OpenRouter
-unpinned 9.8% collapse. Use this to clear a new upstream before flipping
-`agent/nous_wire.py::GMI_NATIVE_WIRE_CLEARED`. `--ttl 1h` reproduces the 2× write price
+unpinned 9.8% collapse. Use this to clear a new upstream. `--ttl 1h` reproduces the 2× write price
 (#104168). The `.summary.json` carries the bad pairs with both response ids for the provider's logs.
 
 ## What is NOT here, and why

@@ -20,7 +20,7 @@ cd plugins/platforms/photon/sidecar
 npm install
 ```
 
-The Thor plugin's `thor photon setup` command runs `npm install`
+The Thor plugin's `thor photon setup` command runs `npm ci`
 here automatically.
 
 ## Run standalone
