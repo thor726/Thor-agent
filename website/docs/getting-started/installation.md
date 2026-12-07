@@ -19,7 +19,31 @@ platform-gated features are supported), see **[Platform Support](./platform-supp
 :::
 
 ## Quick Install
-### Desktop packages on macOS or Windows
+### Command-line install (recommended)
+For a command-line only install without Thor Desktop, run:
+
+#### Linux / macOS / WSL2
+```bash
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
+```
+
+> That one-liner installs the latest version — including the ThorHub billing integration, where `/topup` shows your ThorHub balance.
+>
+> Already installed? Update to the latest version with `thor update`.
+
+#### Windows (native)
+
+Run in powershell:
+```powershell
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
+```
+
+If you want to install & run Thor Desktop after a command-line only install, simply run
+```bash
+thor desktop
+```
+
+### Desktop packages on macOS or Windows (alternative)
 
 Download the package for your platform from the
 [Thor website](https://github.com/thor726/Thor-agent/).
@@ -45,30 +69,6 @@ from **Settings → Gateways**; see
 :::note
 The macOS installer is **Apple Silicon only**. macOS on x86 (Intel) processors is [not a supported platform](./platform-support.md#unsupported).
 :::
-
-### Without Thor Desktop:
-For a command-line only install without Thor Desktop, run:
-
-#### Linux / macOS / WSL2
-```bash
-curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
-```
-
-> That one-liner installs the latest version — including the ThorHub billing integration, where `/topup` shows your ThorHub balance.
->
-> Already installed? Update to the latest version with `thor update`.
-
-#### Windows (native)
-
-Run in powershell:
-```powershell
-iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
-```
-
-If you want to install & run Thor Desktop after a command-line only install, simply run
-```bash
-thor desktop
-```
 
 ### Android / Termux
 

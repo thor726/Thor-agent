@@ -497,7 +497,7 @@ thor dump [--show-keys]
 | **Identity** | 活跃 profile 名称、THOR_HOME 路径 |
 | **Model** | 已配置的默认模型和 provider |
 | **Terminal** | 后端类型（local、docker、ssh 等） |
-| **API keys** | 所有 22 个 provider/工具 API 密钥的存在性检查 |
+| **API keys** | 所有 27 个 provider/工具 API 密钥的存在性检查 |
 | **Features** | 已启用的 toolset、MCP 服务器数量、memory provider |
 | **Services** | Gateway 状态、已配置的消息平台 |
 | **Workload** | Cron 任务数量、已安装 skill 数量 |
@@ -507,10 +507,10 @@ thor dump [--show-keys]
 
 ```
 --- thor dump ---
-version:          0.8.0 (2026.4.8) [af4abd2f]
+version:          0.23.5
 os:               Linux 6.14.0-37-generic x86_64
-python:           3.11.14
-openai_sdk:       2.24.0
+python:           3.14.9
+openai_sdk:       2.54.0
 profile:          default
 thor_home:      ~/.thor
 model:            anthropic/claude-opus-4.6
@@ -1038,13 +1038,13 @@ thor computer-use <subcommand>
 
 | 子命令 | 说明 |
 |------------|-------------|
-| `install` | 运行上游 cua-driver 安装程序（仅 macOS）。 |
-| `install --upgrade` | 即使 cua-driver 已在 PATH 中也重新运行安装程序。上游脚本始终拉取最新版本，因此这会执行原地升级。 |
+| `install` | 安装（或协调至）PM 固定的 `cua-driver`（macOS、Windows 和 Linux）。 |
+| `install --upgrade` | 即使 cua-driver 已在 PATH 中，也重新运行 PM 固定的安装。 |
 | `status` | 打印 `cua-driver` 是否在 `$PATH` 中以及已安装的版本。 |
 
-`thor computer-use install` 是安装 `computer_use` toolset 使用的 [cua-driver](https://github.com/trycua/cua) 二进制文件的稳定入口。它运行与首次启用 Computer Use 时 `thor tools` 调用的相同上游安装程序，因此如果 toolset 切换未触发安装（例如在已配置用户的设置中），可以安全地用于重新运行安装。
+`thor computer-use install` 是安装 `computer_use` toolset 使用的 [cua-driver](https://github.com/trycua/cua) 二进制文件的稳定入口。它运行与首次启用 Computer Use 时 `thor tools` 调用的相同 PM 固定安装，因此如果 toolset 切换未触发安装（例如在已配置用户的设置中），可以安全地用于重新运行安装。
 
-`thor update` 在更新结束时，如果 cua-driver 在 PATH 中，会自动重新运行上游安装程序，因此大多数用户不需要手动调用 `--upgrade`。当上游发布了你现在就想要的修复，而不想等待下次 Thor 更新时，使用此选项。
+`thor update` 在更新结束时，如果 cua-driver 在 PATH 中，会自动重新运行 PM 固定的安装，因此大多数用户不需要手动调用 `--upgrade`。当新的固定版本发布了你现在就想要的修复，而不想等待下次 Thor 更新时，使用此选项。
 
 ## `thor sessions`
 
@@ -1233,7 +1233,7 @@ thor update [--check] [--backup] [--restart-gateway]
 
 附加行为：
 
-- **配对数据快照。** 即使 `--backup` 关闭，`thor update` 也会在 `git pull` 前对 `~/.thor/pairing/` 和 Feishu 评论规则进行轻量快照。如果拉取覆盖了你正在编辑的文件，可以用 `thor backup restore --state pre-update` 回滚。
+- **配对数据快照。** 即使 `--backup` 关闭，`thor update` 也会在 `git pull` 前对 `~/.thor/pairing/` 和 Feishu 评论规则进行轻量快照。如果拉取覆盖了你正在编辑的文件，可以在聊天中用 `/snapshot restore <id>` 回滚。
 - **旧版 `thor.service` 警告。** 如果 Thor 检测到预重命名的 `thor.service` systemd 单元（而非当前的 `thor-gateway.service`），会打印一次性迁移提示，帮助你避免循环重启问题。
 - **退出码。** 成功时为 `0`，拉取/安装/安装后错误时为 `1`，阻止 `git pull` 的意外工作树变更时为 `2`。
 

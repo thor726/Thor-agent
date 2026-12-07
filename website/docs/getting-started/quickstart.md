@@ -36,10 +36,7 @@ Pick the row that matches your goal:
 ---
 
 ## 1. Install Thor Agent
-### With the Thor Desktop installer on macOS or Windows (recommended)
-To easily install the command-line and desktop applications, [download the Thor Desktop installer](https://github.com/thor726/Thor-agent/) from our website and run it.
-
-### Without Thor Desktop:
+### Command-line install (recommended)
 For a command-line only install without Thor Desktop, run:
 
 For aarch64 Android devices, use the separate [Termux APT guide](./termux.md).
@@ -65,6 +62,9 @@ source ~/.bashrc   # or source ~/.zshrc
 ```
 
 For detailed installation options, prerequisites, and troubleshooting, see the [Installation guide](./installation.md).
+
+### Thor Desktop installer (macOS or Windows, alternative)
+To easily install the command-line and desktop applications, [download the Thor Desktop installer](https://github.com/thor726/Thor-agent/) from our website and run it.
 
 ## 2. Choose a Provider
 

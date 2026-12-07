@@ -1629,7 +1629,7 @@ The 1h tier writes at 2x the base input price (5m writes at 1.25x) and only pays
 
 How a read refreshes the window follows the provider: Anthropic-style caches restart the tier on every read; OpenAI GPT-5.6+ refreshes to at least 30 minutes after the read and never restarts a 12-hour write, whose deadline stays at write time + 12h. `proven` means the response named the tier (Anthropic's `ephemeral_5m/1h_input_tokens`, OpenAI Responses' `ttl_30m/12h_tokens`). `declared` is the tier sent on a route known to honour it (OpenRouter Claude, a route ceiling, OpenAI's documented minimum). `assumed` has no guarantee (other Anthropic-wire gateways asked for 1h, OpenAI before GPT-5.6, a resumed session with no stored clock).
 
-The clock is saved with the session (`sessions.prompt_cache_clock`), so a resumed session (and `/context` on a session with no running agent) shows the same window. A compaction committed since the clock was saved makes it unknown, even across a restart.
+The clock is saved with the session (in the session database), so a resumed session (and `/context` on a session with no running agent) shows the same window. A compaction committed since the clock was saved makes it unknown, even across a restart.
 
 ## Auxiliary Models
 
