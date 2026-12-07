@@ -729,7 +729,6 @@ const sidebars: SidebarsConfig = {
         'guides/team-telegram-assistant',
         'guides/python-library',
         'guides/use-mcp-with-thor',
-        'guides/manage-thor-cloud-with-mcp',
         'guides/use-soul-with-thor',
         'guides/use-voice-mode-with-thor',
         'guides/automate-with-cron',
