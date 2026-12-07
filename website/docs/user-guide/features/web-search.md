@@ -45,7 +45,7 @@ A fresh install with **no web credentials at all** gets working `web_search` and
 **Choosing free vs paid explicitly:** in `thor tools`, Exa, Parallel, and Keenable each appear as two rows — **Free (keyless)** and **Paid (API key)**. Picking Free pins that vendor's anonymous endpoint (even if you later add a key); picking Paid pins the keyed path (a missing key then errors instead of silently downgrading to the free tier). The selection is stored as `web.provider_tier.<name>: free|paid`; leave it unset for auto (key present → paid, otherwise the keyless ring).
 
 :::tip Pick a web provider
-Web search and extract are available through a keyed provider of your choice — set it up in `thor tools` with your own API key. The old Nous Portal / Tool Gateway managed web search has been removed from Thor Agent.
+Web search and extract are available through a keyed provider of your choice — set it up in `thor tools` with your own API key.
 :::
 
 ---

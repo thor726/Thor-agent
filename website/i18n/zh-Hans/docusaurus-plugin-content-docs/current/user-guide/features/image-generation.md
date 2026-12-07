@@ -27,7 +27,7 @@ Thor Agent 通过 FAL.ai 根据文字提示生成图像。默认内置 8 个模�
 ## 配置
 
 :::tip 文生图需要你自己的 Key
-文生图需要你自己的 Key——例如 FAL API Key，在 `thor tools` 中设置。旧的 Nous Portal / Tool Gateway 托管文生图已从 Thor Agent 中移除。
+文生图需要你自己的 Key——例如 FAL API Key，在 `thor tools` 中设置。
 :::
 
 ### 获取 FAL API Key

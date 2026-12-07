@@ -181,7 +181,7 @@ unaffected.
 ## Cloud browsers
 
 :::tip Cloud browsers need your own key
-Use a cloud browser with your own Browser Use / Browserbase key — pick it in `thor tools` → Browser Automation. The old Nous Portal subscription route ([Tool Gateway](tool-gateway.md)) has been removed.
+Use a cloud browser with your own Browser Use / Browserbase key — pick it in `thor tools` → Browser Automation.
 :::
 
 Pick a provider in `thor tools` → Browser Automation. `browser_exec` then

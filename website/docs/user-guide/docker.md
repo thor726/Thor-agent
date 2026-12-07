@@ -145,13 +145,12 @@ The dashboard's auth gate engages automatically when both of the following are t
 1. The bind host is non-loopback (e.g. the default `0.0.0.0` inside the container), **and**
 2. A `DashboardAuthProvider` plugin is registered.
 
-There are three bundled ways to satisfy the second condition:
+There are two bundled ways to satisfy the second condition:
 
 - **Username/password** — the simplest for a self-hosted / on-prem / homelab container on a trusted network or behind a VPN: set `THOR_DASHBOARD_BASIC_AUTH_USERNAME` + `THOR_DASHBOARD_BASIC_AUTH_PASSWORD` (and `THOR_DASHBOARD_BASIC_AUTH_SECRET` for restart-stable sessions). Not suitable for direct public-internet exposure.
-- **OAuth (Nous Portal)** — removed: the Nous Portal dashboard sign-in no longer exists. Use username/password or self-hosted OIDC.
 - **Self-hosted OIDC** — to authenticate against your own identity provider via standard OpenID Connect: the `dashboard_auth/self_hosted` provider activates when `THOR_DASHBOARD_OIDC_ISSUER` + `THOR_DASHBOARD_OIDC_CLIENT_ID` are set.
 
-Whichever you choose, the gate redirects callers to a login page before they can reach any protected route. See [Web Dashboard → Authentication](features/web-dashboard.md#authentication-gated-mode) for all three providers.
+Whichever you choose, the gate redirects callers to a login page before they can reach any protected route. See [Web Dashboard → Authentication](features/web-dashboard.md#authentication-gated-mode) for both providers.
 
 When a reverse proxy such as Traefik or nginx runs in another container, its
 bridge-network address is not trusted by default. Set the dashboard's public
@@ -258,9 +257,7 @@ Give the tunnel's public hostname the service `http://thor:9120`.
 
 The dashboard (`THOR_DASHBOARD=1`, port 9119) and the Webapp (port 9120) can run in one container, each at its own hostname: `dashboard.public_url` is the dashboard's address and `webapp.public_url` the Webapp's, and neither reads the other's. They share their sign-in providers, so the username/password and OIDC settings above sign in to both.
 
-A username and password work on both as they are. Nous sign-in was removed — there is no Nous Portal sign-in client to register anymore.
-
-- **Nous sign-in:** removed — there is no Nous Portal sign-in anymore. Use a username/password or self-hosted OIDC for the dashboard and Webapp.
+A username and password work on both as they are.
 
 ## Moving a dashboard backend to the gateway {#moving-a-dashboard-backend-to-the-gateway}
 

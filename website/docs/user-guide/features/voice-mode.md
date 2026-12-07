@@ -25,7 +25,7 @@ The `~/.thor/` directory and default `config.yaml` are created automatically the
 :::
 
 :::tip Set up the LLM and TTS yourself
-Run `thor setup` and pick an LLM provider and a TTS provider yourself — for example [ThorHub](../../integrations/thorhub.md) for model tokens, or a direct provider with your own API key. The old Nous Portal subscription that covered both has been removed from Thor Agent.
+Run `thor setup` and pick an LLM provider and a TTS provider yourself — for example [ThorHub](../../integrations/thorhub.md) for model tokens, or a direct provider with your own API key.
 :::
 
 ## Overview

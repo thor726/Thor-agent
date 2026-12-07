@@ -30,7 +30,7 @@ Prices are FAL's pricing at time of writing; check [fal.ai](https://fal.ai/) for
 ## Setup
 
 :::tip Pick an image provider
-Image generation needs your own key — for example a FAL API key, set up in `thor tools`. The old Nous Portal / Tool Gateway managed image generation has been removed from Thor Agent.
+Image generation needs your own key — for example a FAL API key, set up in `thor tools`.
 :::
 
 ### Get a FAL API Key

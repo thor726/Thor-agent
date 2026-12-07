@@ -9,7 +9,7 @@ description: "Browser-based administration panel for managing configuration, API
 The web dashboard is a browser-based UI for managing your Thor Agent installation. Instead of editing YAML files or running CLI commands, you can configure settings, manage API keys, and monitor sessions from a clean web interface.
 
 :::tip
-Hosted-mode auth is handled by the dashboard itself; if you also want the dashboard to talk to a real backend, run `thor setup` and pick a provider yourself. Nous Portal OAuth has been removed from Thor Agent — see [ThorHub](../../integrations/thorhub.md) for the token store that replaces its billing.
+Hosted-mode auth is handled by the dashboard itself; if you also want the dashboard to talk to a real backend, run `thor setup` and pick a provider yourself. See [ThorHub](../../integrations/thorhub.md) for the token store.
 :::
 
 ## Quick Start
