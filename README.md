@@ -164,7 +164,7 @@ All documentation lives at **[the documentation site](https://thor726.github.io/
 | [Quickstart](https://thor726.github.io/Thor-agent/docs/getting-started/quickstart)                 | Install → setup → first conversation in 2 minutes          |
 | [CLI Usage](https://thor726.github.io/Thor-agent/docs/user-guide/cli)                              | Commands, keybindings, personalities, sessions             |
 | [Configuration](https://thor726.github.io/Thor-agent/docs/user-guide/configuration)                | Config file, providers, models, all options                |
-| [Messaging Gateway](https://thor726.github.io/Thor-agent/docs/user-guide/messaging)                | Telegram, Discord, Slack, WhatsApp, Signal, Home Assistant |
+| [Messaging Gateway](https://thor726.github.io/Thor-agent/docs/user-guide/messaging)                | Telegram, Discord, Slack, WhatsApp, Signal |
 | [Security](https://thor726.github.io/Thor-agent/docs/user-guide/security)                          | Command approval, DM pairing, container isolation          |
 | [Tools & Toolsets](https://thor726.github.io/Thor-agent/docs/user-guide/features/tools)            | 40+ tools, toolset system, terminal backends               |
 | [Skills System](https://thor726.github.io/Thor-agent/docs/user-guide/features/skills)              | Procedural memory, Skills Hub, creating skills             |

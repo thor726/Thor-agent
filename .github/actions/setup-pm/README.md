@@ -84,7 +84,7 @@ bundle ship gate enforces) and keeps downloaded wheels the lock still needs —
 `uv cache prune --ci` would discard them, leaving a snapshot that warms almost
 nothing.
 
-Outputs include `python-version`, `uv-version`, `node-version`, `npm-version`, `pnpm-version`,
+Outputs include `python-version`, `uv-version`, `node-version`, `npm-version`, `pnpm-version`, `just-version`, `just-path`,
 `python-path`, `venv`, `target`, and the three `*-cache-hit` flags.
 Use the version outputs in installed-tree cache keys instead of repeating pins.
 

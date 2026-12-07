@@ -103,7 +103,7 @@ wasted_notifies          0
 The sidebar hypothesis is **refuted**: 6 renders across the whole run, all
 attributable to hook state on genuine busy/needsInput edges, none wasted. The
 `stableArray` guards on `$workingSessionIds` / `$attentionSessionIds`
-(`store/session-states.ts:236-259`) are doing their job.
+(`store/session-states.ts:1105-1114`) are doing their job.
 
 The real cost is elsewhere — see `topRenders` in the scenario's `detail`.
 `$sessionStates` notified 1,200 times with **10 listeners** (fan-out 12,000)

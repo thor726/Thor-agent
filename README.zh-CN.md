@@ -23,7 +23,7 @@
 <tr><td><b>闭环学习</b></td><td>代理管理记忆并定期自我提醒。复杂任务后自动创建技能。技能在使用中自我改进。FTS5 会话搜索配合 LLM 摘要实现跨会话回溯。<a href="https://github.com/plastic-labs/honcho">Honcho</a> 辩证式用户建模。兼容 <a href="https://agentskills.io">agentskills.io</a> 开放标准。</td></tr>
 <tr><td><b>定时自动化</b></td><td>内置 cron 调度器，支持向任何平台投递。日报、夜间备份、周审计——全部用自然语言描述，无人值守运行。</td></tr>
 <tr><td><b>委派与并行</b></td><td>生成隔离子代理处理并行工作流。编写 Python 脚本通过 RPC 调用工具，将多步管道压缩为零上下文开销的轮次。</td></tr>
-<tr><td><b>随处运行</b></td><td>六种终端后端——本地、Docker、SSH、Daytona、Singularity 和 Modal。Daytona 和 Modal 提供 Serverless 持久化——代理环境空闲时休眠、按需唤醒，空闲期间几乎零成本。$5 VPS 或 GPU 集群都能跑。</td></tr>
+<tr><td><b>随处运行</b></td><td>六种终端后端——本地、Docker、SSH、Modal、Daytona 和 Vercel Sandbox，另外还有 Singularity/Apptainer 等插件后端。Daytona 和 Modal 提供 Serverless 持久化——代理环境空闲时休眠、按需唤醒，空闲期间几乎零成本。$5 VPS 或 GPU 集群都能跑。</td></tr>
 <tr><td><b>研究就绪</b></td><td>批量轨迹生成、轨迹压缩——用于训练下一代工具调用模型。</td></tr>
 </table>
 
@@ -61,6 +61,7 @@ thor              # 交互式 CLI — 开始对话
 thor model        # 选择 LLM 提供商和模型
 thor tools        # 配置启用的工具
 thor config set   # 设置单个配置项
+thor config get   # 打印单个配置项
 thor gateway      # 启动消息网关（Telegram、Discord 等）
 thor setup        # 运行完整设置向导（一次性配置所有内容）
 thor claw migrate # 从 OpenClaw 迁移（如果来自 OpenClaw）
@@ -111,7 +112,7 @@ Thor 有两种入口：用 `thor` 启动终端 UI，或运行网关从 Telegram�
 | [快速开始](https://thor726.github.io/Thor-agent/docs/getting-started/quickstart) | 安装 → 设置 → 2 分钟内开始首次对话 |
 | [CLI 使用](https://thor726.github.io/Thor-agent/docs/user-guide/cli) | 命令、快捷键、人格、会话 |
 | [配置](https://thor726.github.io/Thor-agent/docs/user-guide/configuration) | 配置文件、提供商、模型、所有选项 |
-| [消息网关](https://thor726.github.io/Thor-agent/docs/user-guide/messaging) | Telegram、Discord、Slack、WhatsApp、Signal、Home Assistant |
+| [消息网关](https://thor726.github.io/Thor-agent/docs/user-guide/messaging) | Telegram、Discord、Slack、WhatsApp、Signal |
 | [安全](https://thor726.github.io/Thor-agent/docs/user-guide/security) | 命令审批、DM 配对、容器隔离 |
 | [工具与工具集](https://thor726.github.io/Thor-agent/docs/user-guide/features/tools) | 40+ 工具、工具集系统、终端后端 |
 | [技能系统](https://thor726.github.io/Thor-agent/docs/user-guide/features/skills) | 过程记忆、技能中心、创建技能 |

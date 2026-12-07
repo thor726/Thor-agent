@@ -119,14 +119,16 @@ No model tool schema or prompt-caching behavior changes.
 ### Slash command subsystem (`src/app/slash/`)
 
 - `types.ts` — `SlashCommand` interface and `SlashRunCtx` execution context (gateway rpc, transcript helpers, session refs, stale-guard)
-- `registry.ts` — assembles `SLASH_COMMANDS` from all command files in registration order (core → billing → credits → session → ops → setup → debug) and exposes `findSlashCommand(name)` for case-insensitive lookup
+- `registry.ts` — assembles `SLASH_COMMANDS` from all command files in registration order (core → topup → session → subscription → ops → wake → setup → debug) and exposes `findSlashCommand(name)` for case-insensitive lookup
 - `commands/core.ts` — general TUI commands
-- `commands/billing.ts` — `/billing`: manage ThorHub remote spending — buy credits, auto-reload, limits
-- `commands/credits.ts` — `/credits`
+- `commands/topup.ts` — `/topup`: ThorHub credit balance and browser top-up
 - `commands/session.ts` — session and agent commands
+- `commands/subscription.ts` — `/subscription`: ThorHub subscription state (RPC `billing.state`)
 - `commands/ops.ts` — operations commands
+- `commands/wake.ts` — `/wake`
 - `commands/setup.ts` — `/setup`
 - `commands/debug.ts` — `/heapdump`, `/mem`
+- `commands/pluginsUpdateAll.ts` — batch `/plugins update` runner (RPC `plugins.manage update_all`)
 
 The top-level `app.tsx` composes these into the Ink tree with `Static` transcript output, a live streaming assistant row, prompt overlays, queue preview, status rule, input line, and completion list.
 
@@ -259,30 +261,33 @@ The following commands are handled directly by the TUI client. Unrecognized comm
 `/density`, `/copy`, `/paste`, `/details` (alias `/detail`),
 `/statusbar` (alias `/sb`), `/queue` (alias `/q`), `/logs`, `/history`,
 `/save`, `/undo`, `/retry`, `/steer`, `/mouse` (alias `/scroll`),
-`/status`, `/title`, `/fortune`, `/redraw`, `/terminal-setup`
+`/status`, `/title`, `/fortune`, `/redraw`, `/terminal-setup`,
+`/timestamps` (alias `/ts`), `/config`, `/prompt` (alias `/compose`), `/focus`, `/battery`, `/rewind`
 
-### Billing (`billing.ts`)
-`/billing` — manage ThorHub remote spending — buy credits, auto-reload, limits
+### Subscription (`subscription.ts`)
+`/subscription` — ThorHub subscription state
 
 ### Session (`session.ts`)
 `/model`, `/sessions` (aliases `/switch`, `/session`, `/resume`),
 `/bg`, `/btw`, `/image`, `/personality`,
 `/compress`, `/branch` (alias `/fork`), `/voice`, `/skin`,
-`/indicator`, `/yolo`, `/reasoning`, `/fast`, `/busy`, `/verbose`, `/usage`
+`/indicator`, `/yolo`, `/reasoning`, `/fast`, `/busy`, `/verbose`, `/usage`, `/pet`, `/theme`
 
 ### Ops (`ops.ts`)
 `/stop`, `/reload-mcp` (alias `/reload_mcp`), `/reload`, `/browser`,
 `/rollback`, `/agents` (alias `/tasks`), `/replay`, `/replay-diff`,
-`/skills`, `/reload-skills` (alias `/reload_skills`), `/plugins`, `/tools`
+`/skills`, `/reload-skills` (alias `/reload_skills`), `/plugins`, `/tools`,
+`/journey` (aliases `/learning`, `/memory-graph`), `/connectors`
 
-### Credits (`credits.ts`)
-`/credits` — ThorHub credit balance and browser top-up
+### Top-up (`topup.ts`)
+`/topup` — ThorHub credit balance and browser top-up
 
 ### Setup (`setup.ts`)
 `/setup` — launches external `thor setup` wizard, suspends Ink while it runs
 
 ### Debug (`debug.ts`)
 `/heapdump`, `/mem` — V8 memory diagnostics
+`/widgets-reload`, `/theme-info`
 
 ---
 
@@ -392,13 +397,15 @@ ui-tui/
         types.ts                    SlashCommand interface and SlashRunCtx execution context
         registry.ts                 SLASH_COMMANDS assembly and findSlashCommand lookup
         commands/
-          billing.ts                /billing — manage ThorHub remote spending
           core.ts                   general TUI commands
-          credits.ts                /credits
           debug.ts                  /heapdump, /mem
           ops.ts                    operations commands
+          pluginsUpdateAll.ts       batch /plugins update runner
           session.ts                session and agent commands
           setup.ts                  /setup wizard
+          subscription.ts           /subscription — ThorHub subscription state
+          topup.ts                  /topup — ThorHub credit balance and browser top-up
+          wake.ts                   /wake
 
     components/
       activeSessionSwitcher.tsx  active session switch overlay

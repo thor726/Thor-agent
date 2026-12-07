@@ -25,7 +25,7 @@ Usa cualquier modelo que quieras — [ThorHub](https://llm.thormarket.site), [Op
 <tr><td><b>Un bucle de aprendizaje cerrado</b></td><td>Memoria curada por el agente con recordatorios periódicos. Creación autónoma de habilidades tras tareas complejas. Las habilidades mejoran solas durante el uso. Búsqueda FTS5 de sesiones con resumención por LLM para recuperación entre sesiones. Modelado de usuario dialéctico <a href="https://github.com/plastic-labs/honcho">Honcho</a>. Compatible con el estándar abierto de <a href="https://agentskills.io">agentskills.io</a>.</td></tr>
 <tr><td><b>Automatizaciones programadas</b></td><td>Planificador cron integrado con entrega a cualquier plataforma. Informes diarios, copias de seguridad nocturnas, auditorías semanales — todo en lenguaje natural, ejecutándose de forma autónoma.</td></tr>
 <tr><td><b>Delega y paraleliza</b></td><td>Lanza subagentes aislados para flujos de trabajo paralelos. Escribe scripts de Python que llaman a herramientas vía RPC, convirtiendo pipelines de múltiples pasos en turnos de coste cero de contexto.</td></tr>
-<tr><td><b>Funciona en cualquier lugar, no solo en tu laptop</b></td><td>Seis backends de terminal — local, Docker, SSH, Singularity, Modal y Daytona. Daytona y Modal ofrecen persistencia sin servidor — el entorno de tu agente hiberna cuando está inactivo y se activa bajo demanda, costando casi nada entre sesiones. Ejecútalo en un VPS de $5 o un clúster de GPUs.</td></tr>
+<tr><td><b>Funciona en cualquier lugar, no solo en tu laptop</b></td><td>Seis backends de terminal — local, Docker, SSH, Modal, Daytona y Vercel Sandbox — más backends de plugin como Singularity/Apptainer. Daytona y Modal ofrecen persistencia sin servidor — el entorno de tu agente hiberna cuando está inactivo y se activa bajo demanda, costando casi nada entre sesiones. Ejecútalo en un VPS de $5 o un clúster de GPUs.</td></tr>
 <tr><td><b>Listo para investigación</b></td><td>Generación de trayectorias en lote, compresión de trayectorias para entrenar la próxima generación de modelos de llamadas a herramientas.</td></tr>
 </table>
 
@@ -74,6 +74,7 @@ thor              # CLI interactiva — inicia una conversación
 thor model        # Elige tu proveedor y modelo LLM
 thor tools        # Configura qué herramientas están habilitadas
 thor config set   # Establece valores de configuración individuales
+thor config get   # Muestra valores de configuración individuales
 thor gateway      # Inicia el gateway de mensajería (Telegram, Discord, etc.)
 thor setup        # Ejecuta el asistente de configuración completo
 thor claw migrate # Migra desde OpenClaw (si vienes de OpenClaw)
@@ -124,7 +125,7 @@ Toda la documentación está en **[el sitio de documentación](https://thor726.g
 | [Inicio rápido](https://thor726.github.io/Thor-agent/docs/getting-started/quickstart)              | Instalar → configurar → primera conversación en 2 minutos   |
 | [Uso de CLI](https://thor726.github.io/Thor-agent/docs/user-guide/cli)                             | Comandos, atajos de teclado, personalidades, sesiones        |
 | [Configuración](https://thor726.github.io/Thor-agent/docs/user-guide/configuration)               | Archivo de configuración, proveedores, modelos, todas las opciones |
-| [Gateway de Mensajería](https://thor726.github.io/Thor-agent/docs/user-guide/messaging)           | Telegram, Discord, Slack, WhatsApp, Signal, Home Assistant   |
+| [Gateway de Mensajería](https://thor726.github.io/Thor-agent/docs/user-guide/messaging)           | Telegram, Discord, Slack, WhatsApp, Signal   |
 | [Seguridad](https://thor726.github.io/Thor-agent/docs/user-guide/security)                        | Aprobación de comandos, emparejamiento por DM, aislamiento en contenedor |
 | [Herramientas y Toolsets](https://thor726.github.io/Thor-agent/docs/user-guide/features/tools)   | Más de 40 herramientas, sistema de toolsets, backends de terminal |
 | [Sistema de Habilidades](https://thor726.github.io/Thor-agent/docs/user-guide/features/skills)   | Memoria procedimental, Skills Hub, creación de habilidades   |

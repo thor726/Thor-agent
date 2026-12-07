@@ -22,8 +22,7 @@ This repo on github will not be updated.
 >
 > `getitcheappro/image-size-patched` carries narrow denial-of-service fixes for
 > malformed ICNS, HEIF, and JPEG XL containers. Helpyourself pins an audited
-> commit from this fork while upstream has no patched release. The regression
-> tests in `specs/security.spec.ts` cover all three malformed inputs.
+> commit from this fork while upstream has no patched release.
 
 # image-size
 
@@ -217,21 +216,8 @@ console.log(width, height, orientation)
 
 MIT
 
-## Access from another device
+Consumed in-repo via `file:../packages/image-size` (see `website/package.json`); no install scripts run from here.
 
-- Repository: https://github.com/getitcheappro/image-size-patched
-- Clone: `git clone https://github.com/getitcheappro/image-size-patched.git`
-- Requirements: Node.js 16 or newer and Corepack/Yarn 4.
-- Install: run `corepack enable`, then `yarn install --immutable`.
-- Validate: run `yarn lint`, `yarn test`, and `yarn build`.
-- Environment variables: none. No `.env` file, database, API key, or external
-  service is required.
-- Local ports/URLs: none; this repository builds a library and does not start a
-  web server.
-- Troubleshooting: if Corepack cannot download Yarn, verify network access to
-  the npm registry. If a Git-pinned consumer install fails, verify access to
-  GitHub and do not use `--ignore-scripts`, because the pinned source commit is
-  built during installation.
 
 ## Credits
 

@@ -14,7 +14,7 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
   Docusaurus turns the file path into the page route; GitHub follows the same path. Site routes
   (`/user-guide/profiles`, `/docs/user-guide/profiles`) only work on the rendered site — GitHub
   resolves them as repository paths and 404s, and the `/docs/` form also emits
-  `/docs/zh-Hans/docs/...` 404s in the zh-Hans build because `baseUrl` is already `/docs/`.
+  `/docs/zh-Hans/docs/...` 404s in the zh-Hans build because `baseUrl` is already `/Thor-agent/docs/`.
 - `python3 website/scripts/check_doc_links.py` fails on any route-style link in hand-authored pages
   (EN and the zh-Hans mirror); `--fix` rewrites them. It runs in the `Docs Site Checks` workflow.
   Generated pages (`user-guide/skills/{bundled,optional}`, `reference/*skills-catalog.md`) are
@@ -24,13 +24,13 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
 ## Installation
 
 ```bash
-yarn
+npm ci
 ```
 
 ## Local Development
 
 ```bash
-yarn start
+npm start
 ```
 
 This command starts a local development server and opens up a browser window. Most changes are reflected live without having to restart the server.
@@ -38,7 +38,7 @@ This command starts a local development server and opens up a browser window. Mo
 ## Build
 
 ```bash
-yarn build
+npm run build
 ```
 
 This command generates static content into the `build` directory and can be served using any static contents hosting service.
@@ -48,13 +48,13 @@ This command generates static content into the `build` directory and can be serv
 Using SSH:
 
 ```bash
-USE_SSH=true yarn deploy
+USE_SSH=true npm run deploy
 ```
 
 Not using SSH:
 
 ```bash
-GIT_USER=<Your GitHub username> yarn deploy
+GIT_USER=<Your GitHub username> npm run deploy
 ```
 
 If you are using GitHub pages for hosting, this command is a convenient way to build the website and push to the `gh-pages` branch.
