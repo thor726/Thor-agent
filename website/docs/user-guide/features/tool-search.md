@@ -211,7 +211,7 @@ local MCP servers from the catalog (targets with `mcp: true`); those actions
 never create a Nous identity.
 
 You can link more than one account of the same app, each with its own name
-(see [Multiple connector accounts](./tool-gateway.md#multiple-connector-accounts)).
+(see [Multiple connector accounts](../../reference/cli-commands.md#thor-connectors)).
 Once a connector has two or more active accounts, each of its tools takes a
 `connector_alias` argument whose allowed values are your account names, and the
 tool description lists them (`Accounts: home, work.`), so `tool_search` and
