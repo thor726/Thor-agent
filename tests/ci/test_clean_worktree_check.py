@@ -33,6 +33,16 @@ def _load(path: Path):
 def _checkout_jobs():
     for filename in WORKFLOWS:
         for name, job in (_load(ROOT / ".github/workflows" / filename)["jobs"] or {}).items():
+            if filename == "tests.yml" and name == "merge-durations":
+                # Exempt: main-only cache maintenance, not a test suite. The
+                # job intentionally leaves untracked files in the ephemeral
+                # runner workspace -- `durations/` (downloaded artifacts) and
+                # `test_durations.json`, the merged cache the merge script
+                # writes (scripts/merge_test_durations.py) for the cache-save
+                # step -- so a clean-worktree step would fail it by design.
+                # Nothing it writes can reach the repo: no step commits or
+                # pushes, and the workspace is discarded with the runner.
+                continue
             steps = job.get("steps") or []  # reusable-workflow calls have none
             if any(is_checkout(step) for step in steps):
                 yield f"{filename}:{name}", job, steps
