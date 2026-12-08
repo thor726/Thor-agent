@@ -121,3 +121,31 @@ def test_put_without_a_worktree_is_a_clear_error(tmp_path, monkeypatch):
     source.write_bytes(b"{}\n")
     with pytest.raises(ValueError, match="PAGES_REPO_DIR"):
         pages.put(tag="", key="releases/channels/stable.json", file=str(source), key_is_full=True)
+
+
+def test_publish_worktree_commit_carries_explicit_git_identity(tmp_path, monkeypatch):
+    # Regression test for the canary failure (run 47982121418): publish_worktree
+    # ran a bare `git commit` with no user.name/user.email, so the commit died
+    # with exit 128 ("Author identity unknown") in a fresh worktree. The commit
+    # must carry the explicit release identity, like stable.py does.
+    import subprocess
+
+    calls = []
+
+    def fake_run(argv, **kwargs):
+        calls.append(list(argv))
+        if "diff" in argv:
+            return subprocess.CompletedProcess(argv, 1)  # something staged
+        if "rev-parse" in argv:
+            return subprocess.CompletedProcess(argv, 0, stdout="abc123def\n")
+        return subprocess.CompletedProcess(argv, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    sha = pages.publish_worktree(tmp_path, "darwin publish updater feed")
+    assert sha == "abc123def"
+    commit_calls = [c for c in calls if "commit" in c]
+    assert len(commit_calls) == 1
+    commit = commit_calls[0]
+    assert commit[1:5] == ["-c", "user.name=Thor Release Automation",
+                           "-c", "user.email=release-bot@users.noreply.github.com"]
+    assert commit.index("commit") > 4  # identity flags precede the subcommand

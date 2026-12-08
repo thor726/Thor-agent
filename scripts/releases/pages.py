@@ -452,8 +452,10 @@ def publish_worktree(repo_dir: str | Path, message: str, *, push: bool = False) 
                             capture_output=True, text=True, check=False)
     if staged.returncode == 0:
         return None
-    subprocess.run(["git", "-C", str(worktree), "commit", "-m", message],
-                   check=True, capture_output=True, text=True)
+    subprocess.run(["git", "-c", "user.name=Thor Release Automation",
+                    "-c", "user.email=release-bot@users.noreply.github.com",
+                    "-C", str(worktree), "commit", "-m", message],
+                   check=True, capture_output=True, text=True, timeout=120)
     if push:
         subprocess.run(["git", "-C", str(worktree), "push"],
                        check=True, capture_output=True, text=True)
