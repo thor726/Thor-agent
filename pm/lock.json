@@ -123,8 +123,8 @@
           "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-08-31-13-27/ffmpeg-n9.0.1-11-ge47273f4d9-linuxarm64-gpl-9.0.tar.xz"
         },
         "linux-arm64-bionic": {
-          "sha256": "33c12e4e7f12166f8eef736acb4fe8ebb37119a4dde1cb3829db648631cd7d87",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_9.1-1_aarch64.deb"
+          "sha256": "ff0fd35ff40a328f3bf6e51d0f7b635ff5f2134d3fe0ab352117edb5e0dfedb9",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_9.1-3_aarch64.deb"
         },
         "linux-x64": {
           "sha256": "182c1b509720e939bb47bfb47dc29cc0c298640401128e3dce8627d10707eb5a",
