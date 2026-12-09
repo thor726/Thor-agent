@@ -197,6 +197,45 @@ def test_publish_without_a_windows_row_publishes_only_termux(tmp_path, release_t
     assert recorded_puts == ["releases/termux/stable/pool/package.deb"]
 
 
+def test_materialize_downloads_candidate_files_from_the_archive_release(
+        tmp_path, monkeypatch, release_transport, staged_candidate):
+    """materialize() must fetch candidate bytes from the GitHub archive release
+    (gh_assets.download), never from the Pages URLs in the manifest: the
+    binaries live in the archive release, not in the Pages repo (rc.17:
+    materialize 404'd on the .dmg Pages URL while the same bytes sat in
+    archive-rc.17-v0.23.6)."""
+    import urllib.request
+
+    from scripts.releases import gh_assets
+
+    manifest, _, base = staged_candidate
+    calls = []
+    original_download = gh_assets.download
+
+    def recording_download(key, path, **kwargs):
+        calls.append((key, kwargs))
+        return original_download(key, path, **kwargs)
+
+    monkeypatch.setattr(gh_assets, "download", recording_download)
+
+    def refuse_urlopen(*args, **kwargs):
+        raise AssertionError("materialize must not download candidate files over HTTPS from Pages URLs")
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse_urlopen)
+    root = tmp_path / "materialized"
+    materialize(manifest, root, public_base=base)
+    assert {key for key, _ in calls} == {
+        f"releases/tag/{manifest['archive']}/{item['path']}" for item in manifest["files"]}
+    for key, kwargs in calls:
+        item = next(item for item in manifest["files"]
+                    if f"releases/tag/{manifest['archive']}/{item['path']}" == key)
+        assert kwargs["expected_size"] == item["size"]
+        assert kwargs["expected_sha256"] == item["sha256"]
+    for item in manifest["files"]:
+        assert (root / item["path"]).read_bytes() == release_transport.gh.get_bytes(
+            f"releases/tag/{manifest['archive']}/{item['path']}")
+
+
 def test_promote_without_a_windows_row_leaves_the_windows_channel_on_the_previous_release(
         tmp_path, monkeypatch, release_transport, staged_candidate, recorded_puts, https_origin):
     """promote() must not crash on a Windows-less manifest: the macOS feed and the APT
@@ -308,7 +347,9 @@ def test_publish_rejects_a_universal_bundle_whose_identity_differs_from_its_pack
     with zipfile.ZipFile(forged, 'w') as archive:
         archive.writestr('AppxMetadata/AppxBundleManifest.xml', f'<Bundle><Identity Name="Other" Publisher="CN=Test" Version="{WINDOWS_VERSION}"/><Packages><Package Type="application" Architecture="arm64"/><Package Type="application" Architecture="x64"/></Packages></Bundle>')
     body = forged.read_bytes()
-    https_origin.store[key] = (body, *https_origin.store[key][1:])
+    # materialize now downloads from the archive release, not the Pages
+    # origin: forge the archived bytes, not the published copy.
+    release_transport.gh.put_bytes(key, body)
     tampered = copy.deepcopy(manifest)
     digest = hashlib.sha256(body).hexdigest()
     for item in tampered['files']:
@@ -394,7 +435,11 @@ def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, releas
     before = store_snapshot(release_transport, https_origin.store)
     # Packages are receipt-bound and never re-downloaded here; a corrupt file that
     # promotion does materialize (a feed leg) is still refused before any write.
-    https_origin.store[f"releases/tag/{manifest['archive']}/arm64-stable-mac.yml"] = (b'corrupt', '"e"')
+    feed_key = f"releases/tag/{manifest['archive']}/arm64-stable-mac.yml"
+    feed_original = release_transport.gh.get_bytes(feed_key)
+    # materialize now downloads from the archive release: corrupt the
+    # archived feed (same length, so the refusal is the digest check).
+    release_transport.gh.put_bytes(feed_key, b'X' * len(feed_original))
     recorded_puts.clear()
     with pytest.raises(ValueError, match='digest mismatch'):
         artifacts.promote(manifest, tmp_path / 'broken', base)

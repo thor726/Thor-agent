@@ -302,6 +302,18 @@ PACKAGE_SUFFIXES = (".dmg", ".zip", ".blockmap", ".msix", ".msixbundle", ".deb")
 
 def materialize(manifest: dict, root: Path, *, public_base: str, store_only: bool = False,
                 metadata_only: bool = False) -> None:
+    """Download the admitted candidate files into ``root`` for verification.
+
+    Transport split (Fase 3): the manifest URLs stay Pages URLs -- they are
+    the canonical public identity of each artifact (validate_candidates
+    enforces the Pages prefix) -- but the bytes are fetched from the GitHub
+    archive release (``THOR_ARCHIVE_RELEASE``, e.g. ``archive-<claim-tag>``)
+    through ``gh_assets.download``. The large binaries never live in the
+    Pages repo (GitHub refuses git pushes of files over 100 MB), so
+    downloading them from their Pages URLs 404s; the archive release is
+    where the build jobs staged them. ``gh_assets.download`` verifies size
+    + sha256 before the bytes land, so no second digest check is needed.
+    """
     validate_candidates(manifest, manifest["tag"], manifest["commit"], public_base,
                         archive=manifest["archive"])
     files = manifest.get("files", [])
@@ -315,6 +327,7 @@ def materialize(manifest: dict, root: Path, *, public_base: str, store_only: boo
         selected = [item for item in selected if not item["path"].endswith(PACKAGE_SUFFIXES)]
     if store_only and len(selected) != 1:
         raise ValueError("Expected one Store candidate")
+    from scripts.releases import gh_assets
     from scripts.releases.progress import log
 
     total = sum(item.get("size", 0) for item in selected)
@@ -329,15 +342,13 @@ def materialize(manifest: dict, root: Path, *, public_base: str, store_only: boo
             raise ValueError("Invalid artifact URL or digest")
         target = root / relative
         target.parent.mkdir(parents=True, exist_ok=True)
-        digest = hashlib.sha256()
-        with urllib.request.urlopen(item["url"], timeout=600) as response, target.open("wb") as file:
-            if not response.geturl().startswith("https://"):
-                raise ValueError("Artifact redirected outside HTTPS")
-            while chunk := response.read(1024 * 1024):
-                digest.update(chunk)
-                file.write(chunk)
-        if digest.hexdigest() != item["sha256"]:
-            raise ValueError(f"Artifact digest mismatch: {relative}")
+        # The URL above is the canonical Pages identity, already validated
+        # against the manifest; the bytes come from the archive release,
+        # where the build jobs staged them. gh_assets.download verifies
+        # size + sha256 before landing the file.
+        key = expected.removeprefix(f"{public_base.rstrip('/')}/")
+        gh_assets.download(key, target, expected_size=item["size"],
+                           expected_sha256=item["sha256"])
 
 
 def publish(manifest: dict, root: Path, public_base: str) -> None:
