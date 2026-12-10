@@ -222,8 +222,41 @@ _ALIBABA_TOKEN_PLAN_MODELS = [
 # Curated per-provider lists. ``-cn`` twins share the international catalog on a domestic endpoint.
 _PROVIDER_MODELS: dict[str, list[str]] = _CuratedCatalog({
     "moa": ["default"],
-    "thor": [mid for mid, _ in OPENROUTER_MODELS if mid not in _OPENROUTER_ONLY and not mid.endswith(":free")],
-    # Used by /model counts and provider_model_ids fallback when /v1/models is unavailable.
+    # ThorHub's own catalog — exactly the 22 models ThorHub sells (verified live
+    # 2026-12-10 via GET /portal/models). Deliberately NOT derived from
+    # OPENROUTER_MODELS: that derivation offered 59 models offline, 49 of which
+    # ThorHub does not sell (incl. delisted google/gemini-4-argon and upstream-only
+    # gpt-6.2-astra / claude-fable-5.2 / muse-spark-1.3) — picking one risks the
+    # ThorHub off-catalog penalty. Three entries were delisted from upstream
+    # v1.0.0's OPENROUTER_MODELS but ThorHub still sells them, so they stay:
+    # deepseek-v4-flash-0731, glm-5.2, mimo-v2.5-pro. Refresh this list (and
+    # regenerate website/static/api/model-catalog.json) when ThorHub's live
+    # catalog changes. Used by /model counts and provider_model_ids fallback
+    # when /v1/models is unavailable.
+    "thor": [
+        "auto",
+        "deepseek/deepseek-v4-flash",
+        "deepseek/deepseek-v4-flash-0731",
+        "deepseek/deepseek-v4-flash-vision-exp",
+        "deepseek/deepseek-v4-mod",
+        "deepseek/deepseek-v4-pro",
+        "deepseek/deepseek-v4.1-flash",
+        "deepseek/deepseek-v4.1-flash-1017",
+        "deepseek/deepseek-v4.1-flash-1017-mod",
+        "deepseek/deepseek-v4.1-flash-mod",
+        "z-ai/glm-5.2",
+        "z-ai/glm-5.2-mod",
+        "z-ai/glm-5.3",
+        "z-ai/glm-5.3-flash",
+        "z-ai/glm-5.3-flash-mod",
+        "z-ai/glm-5.3-mod",
+        "moonshotai/kimi-k2.7-code",
+        "moonshotai/kimi-k2.7-code-highspeed",
+        "moonshotai/kimi-k2.8",
+        "xiaomi/mimo-v2.5-pro",
+        "xiaomi/mimo-v2.6-flash",
+        "xiaomi/mimo-v2.6-pro",
+    ],
     "openai": list(_OPENAI_CHAT_MODELS),
     "openai-api": [
         "gpt-6.1-sol", "gpt-6.1-sol-pro", "gpt-6-sol", "gpt-6-sol-pro", "gpt-6-luna", "gpt-6-luna-pro",

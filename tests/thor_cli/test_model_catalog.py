@@ -778,11 +778,16 @@ class TestManifestMatchesInRepoLists:
             ]
         assert "inclusionai/ling-3.0-flash:free" in manifest_ids
 
-    def test_thorhub_lists_thorhub_served_muse_spark_but_not_contributor_twins(self):
-        """ThorHub serves plain muse-spark 1.2/1.3; only the -contributor twins are OpenRouter-only."""
+    def test_thorhub_row_excludes_muse_spark(self):
+        """ThorHub never sold muse-spark via /portal/models or /v1/models
+        (verified live 2026-12-10: 22 models, no muse-spark), so neither the
+        plain versions nor the -contributor twins belong in its picker row.
+        The old assertion that ThorHub serves them was stale — the row used
+        to be derived from OPENROUTER_MODELS. See
+        tests/thor_cli/test_thorhub_picker_no_upstream_models.py."""
         from thor_cli.models_catalog_static import _PROVIDER_MODELS
 
         thorhub = _PROVIDER_MODELS["thor"]
         for version in ("1.2", "1.3"):
-            assert f"meta/muse-spark-{version}" in thorhub
+            assert f"meta/muse-spark-{version}" not in thorhub
             assert f"meta/muse-spark-{version}-contributor" not in thorhub
