@@ -1133,7 +1133,7 @@ class ThorCLI(CLIBacktrackMixin, CLIInitMixin, CLITuiRuntimeMixin, CLIProcessNot
         "compress": ("_manual_compress", True), "subscription": ("_show_subscription", False),
         "topup": ("_show_billing", True), "insights": ("_show_insights", True), "update": ("_cmd_update", True),
         "version": ("_cmd_version", True), "paste": ("_handle_paste_command", False), "reload": ("_cmd_reload", True),
-        "plugins": ("_cmd_plugins", True), "stop": ("_handle_stop_command", False),
+        "plugins": ("_cmd_plugins", True), "mcp": ("_cmd_mcp", False), "stop": ("_handle_stop_command", False),
         "agents": ("_handle_agents_command", False), "bg": ("_handle_background_command", True),
         "queue": ("_cmd_queue", True), "steer": ("_cmd_steer", True), "moa": ("_cmd_moa", True),
     }

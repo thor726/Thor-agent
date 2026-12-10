@@ -90,12 +90,22 @@ card works the same way in the desktop app (a dialog), the terminal UI
 In messaging apps there is no card; the agent relays the commands below.
 
 ```bash
-thor mcp                   # interactive picker (default)
+thor mcp                   # interactive server picker (default)
 thor mcp catalog           # plain-text list, scriptable
 thor mcp install deepwiki  # install a catalog entry by name
 ```
 
-The picker shows each entry with its current status:
+`thor mcp` opens the server picker: every configured and plugin-provided MCP
+server on one screen, with live status (`connected`, `configured`, `lazy`,
+`needs sign-in`, `parked`, `failed`, `disabled`), `/` search, and
+context-sensitive actions per row — view tools, reconnect, enable/disable,
+and sign in / sign out for OAuth servers. Picking **View tools** opens a
+checklist of that server's tools; unticking a tool writes it into the
+server's `tools` include/exclude filter in `config.yaml` (or
+`plugins.mcp_tools.<name>` for plugin-provided servers), preserving any glob
+patterns already there. A failing server backs off before retrying (30 s,
+doubling, capped at 10 min). With no servers configured, the picker opens
+the catalog installer instead:
 
 ```
 deepwiki     available              Ask questions about public GitHub repositories

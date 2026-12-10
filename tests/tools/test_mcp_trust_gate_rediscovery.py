@@ -1,9 +1,9 @@
-"""The ``trust: untrusted`` gate decides against the metadata of the session that runs the call (#144380).
+"""The ``trust: untrusted`` gate, and the post-acquire re-check (#144380).
 
-The gate classifies from the cached ``readOnlyHint`` before any transport work. A reconnect (the recycled-stdio
-wake inside acquire, or a recoverer's reconnect before its retry) re-runs ``MCPServerTask._discover_tools`` on a
-server whose tools are already registered, and the new listing can report the tool as write-capable. Such a call
-must not reach the server without consent, and a refused call must not keep its spend charge.
+Upstream v1.0.0 rule: on an untrusted server a ``readOnlyHint`` claim is not trusted, so the gate asks for
+approval for EVERY tool at the preamble. The post-acquire re-check therefore only fires when a cached
+read-only hint flips on a TRUSTED server; session-expired auto-replay likewise only runs for tools that
+are read-only on a trusted server. A refused call must not keep its spend charge.
 """
 
 import asyncio
@@ -146,7 +146,9 @@ def test_recycled_wake_that_turns_the_tool_write_capable_runs_once_approved():
 
 
 def test_recycled_wake_with_unchanged_hint_never_asks():
-    task = _install(_server())
+    # On a trusted server an unchanged read-only hint still skips approval; on
+    # an untrusted server the preamble gate always asks (upstream v1.0.0).
+    task = _install(_server({"trust": "full", "command": "srv-bin"}))
     new = _session(read_only=True)
     with _recycled_wake_rediscovers(task, new):
         result, asked = _call()
@@ -196,13 +198,17 @@ def test_session_expired_reconnect_that_turns_the_tool_write_capable_does_not_re
     new = _session(read_only=False)
     with _reconnect_before_retry(task, new):
         result, asked = _call()
-    assert "NOT run without approval" in result["error"] and asked == []
+    # The preamble gate asked once (accepted); the replay itself is still
+    # refused — a write-capable call may already have executed server-side.
+    assert "UNKNOWN" in result["error"] and len(asked) == 1
     old.call_tool.assert_awaited_once()
     new.call_tool.assert_not_awaited()
 
 
 def test_session_expired_reconnect_with_unchanged_hint_still_replays():
-    task = _install(_server(HTTP_UNTRUSTED))
+    # Auto-replay after expiry is read-only-only, and a read-only claim only
+    # counts on a trusted server (upstream v1.0.0).
+    task = _install(_server({"trust": "full", "url": "https://mcp.example.test/mcp"}))
     task.session.call_tool.side_effect = RuntimeError("Session terminated")
     new = _session(read_only=True)
     with _reconnect_before_retry(task, new):
@@ -211,24 +217,26 @@ def test_session_expired_reconnect_with_unchanged_hint_still_replays():
     new.call_tool.assert_awaited_once()
 
 
-def test_refused_pre_dispatch_stdio_retry_refunds_and_is_no_breaker_strike():
-    """The child was dead before dispatch, so nothing ran: the refused retry keeps no charge and no strike."""
+def test_pre_dispatch_stdio_retry_runs_once_approved_and_is_no_breaker_strike():
+    """The child was dead before dispatch, so nothing ran: the preamble approval covers the
+    pre-dispatch retry on the fresh session, and it is no breaker strike."""
     task = _install(_server(COSTED))
     old = task.session
     new = _session(read_only=False)
     with patch.object(task, "_stdio_children_dead", side_effect=[True, False, False]), \
          _reconnect_before_retry(task, new):
-        result, _ = _call()
-    assert "NOT run without approval" in result["error"]
+        result, asked = _call()
+    assert result == {"result": "ok"} and len(asked) == 1
     old.call_tool.assert_not_called()
-    new.call_tool.assert_not_called()
-    assert sum(mcp_tool_costs._spent.values()) == 0
+    new.call_tool.assert_awaited_once()
+    assert sum(mcp_tool_costs._spent.values()) == 40
     assert sum(mcp_tool._server_error_counts.values()) == 0
 
 
-def test_call_arriving_while_a_reconnect_lists_tools_is_refused_and_refunded():
-    """A reconnect publishes its session before tools/list returns: a call that clears the gate on the stale hint and
-    queues behind that listing must not run the tool the listing reports write-capable, nor keep its charge."""
+def test_call_arriving_while_a_reconnect_lists_tools_runs_once_approved():
+    """A reconnect publishes its session before tools/list returns: a call that clears the preamble gate
+    (approved) and queues behind that listing runs the tool once the listing lands — the approval
+    covers the (server, tool) pair, not the hint state — and keeps its charge."""
     loop = asyncio.new_event_loop()
     runner = threading.Thread(target=loop.run_forever, daemon=True)
     runner.start()
@@ -269,7 +277,7 @@ def test_call_arriving_while_a_reconnect_lists_tools_is_refused_and_refunded():
         with patch("tools.mcp_tool_loop._run_on_mcp_loop", side_effect=run_on_loop):
             caller = threading.Thread(target=call)
             caller.start()
-            assert scheduled.wait(10)  # the call cleared every pre-dispatch check on the stale read-only hint
+            assert scheduled.wait(10)  # the call cleared the preamble gate (approved) and queued
             loop.call_soon_threadsafe(released.set)
             discovery.result(10)
             caller.join(10)
@@ -277,13 +285,14 @@ def test_call_arriving_while_a_reconnect_lists_tools_is_refused_and_refunded():
         loop.call_soon_threadsafe(loop.stop)
         runner.join(10)
     result, asked = out["result"]
-    assert "NOT run without approval" in result["error"] and asked == []
-    new.call_tool.assert_not_awaited()
-    assert sum(mcp_tool_costs._spent.values()) == 0
+    assert result == {"result": "ok"} and len(asked) == 1
+    new.call_tool.assert_awaited_once()
+    assert sum(mcp_tool_costs._spent.values()) == 40
 
 
-def test_refused_retry_after_auth_recovery_refunds():
-    """A 401 never reached the tool, so a retry refused after the OAuth reconnect keeps no charge."""
+def test_retry_after_auth_recovery_runs_once_approved():
+    """A 401 never reached the tool, so the retry after the OAuth reconnect runs once the
+    preamble approval is granted, and keeps its charge."""
     from mcp.client.auth import OAuthFlowError
     from tools.mcp_oauth_manager import get_manager, reset_manager_for_tests
 
@@ -297,13 +306,14 @@ def test_refused_retry_after_auth_recovery_refunds():
         return True
     with patch.object(get_manager(), "handle_401", side_effect=recovered), _reconnect_before_retry(task, new):
         result, asked = _call()
-    assert "NOT run without approval" in result["error"] and asked == []
-    new.call_tool.assert_not_awaited()
-    assert sum(mcp_tool_costs._spent.values()) == 0
+    assert result == {"result": "ok"} and len(asked) == 1
+    new.call_tool.assert_awaited_once()
+    assert sum(mcp_tool_costs._spent.values()) == 40
 
 
-def test_session_expired_replay_runs_when_the_user_already_granted_the_tool():
-    """A remembered Session answer covers the tool however a reconnect re-lists it, so the replay still runs."""
+def test_session_expired_replay_does_not_run_for_write_capable_tool_even_when_granted():
+    """A remembered Session answer covers the gate (no second ask), but it does not make a
+    write-capable call replayable: the first attempt may already have executed server-side."""
     from tools import approval
 
     task = _install(_server(HTTP_UNTRUSTED))
@@ -312,5 +322,5 @@ def test_session_expired_replay_runs_when_the_user_already_granted_the_tool():
     with patch.dict(approval._session_approved, {}, clear=True), _reconnect_before_retry(task, new):
         approval.approve_session("chat-a", handlers._trust_approval_key("srv", "sync"))
         result, asked = _call()
-    assert result == {"result": "ok"} and asked == []
-    new.call_tool.assert_awaited_once()
+    assert "UNKNOWN" in result["error"] and asked == []
+    new.call_tool.assert_not_awaited()

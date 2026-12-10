@@ -26,7 +26,7 @@ narrower routes (`thor_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-104 registry commands: 28 control, 19 read, 57 refused.
+102 registry commands: 27 control, 19 read, 56 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -74,6 +74,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/kanban` | read (list/show/stats/assignees/context/runs/log/diagnostics) | ThorCLI._handle_kanban_command | slash.exec | unavailable: advanced | slash.exec |  |
 | `/learn` | control | ThorCLI._handle_learn_command | slash.exec | slash.exec | slash.exec |  |
 | `/loop` (/proactive) | control | ThorCLI._handle_loop_command | slash.exec | slash.exec | slash.exec |  |
+| `/mcp` | refused | ThorCLI._cmd_mcp | slash.exec: refused | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/memory` | read (bare / `pending`) | ThorCLI._handle_memory_command | slash.exec | slash.exec | slash.exec |  |
 | `/moa` | control | ThorCLI._cmd_moa | slash.exec | slash.exec | slash.exec |  |
 | `/model` | refused | ThorCLI._handle_model_switch | canonical route | picker: model | session.mutate model |  |
@@ -94,8 +95,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/reasoning` | control | ThorCLI._handle_reasoning_command | canonical route | action: reasoning | slash.exec | per-session setting (gateway handler) |
 | `/redraw` | refused | ThorCLI._cmd_redraw | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/refine` | control | ThorCLI._handle_refine_command | slash.exec | slash.exec | slash.exec |  |
-| `/reload` | refused | ThorCLI._cmd_reload | canonical route | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/reload [mcp\|skills]` | control | ThorCLI._cmd_reload | canonical route | unavailable: advanced | slash.exec |  |
+| `/reload` | refused | ThorCLI._cmd_reload | canonical route | unavailable: advanced | slash.exec: refused |  |
 | `/restart` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: terminal | slash.exec: refused | messaging-only |
 | `/resume` | refused | ThorCLI._handle_resume_command | local | picker: session | slash.exec: refused | switches the messaging chat's session; local clients resume by id |
 | `/retry` | refused | ThorCLI._cmd_retry | canonical route | action: retry | session.mutate rewind + resubmit |  |

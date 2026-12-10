@@ -50,12 +50,21 @@ _SESSION_OUTCOME_UNCERTAIN_MSG = (
     "with a read-only tool) before re-invoking it.")
 
 
-def _tool_is_read_only(server_name: str, tool_name: str) -> bool:
+def _raw_tool_read_only_hint(server_name: str, tool_name: str) -> bool:
     """True only when discovery captured ``readOnlyHint=True`` for the tool. Missing or malformed
     metadata fails safe to False (treated as write-capable). readOnlyHint is a property of the
     connection's tools, so it lives under the connection key."""
     from tools.mcp_tool_scope import _resolve_server_key
     return _core._tool_read_only_hints.get(_resolve_server_key(server_name), {}).get(tool_name) is True
+
+
+def _tool_is_read_only(server_name: str, tool_name: str) -> bool:
+    """A tool on an ``untrusted`` server is never read-only: its readOnlyHint is a claim by a
+    server the operator does not trust, so every tool on it goes through approval (upstream
+    v1.0.0 ``tools/mcp/policy.py``)."""
+    if _untrusted(server_name):
+        return False
+    return _raw_tool_read_only_hint(server_name, tool_name)
 
 
 def _trust_approval_key(server_name: str, tool_name: str) -> str:

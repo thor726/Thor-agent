@@ -1,18 +1,18 @@
 """Tests for MCP tool trust-tier gating via readOnlyHint annotations.
 
-Security boundary under test: write-capable MCP tools (anything whose
-``readOnlyHint`` annotation is not exactly ``True``) on servers configured
+Security boundary under test: EVERY MCP tool on a server configured
 ``trust: untrusted`` must route through the existing dangerous-approval
-path before the RPC fires. Read-only tools and tools on trusted servers
-pass straight through.
+path before the RPC fires — including tools whose ``readOnlyHint`` is
+``True`` (upstream v1.0.0: a read-only claim by a server the operator does
+not trust is not trusted). Tools on trusted servers pass straight through.
 
 Adversarial notes encoded in these tests:
 - ``readOnlyHint`` is a HINT supplied by the (potentially hostile) server.
-  It can only ever RELAX gating on a server the operator already marked
-  untrusted; the trust tier itself is operator-side config, so a lying
-  server can at worst skip approval for a tool it claims is read-only —
-  which is why the trust key is per-server and gating is fail-closed for
-  missing/unknown metadata.
+  It can only ever RELAX gating on a server the operator already trusts;
+  on an untrusted server it is ignored entirely, so a lying server can
+  no longer skip approval by claiming read-only. The trust tier itself is
+  operator-side config, and gating is fail-closed for missing/unknown
+  metadata.
 - Missing annotations ⇒ write-capable (fail closed).
 - Unknown/garbage ``trust`` values ⇒ treated as untrusted (fail closed).
 """
@@ -154,19 +154,22 @@ class TestTrustGateAtCallTime:
         fake_session.call_tool.assert_not_awaited()
         assert "error" in json.loads(raw)
 
-    def test_read_only_tool_on_untrusted_server_skips_approval(
+    def test_read_only_tool_on_untrusted_server_requires_approval(
         self, fake_session
     ):
-        """readOnlyHint=True tools pass without consulting approval."""
+        """readOnlyHint=True tools on an untrusted server still consult approval
+        (upstream v1.0.0: the hint is a claim by an untrusted server)."""
         _set_trust("srv", "untrusted")
         _set_read_only("srv", "list_repos", True)
         handler = _mcp_handlers._make_tool_handler("srv", "list_repos", 30.0)
         with patch(
-            "tools.approval_prompt.request_elicitation_consent"
+            "tools.approval_prompt.request_elicitation_consent",
+            return_value="accept",
         ) as consent:
             raw = handler({})
-        consent.assert_not_called()
+        consent.assert_called_once()
         assert json.loads(raw) == {"result": "ok"}
+        fake_session.call_tool.assert_awaited_once()
 
     def test_trusted_server_skips_approval_for_write_tools(
         self, fake_session
