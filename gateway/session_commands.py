@@ -156,6 +156,12 @@ def _parse(params, dispatch):
     return parts[0], params.get('arg', '') if dispatch else (parts[1] if len(parts) > 1 else '')
 
 
+def _notice_only(name):
+    """The rename line for a retired name (no quick alias may claim it), else None."""
+    from thor_cli.commands import retired_command_notice
+    return retired_command_notice(name)
+
+
 def _resolve_alias(name, arg):
     from gateway.run import _load_gateway_config
     from thor_cli.commands import resolve_command
@@ -418,13 +424,13 @@ def _session_workspace(runner, source):
         reset_session_cwd(cwd_token)
 
 
-async def execute_command(connection, ref, params, *, dispatch=False):
-    authority, actor = connection.authority, connection.actor
-    authority.authorize(actor, ref, 'session:read')
+async def _exec_resolve(connection, ref, params, home, *, dispatch=False):
+    """Alias-expand the typed command; a retired name answers its notice instead of running.
+
+    Returns ``(name, arg, definition, canonical, verdict, retired)`` where ``retired`` is the
+    ``{'type': 'exec', 'output': notice}`` response for a retired name, else ``None``."""
     name, arg = _parse(params, dispatch)
-    from thor_cli.commands import resolve_command
     from thor_cli.profiles import profile_matches_home
-    home = Path(authority.profile_id)
     if params.get('profile') and not profile_matches_home(params['profile'], home):
         raise RuntimeStoreError('profile_mismatch')
 
@@ -433,9 +439,25 @@ async def execute_command(connection, ref, params, *, dispatch=False):
         with _profile_runtime_scope(home):
             return _resolve_alias(name, arg)
     name, arg = await asyncio.to_thread(resolve)
+    if (notice := _notice_only(name)) is not None:  # the typed name, or the hop the chain stopped at
+        return name, arg, None, name, None, {'type': 'exec', 'output': notice}
+    from thor_cli.commands import resolve_command
     definition = resolve_command(name)
     canonical = definition.name if definition else name
     verdict = command_verdict(canonical, arg) if definition else None
+    return name, arg, definition, canonical, verdict, None
+
+
+async def execute_command(connection, ref, params, *, dispatch=False):
+    authority, actor = connection.authority, connection.actor
+    authority.authorize(actor, ref, 'session:read')
+    home = Path(authority.profile_id)
+    name, arg, definition, canonical, verdict, retired = await _exec_resolve(
+        connection, ref, params, home, dispatch=dispatch)
+    if retired is not None:
+        return retired
+
+    from gateway.run import _profile_runtime_scope  # the nested lookup()/build() closures below
 
     fired = []
 

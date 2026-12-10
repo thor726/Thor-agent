@@ -4025,3 +4025,8 @@ shared:
   undo_rollback:
     list: "↶ In den rückgängig gemachten Turns geänderte Dateien: {files}. Führe /rollback aus, um Checkpoints aufzulisten und einen wiederherzustellen."
     more: "+{count} weitere"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

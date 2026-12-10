@@ -140,7 +140,7 @@ API key is required.
 4. Complete browser OAuth. If needed, run `thor mcp login n8n-official`
    or use **Authorize** on the configured server in Desktop or the dashboard.
 5. Review tools with `thor mcp configure n8n-official`, then start a new
-   session or use `/reload-mcp`.
+   session or use `/reload mcp`.
 
 The Thor backend must be able to reach the URL. n8n controls permissions
 and workflow exposure; some tools modify or run workflows. See
@@ -262,7 +262,7 @@ mcp_servers:
 
 Read the entry's `post_install` notes for the exact app type and redirect URL
 to register, then run `thor mcp login <name>` and restart (or
-`/reload-mcp`) the session or gateway that should expose the tools. The
+`/reload mcp`) the session or gateway that should expose the tools. The
 dashboard / Desktop **Authorize** button works too: because the client is
 pre-registered with a pinned `redirect_port`, Thor keeps the registered
 loopback callback (`http://localhost:27890/callback`) instead of the
@@ -750,7 +750,7 @@ That keeps the tool list clean.
 
 Thor discovers MCP servers at startup and registers their tools into the normal tool registry.
 
-Servers are connected at most **4 at a time** per discovery pass (startup, `/reload-mcp`, config
+Servers are connected at most **4 at a time** per discovery pass (startup, `/reload mcp`, config
 watcher). Every stdio server spawns its own child-process tree, so an unbounded pass with many servers
 used to launch them all in the same instant — a CPU/RAM spike and, on multi-profile fleets, a burst of
 simultaneous provider calls. Tune it in `config.yaml`:
@@ -769,7 +769,7 @@ A server with `lazy: true` is registered from the on-disk schema cache instead: 
 
 ### Dynamic Tool Discovery
 
-MCP servers can notify Thor when their available tools change at runtime by sending a `notifications/tools/list_changed` notification. When Thor receives this notification, it automatically re-fetches the server's tool list and updates the registry — no manual `/reload-mcp` required.
+MCP servers can notify Thor when their available tools change at runtime by sending a `notifications/tools/list_changed` notification. When Thor receives this notification, it automatically re-fetches the server's tool list and updates the registry — no manual `/reload mcp` required.
 
 This is useful for MCP servers whose capabilities change dynamically (e.g. a server that adds tools when a new database schema is loaded, or removes tools when a service goes offline).
 
@@ -780,14 +780,14 @@ The refresh is lock-protected so rapid-fire notifications from the same server d
 If you change MCP config, use:
 
 ```text
-/reload-mcp
+/reload mcp
 ```
 
-This reloads MCP servers from config and refreshes the available tool list. It is also the explicit way to re-probe availability-gated tools (Docker, plugin credentials such as `HASS_TOKEN`, OAuth…): a session's tool set is otherwise frozen, so a credential or daemon that appears mid-session is only picked up on `/reload-mcp`, `/new`, or context compaction. For runtime tool changes pushed by the server itself, see [Dynamic Tool Discovery](#dynamic-tool-discovery) above.
+This reloads MCP servers from config and refreshes the available tool list. It is also the explicit way to re-probe availability-gated tools (Docker, plugin credentials such as `HASS_TOKEN`, OAuth…): a session's tool set is otherwise frozen, so a credential or daemon that appears mid-session is only picked up on `/reload mcp`, `/new`, or context compaction. For runtime tool changes pushed by the server itself, see [Dynamic Tool Discovery](#dynamic-tool-discovery) above.
 
-A running messaging gateway (`thor gateway run`) also watches `config.yaml` on its own: within about a minute of you removing an `mcp_servers` entry or setting `enabled: false`, that server's connection is torn down; a newly added entry is connected. A server whose first connect failed (an unreachable host, or an OAuth server on a headless box that had no token yet) is retried automatically on its connect cooldown schedule (30 s, doubling up to 10 min) once you fix the cause. No restart or `/reload-mcp` needed for the edit to take effect.
+A running messaging gateway (`thor gateway run`) also watches `config.yaml` on its own: within about a minute of you removing an `mcp_servers` entry or setting `enabled: false`, that server's connection is torn down; a newly added entry is connected. A server whose first connect failed (an unreachable host, or an OAuth server on a headless box that had no token yet) is retried automatically on its connect cooldown schedule (30 s, doubling up to 10 min) once you fix the cause. No restart or `/reload mcp` needed for the edit to take effect.
 
-**Expired OAuth tokens in the background.** The gateway, `/reload-mcp`, and the periodic self-probe of a parked server never open a browser — nobody is there to complete the flow. When a refresh token dies, the server parks with a warning in `gateway.log` and you re-authorize once with `thor mcp login <server>` (or the Desktop/dashboard *Authorize* button); the parked server picks the new token up on its next probe. Until the token files change, starting new sessions does not retry the rejected token: only the timed self-probe does, so a dead grant cannot hammer the provider's token endpoint.
+**Expired OAuth tokens in the background.** The gateway, `/reload mcp`, and the periodic self-probe of a parked server never open a browser — nobody is there to complete the flow. When a refresh token dies, the server parks with a warning in `gateway.log` and you re-authorize once with `thor mcp login <server>` (or the Desktop/dashboard *Authorize* button); the parked server picks the new token up on its next probe. Until the token files change, starting new sessions does not retry the rejected token: only the timed self-probe does, so a dead grant cannot hammer the provider's token endpoint.
 
 ### Toolsets
 

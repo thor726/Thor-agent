@@ -63,7 +63,6 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/goal` | control | ThorCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
 | `/handoff` | refused | ThorCLI._handle_handoff_command | slash.exec: refused | action: handoff | slash.exec: refused | client-local (cli_only) |
 | `/hatch` (/generate-pet) | refused | ThorCLI._handle_hatch_command | slash.exec: refused | action: hatch | slash.exec: refused | client-local (cli_only) |
-| `/heartbeat` (/hb) | control | ThorCLI._handle_heartbeat_command | slash.exec | slash.exec | slash.exec |  |
 | `/help` | read | ThorCLI._cmd_help | local | action: help | local |  |
 | `/history` | refused | ThorCLI.show_history | local | action: history | slash.exec: refused | client-local (cli_only) |
 | `/image` | refused | ThorCLI._handle_image_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
@@ -96,8 +95,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/redraw` | refused | ThorCLI._cmd_redraw | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/refine` | control | ThorCLI._handle_refine_command | slash.exec | slash.exec | slash.exec |  |
 | `/reload` | refused | ThorCLI._cmd_reload | canonical route | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/reload-mcp` (/reload_mcp) | refused | ThorCLI._confirm_and_reload_mcp | canonical route | unavailable: advanced | slash.exec: refused |  |
-| `/reload-skills` (/reload_skills) | refused | ThorCLI._cmd_reload_skills | commands.catalog, skills.reload | unavailable: advanced | slash.exec: refused |  |
+| `/reload [mcp\|skills]` | control | ThorCLI._cmd_reload | canonical route | unavailable: advanced | slash.exec |  |
 | `/restart` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: terminal | slash.exec: refused | messaging-only |
 | `/resume` | refused | ThorCLI._handle_resume_command | local | picker: session | slash.exec: refused | switches the messaging chat's session; local clients resume by id |
 | `/retry` | refused | ThorCLI._cmd_retry | canonical route | action: retry | session.mutate rewind + resubmit |  |

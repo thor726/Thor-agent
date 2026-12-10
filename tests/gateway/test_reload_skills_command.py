@@ -1,7 +1,7 @@
-"""Tests for the ``/reload-skills`` gateway slash command handler.
+"""Tests for the ``/reload skills`` gateway slash command handler.
 
 Verifies:
-  * dispatcher routes ``/reload-skills`` to ``_handle_reload_skills_command``
+  * dispatcher routes ``/reload skills`` to ``_handle_reload_skills_command``
   * the underscored alias ``/reload_skills`` is not flagged as unknown
   * the handler invokes ``agent.skill_commands.reload_skills`` and renders a
     human-readable diff
@@ -107,7 +107,7 @@ async def test_reload_skills_handler_queues_note_on_diff(monkeypatch):
     monkeypatch.setattr(skill_commands_mod, "reload_skills", lambda: fake_result)
 
     runner = _make_runner()
-    event = _make_event("/reload-skills")
+    event = _make_event("/reload skills")
     out = await runner._handle_reload_skills_command(event)
 
     assert out is not None

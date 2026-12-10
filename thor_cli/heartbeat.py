@@ -173,7 +173,7 @@ class HeartbeatManager:
     def status_line(self) -> str:
         s = self._state
         if s is None:
-            return "No heartbeat. Set one with /heartbeat every <interval> <prompt>."
+            return "No heartbeat. Set one with /loop <interval> <prompt> --later --forever."
         every = format_interval(s.interval_seconds)
         fired = f", fired {s.fire_count}×" if s.fire_count else ""
         if s.status == "active":

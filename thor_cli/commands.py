@@ -151,10 +151,6 @@ COMMAND_REGISTRY: list[CommandDef] = [
     CommandDef("goal", "Set a standing goal Thor works on across turns until achieved", "Session",
                args_hint="[text | -- <text> | draft <text> | show | gate add <cmd> | pause | resume | clear | status | wait <pid> | unwait]",
                argument_mode="mixed", busy_policy="dispatch", busy_handler="goal"),
-    CommandDef("heartbeat", "Set a recurring prompt that re-enters this session when idle", "Session",
-               aliases=("hb",), args_hint="[every <interval> <prompt> | status | pause | resume | clear]",
-               subcommands=("status", "pause", "resume", "clear"),
-               busy_policy="dispatch"),
     CommandDef("refine", "Review this conversation now and save lessons to memory/skills", "Session",
                args_hint="[focus instructions]"),
     CommandDef("review", "Spawn an independent subagent to review the work just discussed (PR, code, docs)", "Session",
@@ -298,12 +294,9 @@ COMMAND_REGISTRY: list[CommandDef] = [
                             "notify-list", "notify-unsubscribe", "log", "runs",
                             "heartbeat", "assignees", "context", "specify", "gc"),
                busy_policy="dispatch", desktop="advanced"),
-    CommandDef("reload", "Reload .env variables into the running session", "Tools & Skills",
-               cli_only=True, desktop="terminal"),
-    CommandDef("reload-mcp", "Reload MCP servers from config", "Tools & Skills",
-               aliases=("reload_mcp",), desktop="advanced"),
-    CommandDef("reload-skills", "Re-scan ~/.thor/skills/ for newly installed or removed skills",
-               "Tools & Skills", aliases=("reload_skills",), desktop="advanced"),
+    CommandDef("reload", "Reload .env (bare), MCP servers (mcp) or the skills list (skills)",
+               "Tools & Skills", args_hint="[mcp|skills]", subcommands=("mcp", "skills"),
+               desktop="advanced"),
     CommandDef("browser", "Connect browser tools to your live Chromium-family browser via CDP", "Tools & Skills",
                cli_only=True, args_hint="[connect|disconnect|status]",
                subcommands=("connect", "disconnect", "status")),
@@ -393,6 +386,41 @@ def desktop_surface_registry() -> dict[str, str | None]:
     }
 
 
+def normalize_command_name(name: str) -> str:
+    """Lookup key for a typed command name: no slash, lowercase, ``_`` spelled ``-``.
+    Telegram cannot send ``-``, so ``/set_home`` and ``/set-home`` are one command."""
+    return name.strip().lstrip("/").lower().replace("_", "-")
+
+
+# Retired name -> the invocation that replaced it. A retired name runs nothing on any surface
+# (CLI, gateway, TUI, Desktop): it answers ``commands.retired`` and stays reserved, so no skill,
+# plugin or prefix expansion can take it over. Keys are normalized names (hyphen spelling).
+RETIRED_COMMANDS: dict[str, str] = {
+    "reload-mcp": "reload mcp",
+    "reload-skills": "reload skills",
+    "heartbeat": "loop … --later --forever",
+    "hb": "loop … --later --forever",
+}
+
+
+def retired_command(name: str | None) -> str | None:
+    """Replacement invocation for a retired command name, else None."""
+    return RETIRED_COMMANDS.get(normalize_command_name(name)) if name else None
+
+
+def retired_command_notice(name: str | None) -> str | None:
+    """The one localized line every surface answers a retired name with, else None."""
+    replacement = retired_command(name)
+    if replacement is None:
+        return None
+    return t("commands.retired", old=normalize_command_name(name or ""), new=replacement)
+
+
+def retired_command_notices() -> dict[str, str]:
+    """``/old`` -> its localized notice, for clients that resolve names before asking the backend."""
+    return {f"/{old}": t("commands.retired", old=old, new=new) for old, new in RETIRED_COMMANDS.items()}
+
+
 # Every name and alias -> its CommandDef.
 _COMMAND_LOOKUP: dict[str, CommandDef] = {
     key: cmd for cmd in COMMAND_REGISTRY for key in (cmd.name, *cmd.aliases)}
@@ -456,7 +484,7 @@ for _cmd in COMMAND_REGISTRY:
 HELP_SESSION_SUBGROUPS: dict[str, tuple[str, ...]] = {
     "Context": ("compress", "compact", "context", "ctx", "status"),
     "Background & Automation": (
-        "bg", "btw", "agents", "tasks", "queue", "q", "steer", "s", "goal", "subgoal", "heartbeat", "hb",
+        "bg", "btw", "agents", "tasks", "queue", "q", "steer", "s", "goal", "subgoal",
         "refine", "loop", "proactive", "moa", "journey", "learning", "memory-graph")}
 
 # All names + aliases the gateway dispatches. Config-gated commands are
@@ -492,7 +520,7 @@ def should_bypass_active_session(command_name: str | None) -> bool:
     """True for any resolvable slash command: every recognized command is dispatched mid-run
     (Guard-2 handler or the "busy" catch-all), never queued — gateway.run's safety net discards
     command text reaching the pending queue, so a queued mid-run /model (or /reasoning, /voice,
-    /insights, /title, /resume, /retry, /undo, /compress, /usage, /reload-mcp, /sethome, /reset)
+    /insights, /title, /resume, /retry, /undo, /compress, /usage, /reload, /sethome, /reset)
     would silently interrupt the agent AND get discarded — a zero-char response. See issue
     #5057 / PRs #6252, #10370, #4665. ACTIVE_SESSION_BYPASS_COMMANDS remains the subset with
     explicit Level-2 handlers; the rest fall through to the catch-all.

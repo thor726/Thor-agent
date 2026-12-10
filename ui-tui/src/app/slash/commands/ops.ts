@@ -69,42 +69,8 @@ interface SkillsReloadResponse {
   output?: string
 }
 
-export const opsCommands: SlashCommand[] = [
-  {
-    help: 'stop background processes',
-    name: 'stop',
-    run: (_arg, ctx) => {
-      // Registry busy policy `interrupt_then_dispatch` (classic /stop, Desktop /stop): end the
-      // running turn first, then stop this session's processes — session-scoped on the shared
-      // owner, never the legacy registry-wide kill_all (every chat's, every profile's).
-      if (ctx.gateway.gw?.isCanonical && ctx.ui.busy && ctx.sid) {
-        void turnController.interruptTurn({
-          appendMessage: msg => ctx.transcript.setHistoryItems(prev => appendTranscriptMessage(prev, msg)),
-          gw: ctx.gateway.gw,
-          sid: ctx.sid,
-          sys: ctx.transcript.sys
-        })
-      }
-
-      ctx.gateway
-        .rpc<ProcessStopResponse>('process.stop', ctx.sid ? { session_id: ctx.sid } : {})
-        .then(
-          ctx.guarded<ProcessStopResponse>(r => {
-            const killed = Number(r.killed ?? 0)
-            ctx.transcript.sys(
-              t(killed === 1 ? 'slashCmd.ops.stop.stoppedOne' : 'slashCmd.ops.stop.stoppedOther', String(killed))
-            )
-          })
-        )
-        .catch(ctx.guardedErr)
-    }
-  },
-
-  {
-    aliases: ['reload_mcp'],
-    help: 'reload MCP servers in the live session (warns about prompt cache invalidation)',
-    name: 'reload-mcp',
-    run: (arg, ctx) => {
+/** `/reload mcp [now|always]` (formerly `/reload-mcp`). */
+function reloadMcp(arg: string, ctx: SlashRunCtx): void {
       const a = (arg || '').trim().toLowerCase()
 
       // The shared owner serves a session-scoped reload.mcp: it reconciles only this profile's
@@ -163,13 +129,95 @@ export const opsCommands: SlashCommand[] = [
           })
         )
         .catch(ctx.guardedErr)
+}
+
+/** `/reload skills` (formerly `/reload-skills`). */
+function reloadSkills(ctx: SlashRunCtx): void {
+      // Bound to the session so the rescan and the refreshed catalog see its
+      // repo's project-local skills, not the launch environment's.
+      const params = ctx.sid ? { session_id: ctx.sid } : {}
+
+      ctx.gateway
+        .rpc<SkillsReloadResponse>('skills.reload', params)
+        .then(
+          ctx.guarded<SkillsReloadResponse>(r => {
+            ctx.transcript.page(
+              r.output || t('slashCmd.ops.reloadSkills.reloaded'),
+              t('slashCmd.ops.reloadSkills.pageTitle')
+            )
+            ctx.gateway
+              .rpc<CommandsCatalogResponse>('commands.catalog', params)
+              .then(
+                ctx.guarded<CommandsCatalogResponse>(catalog => {
+                  if (!catalog?.pairs) {
+                    return
+                  }
+
+                  ctx.local.setCatalog({
+                    canon: (catalog.canon ?? {}) as Record<string, string>,
+                    categories: catalog.categories ?? [],
+                    pairs: catalog.pairs as [string, string][],
+                    skillCount: (catalog.skill_count ?? 0) as number,
+                    sub: (catalog.sub ?? {}) as Record<string, string[]>
+                  })
+                })
+              )
+              .catch(() => {})
+          })
+        )
+        .catch(ctx.guardedErr)
+}
+
+export const opsCommands: SlashCommand[] = [
+  {
+    help: 'stop background processes',
+    name: 'stop',
+    run: (_arg, ctx) => {
+      // Registry busy policy `interrupt_then_dispatch` (classic /stop, Desktop /stop): end the
+      // running turn first, then stop this session's processes — session-scoped on the shared
+      // owner, never the legacy registry-wide kill_all (every chat's, every profile's).
+      if (ctx.gateway.gw?.isCanonical && ctx.ui.busy && ctx.sid) {
+        void turnController.interruptTurn({
+          appendMessage: msg => ctx.transcript.setHistoryItems(prev => appendTranscriptMessage(prev, msg)),
+          gw: ctx.gateway.gw,
+          sid: ctx.sid,
+          sys: ctx.transcript.sys
+        })
+      }
+
+      ctx.gateway
+        .rpc<ProcessStopResponse>('process.stop', ctx.sid ? { session_id: ctx.sid } : {})
+        .then(
+          ctx.guarded<ProcessStopResponse>(r => {
+            const killed = Number(r.killed ?? 0)
+            ctx.transcript.sys(
+              t(killed === 1 ? 'slashCmd.ops.stop.stoppedOne' : 'slashCmd.ops.stop.stoppedOther', String(killed))
+            )
+          })
+        )
+        .catch(ctx.guardedErr)
     }
   },
 
   {
-    help: 're-read ~/.thor/.env into the running gateway (CLI parity)',
+    help: 'reload .env, or MCP servers / skills: /reload [mcp|skills]',
     name: 'reload',
-    run: (_arg, ctx) => {
+    run: (arg, ctx) => {
+      const [sub = '', ...rest] = arg.trim().split(/\s+/).filter(Boolean)
+      const target = sub.toLowerCase()
+
+      if (target === 'mcp') {
+        return reloadMcp(rest.join(' '), ctx)
+      }
+
+      if (target === 'skills') {
+        return reloadSkills(ctx)
+      }
+
+      if (target) {
+        return ctx.transcript.sys(t('slashCmd.ops.reloadEnv.usage'))
+      }
+
       // The shared gateway serves `/reload` for one session this client controls.
       ctx.gateway
         .rpc<ReloadEnvResponse>('reload.env', ctx.gateway.gw?.isCanonical && ctx.sid ? { session_id: ctx.sid } : {})
@@ -528,47 +576,6 @@ export const opsCommands: SlashCommand[] = [
 
       setDiffPair({ baseline, candidate })
       patchOverlayState({ agents: true, agentsInitialHistoryIndex: 0 })
-    }
-  },
-
-  {
-    aliases: ['reload_skills'],
-    help: 're-scan installed skills in the live TUI gateway',
-    name: 'reload-skills',
-    run: (_arg, ctx) => {
-      // Bound to the session so the rescan and the refreshed catalog see its
-      // repo's project-local skills, not the launch environment's.
-      const params = ctx.sid ? { session_id: ctx.sid } : {}
-
-      ctx.gateway
-        .rpc<SkillsReloadResponse>('skills.reload', params)
-        .then(
-          ctx.guarded<SkillsReloadResponse>(r => {
-            ctx.transcript.page(
-              r.output || t('slashCmd.ops.reloadSkills.reloaded'),
-              t('slashCmd.ops.reloadSkills.pageTitle')
-            )
-            ctx.gateway
-              .rpc<CommandsCatalogResponse>('commands.catalog', params)
-              .then(
-                ctx.guarded<CommandsCatalogResponse>(catalog => {
-                  if (!catalog?.pairs) {
-                    return
-                  }
-
-                  ctx.local.setCatalog({
-                    canon: (catalog.canon ?? {}) as Record<string, string>,
-                    categories: catalog.categories ?? [],
-                    pairs: catalog.pairs as [string, string][],
-                    skillCount: (catalog.skill_count ?? 0) as number,
-                    sub: (catalog.sub ?? {}) as Record<string, string[]>
-                  })
-                })
-              )
-              .catch(() => {})
-          })
-        )
-        .catch(ctx.guardedErr)
     }
   },
 
