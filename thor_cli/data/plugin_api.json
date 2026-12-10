@@ -85,7 +85,8 @@
         "tools.environments.base:BaseEnvironment",
         "tools.environments:BaseEnvironment",
         "utils:atomic_json_write",
-        "utils:read_json_or_empty"
+        "utils:read_json_or_empty",
+        "plugins.memory.config_schema"
       ]
     },
     {
@@ -116,7 +117,12 @@
         "thor_cli.setup:prompt",
         "thor_cli.setup:prompt_choice",
         "thor_cli.setup:prompt_yes_no",
-        "thor_cli.cli_output"
+        "thor_cli.cli_output",
+        "gateway.approval_actor:approval_is_list_only",
+        "gateway.response_filters:is_autonomous_silence_response",
+        "gateway.response_filters:is_intentional_silence_response",
+        "gateway.response_filters:strip_trailing_silence_marker",
+        "tools.slash_confirm:resolve"
       ]
     },
     {
@@ -188,6 +194,57 @@
         "thor_cli.session_worktree:create",
         "thor_cli.session_worktree:restore",
         "thor_cli.session_worktree:finish"
+      ]
+    },
+    {
+      "source": "model-provider-plugin.md § Public helpers for native Gemini reasoning",
+      "entries": [
+        "agent.bounded_response:read_streaming_error_body",
+        "agent.gemini_model_family",
+        "agent.gemini_urls",
+        "agent.output_budget_timeout",
+        "agent.process_bootstrap:build_keepalive_http_client",
+        "agent.reasoning_effort:bare_gemini_model_id",
+        "agent.reasoning_effort:clamp_effort",
+        "agent.reasoning_effort:gemini_thinking_config",
+        "agent.reasoning_effort:gemini_top_thinking_level",
+        "agent.ssl_verify:resolve_httpx_verify",
+        "thor_cli.auth:default_httpx_verify",
+        "thor_cli.auth:get_provider_auth_state",
+        "thor_cli.config_providers:get_custom_provider_tls_settings",
+        "tools.schema_sanitizer:normalize_type_array"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Read a Retry-After header the way Thor does",
+      "entries": [
+        "agent.retry_utils:parse_retry_after_seconds"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Reconcile a profile's platforms in a running gateway",
+      "entries": [
+        "thor_cli.gateway_platform_live:reconcile_running_gateway_platforms"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Send the Thor User-Agent header",
+      "entries": [
+        "thor_cli.version_info:thor_user_agent"
+      ]
+    },
+    {
+      "source": "plugins/index.md § Read the root Thor home's config",
+      "entries": [
+        "thor_cli.config_effective:RootConfigUnavailable",
+        "thor_cli.config_effective:load_root_config"
+      ]
+    },
+    {
+      "source": "user-guide/features/plugins.md § Plugin code inside the gateway: how the session was created, delegated children and forks",
+      "entries": [
+        "thor_cli.plugin_session:in_delegated_child",
+        "thor_cli.plugin_session:session_source"
       ]
     }
   ]

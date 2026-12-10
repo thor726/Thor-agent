@@ -82,3 +82,24 @@ def webhook_delivery_platforms() -> tuple[str, ...] | None:
         return None
     from gateway.session_context import bound_webhook_delivery_platforms
     return bound_webhook_delivery_platforms()
+
+
+def session_source() -> str:
+    """The label the calling session was created with: its launch policy's ``source``. ``cli``,
+    ``tui``, ``gui`` or ``acp`` for a chat opened in that client, ``tool`` for a run a third-party
+    integration launched (``thor chat --source tool``), ``oneshot`` for a finite ``chat -q`` /
+    ``-z`` run; any other non-empty value is a label Thor gives a session it starts itself. It is a
+    launch label, not proof that a person is waiting. ``""`` says only that no launch policy is
+    bound: outside a session, for a person's messaging chat turn and for a cron run
+    (``current_cron_execution`` names that one). A delegated child runs in its parent turn's context
+    and reads the parent session's label. Never read from ``os.environ``."""
+    policy = _active_policy()
+    return policy.source if policy is not None else ""
+
+
+def in_delegated_child(*, include_subprocesses: bool = False) -> bool:
+    """``True`` while the calling code runs for a ``delegate_task`` child. With
+    ``include_subprocesses=True``, also ``True`` in a process a delegated child started (Thor marks
+    that process's environment)."""
+    from agent.delegation_context import is_delegated_child_context, is_delegated_child_process_context
+    return is_delegated_child_process_context() if include_subprocesses else is_delegated_child_context()

@@ -84,6 +84,7 @@ with a name allows that one name only.
 | `tools.environments` | `BaseEnvironment` | prose in memory-provider / model-provider / terminal-environment plugin pages (tools.environments:BaseEnvironment is the package's `__all__` re-export) |
 | `utils` | `atomic_json_write` | prose in memory-provider / model-provider / terminal-environment plugin pages (tools.environments:BaseEnvironment is the package's `__all__` re-export) |
 | `utils` | `read_json_or_empty` | prose in memory-provider / model-provider / terminal-environment plugin pages (tools.environments:BaseEnvironment is the package's `__all__` re-export) |
+| `plugins.memory.config_schema` | whole module | prose in memory-provider / model-provider / terminal-environment plugin pages (tools.environments:BaseEnvironment is the package's `__all__` re-export) |
 | `gateway.platforms.access_policy_mixin` | `OwnAccessPolicyMixin` | adding-platform-adapters.md § Public helpers for platform plugins |
 | `tools.approval` | `resolve_gateway_approval` | adding-platform-adapters.md § Public helpers for platform plugins |
 | `tools.approval` | `resolve_gateway_approval_card` | adding-platform-adapters.md § Public helpers for platform plugins |
@@ -110,6 +111,11 @@ with a name allows that one name only.
 | `thor_cli.setup` | `prompt_choice` | adding-platform-adapters.md § Public helpers for platform plugins |
 | `thor_cli.setup` | `prompt_yes_no` | adding-platform-adapters.md § Public helpers for platform plugins |
 | `thor_cli.cli_output` | whole module | adding-platform-adapters.md § Public helpers for platform plugins |
+| `gateway.approval_actor` | `approval_is_list_only` | adding-platform-adapters.md § Public helpers for platform plugins |
+| `gateway.response_filters` | `is_autonomous_silence_response` | adding-platform-adapters.md § Public helpers for platform plugins |
+| `gateway.response_filters` | `is_intentional_silence_response` | adding-platform-adapters.md § Public helpers for platform plugins |
+| `gateway.response_filters` | `strip_trailing_silence_marker` | adding-platform-adapters.md § Public helpers for platform plugins |
+| `tools.slash_confirm` | `resolve` | adding-platform-adapters.md § Public helpers for platform plugins |
 | `gateway.platforms.session_model` | `SessionModelPickerProvider` | adding-platform-adapters.md § Conversation model settings and picker providers (BasePlatformAdapter) |
 | `gateway.platforms.session_model` | `SessionModelSettings` | adding-platform-adapters.md § Conversation model settings and picker providers (BasePlatformAdapter) |
 | `tools.skills_tool` | `find_all_skills` | plugins/index.md § Read the skill catalog |
@@ -136,3 +142,24 @@ with a name allows that one name only.
 | `thor_cli.session_worktree` | `create` | user-guide/features/plugins.md § A plugin with its own chat client |
 | `thor_cli.session_worktree` | `restore` | user-guide/features/plugins.md § A plugin with its own chat client |
 | `thor_cli.session_worktree` | `finish` | user-guide/features/plugins.md § A plugin with its own chat client |
+| `agent.bounded_response` | `read_streaming_error_body` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.gemini_model_family` | whole module | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.gemini_urls` | whole module | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.output_budget_timeout` | whole module | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.process_bootstrap` | `build_keepalive_http_client` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.reasoning_effort` | `bare_gemini_model_id` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.reasoning_effort` | `clamp_effort` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.reasoning_effort` | `gemini_thinking_config` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.reasoning_effort` | `gemini_top_thinking_level` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.ssl_verify` | `resolve_httpx_verify` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `thor_cli.auth` | `default_httpx_verify` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `thor_cli.auth` | `get_provider_auth_state` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `thor_cli.config_providers` | `get_custom_provider_tls_settings` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `tools.schema_sanitizer` | `normalize_type_array` | model-provider-plugin.md § Public helpers for native Gemini reasoning |
+| `agent.retry_utils` | `parse_retry_after_seconds` | plugins/index.md § Read a Retry-After header the way Thor does |
+| `thor_cli.gateway_platform_live` | `reconcile_running_gateway_platforms` | plugins/index.md § Reconcile a profile's platforms in a running gateway |
+| `thor_cli.version_info` | `thor_user_agent` | plugins/index.md § Send the Thor User-Agent header |
+| `thor_cli.config_effective` | `RootConfigUnavailable` | plugins/index.md § Read the root Thor home's config |
+| `thor_cli.config_effective` | `load_root_config` | plugins/index.md § Read the root Thor home's config |
+| `thor_cli.plugin_session` | `in_delegated_child` | user-guide/features/plugins.md § Plugin code inside the gateway: how the session was created, delegated children and forks |
+| `thor_cli.plugin_session` | `session_source` | user-guide/features/plugins.md § Plugin code inside the gateway: how the session was created, delegated children and forks |

@@ -41,7 +41,7 @@ from thor_cli.auth_declared_providers import (
 from thor_cli.auth_model_picker import (
     _prompt_model_selection, _save_model_choice)
 from thor_cli.auth_device_flow import (
-    _can_open_graphical_browser, _default_verify, _is_remote_session,
+    _can_open_graphical_browser, _default_verify, _default_verify as default_httpx_verify, _is_remote_session,
     _offer_existing_oauth_credentials,
     _poll_device_token_generic, _poll_for_token, _print_device_code_instructions,
     _print_login_success, _print_loopback_ssh_hint, _prompt_yes_no, _request_device_code,
