@@ -436,6 +436,10 @@ gateway:
     source_line: "Foinse: {source}; is meastacháin áitiúla iad na comhairimh chatagóire."
     hint_all: "Úsáid /context all le haghaidh costas de réir scile agus de réir tacar uirlisí."
     cache_warm: "Taisce an phrompta: te go dtí {until} ({remaining} fágtha; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Taisce an phrompta: chuaigh in éag {ago} ó shin ({ttl}, {confidence}); athphróiseálfaidh an chéad teachtaireacht eile an prompta iomlán."
     cache_maybe_warm: "Taisce an phróimpte: d'fhéadfadh sí a bheith te go dtí {until} ({remaining} eile ar a mhéad; {ttl}, {confidence})."
     cache_unknown_moved: "Taisce an phrompta: anaithnid (d'athraigh an bealach, an seisiún nó an comhthéacs ón iarratas taisce deireanach)."

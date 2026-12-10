@@ -439,6 +439,10 @@ gateway:
     source_line: "Forrás: {source}; a kategóriánkénti számok helyi becslések."
     hint_all: "A /context all parancs skillenkénti és eszközkészletenkénti költségeket is mutat."
     cache_warm: "Prompt-gyorsítótár: aktív {until}-ig (még {remaining}; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Prompt-gyorsítótár: {ago} óta lejárt ({ttl}, {confidence}); a következő üzenet újra feldolgozza a teljes promptot."
     cache_maybe_warm: "Prompt-gyorsítótár: {until}-ig még meleg lehet (legfeljebb még {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Prompt-gyorsítótár: ismeretlen (az útvonal, a munkamenet vagy a kontextus megváltozott az utolsó gyorsítótárazott kérés óta)."

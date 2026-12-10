@@ -97,6 +97,9 @@ thor = ThorHubProfile(
     # 5m rate, so asking for 1h only pays the 2x write. Lift with config
     # ``prompt_caching.route_ttl_ceilings: {thor: 1h}`` (or delete this line) once that is fixed.
     prompt_cache_max_ttl="5m",
+    # ThorHub's /v1/models catalog prices cache writes per model: a model with a cache-write rate
+    # gets explicit markers, one without follows the OpenAI spec (see prompt_cache_lifecycle).
+    prompt_cache_markers_from_catalog=True,
 )
 
 register_provider(thor)

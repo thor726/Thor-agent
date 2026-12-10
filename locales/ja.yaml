@@ -436,6 +436,10 @@ gateway:
     source_line: "ソース: {source}。カテゴリ別の値はローカル推定です。"
     hint_all: "スキル別・ツールセット別のコストを見るには /context all を使ってください。"
     cache_warm: "プロンプトキャッシュ: {until} まで有効 (残り {remaining}、{ttl}、{confidence})。"
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "プロンプトキャッシュ: {ago} 前に失効 ({ttl}、{confidence})。次のメッセージでプロンプト全体が再処理されます。"
     cache_maybe_warm: "プロンプトキャッシュ: {until} まで有効な可能性あり (最大で残り {remaining}、{ttl}、{confidence})。"
     cache_unknown_moved: "プロンプトキャッシュ: 不明 (最後のキャッシュ済みリクエスト以降にルート、セッション、またはコンテキストが変わりました)。"

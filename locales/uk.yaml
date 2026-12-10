@@ -436,6 +436,10 @@ gateway:
     source_line: "Джерело: {source}; кількість за категоріями — локальні оцінки."
     hint_all: "Використайте /context all, щоб побачити вартість кожної навички та набору інструментів."
     cache_warm: "Кеш промпту: активний до {until} (залишилось {remaining}; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Кеш промпту: сплив {ago} тому ({ttl}, {confidence}); наступне повідомлення заново обробить увесь промпт."
     cache_maybe_warm: "Кеш промпту: може бути ще активним до {until} (щонайбільше {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Кеш промпту: невідомо (маршрут, сесія або контекст змінилися після останнього кешованого запиту)."

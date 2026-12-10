@@ -436,6 +436,10 @@ gateway:
     source_line: "来源：{source}；各类别计数为本地估算。"
     hint_all: "使用 /context all 查看每个技能和工具集的开销。"
     cache_warm: "提示词缓存：有效至 {until}（剩余 {remaining}；{ttl}，{confidence}）。"
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "提示词缓存：已于 {ago} 前过期（{ttl}，{confidence}）；下一条消息将重新处理完整提示词。"
     cache_maybe_warm: "提示词缓存：可能仍有效至 {until}（最多再 {remaining}；{ttl}，{confidence}）。"
     cache_unknown_moved: "提示词缓存：未知（自上次缓存请求以来，路由、会话或上下文已变更）。"

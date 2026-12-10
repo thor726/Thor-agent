@@ -436,6 +436,10 @@ gateway:
     source_line: "Kaynak: {source}; kategori sayıları yerel tahminlerdir."
     hint_all: "Skill ve araç seti başına maliyetler için /context all kullanın."
     cache_warm: "İstem önbelleği: {until} saatine kadar etkin ({remaining} kaldı; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "İstem önbelleği: {ago} önce sona erdi ({ttl}, {confidence}); sonraki mesaj tüm istemi yeniden işler."
     cache_maybe_warm: "İstem önbelleği: {until} saatine kadar hâlâ sıcak olabilir (en fazla {remaining} daha; {ttl}, {confidence})."
     cache_unknown_moved: "İstem önbelleği: bilinmiyor (son önbelleğe alınmış istekten beri rota, oturum veya bağlam değişti)."

@@ -94,26 +94,25 @@ def test_openai_12h_deadline_is_fixed_at_write_and_a_read_only_extends_the_30m_f
     assert _ends(agent)[2] == 45_800.0  # near the 12h deadline the read's 30 minutes are the later one
 
 
-def test_openai_minimum_is_not_an_expiry(monkeypatch):
-    """GPT-5.6+ 30m is a documented MINIMUM ("may retain entries longer"; 24h ceiling): warm before it,
-    may still be warm after it, certainly cold only past the retention ceiling."""
+def test_openai_spec_30m_is_the_estimated_end(monkeypatch):
+    """OpenAI spec (v1.0.0): one automatic prefix cache, 30 minutes renewed by a read. The 30m
+    deadline is both the guarantee and the estimated end (the old 24h estimate stretch is gone)."""
     agent = _agent("openai-api", "https://api.openai.com/v1", "gpt-5.6-luna", api_mode="codex_responses")
     write = {"input_tokens": 4000, "output_tokens": 2, "input_tokens_details": {
         "cached_tokens": 0, "cache_write_tokens": 3640, "cache_write_tokens_details": {"ttl_30m_tokens": 3640}}}
     _turn(agent, {"input": []}, write, sent_at=1_000.0, monkeypatch=monkeypatch)
     window = cache_window(agent)
-    assert (window.guaranteed_until, window.estimated_until) == (2_800.0, 87_400.0)
+    assert (window.guaranteed_until, window.estimated_until) == (2_800.0, 2_800.0)
     assert cache_certainly_warm(window, now=2_000.0) and not cache_certainly_cold(window, now=2_000.0)
-    assert not cache_certainly_warm(window, now=3_000.0) and not cache_certainly_cold(window, now=3_000.0)
-    assert cache_certainly_cold(window, now=87_400.0)
-    assert render_prompt_cache_line(dict(window.__dict__), now=3_000.0).startswith("Prompt cache: may still be warm until")
+    assert not cache_certainly_warm(window, now=3_000.0) and cache_certainly_cold(window, now=3_000.0)
+    assert render_prompt_cache_line(dict(window.__dict__), now=3_000.0).startswith("Prompt cache: expired")
 
-    # Pre-5.6 retention: no guarantee at all, only a ceiling.
+    # Pre-5.6 is the same spec: a read declares the same 30m window.
     old = _agent("openai-api", "https://api.openai.com/v1", "gpt-5.4-nano", api_mode="codex_responses")
     _turn(old, {"input": []}, {"input_tokens": 4000, "output_tokens": 2,
                                "input_tokens_details": {"cached_tokens": 2816}}, sent_at=1_000.0, monkeypatch=monkeypatch)
-    assert _ends(old)[1:] == ("assumed", None, 87_400.0)
-    assert not cache_certainly_warm(cache_window(old), now=1_001.0)
+    assert _ends(old) == ("30m", "declared", 2_800.0, 2_800.0)
+    assert cache_certainly_warm(cache_window(old), now=1_001.0)
 
 
 def test_the_cache_moves_with_the_full_route_and_dies_at_compaction(monkeypatch):
@@ -154,7 +153,9 @@ def test_nous_ceiling_is_data_on_the_wire_and_in_the_clock(tmp_path, monkeypatch
     usage = {"prompt_tokens": 5000, "completion_tokens": 3,
              "prompt_tokens_details": {"cached_tokens": 4800, "cache_write_tokens": 0}}
     _turn(agent, _marked_request("5m"), usage, sent_at=1_000.0, monkeypatch=monkeypatch)
-    assert _ends(agent) == ("5m", "declared", 1_300.0, 1_300.0)
+    # The test portal host is ".local" (a local endpoint): the 5m guarantee stands, but there is no
+    # estimated end -- warm until evicted, never cold on the clock.
+    assert _ends(agent) == ("5m", "declared", 1_300.0, None)
     assert cache_window(agent).reason == "route_ceiling_5m"
 
     (tmp_path / "config.yaml").write_text("prompt_caching:\n  route_ttl_ceilings:\n    nous: 1h\n", encoding="utf-8")
@@ -185,20 +186,21 @@ def test_moa_records_the_resolved_aggregator_route_and_payload(monkeypatch):
                             provider="openrouter", api_mode="chat_completions")
     event = record_cache_response(agent, usage, model="closed", provider="moa", base_url="moa://local",
                                   api_mode="chat_completions")
-    assert (event.route_class, event.tier, event.confidence) == ("openrouter_claude", "1h", "declared")
+    assert (event.route_class, event.tier, event.confidence) == ("anthropic_spec", "1h", "declared")
     assert _ends(agent)[2] == 4_600.0
 
 
-def test_implicit_caches_report_unknown_rather_than_a_guess(monkeypatch):
+def test_unmarked_requests_are_openai_spec_30m(monkeypatch):
+    """No ``cache_control`` markers: the request is OpenAI spec on any wire, 30 minutes declared
+    (v1.0.0 dropped the old implicit/unknown class)."""
     agent = _agent("deepseek", "https://api.deepseek.com/v1", "deepseek-v4")
     agent._use_prompt_caching = False
     usage = {"prompt_tokens": 4000, "completion_tokens": 2, "prompt_cache_hit_tokens": 3000}
     _turn(agent, {"messages": [{"role": "user", "content": "hi"}]}, usage, sent_at=1_000.0, monkeypatch=monkeypatch)
     window = cache_window(agent)
-    assert (window.confidence, window.estimated_until) == ("unknown", None)
-    assert not cache_certainly_warm(window) and not cache_certainly_cold(window)
-    assert render_prompt_cache_line({"estimated_until": None, "confidence": "unknown", "reason": "implicit_cache"}) == (
-        "Prompt cache: unknown (this provider does not publish its cache retention).")
+    assert (window.tier, window.confidence, window.guaranteed_until, window.estimated_until) == (
+        "30m", "declared", 2_800.0, 2_800.0)
+    assert cache_certainly_warm(window, now=1_001.0) and not cache_certainly_cold(window, now=1_001.0)
 
 
 @pytest.mark.parametrize(("now", "expected"), [

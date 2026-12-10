@@ -49,6 +49,88 @@ class GatewaySessionWatchersMixin(GatewayAutoResumeMixin):
                 logger.debug("Session housekeeping error: %s", e)
             await _interruptible_sleep(self, interval)
 
+    async def _cache_edge_watcher(self):
+        """Claim each idle chat's cache edge on the owners' cadence (``CHECK_INTERVAL_SECONDS``), not the
+        300 s housekeeping pass: the edge falls ~50 s before a 5m entry dies, so a 5-minute scan
+        summarised the chat after its cache was gone and a message in between paid the full cold prompt."""
+        from agent.prompt_cache_lifecycle import CHECK_INTERVAL_SECONDS
+        while self._running:
+            try:
+                await self._compact_idle_sessions_before_cache_expiry()
+            except Exception:
+                logger.debug("Cache-edge scan failed", exc_info=True)
+            await _interruptible_sleep(self, int(CHECK_INTERVAL_SECONDS))
+
+    @staticmethod
+    def _claim_cache_edge(agent, *, releasing: bool = False):
+        """The prompt-cache edge's claim for *agent*; None on a route that never armed a warmer."""
+        warmer = getattr(agent, "_prompt_cache_warmer", None)
+        return warmer.claim_edge(releasing=releasing) if warmer is not None else None
+
+    def _cache_expiry_due_keys(self, skip=()) -> list:
+        """Cached, idle sessions at the cache edge as ``(key, agent, action)``: ``compact`` at the end
+        of a keep-alive budget, ``offload`` past the cache window. Thor-scale: no idle-compaction
+        claim here (that needs the storage-interface authority, Phase 3a); the claim latches the
+        stretch. Runs off the event loop."""
+        from gateway.run_agent_cache import _tuple_agent
+        cache, lock = getattr(self, "_agent_cache", None), getattr(self, "_agent_cache_lock", None)
+        if cache is None or lock is None:
+            return []
+        with lock:
+            entries = [(key, _tuple_agent(entry)) for key, entry in cache.items() if key not in skip]
+        due = []
+        for key, agent in entries:
+            if agent is None or self._is_session_running(key):
+                continue
+            action = self._claim_cache_edge(agent)
+            if action:
+                due.append((key, agent, action))
+        return due
+
+    async def _compact_idle_sessions_before_cache_expiry(self) -> None:
+        """Start one offload job per due session and return without awaiting them. Jobs are background
+        tasks (shutdown cancels them)."""
+        jobs = self.__dict__.setdefault("_cache_expiry_jobs", {})
+        slots = self.__dict__.setdefault("_cache_expiry_slots", asyncio.Semaphore(4))
+        settled = self.__dict__["_cache_expiry_scan_settled"] = asyncio.Event()
+        try:
+            for key, live_agent, action in await asyncio.to_thread(self._cache_expiry_due_keys, set(jobs)):
+                if key in jobs:  # a release job registered while the scan ran: it runs the action claimed here
+                    continue
+                task = self._retain_background_task(
+                    asyncio.create_task(self._compact_before_cache_expiry(key, live_agent, slots, action)))
+                jobs[key] = task
+                task.add_done_callback(lambda _done, key=key: jobs.pop(key, None))
+        finally:
+            settled.set()
+
+    async def _compact_before_cache_expiry(self, key: str, live_agent, slots: asyncio.Semaphore,
+                                           action: str = "compact") -> None:
+        """Run the claimed cache-edge *action* on one idle chat: ``offload`` through the cold prune on
+        the stored transcript through the live agent. ``compact`` is logged only: the manual-compression
+        pipeline needs the storage-interface authority (Phase 3a); the claim already ended the
+        keep-alive budget, so nothing warms after it."""
+        if self._is_session_running(key):
+            return
+        if action == "offload":
+            from agent.turn_proactive_prune import offload_cold_history
+            session_id = getattr(live_agent, "session_id", None)
+            if not session_id:
+                return
+            try:
+                history = await asyncio.to_thread(
+                    live_agent._session_db.get_messages_as_conversation, session_id, repair_alternation=True)
+            except Exception as e:
+                logger.debug("Cache-expiry offload transcript load failed for %s: %s", key, e, exc_info=True)
+                return
+            if self._is_session_running(key):
+                return
+            after = await asyncio.to_thread(offload_cold_history, live_agent, history, session_id)
+            if after is not history:
+                logger.info("Cache-expiry offload: session=%s", key)
+            return
+        logger.info("Cache-expiry compact claim (no pipeline yet, Phase 3a): session=%s", key)
+
     async def _session_housekeeping(self) -> None:
         """Idle/pressure agent-cache sweeps plus the hourly SessionStore prune."""
         try:

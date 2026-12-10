@@ -436,6 +436,10 @@ gateway:
     source_line: "المصدر: {source}؛ أعداد الفئات تقديرات محلية."
     hint_all: "استخدم /context all لتكاليف كل مهارة وكل مجموعة أدوات."
     cache_warm: "ذاكرة التخزين المؤقت للموجه: نشطة حتى {until} (يتبقى {remaining}؛ {ttl}، {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "ذاكرة التخزين المؤقت للموجه: انتهت منذ {ago} ({ttl}، {confidence})؛ الرسالة التالية ستعيد معالجة الموجه كاملاً."
     cache_maybe_warm: "ذاكرة الموجه المؤقتة: قد تبقى نشطة حتى {until} (بحد أقصى {remaining} إضافية؛ {ttl}، {confidence})."
     cache_unknown_moved: "ذاكرة التخزين المؤقت للموجه: غير معروفة (تغيّر المسار أو الجلسة أو السياق منذ آخر طلب مخزّن)."

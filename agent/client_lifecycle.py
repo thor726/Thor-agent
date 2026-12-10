@@ -3,6 +3,7 @@
 ``ClientLifecycleMixin`` owns task cleanup, the shared primary client, per-request client caches
 (owner-thread close vs stranger-thread abort), credential rotation and route-derived headers.
 """
+import functools
 import logging
 import threading
 import time
@@ -57,6 +58,23 @@ def _reset_slot(cache: dict, *, in_use: bool = False) -> None:
     cache["key"] = None
     cache["poisoned"] = False
     cache["in_use"] = in_use
+
+
+def _credential_locked(method):
+    """Run a credential-refresh method under :func:`credential_refresh_lock`."""
+    @functools.wraps(method)
+    def locked(self, *args, **kwargs):
+        with credential_refresh_lock(self):
+            return method(self, *args, **kwargs)
+    return locked
+
+
+def credential_refresh_lock(agent: Any) -> threading.RLock:
+    """The agent's credential-refresh lock: one refresh of its key at a time across the turn thread and the
+    prompt-cache keep-alive's timer thread, so neither adopts, swaps or force-renews the credential while the
+    other is halfway through (a second forced Nous refresh would redeem the rotating grant again). Created
+    on first use (``setdefault`` is atomic), so agents built without ``__init__`` get one too."""
+    return vars(agent).setdefault("_credential_lock", threading.RLock())
 
 
 def _valid_credential_pair(api_key: Any, base_url: Any) -> bool:
@@ -769,6 +787,129 @@ class ClientLifecycleMixin:
         self._apply_client_headers_for_base_url(str(self.base_url or ""))
         return self._replace_primary_openai_client(reason=f"{profile.name}_credential_{reason}")
 
+    def _move_anthropic_token_holders(self, old_token: str, new_token: str) -> None:
+        # A refresh revokes the old token: every holder of it (the compressor's main_runtime, the
+        # fallback-restore snapshot, the turn's aux runtime) must move too, or compression 401s for
+        # the session's life.
+        if not old_token or old_token == new_token:
+            return
+        cc = getattr(self, "context_compressor", None)
+        if cc is not None and getattr(cc, "api_key", None) == old_token:
+            cc.api_key = new_token
+        rt = getattr(self, "_primary_runtime", None) or {}
+        if rt.get("anthropic_api_key") == old_token:
+            rt["anthropic_api_key"] = new_token
+            rt["is_anthropic_oauth"] = self._is_anthropic_oauth
+        for k in ("api_key", "anthropic_api_key", "compressor_api_key"):
+            if rt.get(k) == old_token:
+                rt[k] = new_token
+        # The turn's aux runtime was published before the first request triggered this refresh, so
+        # same-turn `auto` aux calls (approvals, goal judge, plugin llm) would still send the revoked token.
+        from agent.auxiliary_key_rotation import rotate_runtime_main_api_key
+        rotate_runtime_main_api_key(old_token, new_token)
+
+    def _bound_anthropic_pool(self):
+        """The Anthropic credential pool this agent is bound to, or ``None``: a bound agent's credential
+        is one pool row, renewed and rotated only through the pool."""
+        pool = getattr(self, "_credential_pool", None)
+        return pool if pool is not None and getattr(pool, "provider", None) == "anthropic" else None
+
+    def _refresh_rejected_bound_anthropic_row(self) -> bool:
+        """The bound pool row's token was rejected before its local expiry: force-refresh that row
+        (``try_refresh_matching``, the turn's pool recovery's renewal) and adopt it, never rotating to or
+        benching another row. For a sender outside the turn's pool recovery (the prompt-cache keep-alive)."""
+        pool = self._bound_anthropic_pool()
+        if pool is None or self.provider != "anthropic":
+            return False
+        key_hint = getattr(self, "api_key", None) or None
+        entry = pool.try_refresh_matching(api_key_hint=key_hint, credential_id=getattr(self, "_credential_pool_entry_id", None))
+        if entry is None or not entry.runtime_api_key or entry.runtime_api_key == self.api_key:
+            return False
+        old_token = self.api_key
+        if not self._swap_credential(entry):
+            return False
+        self._move_anthropic_token_holders(old_token, entry.runtime_api_key)
+        return True
+
+    def _refresh_bound_anthropic_pool_entry(self, pool) -> bool:
+        """Credential refresh (pre-request and the one-shot 401 retry) for a pool-bound agent: renew
+        only the bound row, never another account.
+
+        The binding is the key the agent sends (``api_key``), else ``_credential_pool_entry_id`` (a
+        sibling or the Claude Code CLI rotated the row's token). A benched, DEAD or vanished row
+        leaves the agent on its key; reactive recovery owns those. ``_swap_credential`` moves the wire
+        key, ``api_key`` and the entry id together so a later 429/401 is attributed to the credential
+        that actually sent the request.
+        """
+        from agent.credential_pool_bound_refresh import refresh_bound_entry
+        try:
+            key_hint = getattr(self, "api_key", None) or None
+            credential_id = (pool.entry_id_for_api_key(key_hint) if key_hint else None) or getattr(
+                self, "_credential_pool_entry_id", None)
+            entry = refresh_bound_entry(pool, credential_id) if credential_id else None
+        except Exception as exc:  # health: allow BLE001 -- a broken pool must not fail the request; logged with traceback
+            log = logger.debug if getattr(self, "_anthropic_pool_refresh_warned", False) else logger.warning
+            self._anthropic_pool_refresh_warned = True
+            log("Anthropic pool credential refresh failed (%s); keeping the current key. "
+                "Check the anthropic rows with `thor auth list anthropic`.", exc, exc_info=True)
+            return False
+        if entry is None or not getattr(entry, "runtime_api_key", None):
+            return False
+        runtime_key = entry.runtime_api_key
+        if (runtime_key == self._anthropic_api_key and runtime_key == key_hint
+                and entry.id == getattr(self, "_credential_pool_entry_id", None)):
+            return False
+        old_token = self.api_key
+        # A refused swap (route cannot serve the model) leaves the agent untouched: "no refresh".
+        if not self._swap_credential(entry):
+            return False
+        self._move_anthropic_token_holders(old_token, runtime_key)
+        return True
+
+    def _refresh_anthropic_after_401(self) -> bool:
+        """401 recovery's second step, after ``_try_refresh_anthropic_client_credentials`` found nothing newer:
+        force-refresh the credential that issued the rejected token (#149065). A bound pool already forced its row."""
+        if self._bound_anthropic_pool() is not None:
+            return False
+        current_key = str(getattr(self, "_anthropic_api_key", "") or "")
+        if not current_key:
+            return False
+        try:
+            from agent.anthropic_credentials import refresh_anthropic_token_for_failed_key
+            new_token = refresh_anthropic_token_for_failed_key(current_key)
+        except Exception:
+            logger.debug("Anthropic credential refresh after 401 failed", exc_info=True)
+            return False
+        return bool(new_token) and new_token != current_key and self._adopt_anthropic_token(new_token)
+
+    def _adopt_anthropic_token(self, new_token: str) -> bool:
+        """Rebuild the Anthropic client on ``new_token`` and move every holder of the old one."""
+        if not new_token or new_token == self._anthropic_api_key:
+            return False
+        old_token = self._anthropic_api_key
+        with suppress(Exception):
+            self._anthropic_client.close()
+        try:
+            base_url = getattr(self, "_anthropic_base_url", None)
+            self._anthropic_client = self._build_direct_anthropic_client(new_token, base_url)
+        except Exception as exc:
+            logger.warning("Failed to rebuild Anthropic client after credential refresh: %s", exc, exc_info=True)
+            return False
+        self._anthropic_api_key, self._is_anthropic_oauth = new_token, self._anthropic_oauth_flag(new_token)
+        if self.api_key == old_token:
+            self.api_key = new_token
+        self._move_anthropic_token_holders(old_token, new_token)
+        return True
+
+    def _refresh_request_credentials(self) -> None:
+        """The credential step the turn loop takes before each main-model request, for a sender outside
+        the loop (the prompt-cache keep-alive): re-resolve a rotating Anthropic credential (every Messages
+        request client does). Each rebuilds ``client`` / ``_anthropic_client`` when it adopts a new credential.
+        (Upstream also adopts a Nous key about to expire here; Thor has no Nous client refresh -- its
+        provider is ThorHub, whose sub-keys do not rotate this way.)"""
+        if self.api_mode == "anthropic_messages":
+            self._try_refresh_anthropic_client_credentials()
+
     def _try_refresh_anthropic_client_credentials(self) -> bool:
         # Only native Anthropic rotates OAuth tokens; other anthropic_messages providers (MiniMax, Alibaba, ...)
         # and Azure use static keys — a refresh would pick up the ~/.claude OAuth token and break auth.
@@ -787,6 +928,12 @@ class ClientLifecycleMixin:
         current_key = str(self._anthropic_api_key or "")
         if not official_host and not (current_key.startswith("sk-ant-") or getattr(self, "_is_anthropic_oauth", False)):
             return False
+        # A pool-bound agent renews only its own row: the global resolver below walks env vars,
+        # Claude Code credentials and the pool's first row, so it would send another account's token
+        # while errors were still attributed to the bound row.
+        pool = self._bound_anthropic_pool()
+        if pool is not None:
+            return self._refresh_bound_anthropic_pool_entry(pool)
         try:
             from agent.anthropic_credentials import resolve_anthropic_token
             new_token = resolve_anthropic_token(model=self.model)

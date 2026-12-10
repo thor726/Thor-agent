@@ -211,6 +211,9 @@ class ProviderProfile:
     # Config ``prompt_caching.route_ttl_ceilings`` overrides it per provider. Keyword-only so
     # plugin subclasses' positional fields keep their slots.
     prompt_cache_max_ttl: str | None = field(default=None, kw_only=True)
+    #: Whether Chat Completions requests to this provider carry ``cache_control`` markers when the
+    #: route's ``/models`` catalog prices the model with a cache-write rate (``catalog_cache_markers``).
+    prompt_cache_markers_from_catalog: bool = field(default=False, kw_only=True)
 
     # Private replay carriers use a namespaced '<provider>.native_assistant' type
     # in reasoning_details. Only this profile may receive its matching carrier;

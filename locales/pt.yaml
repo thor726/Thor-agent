@@ -436,6 +436,10 @@ gateway:
     source_line: "Fonte: {source}; as contagens por categoria são estimativas locais."
     hint_all: "Use /context all para ver os custos por skill e por conjunto de ferramentas."
     cache_warm: "Cache do prompt: ativo até {until} (faltam {remaining}; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Cache do prompt: expirou há {ago} ({ttl}, {confidence}); a próxima mensagem reprocessa o prompt inteiro."
     cache_maybe_warm: "Cache do prompt: pode ainda estar ativo até {until} (no máximo mais {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Cache do prompt: desconhecido (a rota, a sessão ou o contexto mudou desde a última requisição em cache)."
