@@ -146,6 +146,9 @@ class MessageEvent:
     _admitted_before_drain: bool = field(default=False, init=False, repr=False, compare=False)
     # Run-owned final presentation snapshot; never deserialized from ingress metadata.
     _notification_reply_muted: Optional[bool] = field(default=None, init=False, repr=False, compare=False)
+    # Where the webhook route that produced this event delivers its reply: target names only,
+    # never deserialized from ingress metadata.
+    _webhook_delivery_platforms: Optional[tuple[str, ...]] = field(default=None, init=False, repr=False, compare=False)
 
     def accept_interrupt(self) -> None:
         """The runner's stop/reset handler ran (past admission and slash access): the receiving adapter
@@ -155,6 +158,32 @@ class MessageEvent:
         while event is not None:
             event._interrupt_accepted = True
             event = getattr(event, "_rewritten_from", None)
+
+    def set_webhook_delivery_platforms(self, deliver: Any) -> None:
+        """Record where the webhook route that produced this event delivers its reply: a target
+        name or a list of them. Names are stripped, lower-cased and kept once each, in order; empty
+        names and ``"log"`` (no external target) are dropped, so a log-only route records ``()``.
+        ``None`` (or any value that is not a string or a list of strings) records nothing."""
+        if isinstance(deliver, str):
+            names: Any = (deliver,)
+        elif isinstance(deliver, (list, tuple)) and all(isinstance(name, str) for name in deliver):
+            names = deliver
+        else:
+            self._webhook_delivery_platforms = None
+            return
+        cleaned = (name.strip().lower() for name in names)
+        self._webhook_delivery_platforms = tuple(dict.fromkeys(
+            name for name in cleaned if name and name != "log"))
+
+    def webhook_delivery_platforms(self) -> Optional[tuple[str, ...]]:
+        """The targets ``set_webhook_delivery_platforms`` recorded for this event, or for the event a
+        plugin rewrote into it; ``None`` when this is not a webhook turn."""
+        event: Optional[MessageEvent] = self
+        while event is not None:
+            if event._webhook_delivery_platforms is not None:
+                return event._webhook_delivery_platforms
+            event = getattr(event, "_rewritten_from", None)
+        return None
 
     def absorb_reply_expected(self, other: "MessageEvent") -> None:
         """One turn now answers *other* too: an addressed message wins, then an unknown one."""

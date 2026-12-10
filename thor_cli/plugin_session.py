@@ -59,3 +59,26 @@ def context_surface(manager) -> str:
 def context_cwd(manager) -> str:
     """``session_cwd()`` for a plugin context: the classic CLI process keeps its launch directory."""
     return os.getcwd() if manager._cli_ref is not None else session_cwd()
+
+
+def _in_delegated_child() -> bool:
+    """A delegated child runs in a copy of its parent turn's context (stamp and session vars
+    included), yet no admission of its own executes there: the turn's facts are not the child's."""
+    from agent.delegation_context import is_delegated_child_context
+    return is_delegated_child_context()
+
+
+def webhook_delivery_platforms() -> tuple[str, ...] | None:
+    """The targets the running webhook turn delivers to: ``("telegram",)``,
+    ``("github_comment",)``. ``()`` for a route that only logs (``deliver: log``). ``None`` for
+    every turn no webhook route produced, outside a turn, in a delegated child, and in a managed
+    worker. Only target names: never secrets, chat ids, thread ids or the route's other delivery
+    settings, and never read from the webhook subscription or config files. Use it to skip a
+    notification of your own when the webhook turn already delivers to your platform. Answers
+    only inside the gateway process: under ``plugins.isolation: host`` it is always ``None`` in
+    the plugin's own process, where ``ctx.webhook_delivery_platforms()`` asks the gateway
+    instead."""
+    if _in_delegated_child():
+        return None
+    from gateway.session_context import bound_webhook_delivery_platforms
+    return bound_webhook_delivery_platforms()

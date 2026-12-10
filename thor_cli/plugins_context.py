@@ -413,6 +413,13 @@ class PluginContext(PluginCapabilityCtxMixin, PluginIdleTaskCtxMixin):
         from thor_cli.plugin_session import context_surface
         return context_surface(self._manager)
 
+    def webhook_delivery_platforms(self) -> Optional[tuple[str, ...]]:
+        """The targets the running webhook turn delivers to, ``()`` for a log-only route, ``None``
+        for any other turn (``plugin_session.webhook_delivery_platforms``).
+        Under ``plugins.isolation: host`` this runs in the gateway, in the calling hook's context."""
+        from thor_cli.plugin_session import webhook_delivery_platforms
+        return webhook_delivery_platforms()
+
     def post_message(self, text: str) -> Any:
         """Post *text* into the session bound to this call; the handle's ``edit(text)`` updates it in
         place. Never raises (``ok=False`` + ``error`` with no conversation): ``plugin_messages.py``."""

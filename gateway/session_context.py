@@ -8,7 +8,7 @@ other's routing ids.  ``get_session_env`` is a drop-in for ``os.getenv``.
 import os
 from contextlib import contextmanager
 from contextvars import ContextVar
-from typing import Any, Iterator
+from typing import Any, Iterator, Optional
 
 # "Never set here" (falls back to os.environ for CLI/cron) vs "" = explicitly cleared (no fallback).
 _UNSET: Any = object()
@@ -147,6 +147,16 @@ def bound_session_key() -> str:
     thread that inherited no context never borrows another session's key."""
     value = _SESSION_KEY.get()
     return "" if value is _UNSET else value
+
+
+def bound_webhook_delivery_platforms() -> Optional[tuple[str, ...]]:
+    """The targets the running webhook turn delivers to, ``()`` for a log-only route, ``None``
+    for any other turn (``gateway.platforms.event.MessageEvent.webhook_delivery_platforms``)."""
+    event = _SESSION_TURN_EVENT.get()
+    if event is None or event is _UNSET:
+        return None
+    getter = getattr(event, "webhook_delivery_platforms", None)
+    return getter() if callable(getter) else None
 
 
 def source_route_metadata(source: Any, metadata: dict | None) -> dict | None:

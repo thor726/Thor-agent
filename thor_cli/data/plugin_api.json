@@ -157,6 +157,12 @@
       ]
     },
     {
+      "source": "user-guide/messaging/webhooks.md § Webhook routes and their delivery targets",
+      "entries": [
+        "thor_cli.plugin_session:webhook_delivery_platforms"
+      ]
+    },
+    {
       "source": "plugins/index.md § Check file paths and read YAML with Thor's own helpers",
       "entries": [
         "agent.file_safety:get_read_block_error",
