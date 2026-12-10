@@ -106,11 +106,15 @@ async def _control(authority, ws, reader, sid, marker, receipt):
     authority.sessions[sid].event_stream.observers.add(
         lambda frame: frame['params']['type'] == 'session.control.update' and updates.append(frame['params']))
     for command, kind in (('goal ship the owned fixture', 'goal'), ('loop every 10m CHECK_LOOP', 'loop'),
-                          ('heartbeat every 10m PING_HEARTBEAT', 'heartbeat')):
+                          ('loop every 10m PING_HEARTBEAT --later --forever', 'loop')):
         typed = await rpc(ws, 'slash.exec', session_id=sid, command=command)
         assert 'result' in typed, (command, typed)
         # A typed command repaints every viewer's cards too (Ink has no other refresh path).
         assert updates and updates.pop()['payload']['control'][kind]['status'] == 'active', (command, updates)
+    # The retired /heartbeat lives on as a loop; its control actions are exercised against a
+    # pre-retirement saved heartbeat row (which keeps firing uncapped).
+    from thor_cli.heartbeat import HeartbeatManager
+    HeartbeatManager(session_id=sid).set('PING_HEARTBEAT', 600)
     denied = await _call(reader, 'session.control', session_id=sid, action='goal.pause')
     assert _error(denied) == 'permission_denied', denied
     # Every other viewer of the session: what its card repaints from.

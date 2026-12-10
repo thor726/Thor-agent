@@ -23,7 +23,7 @@ import { getSpawnHistory, pushDiskSnapshot, setDiffPair, type SpawnSnapshot } fr
 import { turnController } from '../../turnController.js'
 import { noSkillsInstalled } from '../../userMessages.js'
 import { canonicalTools } from '../canonicalSessionCommands.js'
-import type { SlashCommand } from '../types.js'
+import type { SlashCommand, SlashRunCtx } from '../types.js'
 
 import { runPluginsUpdateAll } from './pluginsUpdateAll.js'
 
