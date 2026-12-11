@@ -20,12 +20,17 @@ against the upstream audit clone).
 - Core contract leaves (sync 3a-1): `core/admin.py` (physical-admin doors),
   `core/artifacts.py`, `core/canonical.py`, `core/capabilities.py`,
   `core/context.py` (`ProfileScope`), `core/fences.py`, `core/health.py`,
-  `core/io_guard.py` (+ empty allowlist). These depend on neither the
-  assembly nor the repository protocols and have **no live caller yet** —
-  the assembly slice (3a-2, over `thor_state_registry`) wires them to a
-  store. `core/backend.py` + `core/aio.py` are NOT ported yet: both name
-  the repository protocols, so they land with the assembly/repository
-  slices, not as dead facade.
+  `core/io_guard.py` (+ empty allowlist).
+- Assembly (sync 3a-2): `persistence_assembly.py` (repo root, as upstream)
+  is the one door — `open_persistence(profile_scope(...))` returns a lazy
+  handle holding one `thor_state_registry` reference on the profile's
+  shared `SessionDB`; `core/backend.py` + `core/aio.py` declare the store
+  surface and its awaitable view. The repository surface is dict-shape
+  (rows exactly as `SessionDB` returns them) so slice 3a-3 can migrate
+  direct-construction sites unchanged; typed per-domain repositories are
+  3a-4. Capabilities/health are readable without opening the store; the
+  physical-admin doors answer `AdminUnsupported` (`physical_admin=False`)
+  until Thor's admin operations move behind the `StoreAdmin` protocol.
 - Top-level helpers: `process_identity.py`, `session_rescue.py`,
   `storage_limits.py`, `session_keys.py` (repo root, same as upstream).
 - Checkpoints moved to `agent/checkpoints/` with `tools/checkpoint_*`
@@ -54,7 +59,7 @@ against the upstream audit clone).
   `folded_payload`, `normalize_task_payload` — small helpers whose
   files otherwise already exist in Thor).
 - **`session_retention.py`, `lineage_adoption.py`,
-  `persistence_assembly.py`, `sqlite_support.py`, `storage_errors.py`.**
+  `sqlite_support.py`, `storage_errors.py`.**
   These need the full store contracts (or already live in Thor:
   `sqlite_support` ≈ `thor_state_dbfile.py` + `thor_state_wal.py`,
   `storage_errors` predicates ≈ `thor_state_errors.py`).
