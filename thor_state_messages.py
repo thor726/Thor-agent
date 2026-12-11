@@ -22,7 +22,7 @@ from thor_cli.timefmt import coerce_epoch
 from thor_state_common import (
     _COMPRESSION_LOCK_ROW_SQL, _ENDED_ROW_SQL, _RESET_END_REASONS, _RESET_END_REASONS_SQL, _ended_by_compression,
     _MERGE_DISPLAY_META, _json_or, _legacy_reset_child_sql, _placeholders, _sql_json_extract)
-from thor_state_compaction_display import later_tool_copy_ids, not_a_later_tool_copy_sql
+from thor_state_compaction_display import display_copy_order_sql, later_tool_copy_ids, not_a_later_tool_copy_sql
 from thor_state_detached_results import SessionDetachedResultsMixin
 from thor_state_todo import SessionTodoResultMixin
 from thor_state_stored_reads import SessionStoredReadsMixin
@@ -1140,7 +1140,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         first_by_uid.setdefault(uid, key)
         return key
 
-    def _dedupe_display_generations(self, rows, *, drop_removed: bool = False, first_ids: Optional[dict] = None):
+    def _dedupe_display_generations(self, rows, *, drop_removed: bool = False, first_ids: Optional[dict] = None, sort_positions: Optional[dict] = None, members: Optional[dict] = None):
         """Collapse compaction generations so each logical message appears once (the protected tail is copied
         into each generation: same role/content/timestamp, different ``active``/id); prefer the live row, then
         the newest. The ONE definition every display projection shares. *rows* must be ordered by ``id``.
@@ -1173,7 +1173,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
             if drop_removed:
                 # A removed row is read without its body (``_removed_identity_rows``): its stored display identity.
                 gone = not row["active"] and not row["compacted"]
-                stored = row["display_identity"] if gone else None
+                stored = row["display_identity"] if gone and row["display_kind"] != "steer" else None  # steer re-keyed
                 key = None if stored else self._display_dedupe_key(row)
                 hashed = stored or (self._display_identity(key) if key is not None and (
                     gone or row["timestamp"] in removed_ts) else None)
@@ -1190,6 +1190,8 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
             # Only the summary carrier folds by uid: other rewritten copies (a pruned tool stub) must keep
             # their archived original visible.
             key = self._fold_summary_carrier(row, key, uid_key)
+            if members is not None:
+                members.setdefault(key, []).append(row["id"])
             cur = seen.get(key)
             if cur is None or (row["active"], row["id"]) > (cur["active"], cur["id"]):
                 seen[key] = row
@@ -1203,6 +1205,8 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         if first_ids is not None:
             first_ids.update((seen[key]["id"], min([first_id[key], *(
                 removed_first[copy] for copy in identities[key] or () if copy in removed_first)])) for key in keys)
+        if sort_positions is not None:
+            sort_positions.update((seen[key]["id"], first_id[key]) for key in keys)
         return [seen[key] for key in keys]
 
     def _reconcile_display_orders(self, conn, session_id: str) -> None:
@@ -1331,13 +1335,17 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
 
     @staticmethod
     def _display_rows_from_conn(conn, session_id: str, *, limit: Optional[int] = None,
-                                offset: int = 0, latest: bool = False, after: Optional[int] = None):
-        """One display-history projection for normal reads and transactional verification. *after*: keyset
-        paging past that ``display_order`` (before it when *latest*).
-
-        Storage interface: port as ``display_rows_page`` (``after`` is ``session.transcript``'s keyset)."""
+                                offset: int = 0, latest: bool = False, after: Optional[int] = None,
+                                tool_preview_chars: Optional[int] = None,
+                                extra_whole_tool_names: frozenset[str] = frozenset()):
+        """One display-history projection; *after*: keyset paging past that ``display_order`` (before it when *latest*)."""
+        from thor_state_tool_preview import build_tool_preview_select
         direction = "DESC" if latest else "ASC"
-        keyset = "" if after is None else f" AND display_order {'<' if latest else '>'} {int(after)}"
+        keyset = "" if after is None else f" AND display_order {'<' if latest else '>'} ?"
+        keyset_params = [] if after is None else [int(after)]
+        select_cols, preview_params = (build_tool_preview_select(
+            conn, "chosen", limit=tool_preview_chars, extra_whole_tool_names=extra_whole_tool_names)
+            if tool_preview_chars is not None else ("chosen.*", []))
         return conn.execute(
             f"""WITH page AS (
                    SELECT display_order FROM messages
@@ -1345,16 +1353,16 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
                    GROUP BY display_order ORDER BY display_order {direction}
                    LIMIT ? OFFSET ?
                )
-               SELECT chosen.* FROM page
+               SELECT {select_cols} FROM page
                JOIN messages AS chosen ON chosen.id = (
                    SELECT candidate.id FROM messages AS candidate
                    WHERE candidate.session_id = ?
                      AND candidate.display_order = page.display_order
                      AND (candidate.active = 1 OR candidate.compacted = 1){DISPLAY_VISIBLE_SQL}{not_a_later_tool_copy_sql("candidate")}
-                   ORDER BY candidate.active DESC, candidate.id DESC LIMIT 1
+                   ORDER BY {display_copy_order_sql("candidate")} LIMIT 1
                )
                ORDER BY page.display_order ASC""",
-            (session_id, -1 if limit is None else limit, offset, session_id),
+            (session_id, *keyset_params, -1 if limit is None else limit, offset, *preview_params, session_id),
         ).fetchall()
 
     def display_message_count(self, session_id: str) -> int:

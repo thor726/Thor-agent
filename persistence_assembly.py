@@ -62,7 +62,7 @@ _CAPABILITIES = PersistenceCapabilities(
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"aio", "executor", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
+_DECLARED = frozenset({"aio", "executor", "messages", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
 
 
 def transcript_write_patience_s() -> float:
@@ -170,6 +170,12 @@ class _ThorStore:
         from persistence.sqlite.conversation.sessions import SQLiteSessionRepository
 
         return SQLiteSessionRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def messages(self) -> Any:
+        from persistence.sqlite.conversation.messages import SQLiteMessageRepository
+
+        return SQLiteMessageRepository(self._require_db)
 
     @property
     def state_meta(self) -> Any:

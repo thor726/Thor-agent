@@ -405,6 +405,13 @@ def _placeholders(items) -> str:
     """``?,?,?`` for one bound parameter per element of *items* (a sequence or an int count)."""
     return ",".join("?" for _ in range(items if isinstance(items, int) else len(items)))
 
+def _lineage_rows_sql(columns: str, session_ids, row_filter: str = "") -> str:
+    """``SELECT <columns>`` of the rows of *session_ids* (one ``?`` each) that match *row_filter* (``""`` or
+    ``" AND ..."``), in id order, without sorting the rows: selecting the ids first (an index read) and
+    fetching by rowid returns the same rows in the same order without a temp b-tree over every column."""
+    return (f"SELECT {columns} FROM messages WHERE id IN (SELECT id FROM messages "
+            f"WHERE session_id IN ({_placeholders(session_ids)}){row_filter}) ORDER BY id")
+
 
 # A first prompt is durable in ``session_admissions`` from admission on, while its transcript row lands
 # only at turn start; a restart in between leaves the admission ``unknown`` and the session at 0

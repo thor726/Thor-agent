@@ -822,7 +822,7 @@ async def get_session_timeline(
     def _read(db):
         sid = _timeline_session_id(db, session_id, owner)
         return {"session_id": sid, "profile": owner,
-                **read_timeline(db, sid, limit=limit, after_row_id=after_row_id)}
+                **read_timeline(getattr(db, "session_db", db), sid, limit=limit, after_row_id=after_row_id)}
 
     return await asyncio.to_thread(_with_db, profile, _read, read_only=True)
 
@@ -839,7 +839,7 @@ async def get_session_messages_around(
 
     def _read(db):
         sid = _timeline_session_id(db, session_id, owner)
-        page = read_around(db, sid, row_id, limit=limit)
+        page = read_around(getattr(db, "session_db", db), sid, row_id, limit=limit)
         if page is None:
             raise HTTPException(status_code=404, detail="Prompt not found")
         return {"session_id": sid, "profile": owner, **page}
