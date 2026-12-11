@@ -1,4 +1,4 @@
-"""ByteRover and RetainDB left core for the Hermes Labs repo: a home still configured for one gets
+"""ByteRover and RetainDB left core for an external Labs repo: a home still configured for one gets
 its catalog plugin installed automatically, and the line that says so also says, once, that nobody
 supports it any more. A maintained provider's install line carries no such notice."""
 from pathlib import Path
@@ -47,7 +47,7 @@ def test_labs_provider_is_installed_once_with_the_unsupported_notice(tmp_path, m
     monkeypatch.setattr(mig, "_attempted", set())  # the next process start
     assert mig.recover_at_startup(name, say=said.append) is False
     assert installs == [(name, True)]
-    assert len(said) == 1 and f"{label} is now a Hermes Labs plugin: built by Nous Research, not supported" in said[0]
+    assert len(said) == 1 and f"{label} is now an external Labs plugin: not supported" in said[0]
     assert (tmp_path / "config.yaml").read_text(encoding="utf-8") == config
 
 
@@ -55,7 +55,7 @@ def test_maintained_provider_install_line_carries_no_labs_notice(home, monkeypat
     monkeypatch.setattr(mig, "catalog_source", lambda name: name)
     said: list[str] = []
     mig.migrate_home(home, install=lambda n: (home / "plugins" / n).mkdir(parents=True) or {"ok": True}, say=said.append)
-    assert len(said) == 1 and "Hermes Labs" not in said[0]
+    assert len(said) == 1 and "external Labs plugin" not in said[0]
 
 
 def _labs_profile(tmp_path, monkeypatch, name="byterover"):
@@ -98,5 +98,5 @@ def test_labs_notice_reaches_startup_when_lazy_installs_are_off(tmp_path, monkey
     finally:
         reset_thor_home_override(token)
     assert len(said) == 1
-    assert "ByteRover is now a Hermes Labs plugin: built by Nous Research, not supported" in said[0]
+    assert "ByteRover is now an external Labs plugin: not supported" in said[0]
     assert "`thor -p work plugins install byterover`" in said[0]

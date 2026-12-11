@@ -283,7 +283,7 @@ def _estimated_end(coverage: dict[str, float], *, base_url: str, retention: Any,
 
 def _managed_unload_end(base_url: str, idle_from: float) -> Optional[float]:
     """When a managed local server has certainly unloaded an idle model (and its prompt cache).
-    Thor has no managed local runtime (no ``hermes_cli.local_runtime``): a user's own local server
+    Thor has no managed local runtime: a user's own local server
     has no time-based expiry, so this is always None here."""
     return None
 

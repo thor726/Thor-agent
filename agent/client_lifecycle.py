@@ -72,7 +72,7 @@ def _credential_locked(method):
 def credential_refresh_lock(agent: Any) -> threading.RLock:
     """The agent's credential-refresh lock: one refresh of its key at a time across the turn thread and the
     prompt-cache keep-alive's timer thread, so neither adopts, swaps or force-renews the credential while the
-    other is halfway through (a second forced Nous refresh would redeem the rotating grant again). Created
+    other is halfway through (a second forced refresh would redeem the rotating grant again). Created
     on first use (``setdefault`` is atomic), so agents built without ``__init__`` get one too."""
     return vars(agent).setdefault("_credential_lock", threading.RLock())
 
@@ -905,7 +905,7 @@ class ClientLifecycleMixin:
         """The credential step the turn loop takes before each main-model request, for a sender outside
         the loop (the prompt-cache keep-alive): re-resolve a rotating Anthropic credential (every Messages
         request client does). Each rebuilds ``client`` / ``_anthropic_client`` when it adopts a new credential.
-        (Upstream also adopts a Nous key about to expire here; Thor has no Nous client refresh -- its
+        (Upstream also adopts a portal key about to expire here; Thor has no such client refresh -- its
         provider is ThorHub, whose sub-keys do not rotate this way.)"""
         if self.api_mode == "anthropic_messages":
             self._try_refresh_anthropic_client_credentials()

@@ -31,7 +31,7 @@ _EPISODE_IDLE_S = 120.0
 class AuthRefresh:
     """What :func:`refresh_after_401` did. ``refreshed``: a new credential is live, retry the request.
     ``notes``: what the turn loop tells the user, in order, as ``(kind, text)``; kinds are ``status``
-    (buffered retry status), ``print``, ``nous_401`` and ``anthropic_401`` (the provider's diagnostics)."""
+    (buffered retry status), ``print``, ``thorhub_401`` and ``anthropic_401`` (the provider's diagnostics)."""
 
     refreshed: bool
     notes: tuple[tuple[str, str], ...] = ()
@@ -45,7 +45,7 @@ def key_was_judged(classified: Any) -> bool:
 
 
 def refresh_after_401(agent: Any, api_error: Exception, retry: Any, status_code: Optional[int]) -> AuthRefresh:
-    """Per-provider one-shot credential refresh on a 401 (codex/xai, vertex, nous, a profile's
+    """Per-provider one-shot credential refresh on a 401 (codex/xai, vertex, thorhub, a profile's
     ``refresh_runtime_credentials``, anthropic) and xAI's stale-token 403. ``retry`` is the attempt's
     ``TurnRetryState``: each provider's guard fires once per attempt. Runs under the agent's
     credential-refresh lock."""
@@ -72,15 +72,13 @@ def _refresh_after_401(agent: Any, retry: Any, status_code: Optional[int]) -> Au
         retry.vertex_auth_retry_attempted = True
         if agent._try_refresh_vertex_client_credentials():
             return AuthRefresh(True, (("status", "🔐 Vertex AI token refreshed after 401. Retrying request..."),))
-    if (agent.api_mode in ("chat_completions", "anthropic_messages") and agent.provider == "nous"
-            and not retry.nous_auth_retry_attempted):
-        retry.nous_auth_retry_attempted = True
-        # Thor has no Nous client refresh (its provider is ThorHub, never "nous"): the branch is kept
-        # for shape parity and guarded so a "nous" provider row can never crash the recovery.
-        refresh_nous = getattr(agent, "_try_refresh_nous_client_credentials", None)
-        if refresh_nous is not None and not nous_pool_refreshed_this_turn(agent) and refresh_nous(force=True):
-            return AuthRefresh(True, (("status", "🔐 Nous agent key refreshed after 401. Retrying request..."),))
-        notes.append(("nous_401", ""))
+    if (agent.api_mode in ("chat_completions", "anthropic_messages")
+            and agent.provider in {"thor", "thorhub", "nous"}  # "nous" is the legacy ThorHub id
+            and not retry.thorhub_auth_retry_attempted):
+        # ThorHub keys are static: a 401 means the key was revoked, never expired, so there is
+        # nothing to refresh -- note it for diagnostics and fall through, as the turn loop does.
+        retry.thorhub_auth_retry_attempted = True
+        notes.append(("thorhub_401", ""))
     if not retry.provider_auth_refresh_attempted and (profile := _credential_refresh_profile(agent)) is not None:
         retry.provider_auth_refresh_attempted = True
         if agent._try_refresh_provider_runtime_credentials(reason="unauthorized"):
@@ -96,12 +94,6 @@ def _refresh_after_401(agent: Any, retry: Any, status_code: Optional[int]) -> Au
             return AuthRefresh(True, (*notes, ("print", "🔐 Anthropic credentials refreshed after 401. Retrying request...")))
         notes.append(("anthropic_401", ""))
     return AuthRefresh(False, tuple(notes))
-
-
-def nous_pool_refreshed_this_turn(agent: Any) -> bool:
-    """True once the pool spent this turn's forced Nous refresh (the singleton path must not re-POST)."""
-    counts = getattr(agent, "_auth_pool_refresh_counts", None) or {}
-    return any(key[0] == "nous" and state.get("refreshes") for key, state in counts.items())
 
 
 def _ra():

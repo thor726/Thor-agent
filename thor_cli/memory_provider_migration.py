@@ -41,10 +41,10 @@ _LEFT_CORE = frozenset({"hindsight", "honcho", "mem0", "supermemory", "openvikin
 STARTUP_RETRY_SECONDS = 3600.0
 STARTUP_RETRY_MAX_SECONDS = 7 * 24 * 3600.0
 
-# Providers that left core for the Hermes Labs repo rather than a maintained home: the one install
+# Providers that left core for an external Labs repo rather than a maintained home: the one install
 # that moves a home onto the plugin also says, once, that nobody supports it any more.
 _LABS_NOTICES = {
-    name: (f" {label} is now a Hermes Labs plugin: built by Nous Research, not supported, and likely not "
+    name: (f" {label} is now an external Labs plugin: not supported, and likely not "
            f"maintained going forward. Fixes from the community are welcome.")
     for name, label in (("byterover", "ByteRover"), ("retaindb", "RetainDB"))
 }

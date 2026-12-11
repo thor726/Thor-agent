@@ -1443,7 +1443,7 @@ def _status_401(c: _Ctx) -> Verdict:
         # and in turn_recovery._TRANSPORT_FAILURE_REASONS, so the loop backs off on the jittered
         # ladder and defers to the fallback chain like any transport failure. ``status_code``
         # stays 401 on the ClassifiedError, so credential_auth_recovery (which backs off only on
-        # Nous 401s) still refuses to bench this route's pool entry.
+        # ThorHub 401s) still refuses to bench this route's pool entry.
         logger.info(
             "401 with connect wording from %s is a relayed upstream connection failure, not an "
             "auth refusal -- classifying as timeout (retryable)",

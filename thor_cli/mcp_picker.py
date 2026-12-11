@@ -232,7 +232,7 @@ def install_by_name(identifier: str) -> int:
 
 
 # ---------------------------------------------------------------------------
-# Server picker (port of upstream hermes_cli/mcp_picker.py)
+# Server picker (port of the upstream mcp_picker module)
 # ---------------------------------------------------------------------------
 
 ServerStatus = Literal["connected", "configured", "connecting", "lazy", "auth_required", "parked", "disabled", "failed"]

@@ -238,3 +238,20 @@ def test_a_relayed_connect_failure_401_is_not_a_rejected_key(monkeypatch):
     with pytest.raises(Exception, match="connection attempts failed"):
         warmer._send(run)
     assert len(sent) == 1 and agent._anthropic_api_key == ARMED
+
+
+def test_thorhub_401_recovery_notes_once_without_refreshing():
+    """ThorHub keys are static, so the warmer's 401 recovery only notes the failure once per
+    attempt -- including under the legacy provider id stored in older configs."""
+    from types import SimpleNamespace
+
+    from agent.credential_auth_recovery import refresh_after_401
+    from agent.turn_retry_state import TurnRetryState
+
+    for provider in ("thor", "thorhub", "nous"):
+        agent = SimpleNamespace(api_mode="chat_completions", provider=provider, base_url="")
+        retry = TurnRetryState()
+        first = refresh_after_401(agent, Exception("unauthorized"), retry, 401)
+        assert first.refreshed is False and first.notes == (("thorhub_401", ""),)
+        second = refresh_after_401(agent, Exception("unauthorized"), retry, 401)
+        assert second.refreshed is False and second.notes == ()
