@@ -1,16 +1,16 @@
 name: openshell
-repo: https://github.com/NousResearch/thor-nvidia
+repo: https://github.com/thor726/thor-nvidia
 sha: ffce66711098645350274d277f333adc47346fea
 subdir: openshell
 description: "Run a Thor profile in an NVIDIA OpenShell sandbox. You get OS-enforced control over the files and
   websites the agent can reach, and your API keys and sign-ins stay masked: the sandbox only holds placeholders.
   Turn it on per profile from the Desktop or with `thor -p <profile> sandbox on`."
 title: NVIDIA OpenShell Sandbox
-maintainer: NousResearch
+maintainer: Thor Labs
 tier: verified
 category: tools
 requires_thor: ">=0.23.6"
-docs_url: https://github.com/NousResearch/thor-nvidia/tree/main/openshell
+docs_url: https://github.com/thor726/thor-nvidia/tree/main/openshell
 version: "0.1.0"
 platforms: [windows, linux]
 known_issues:

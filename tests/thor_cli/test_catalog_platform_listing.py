@@ -33,7 +33,7 @@ def test_only_supported_catalog_platforms_are_offered_not_labs_or_community(fixt
     from thor_cli.catalog_platform_listing import available_catalog_platforms, install_catalog_platform
 
     rows = {row.name: row for row in available_catalog_platforms(provided=())}
-    # Hermes Labs, community and non-platform entries are not setup picks: the plugin browser has them.
+    # Thor Labs, community and non-platform entries are not setup picks: the plugin browser has them.
     assert set(rows) == {"chatone", "chattwo"}
     assert rows["chatone"].badge == "official" and rows["chattwo"].badge == "verified"
     assert rows["chatone"].install_command == "thor plugins install chatone"

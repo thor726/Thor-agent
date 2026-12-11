@@ -1,5 +1,5 @@
 name: claude-subscription-directsdk
-repo: https://github.com/NousResearch/hermes-official-plugins
+repo: https://github.com/thor726/thor-official-plugins
 sha: 6620f7ca295d86cc622e9dc4d5817fd5a695297f
 subdir: claude-subscription-directsdk
 description: Experimental model provider that runs Thor turns on a Claude Pro/Max subscription through
@@ -9,13 +9,13 @@ description: Experimental model provider that runs Thor turns on a Claude Pro/Ma
   turn is billed against your Claude subscription's Agent SDK allowance, and the provider inherits whatever
   account claude is logged into. On a Thor with credential-pool support, thor auth add can hold several of
   your own Claude logins in one profile; Thor moves to the next one when a login hits its plan limit.
-maintainer: NousResearch
+maintainer: Thor Labs
 tier: official
 category: models
 requires_thor: ">=0.21.4"
-docs_url: https://github.com/NousResearch/hermes-official-plugins/tree/main/claude-subscription-directsdk
+docs_url: https://github.com/thor726/thor-official-plugins/tree/main/claude-subscription-directsdk
 version: "0.5.0"
-image: https://raw.githubusercontent.com/NousResearch/hermes-official-plugins/6620f7ca295d86cc622e9dc4d5817fd5a695297f/assets/claude-subscription-directsdk.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/6620f7ca295d86cc622e9dc4d5817fd5a695297f/assets/claude-subscription-directsdk.jpg
 platforms: []
 capabilities:
   provides_tools: []

@@ -1,5 +1,5 @@
 name: elevenlabs-music
-repo: https://github.com/NousResearch/hermes-official-plugins
+repo: https://github.com/thor726/thor-official-plugins
 sha: 1e326ddd28ae261821d7714d106fe114999a0bba
 subdir: elevenlabs-music
 title: ElevenLabs Music
@@ -16,13 +16,13 @@ description: 'ElevenLabs Music for Thor: describe a song or paste your lyrics an
   to api.elevenlabs.io (or the data-residency endpoint you set); with store_for_editing on, ElevenLabs
   keeps generated songs so they can be edited later. Files are written to cache/generated/audio under the
   Thor home and never overwritten. One Python dependency (httpx, already part of Thor).'
-maintainer: NousResearch
+maintainer: Thor Labs
 tier: official
 category: tools
 requires_thor: ">=0.22.0"
 version: "1.0.0"
-image: https://raw.githubusercontent.com/NousResearch/hermes-official-plugins/1e326ddd28ae261821d7714d106fe114999a0bba/assets/elevenlabs-music.jpg
-docs_url: https://github.com/NousResearch/hermes-official-plugins/tree/main/elevenlabs-music
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/1e326ddd28ae261821d7714d106fe114999a0bba/assets/elevenlabs-music.jpg
+docs_url: https://github.com/thor726/thor-official-plugins/tree/main/elevenlabs-music
 platforms: []
 capabilities:
   provides_tools:

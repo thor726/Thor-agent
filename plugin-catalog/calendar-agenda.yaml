@@ -1,8 +1,8 @@
 # Catalog entry for the Thor Agent Plugin Hackathon.
-# At submission time this file is added to the NousResearch/hermes-agent
+# At submission time this file is added to the thor726/Thor-agent
 # repository as `plugin-catalog/calendar-agenda.yaml` via pull request.
-# Schema: plugin-catalog/README.md in NousResearch/hermes-agent
-# (mirrored at https://thor-agent.nousresearch.com/docs/developer-guide/plugins/catalog-submission)
+# Schema: plugin-catalog/README.md in thor726/Thor-agent
+# (mirrored at https://thor726.github.io/Thor-agent/docs/developer-guide/plugins/catalog-submission)
 #
 # Attribution: author/maintainer is the owner himself, GitHub `sanpeita`;
 # the plugin is published as `sanpeita/thor-calendar-agenda`.

@@ -1,6 +1,6 @@
 # @format: yaml-en @entry:1
 # thor plugin catalog — entry: video-xray
-# (generated draft for PR to NousResearch/hermes-agent plugin-catalog/)
+# (generated draft for PR to thor726/Thor-agent plugin-catalog/)
 
 # --- identity ---
 name: video-xray

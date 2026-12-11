@@ -1,5 +1,5 @@
 name: google-meet
-repo: https://github.com/NousResearch/hermes-official-plugins
+repo: https://github.com/thor726/thor-official-plugins
 sha: f814c83d070944b376f16b20379867d64cef3d4b
 subdir: google-meet
 description: 'Google Meet for Thor: the agent joins a meet.google.com call you give it (meet_join),
@@ -22,13 +22,13 @@ description: 'Google Meet for Thor: the agent joins a meet.google.com call you g
   THOR_MEET_REALTIME_KEY or OPENAI_API_KEY and plays the returned speech into the call; meeting
   audio is never sent to OpenAI. A remote node is reached over a plain WebSocket (no TLS built in)
   with a shared token you approve.'
-maintainer: NousResearch
+maintainer: Thor Labs
 tier: official
 category: general
 requires_thor: ">=0.23.3"
 version: "0.4.0"
-image: https://raw.githubusercontent.com/NousResearch/hermes-official-plugins/f814c83d070944b376f16b20379867d64cef3d4b/assets/google-meet.jpg
-docs_url: https://github.com/NousResearch/hermes-official-plugins/tree/main/google-meet
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/f814c83d070944b376f16b20379867d64cef3d4b/assets/google-meet.jpg
+docs_url: https://github.com/thor726/thor-official-plugins/tree/main/google-meet
 platforms:
   - linux
   - macos
