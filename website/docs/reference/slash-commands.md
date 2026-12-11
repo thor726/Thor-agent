@@ -98,6 +98,7 @@ Type `/` in the CLI to open the autocomplete menu. Built-in commands are case-in
 | `/indicator [kaomoji\|emoji\|unicode\|ascii]` | CLI-only: pick the TUI busy-indicator style. |
 | `/timestamps [on\|off\|status]` | CLI-only: toggle `[HH:MM]` timestamps on messages and in `/history`. |
 | `/wake [on\|off\|status]` | CLI-only: toggle the "Hey Thor" wake word listener. |
+| `/mute [duration]` | Mute this chat on the messaging gateway: Thor ignores ordinary messages in the chat until the mute expires or you send `/mute` again — slash commands still work while muted. Bare `/mute` mutes indefinitely; a duration mutes for that long, e.g. `/mute 30m` or `/mute 2h`. |
 
 ### Tools & Skills
 

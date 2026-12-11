@@ -386,6 +386,11 @@ gateway:
     more_untracked: "\n... en nog {count}"
     untracked_label: "**Ongevolg:**"
     truncated_note: "\n... (afgekap — {lines} reëls altesaam; gebruik /diff --stat vir 'n opsomming)"
+  mute:
+    unmuted: "🔊 Demper af — ek luister weer na hierdie klets."
+    usage: "Gebruik: `/mute [duur]` — bv. `/mute`, `/mute 30m`, `/mute 2h`."
+    muted_timed: "🔇 Gedemp vir {remaining}. Ek sal boodskappe in hierdie klets tot dan ignoreer — slash-opdragte werk steeds, en `/mute` weer lig dit vroeër op."
+    muted_indefinite: "🔇 Gedemp. Ek sal boodskappe in hierdie klets ignoreer totdat jy weer `/mute` stuur — slash-opdragte werk steeds."
   set_home:
     save_failed: "Kon nie tuiste-kanaal stoor nie: {error}"
     success: "✅ Tuiste-kanaal gestel op **{name}** (ID: {chat_id}).\nKron-take en kruisplatform-boodskappe sal hier afgelewer word."

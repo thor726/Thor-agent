@@ -26,7 +26,7 @@ narrower routes (`thor_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-102 registry commands: 27 control, 19 read, 56 refused.
+103 registry commands: 27 control, 19 read, 57 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -78,6 +78,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/memory` | read (bare / `pending`) | ThorCLI._handle_memory_command | slash.exec | slash.exec | slash.exec |  |
 | `/moa` | control | ThorCLI._cmd_moa | slash.exec | slash.exec | slash.exec |  |
 | `/model` | refused | ThorCLI._handle_model_switch | canonical route | picker: model | session.mutate model |  |
+| `/mute` | refused | unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused |  |
 | `/new` (/reset) | refused | ThorCLI._cmd_new | local | action: new | session.mutate reset |  |
 | `/palette` | refused | ThorCLI._open_command_palette | slash.exec: refused | action: palette | slash.exec: refused | client-local (cli_only) |
 | `/paste` | refused | ThorCLI._handle_paste_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
