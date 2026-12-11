@@ -19,6 +19,14 @@ from .health import StorageHealth
 from ..authority.admissions import AdmissionRepository
 from ..authority.bindings import SessionBindingRepository
 from ..authority.coordination import CoordinationRepository
+from ..gateway.hosted_rooms import (
+    HostedRoomAttachmentRepository,
+    HostedRoomDriverRepository,
+    HostedRoomPeerRepository,
+    HostedRoomPolicyRepository,
+    HostedRoomReplicaRepository,
+    HostedRoomRepository,
+)
 from ..gateway.routing import RoutingRepository
 from ..authority.runtime import SessionRuntimeRepository
 from ..conversation.messages import MessageRepository
@@ -86,6 +94,12 @@ class PersistenceStore(Protocol):
     bindings: SessionBindingRepository
     coordination: CoordinationRepository
     routing: RoutingRepository
+    hosted_rooms: HostedRoomRepository
+    hosted_room_peers: HostedRoomPeerRepository
+    hosted_room_replicas: HostedRoomReplicaRepository
+    hosted_room_driver: HostedRoomDriverRepository
+    hosted_room_policy: HostedRoomPolicyRepository
+    hosted_room_attachments: HostedRoomAttachmentRepository
     runtime: SessionRuntimeRepository
     search: SessionSearch
     usage: UsageRepository

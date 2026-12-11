@@ -62,7 +62,8 @@ _CAPABILITIES = PersistenceCapabilities(
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"admissions", "aio", "bindings", "coordination", "routing", "runtime", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
+_DECLARED = frozenset({"admissions", "aio", "bindings", "coordination", "hosted_room_attachments", "hosted_room_driver", "hosted_room_peers",
+    "hosted_room_policy", "hosted_room_replicas", "hosted_rooms", "routing", "runtime", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
 
 
 def transcript_write_patience_s() -> float:
@@ -259,6 +260,42 @@ class _ThorStore:
         from persistence.sqlite.gateway.routing import SQLiteRoutingRepository
 
         return SQLiteRoutingRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def hosted_rooms(self) -> Any:
+        from persistence.sqlite.gateway.hosted_rooms import SQLiteHostedRoomRepository
+
+        return SQLiteHostedRoomRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def hosted_room_peers(self) -> Any:
+        from persistence.sqlite.gateway.hosted_room_peers import SQLiteHostedRoomPeerRepository
+
+        return SQLiteHostedRoomPeerRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def hosted_room_replicas(self) -> Any:
+        from persistence.sqlite.gateway.hosted_room_replicas import SQLiteHostedRoomReplicaRepository
+
+        return SQLiteHostedRoomReplicaRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def hosted_room_driver(self) -> Any:
+        from persistence.sqlite.gateway.hosted_room_driver import SQLiteHostedRoomDriverRepository
+
+        return SQLiteHostedRoomDriverRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def hosted_room_policy(self) -> Any:
+        from persistence.sqlite.gateway.hosted_room_policy import SQLiteHostedRoomPolicyRepository
+
+        return SQLiteHostedRoomPolicyRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def hosted_room_attachments(self) -> Any:
+        from persistence.sqlite.gateway.hosted_room_attachments import SQLiteHostedRoomAttachmentRepository
+
+        return SQLiteHostedRoomAttachmentRepository(self._require_db, store_path=self._store_path)
 
     @property
     def aio(self) -> AwaitableStore:
