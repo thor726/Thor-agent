@@ -132,8 +132,7 @@ def cmd_insights(args):
             return
         db = handles.enter_context(open_persistence_reader(path))
         db.ready()
-        # InsightsEngine reads the raw connection: escape hatch (3a-4 removes it).
-        engine = InsightsEngine(db.session_db)
+        engine = InsightsEngine(db)
         report = engine.generate(days=args.days, source=args.source)
         print(engine.format_terminal(report))
     except Exception as e:

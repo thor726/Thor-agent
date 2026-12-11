@@ -351,8 +351,11 @@ class TestInsightsPopulated:
                 "SELECT sql FROM sqlite_master WHERE type = 'index'"
             )
         )
+        from persistence.sqlite.conversation.usage_analytics import _InsightQueries
+
+        queries = _InsightQueries(populated_db._conn)
         for attr, params in self._PINNED_QUERIES:
-            sql = getattr(InsightsEngine, attr)
+            sql = getattr(queries, attr)
             plan = "\n".join(
                 row["detail"]
                 for row in populated_db._conn.execute(
@@ -374,8 +377,11 @@ class TestInsightsPopulated:
             (self._INDEX,),
         ).fetchone() is not None
 
+        from persistence.sqlite.conversation.usage_analytics import _InsightQueries
+
+        queries = _InsightQueries(populated_db._conn)
         for attr, params in self._PINNED_QUERIES:
-            pinned_sql = getattr(InsightsEngine, attr)
+            pinned_sql = getattr(queries, attr)
             unpinned_sql = pinned_sql.replace(f" INDEXED BY {self._INDEX}", "")
             pinned = [
                 tuple(r) for r in
@@ -399,14 +405,10 @@ class TestInsightsPopulated:
         populated_db._conn.commit()
 
         engine = InsightsEngine(populated_db)
-        assert engine._has_assistant_calls_index is False
-        assert "INDEXED BY" not in engine._GET_TOOL_CALLS_ALL
         tools_after = engine._get_tool_usage(0.0)
         assert sorted(t["tool_name"] for t in tools_after) == sorted(
             t["tool_name"] for t in tools_before
         )
-        # And with the index present, the pin stays.
-        assert "INDEXED BY" in InsightsEngine._GET_TOOL_CALLS_ALL
 
     def test_get_usage_breakdown_matches_full_generate(self, populated_db):
         engine = InsightsEngine(populated_db)

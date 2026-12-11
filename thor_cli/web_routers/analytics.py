@@ -5,7 +5,6 @@ Extracted from ``thor_cli.web_server``; app state and helpers are late-bound thr
 """
 
 import asyncio
-import sqlite3
 import time
 from typing import Any, Dict, List, Optional
 
@@ -78,9 +77,10 @@ async def update_config_raw(body: RawConfigUpdate, profile: Optional[str] = None
         return await asyncio.to_thread(_run)
 
 
-def _rows(db, sql: str, cutoff: float) -> list[dict[str, Any]]:
-    raw = getattr(db, "session_db", db)  # persistence handle escape hatch (3a-4)
-    return [dict(r) for r in raw._conn.execute(sql, (cutoff,)).fetchall()]
+def _analytics(db):
+    from persistence_assembly import repository_for
+
+    return repository_for(db, "usage_analytics")
 
 
 def _get_usage_analytics(days: int = 30, profile: Optional[str] = None):
@@ -90,30 +90,9 @@ def _get_usage_analytics(days: int = 30, profile: Optional[str] = None):
     try:
         cutoff = time.time() - (days * 86400)
         # Local calendar day, per-row (DST-correct), the same day /insights uses (agent/insights.py).
-        daily = _rows(db, """
-            SELECT date(started_at, 'unixepoch', 'localtime') as day,
-                   SUM(input_tokens) as input_tokens,
-                   SUM(output_tokens) as output_tokens,
-                   SUM(cache_read_tokens) as cache_read_tokens,
-                   SUM(reasoning_tokens) as reasoning_tokens,
-                   COALESCE(SUM(estimated_cost_usd), 0) as estimated_cost,
-                   COALESCE(SUM(actual_cost_usd), 0) as actual_cost,
-                   COUNT(*) as sessions,
-                   SUM(COALESCE(api_call_count, 0)) as api_calls
-            FROM sessions WHERE started_at > ?
-            GROUP BY day ORDER BY day
-        """, cutoff)
+        daily = _analytics(db).daily_usage(started_after=cutoff)
 
-        by_model = _rows(db, """
-            SELECT model,
-                   SUM(input_tokens) as input_tokens,
-                   SUM(output_tokens) as output_tokens,
-                   COALESCE(SUM(estimated_cost_usd), 0) as estimated_cost,
-                   COUNT(*) as sessions,
-                   SUM(COALESCE(api_call_count, 0)) as api_calls
-            FROM sessions WHERE started_at > ? AND model IS NOT NULL
-            GROUP BY model ORDER BY SUM(input_tokens) + SUM(output_tokens) DESC
-        """, cutoff)
+        by_model = _analytics(db).session_usage_by_model(started_after=cutoff)
 
         # Fold in auxiliary usage (vision, compression, ...) from session_model_usage.
         # Aux calls never touch the sessions counters, so this is add-only — no double count.
@@ -122,18 +101,8 @@ def _get_usage_analytics(days: int = 30, profile: Optional[str] = None):
         aux_rows = _aux_usage_rows(db, cutoff)
         by_model = _merge_aux_into_by_model(by_model, aux_rows)
 
-        totals = _rows(db, """
-            SELECT SUM(input_tokens) as total_input,
-                   SUM(output_tokens) as total_output,
-                   SUM(cache_read_tokens) as total_cache_read,
-                   SUM(reasoning_tokens) as total_reasoning,
-                   COALESCE(SUM(estimated_cost_usd), 0) as total_estimated_cost,
-                   COALESCE(SUM(actual_cost_usd), 0) as total_actual_cost,
-                   COUNT(*) as total_sessions,
-                   SUM(COALESCE(api_call_count, 0)) as total_api_calls
-            FROM sessions WHERE started_at > ?
-        """, cutoff)[0]
-        usage = InsightsEngine(getattr(db, "session_db", db)).get_usage_breakdown(days=days)
+        totals = _analytics(db).session_usage_totals(started_after=cutoff)
+        usage = InsightsEngine(db).get_usage_breakdown(days=days)
 
         return {
             "daily": daily,
@@ -286,11 +255,7 @@ def _attach_tool_calls(db, cutoff: float, raw_rows: list[dict[str, Any]]) -> Non
     back to any card of that model when the pair has no per-call row (route
     switched after the last call). Never zeroes the metric (#71778).
     """
-    pair_rows = _rows(db, """
-        SELECT model, billing_provider, SUM(COALESCE(tool_call_count, 0)) as tool_calls
-        FROM sessions WHERE started_at > ? AND model IS NOT NULL AND model != ''
-        GROUP BY model, billing_provider
-    """, cutoff)
+    pair_rows = _analytics(db).session_tool_calls_by_route(started_after=cutoff)
     by_pair = {
         (r.get("model") or "", r.get("billing_provider") or ""): r.get("tool_calls") or 0
         for r in pair_rows
@@ -319,51 +284,11 @@ def _get_models_analytics(days: int = 30, profile: Optional[str] = None):
         # actually ran. The sessions table keeps only the final pair, and
         # grouping it attributed the whole session to it (#71778). Insights
         # (_compute_model_breakdown) reads the same table.
-        try:
-            cur = getattr(db, "session_db", db)._conn.execute("""
-                SELECT u.model,
-                       u.billing_provider,
-                       SUM(u.input_tokens) as input_tokens,
-                       SUM(u.output_tokens) as output_tokens,
-                       SUM(u.cache_read_tokens) as cache_read_tokens,
-                       SUM(u.reasoning_tokens) as reasoning_tokens,
-                       COALESCE(SUM(u.estimated_cost_usd), 0) as estimated_cost,
-                       COALESCE(SUM(u.actual_cost_usd), 0) as actual_cost,
-                       COUNT(DISTINCT u.session_id) as sessions,
-                       SUM(COALESCE(u.api_call_count, 0)) as api_calls,
-                       MAX(u.last_seen) as last_used_at,
-                       AVG(u.input_tokens + u.output_tokens) as avg_tokens_per_session
-                FROM session_model_usage u
-                JOIN sessions s ON s.id = u.session_id
-                WHERE s.started_at > ? AND u.model IS NOT NULL AND u.model != ''
-                      AND u.task = ''
-                GROUP BY u.model, u.billing_provider
-                ORDER BY SUM(u.input_tokens) + SUM(u.output_tokens) DESC
-            """, (cutoff,))
-            raw_rows = [dict(r) for r in cur.fetchall()]
-        except sqlite3.OperationalError:
-            raw_rows = []  # pre-v17 DB without session_model_usage
+        raw_rows = _analytics(db).call_usage_by_route(started_after=cutoff)
         if not raw_rows:
             # No per-call rows in the window (pre-table DB): fall back to the
             # sessions aggregate, which for those sessions is the only source.
-            raw_rows = _rows(db, """
-                SELECT model,
-                       billing_provider,
-                       SUM(input_tokens) as input_tokens,
-                       SUM(output_tokens) as output_tokens,
-                       SUM(cache_read_tokens) as cache_read_tokens,
-                       SUM(reasoning_tokens) as reasoning_tokens,
-                       COALESCE(SUM(estimated_cost_usd), 0) as estimated_cost,
-                       COALESCE(SUM(actual_cost_usd), 0) as actual_cost,
-                       COUNT(*) as sessions,
-                       SUM(COALESCE(api_call_count, 0)) as api_calls,
-                       SUM(tool_call_count) as tool_calls,
-                       MAX(started_at) as last_used_at,
-                       AVG(input_tokens + output_tokens) as avg_tokens_per_session
-                FROM sessions WHERE started_at > ? AND model IS NOT NULL AND model != ''
-                GROUP BY model, billing_provider
-                ORDER BY SUM(input_tokens) + SUM(output_tokens) DESC
-            """, cutoff)
+            raw_rows = _analytics(db).session_usage_by_route(started_after=cutoff)
         else:
             _attach_tool_calls(db, cutoff, raw_rows)
 
@@ -392,17 +317,7 @@ def _get_models_analytics(days: int = 30, profile: Optional[str] = None):
             for row in rows
         ]
 
-        totals = _rows(db, """
-            SELECT SUM(input_tokens) as total_input,
-                   SUM(output_tokens) as total_output,
-                   SUM(cache_read_tokens) as total_cache_read,
-                   SUM(reasoning_tokens) as total_reasoning,
-                   COALESCE(SUM(estimated_cost_usd), 0) as total_estimated_cost,
-                   COALESCE(SUM(actual_cost_usd), 0) as total_actual_cost,
-                   COUNT(*) as total_sessions,
-                   SUM(COALESCE(api_call_count, 0)) as total_api_calls
-            FROM sessions WHERE started_at > ? AND model IS NOT NULL AND model != ''
-        """, cutoff)[0]
+        totals = _analytics(db).session_usage_totals(started_after=cutoff, model_rows_only=True)
         # Counted over the same merged row set the cards come from, so a model
         # reached only through auxiliary usage is in the header as well as on
         # the page (#89631).
