@@ -41,6 +41,14 @@ _LEFT_CORE = frozenset({"hindsight", "honcho", "mem0", "supermemory", "openvikin
 STARTUP_RETRY_SECONDS = 3600.0
 STARTUP_RETRY_MAX_SECONDS = 7 * 24 * 3600.0
 
+# Providers that left core for the Hermes Labs repo rather than a maintained home: the one install
+# that moves a home onto the plugin also says, once, that nobody supports it any more.
+_LABS_NOTICES = {
+    name: (f" {label} is now a Hermes Labs plugin: built by Nous Research, not supported, and likely not "
+           f"maintained going forward. Fixes from the community are welcome.")
+    for name, label in (("byterover", "ByteRover"), ("retaindb", "RetainDB"))
+}
+
 
 def _failure_stamp(home: Path, plugin: str) -> Path:
     """Written on every failed automatic install: its mtime and failure count gate the next startup attempt."""
@@ -161,11 +169,11 @@ def _install_pending(home: Path, name: str, *, install: Callable[[str], dict],
     if result.get("ok"):
         say(f"  ✓ Memory provider '{name}' moved out of core — installed its plugin from the catalog "
             f"(memory.provider and your stored memories are unchanged; check its settings with "
-            f"`thor memory status`).")
+            f"`thor memory status`)." + _LABS_NOTICES.get(name, ""))
         return True
     error = str(result.get("error") or "unknown error").rstrip(". ")
     say(f"  ⚠ Memory provider '{name}' moved out of core and could not be installed automatically: "
-        f"{error}. Run `{_install_command(name, home)}`.")
+        f"{error}. Run `{_install_command(name, home)}`." + _LABS_NOTICES.get(name, ""))
     return False
 
 
@@ -301,7 +309,7 @@ def recover_at_startup(name: str, *, say: Optional[Callable[[str], None]] = None
     if not lazy_installs_allowed():
         report(f"⚠ Memory provider '{name}' is not installed, so external memory is off for this session. "
                f"security.allow_lazy_installs is off, so Thor did not fetch it: "
-               f"run `{_install_command(name, home)}`.")
+               f"run `{_install_command(name, home)}`." + _LABS_NOTICES.get(name, ""))
         return False
     # Agent init cannot answer a dependency prompt: under the CLI the prompt_toolkit input owns the
     # terminal (the question hangs the turn), elsewhere there is no terminal (the install is refused,
