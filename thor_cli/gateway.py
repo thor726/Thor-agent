@@ -5099,8 +5099,8 @@ def _cmd_install(args):
     if is_managed():
         managed_error("install gateway service")
         return
-    if getattr(args, "if_missing", False) and _is_service_installed():
-        print("✓ Gateway service already installed")
+    from thor_cli.gateway_setup_service import install_after_setup
+    if getattr(args, "if_missing", False) and not install_after_setup(args):
         return
     force = getattr(args, "force", False)
     # `--force` doubles as the reinstall flag here; a served profile's unit would only ever exit 78.
@@ -5116,7 +5116,8 @@ def _cmd_install(args):
         _install_systemd_from_cli(args, force=force, system=system, run_as_user=run_as_user)
     elif backend == "launchd":
         launchd_install(force, start_now=getattr(args, "start_now", None) is not False,
-                        force_unit_path=getattr(args, "force_unit_path", False))
+                        force_unit_path=getattr(args, "force_unit_path", False),
+                        enable_on_startup=getattr(args, "start_on_login", None) is True)
     elif backend == "windows":
         _gw_windows().install(
             force=force,
@@ -5126,9 +5127,7 @@ def _cmd_install(args):
         )
     else:
         _handle_no_backend("install", wsl=True, s6=True)
-    if backend is not None and _is_service_installed():
-        from thor_cli.gateway_setup_service import record_service_choice
-        record_service_choice("install")
+    from thor_cli.gateway_setup_service import record_installed_choice; record_installed_choice(backend, args)
 
 
 def _cmd_uninstall(args):
@@ -5141,7 +5140,8 @@ def _cmd_uninstall(args):
         _no_backend_exit("uninstall", "termux")
     backend = _service_backend()
     if backend is not None:
-        _service_call(backend, "uninstall", system)
+        if _service_call(backend, "uninstall", system) is False:
+            sys.exit(1)  # Windows kept its Scheduled Task: login start is still on
     else:
         _handle_no_backend("uninstall", wsl=False, s6=True)
 

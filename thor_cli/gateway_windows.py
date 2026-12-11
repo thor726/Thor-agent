@@ -1020,10 +1020,8 @@ def _offer_elevated_install(headline: str, force: bool, start_now: bool, start_o
     return False
 
 
-def install(
-    force: bool = False, *, start_now: bool | None = None, start_on_login: bool | None = None,
-    elevated_handoff: bool = False,
-) -> None:
+def install(force: bool = False, *, start_now: bool | None = None, start_on_login: bool | None = None,
+            elevated_handoff: bool = False, offer_elevation: bool = True) -> None:
     """Install the gateway as a Windows Scheduled Task (with Startup fallback). Idempotent — we
     always reconcile; ``force`` exists for API parity with launchd/systemd."""
     _assert_windows()
@@ -1055,7 +1053,7 @@ def install(
     # On locked-down accounts schtasks can sit for the full timeout before returning Access Denied.
     # All intent questions were asked above, so ask for UAC before touching schtasks.
     if not _is_running_as_admin() and not elevated_handoff:
-        if _offer_elevated_install(
+        if offer_elevation and _offer_elevated_install(
             "↻ Scheduled Task install may need administrator approval on this Windows account.",
             force, start_now, start_on_login,
         ):
@@ -1083,7 +1081,7 @@ def install(
         return
 
     # Prefer a real Scheduled Task over the Startup fallback when elevation is the only blocker.
-    if _is_access_denied(detail) and not _is_running_as_admin() and _offer_elevated_install(
+    if _is_access_denied(detail) and not _is_running_as_admin() and offer_elevation and _offer_elevated_install(
         f"↻ Scheduled Task install needs administrator approval ({detail.splitlines()[0]})",
         force, start_now, start_on_login,
     ):
@@ -1416,8 +1414,8 @@ def _print_next_steps() -> None:
     print(f"  type {_thor_home()}\\logs\\gateway.log       # View logs")
 
 
-def uninstall() -> None:
-    """Remove both the Scheduled Task and the Startup-folder fallback, if present."""
+def uninstall() -> bool:
+    """Remove the Scheduled Task and Startup-folder fallback. False: the task stays registered."""
     _assert_windows()
     task_name = get_task_name()
     script_path = get_task_script_path()
@@ -1438,7 +1436,7 @@ def uninstall() -> None:
                 if _launch_elevated_gateway_command("uninstall"):
                     print("✓ Launched elevated Thor gateway uninstall prompt.")
                     print("  Approve the Windows UAC prompt, then run: thor gateway status")
-                    return
+                    return True
                 print("⚠ Elevated uninstall prompt was unavailable or cancelled.")
             else:
                 print("  Skipped elevation. Scheduled Task was not removed.")
@@ -1459,8 +1457,10 @@ def uninstall() -> None:
     from thor_cli.gateway_windows_legacy import remove_legacy_launchers
     remove_legacy_launchers()
 
-    if is_task_registered() and not scheduled_task_removed:
+    lingering = not scheduled_task_removed and is_task_registered()
+    if lingering:  # login start is still on: `gateway uninstall` / --decline exit 1
         print(f"⚠ Scheduled Task still registered: {task_name}")
+    return not lingering
 
 
 # ── Status / start / stop / restart
