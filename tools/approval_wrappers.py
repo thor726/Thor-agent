@@ -268,10 +268,11 @@ def _su_command_payload(args: list[str]) -> str | None:
 def _carried_payloads(command: str):
     """Literal command strings that env -S, su -c, runuser -c or a shell -c would run."""
     from tools.approval_detection import (
-        _deobfuscate_shell_word_for_detection, _env_split_payload, _execution_flag_findings,
+        _deobfuscate_shell_word_for_detection, _execution_flag_findings,
         _iter_shell_command_word_spans, _iter_top_level_shell_segments, _shell_command_segment,
         _shell_segment_tokens,
     )
+    from tools.approval_env_split import _env_split_payload
 
     for _, payload in _execution_flag_findings(command):
         if payload:
