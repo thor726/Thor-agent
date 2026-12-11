@@ -110,7 +110,8 @@ def _not_pinned_sql(alias: str = "s") -> str:
 class SessionMaintenanceMixin:
     """Retention pruning, stale-session archiving and VACUUM policy for SessionDB."""
 
-    def prune_empty_ghost_sessions(self, sessions_dir: Optional[Path] = None) -> int:
+    def prune_empty_ghost_sessions(self, sessions_dir: Optional[Path] = None,
+                                   removed_ids: Optional[list] = None) -> int:
         """Remove empty TUI ghost sessions (no messages, no title, >24hr old)."""
         cutoff = time.time() - 86400
         def _do(conn):
@@ -131,13 +132,108 @@ class SessionMaintenanceMixin:
             if ids:
                 self._delete_unreferenced_system_prompts(conn)
             return ids
-        removed_ids = self._execute_write(_do) or []
-        emit_session_deleted(self, removed_ids, reason="ghost_prune", sessions_dir=sessions_dir)
+        removed_ids_out = self._execute_write(_do) or []
+        emit_session_deleted(self, removed_ids_out, reason="ghost_prune", sessions_dir=sessions_dir)
         from thor_state_media import collect_retired_media
         collect_retired_media(self)
         for sid in removed_ids if sessions_dir else ():
             self._remove_session_files(sessions_dir, sid)
-        return len(removed_ids)
+        if removed_ids is not None:
+            removed_ids.extend(removed_ids_out)
+        return len(removed_ids_out)
+
+    def prune_stale_open_empty_sessions(self, sessions_dir: Optional[Path] = None,
+                                        removed_ids: Optional[list] = None) -> int:
+        """Delete OPEN rows of the fire-driven sources (cron/kanban/subagent/tool/recovered) that
+        started and last were active more than 24h ago, are untitled and hold no message row, in
+        one write; return the count. Spared: pinned rows (and continuations of a pinned segment),
+        rows a live turn lease or compression lock guards (expired guards are reclaimed), and rows
+        whose ledger holds work; a local reset/compression conversation is swept only whole, as
+        ``retire_prunable`` fences it. ``cli``/``api_server``/``acp`` rows are excluded on purpose:
+        a live process there owns an open empty row between turns, so those keep the orphan
+        sweep's close-after-retention semantics. Ported for the maintenance repository (3a-4)."""
+        cutoff = time.time() - 86400
+        srcs = ("cron", "kanban", "subagent", "tool", "recovered")
+        stale_predicate = (
+            f"ended_at IS NULL AND {_not_pinned_sql('sessions')} AND title IS NULL "
+            f"AND source IN ({_placeholders(srcs)}) AND started_at < ? "
+            f"AND {_sql_session_last_active('sessions')} < ? "
+            "AND NOT EXISTS (SELECT 1 FROM messages WHERE messages.session_id = sessions.id)")
+        stale_params = (*srcs, cutoff, cutoff)
+        def _do(conn):
+            ids = [r[0] for r in conn.execute(
+                f"SELECT id FROM sessions WHERE {stale_predicate}", stale_params).fetchall()]
+            ids = [sid for sid in ids if not self._write_guards_reject(conn, sid)]
+            from thor_state_mutation_retirement import retire_prunable
+            ids = retire_prunable(conn, ids)
+            for chunk in _id_chunks(ids):
+                conn.execute(f"DELETE FROM sessions WHERE id IN ({_placeholders(chunk)})", chunk)
+            if ids:
+                self._delete_unreferenced_system_prompts(conn)
+            return ids
+        removed = self._execute_write(_do) or []
+        if removed:
+            emit_session_deleted(self, removed, reason="stale_open_empty_prune", sessions_dir=sessions_dir)
+        from thor_state_media import collect_retired_media
+        collect_retired_media(self)
+        for sid in removed if sessions_dir else ():
+            self._remove_session_files(sessions_dir, sid)
+        if removed_ids is not None:
+            removed_ids.extend(removed)
+        return len(removed)
+
+    def compact_settled_results(self) -> int:
+        """Compact one bounded batch of settled admissions' stored results past the retry horizon
+        (``thor_state_settled_results``); 0 without a write when nothing is due."""
+        from thor_state_settled_results import compact_settled_results, settled_results_due
+        with self._read_ctx() as conn:
+            if not settled_results_due(conn):
+                return 0
+        return self._execute_write(compact_settled_results) or 0
+
+    def prune_reclaim_estimate(self, older_than_days: Optional[float], source: str | None = None, *,
+                               whole_lineages: bool = True, measure_total_bytes: bool = True,
+                               **filters) -> dict[str, Any]:
+        """The prune's selection counted against every row, plus (only when it selects a row) the
+        stored size of the selected rows' messages and, with ``measure_total_bytes``, of every
+        message row. A message row's size is the summed stored length of its text/binary fields."""
+        where, params = self._prune_where(older_than_days, source, filters, whole_lineages=whole_lineages)
+        prunable, total = tuple(self._read_one(
+            f"SELECT (SELECT COUNT(*) FROM sessions s WHERE {where}), (SELECT COUNT(*) FROM sessions)",
+            params) or (0, 0))
+        prunable_bytes, total_bytes = 0, None
+        if prunable:
+            cols = [r[1] for r in self._read_all("PRAGMA table_info(messages)", [])
+                    if str(r[2]).upper() in {"TEXT", "BLOB", ""}]
+            row_bytes = " + ".join(f'COALESCE(LENGTH(CAST(m."{c}" AS BLOB)), 0)' for c in cols) or "0"
+            prunable_bytes = (self._read_one(
+                f"SELECT COALESCE(SUM({row_bytes}), 0) FROM messages m WHERE m.session_id IN "
+                f"(SELECT s.id FROM sessions s WHERE {where})", params) or (0,))[0]
+            if measure_total_bytes:
+                total_bytes = (self._read_one(
+                    f"SELECT COALESCE(SUM({row_bytes}), 0) FROM messages m", []) or (0,))[0]
+        return {"prunable": int(prunable), "total": int(total), "prunable_bytes": int(prunable_bytes),
+                "total_bytes": None if total_bytes is None else int(total_bytes)}
+
+    def list_idle_archive_candidates(self, idle_days: float, *,
+                                     exclude_pinned: bool = True) -> list[str]:
+        """The unarchived lineage tips idle longer than ``idle_days`` (the ``archive_stale_sessions``
+        selection), ordered by ``started_at``; a negative ``idle_days`` returns []."""
+        if idle_days is None or idle_days < 0:
+            return []
+        cutoff = time.time() - float(idle_days) * 86400.0
+        pin_clause = f"AND {_not_pinned_sql()}" if exclude_pinned else ""
+        rows = self._read_all(
+            f"""
+            SELECT s.id FROM sessions s
+            WHERE s.archived = 0
+              AND COALESCE(s.end_reason, '') <> 'compression'
+              {pin_clause}
+              AND NOT (COALESCE(s.hidden, 0) <> 0 AND COALESCE(s.title, '') = ?)
+              AND {_LAST_ACTIVE_SQL} < ?
+            ORDER BY s.started_at ASC
+            """, (self.CANONICAL_BOT_CHAT_TITLE, cutoff))
+        return [row[0] for row in rows]
 
     def _guarded_ids(self, conn, ids: Iterable[str]) -> set:
         """Ids in *ids* protected by a live turn lease / compression lock. Idle compression-ended
