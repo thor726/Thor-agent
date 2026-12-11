@@ -33,6 +33,7 @@ __all__ = [
     "open_profile_repair",
     "open_store_admin",
     "profile_scope",
+    "repository_for",
     "storage_health",
     "store_exists",
     "store_home_key",
@@ -64,6 +65,41 @@ _CAPABILITIES = PersistenceCapabilities(
 # the bound store's dict-shape surface during the migration window).
 _DECLARED = frozenset({"admissions", "aio", "bindings", "coordination", "hosted_room_attachments", "hosted_room_driver", "hosted_room_peers",
     "hosted_room_policy", "hosted_room_replicas", "hosted_rooms", "routing", "runtime", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
+
+
+_REPOSITORY_ADAPTERS = {
+    "sessions": ("persistence.sqlite.conversation.sessions", "SQLiteSessionRepository"),
+    "messages": ("persistence.sqlite.conversation.messages", "SQLiteMessageRepository"),
+    "lineage": ("persistence.sqlite.conversation.lineage", "SQLiteLineageRepository"),
+    "search": ("persistence.sqlite.conversation.search", "SQLiteSessionSearch"),
+    "usage": ("persistence.sqlite.conversation.usage", "SQLiteUsageRepository"),
+    "usage_analytics": ("persistence.sqlite.conversation.usage_analytics", "SQLiteUsageAnalytics"),
+    "state_meta": ("persistence.sqlite.housekeeping.state_meta", "SQLiteStateMetaRepository"),
+    "maintenance": ("persistence.sqlite.housekeeping.maintenance", "SQLiteSessionMaintenance"),
+    "profile_identity": ("persistence.sqlite.housekeeping.profile_identity", "SQLiteProfileIdentityRepository"),
+}
+
+
+def repository_for(store: Any, domain: str) -> Any:
+    """The typed ``domain`` repository for a handle or an injected raw store.
+
+    Live callers that already hold a ``Persistence`` handle use its declared
+    repository; callers injected with the raw store (tests, holder-owned
+    surfaces) get the same typed repository bound to that store, so neither
+    needs the ``session_db`` escape hatch to reach a typed verb. The raw
+    store itself is never returned."""
+    if isinstance(store, Persistence):
+        if domain not in _REPOSITORY_ADAPTERS:
+            raise ValueError(f"unknown persistence domain {domain!r}")
+        return getattr(store, domain)
+    module_name, class_name = _REPOSITORY_ADAPTERS[domain]
+    import importlib
+
+    adapter = getattr(importlib.import_module(module_name), class_name)
+    try:
+        return adapter(lambda: store, store_path=getattr(store, "db_path", None))
+    except TypeError:
+        return adapter(lambda: store)
 
 
 def transcript_write_patience_s() -> float:

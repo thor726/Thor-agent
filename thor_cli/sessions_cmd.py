@@ -313,8 +313,7 @@ def _default_exclude(args):
 def _surface_reader(db):
     """``--source cli`` also matches a gateway row stored as ``local`` with that created surface."""
     from thor_cli.gateway_session_store import SurfaceLabelReader
-    # SurfaceLabelReader reads private SQL helpers: escape hatch (3a-4).
-    return SurfaceLabelReader(getattr(db, "session_db", db))
+    return SurfaceLabelReader(db)
 
 
 def _cmd_list(db, args):

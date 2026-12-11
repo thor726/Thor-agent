@@ -17,8 +17,7 @@ def read_catalog_rows(path):
     # reader matches both labels in SQL, before the LIMIT.
     with open_persistence_reader(path) as db:
         db.ready()
-        # SurfaceLabelReader reads private SQL helpers: escape hatch (3a-4 removes it).
-        rows = SurfaceLabelReader(db.session_db).list_sessions_rich(source="acp", limit=1000)
+        rows = SurfaceLabelReader(db).list_sessions_rich(source="acp", limit=1000)
         return {str(row["id"]): dict(row) for row in rows}
 
 
@@ -27,10 +26,10 @@ def _local_owners(db):
     A canonical reset or compression advances the receipt's physical target but keeps policy/FIFO
     on the creation id. Legacy reset histories have no receipt and stay independent chats."""
     from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence_assembly import repository_for
     owners = {}
-    with db._read_ctx() as conn:
-        rows = conn.execute('SELECT value FROM state_meta WHERE key GLOB ?', (POLICY_PREFIX + '*',)).fetchall()
-    for (raw,) in rows:
+    for entry in repository_for(db, "state_meta").list_prefix(POLICY_PREFIX):
+        raw = entry.value
         try:
             receipt = json.loads(raw)
         except (TypeError, ValueError):
@@ -49,7 +48,7 @@ def read_local_owners(path):
         return {}
     with open_persistence_reader(path) as db:
         db.ready()
-        return _local_owners(db.session_db)
+        return _local_owners(db)
 
 
 def logical_session_id(path, session_id):
@@ -61,9 +60,9 @@ def logical_session_id(path, session_id):
         return session_id
     with open_persistence_reader(path) as db:
         db.ready()
-        lineage = db.get_compression_lineage(session_id)
-        root = lineage[0] if lineage else session_id
-        return _local_owners(db.session_db).get(root, root)
+        lineage = db.lineage.lineage(session_id)
+        root = str(lineage[0]) if lineage else session_id
+        return _local_owners(db).get(root, root)
 
 
 def catalog_sessions(path, cwd=None):

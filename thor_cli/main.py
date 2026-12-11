@@ -1147,9 +1147,9 @@ def _session_db():
     except Exception:
         pass
     try:
-        # Gateway rows labelled ``local`` read main's labels; SurfaceLabelReader needs the raw store (3a-4).
+        # Gateway rows labelled ``local`` read main's labels through the typed sessions repository.
         from thor_cli.gateway_session_store import SurfaceLabelReader
-        yield SurfaceLabelReader(db.session_db) if db is not None else None  # body errors are swallowed
+        yield SurfaceLabelReader(db) if db is not None else None  # body errors are swallowed
     except Exception:
         pass
     finally:
