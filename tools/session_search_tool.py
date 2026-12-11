@@ -216,8 +216,12 @@ def _session_left_live_context(db, session_id: str) -> bool:
 def _get_message_storage_state(db, message_id) -> Optional[dict[str, Any]]:
     """Owning session and visibility flags for *message_id* (None if missing/error)."""
     def _lookup():
-        with db._lock:
-            return db._conn.execute(
+        # A persistence handle forwards public verbs only; the raw store is the
+        # documented escape hatch until repository slice 3a-4. Injected raw
+        # SessionDBs (and test fakes) have no ``session_db`` and pass through.
+        raw = getattr(db, "session_db", db)
+        with raw._lock:
+            return raw._conn.execute(
                 "SELECT session_id, active, compacted FROM messages WHERE id = ?", (message_id,)).fetchone()
     row = message_id and _quiet(_lookup, None, "message storage-state lookup failed for %s", message_id)
     return dict(row) if row else None
@@ -565,13 +569,14 @@ def _cross_profile_reads_confined() -> bool:
     return thor_home_key(get_thor_home()) != thor_home_key(get_profile_dir("default"))
 
 
-def _resolve_profile_db(profile: str):
-    """Another profile's ``state.db`` opened read-only (safe on a live DB); None = current."""
+def _resolve_profile_db(profile: str, handles=None):
+    """Another profile's store opened read-only (safe on a live DB), owned by *handles*
+    (an ``ExitStack`` the caller closes); None = current profile."""
     if profile is None or not str(profile).strip():
         return None
+    from persistence_assembly import open_persistence_reader
     from thor_cli import profiles as profiles_mod
     from thor_constants import get_thor_home, thor_home_key
-    from thor_state import SessionDB
     canon = profiles_mod.normalize_profile_name(profile)
     profiles_mod.validate_profile_name(canon)
     target = profiles_mod.get_profile_dir(canon)
@@ -580,7 +585,14 @@ def _resolve_profile_db(profile: str):
                               "profile's sessions is limited to the default profile")
     if not profiles_mod.profile_exists(canon):
         raise ValueError(f"profile '{canon}' does not exist")
-    return SessionDB(db_path=target / "state.db", read_only=True)
+    reader = open_persistence_reader(target / "state.db")
+    if handles is None:
+        from contextlib import ExitStack
+
+        handles = ExitStack()
+    db = handles.enter_context(reader)
+    db.ready()
+    return db
 
 
 def _read_session(db, session_id: str, head: int = 20, tail: int = 10, link_profile: str | None = None) -> str:
@@ -758,10 +770,14 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
                    after: str | None = None, before: str | None = None, exclude_session_ids: Optional[list[str]] = None) -> str:
     """Run session search, closing DBs opened here. Positional order is frozen for old callers;
     new parameters are appended after ``detail``."""
+    from contextlib import ExitStack
+
+    from persistence_assembly import open_persistence_reader
     from thor_constants import get_thor_home
-    from thor_state import SessionDB, format_session_db_unavailable
+    from thor_state import format_session_db_unavailable
     from thor_state_registry import release_or_close
     owned_dbs: list[Any] = []
+    handles = ExitStack()
     # A raw `@session:<profile>/<id>` link as session_id: ids never contain "/", so
     # split on it and adopt the embedded profile only when none was passed.
     if isinstance(session_id, str) and "/" in session_id:
@@ -773,13 +789,19 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
     # Cross-profile: swap in the named profile's DB (read-only) for every shape;
     # current-lineage guards key off ids that won't collide, so they stay inert.
     try:
-        profile_db = _resolve_profile_db(profile)
+        profile_db = _resolve_profile_db(profile, handles)
     except Exception as e:
+        handles.close()
         logging.debug("session_search: cannot open profile %r", profile, exc_info=True)
         return tool_error(f"profile '{profile}': {e}", success=False)
     if profile_db is not None:
         db, current_session_id = profile_db, None
-        owned_dbs.append(profile_db)
+        # A real reader handle is owned by *handles*; only a foreign object
+        # (test fake) needs the legacy release_or_close path.
+        from persistence_assembly import Persistence
+
+        if not isinstance(profile_db, Persistence):
+            owned_dbs.append(profile_db)
     # A managed worker's handle is a RuntimeSessionStore: it mirrors the owner's write and lineage
     # surface, not the FTS read API, and every read is an owner RPC. Handing it here made recall in a
     # worker fail with `'RuntimeSessionStore' object has no attribute 'search_messages'` (#141705), so
@@ -788,13 +810,16 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
     if isinstance(db, RuntimeSessionStore):
         db = None
     if db is None:
-        db = _quiet(
-            lambda: SessionDB(db_path=get_thor_home() / "state.db", read_only=True),
-            None, "SessionDB unavailable for session_search",
-        )
+        def _open_reader():
+            reader = handles.enter_context(
+                open_persistence_reader(get_thor_home() / "state.db"))
+            reader.ready()
+            return reader
+
+        db = _quiet(_open_reader, None, "SessionDB unavailable for session_search")
         if db is None:
+            handles.close()
             return tool_error(format_session_db_unavailable(), success=False)
-        owned_dbs.append(db)
     try:
         return _dispatch(query, role_filter, limit, db, current_session_id, session_id,
                          around_message_id, window, sort, profile, detail,
@@ -802,6 +827,7 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
     finally:
         for owned_db in reversed(owned_dbs):
             _quiet(lambda: release_or_close(owned_db), None, "Failed to close session_search SessionDB")
+        handles.close()
 
 
 def check_session_search_requirements() -> bool:

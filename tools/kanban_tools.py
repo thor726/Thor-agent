@@ -1095,18 +1095,20 @@ def _persisted_session_id(session_id: Optional[str]) -> Optional[str]:
     """Return a session id only when it is present in this profile's state.db."""
     if not session_id:
         return None
-    try:
-        from thor_state import SessionDB
-        from thor_constants import get_thor_home
+    from contextlib import ExitStack
 
-        state = SessionDB(db_path=get_thor_home() / "state.db", read_only=True)
-    except Exception:  # state.db may not exist for a CLI/dashboard invocation
-        logger.debug("Could not open state.db to verify Kanban provenance", exc_info=True)
-        return None
-    try:
+    with ExitStack() as handles:
+        try:
+            from persistence_assembly import open_persistence_reader
+            from thor_constants import get_thor_home
+
+            state = handles.enter_context(
+                open_persistence_reader(get_thor_home() / "state.db"))
+            state.ready()
+        except Exception:  # state.db may not exist for a CLI/dashboard invocation
+            logger.debug("Could not open state.db to verify Kanban provenance", exc_info=True)
+            return None
         return session_id if state.get_session(session_id) else None
-    finally:
-        state.close()
 
 
 @_kanban_handler("kanban_create")

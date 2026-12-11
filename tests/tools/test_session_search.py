@@ -114,12 +114,11 @@ class TestBrowseShape:
             def list_recent_sessions_bounded(self, **_kwargs):
                 return []
 
+            def close(self):
+                self.released += 1
+
         db = _DB()
         monkeypatch.setattr("thor_state.SessionDB", lambda **kwargs: db)
-        monkeypatch.setattr(
-            "thor_state_registry.release_or_close",
-            lambda _: setattr(db, "released", db.released + 1),
-        )
 
         result = json.loads(session_search())
 
@@ -143,7 +142,7 @@ class TestBrowseShape:
         profile_db = _DB()
         monkeypatch.setattr(
             "tools.session_search_tool._resolve_profile_db",
-            lambda _profile: profile_db,
+            lambda _profile, _handles=None: profile_db,
         )
 
         result = json.loads(session_search(db=shared_db, profile="work"))
