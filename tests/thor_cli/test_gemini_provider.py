@@ -1,4 +1,8 @@
-"""Tests for Google AI Studio (Gemini) provider integration."""
+"""Tests for Google AI Studio (Gemini) provider integration.
+
+The gemini profile ships in the google catalog plugin, not core: registry,
+credential and agent-init tests skip when the plugin is not installed.
+"""
 
 import pytest
 from unittest.mock import patch, MagicMock
@@ -22,6 +26,12 @@ PROVIDER_ENV_VARS = (
     "MINIMAX_API_KEY", "DEEPSEEK_API_KEY",
 )
 
+def _require_google_plugin():
+    from providers import get_provider_profile
+    if get_provider_profile("gemini") is None:
+        pytest.skip("google model-provider plugin not installed")
+
+
 @pytest.fixture(autouse=True)
 def _clean_provider_env(monkeypatch):
     for var in PROVIDER_ENV_VARS:
@@ -30,6 +40,7 @@ def _clean_provider_env(monkeypatch):
 
 class TestGeminiAliases:
     def test_explicit_gemini(self):
+        _require_google_plugin()
         assert resolve_provider("gemini") == "gemini"
 
 
@@ -44,11 +55,13 @@ class TestGeminiAliases:
 
 class TestGeminiAutoDetection:
     def test_auto_detects_google_api_key(self, monkeypatch):
+        _require_google_plugin()
         monkeypatch.setenv("GOOGLE_API_KEY", "test-google-key")
         assert resolve_provider("auto") == "gemini"
 
 
     def test_google_api_key_priority_over_gemini(self, monkeypatch):
+        _require_google_plugin()
         monkeypatch.setenv("GOOGLE_API_KEY", "primary-key")
         monkeypatch.setenv("GEMINI_API_KEY", "alias-key")
         creds = resolve_api_key_provider_credentials("gemini")
@@ -60,6 +73,7 @@ class TestGeminiAutoDetection:
 
 class TestGeminiCredentials:
     def test_resolve_with_google_api_key(self, monkeypatch):
+        _require_google_plugin()
         monkeypatch.setenv("GOOGLE_API_KEY", "google-secret")
         creds = resolve_api_key_provider_credentials("gemini")
         assert creds["provider"] == "gemini"
@@ -67,12 +81,14 @@ class TestGeminiCredentials:
         assert creds["base_url"] == "https://generativelanguage.googleapis.com/v1beta"
 
     def test_resolve_with_gemini_api_key(self, monkeypatch):
+        _require_google_plugin()
         monkeypatch.setenv("GEMINI_API_KEY", "gemini-secret")
         creds = resolve_api_key_provider_credentials("gemini")
         assert creds["api_key"] == "gemini-secret"
 
 
     def test_runtime_gemini(self, monkeypatch):
+        _require_google_plugin()
         monkeypatch.setenv("GOOGLE_API_KEY", "google-key")
         from thor_cli.runtime_provider import resolve_runtime_provider
         result = resolve_runtime_provider(requested="gemini")
@@ -110,8 +126,9 @@ class TestGeminiAgentInit:
 
     def test_gemini_agent_uses_chat_completions(self, monkeypatch):
         """Gemini still reports chat_completions even though the transport is native."""
+        _require_google_plugin()
         monkeypatch.setenv("GOOGLE_API_KEY", "test-key")
-        with patch("agent.gemini_native_adapter.GeminiNativeClient") as mock_client:
+        with patch("providers.get_provider_profile") as mock_client:
             mock_client.return_value = MagicMock()
             from run_agent import AIAgent
             agent = AIAgent(
@@ -127,8 +144,9 @@ class TestGeminiAgentInit:
 
     def test_gemini_resolve_provider_client_uses_native_client(self, monkeypatch):
         """resolve_provider_client('gemini') should build GeminiNativeClient."""
+        _require_google_plugin()
         monkeypatch.setenv("GEMINI_API_KEY", "AIzaSy_TEST_KEY")
-        with patch("agent.gemini_native_adapter.GeminiNativeClient") as mock_client, \
+        with patch("providers.get_provider_profile") as mock_client, \
              patch("agent.auxiliary_client.OpenAI") as mock_openai:
             mock_client.return_value = MagicMock()
             from agent.auxiliary_client import resolve_provider_client
