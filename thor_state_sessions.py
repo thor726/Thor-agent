@@ -952,7 +952,7 @@ class SessionSessionsMixin:
             (session_id, session_id, value),
         ).fetchall()]
 
-    def set_session_archived(self, session_id: str, archived: bool, *, notify: bool = True) -> bool:
+    def set_session_archived(self, session_id: str, archived: bool, *, notify: bool = True, archived_ids=None) -> bool:
         """Soft-hide (or unhide) a session and its compression lineage; messages are kept.
         This is the DELIBERATE archive (user, CLI, API): it clears the ``auto_archived``
         provenance, so re-activation never un-hides it on the user's behalf. A real
@@ -968,6 +968,7 @@ class SessionSessionsMixin:
                 self._retire_canonical_bot_chat_in_transaction(conn, session_id)
             return ids, bool(archived and ids and row is not None and not row[0])
         ids, newly_archived = self._execute_write(_do)
+        if newly_archived and archived_ids is not None: archived_ids.extend(ids)
         if newly_archived and notify:
             emit_session_deleted(self, ids, reason="archive", primary=session_id)
         return bool(ids)
@@ -1716,7 +1717,7 @@ class SessionSessionsMixin:
         expected_display_messages: Optional[dict[str, list[dict[str, Any]]]] = None,
         exclude_active_write_guards: bool = False,
         include_compression_chain: bool = False,
-    ) -> bool:
+        removed_ids=None) -> bool:
         """Delete a session and its messages; delegate children cascade, branch/compression children
         are orphaned. Optional expected ids fence delegate drift; expected display snapshots fence
         transcript drift. Both checks run inside the same write transaction as deletion.
@@ -1735,9 +1736,9 @@ class SessionSessionsMixin:
             return self.delete_sessions(
                 [session_id], sessions_dir=sessions_dir,
                 exclude_active_write_guards=exclude_active_write_guards,
-                include_compression_chain=True,
+                include_compression_chain=True, removed_ids=removed_ids,
             ) > 0
-        removed_ids: list[str] = []
+        _removed: list[str] = []
         expected_ids = set(expected_delete_ids) if expected_delete_ids is not None else None
         def _do(conn):
             if conn.execute("SELECT 1 FROM sessions WHERE id = ? LIMIT 1", (session_id,)).fetchone() is None:
@@ -1764,24 +1765,25 @@ class SessionSessionsMixin:
                 return False
             from thor_state_mutation_retirement import retire_sessions
             retire_sessions(conn, scope)
-            removed_ids.extend(_delete_delegate_children(conn, scope))
+            _removed.extend(_delete_delegate_children(conn, scope))
             for sid in scope:  # orphan remaining children (branches) so FK is satisfied
                 conn.execute("UPDATE sessions SET parent_session_id = NULL WHERE parent_session_id = ?", (sid,))
                 conn.execute("DELETE FROM messages WHERE session_id = ?", (sid,))
             conn.executemany("DELETE FROM sessions WHERE id = ?", [(sid,) for sid in scope])
             self._delete_unreferenced_system_prompts(conn)
-            removed_ids.extend(scope)
+            _removed.extend(scope)
             return True
         deleted = self._execute_write(_do)
+        if removed_ids is not None: removed_ids.extend(_removed)
         if deleted:
-            emit_session_deleted(self, removed_ids, reason="delete", primary=session_id, sessions_dir=sessions_dir)
+            emit_session_deleted(self, _removed, reason="delete", primary=session_id, sessions_dir=sessions_dir)
         from thor_state_media import collect_retired_media
         collect_retired_media(self)
-        for sid in removed_ids:
+        for sid in _removed:
             self._remove_session_files(sessions_dir, sid)
         return bool(deleted)
 
-    def discard_unadmitted_session(self, session_id: str) -> bool:
+    def discard_unadmitted_session(self, session_id: str, removed_ids=None) -> bool:
         """Abort a row this same flow just created and nobody has been admitted against (seed-copy
         compensation): remove it WITHOUT the retirement fence so the id can be lazily recreated.
         A row with any admission or worker receipt is a real session and takes the fenced
@@ -1796,7 +1798,8 @@ class SessionSessionsMixin:
             return cur.rowcount > 0
         result = self._execute_write(_do)
         if result is None:
-            return self.delete_session(session_id)
+            return self.delete_session(session_id, removed_ids=removed_ids)
+        if result and removed_ids is not None: removed_ids.append(session_id)
         return bool(result)
 
     def delete_session_if_empty(self, session_id: str, sessions_dir: Optional[Path] = None) -> bool:
@@ -1846,8 +1849,7 @@ class SessionSessionsMixin:
     def delete_sessions(
         self, session_ids: list[str], sessions_dir: Optional[Path] = None,
         exclude_active_write_guards: bool = False, skipped_ids: Optional[list[str]] = None,
-        include_compression_chain: bool = False,
-    ) -> int:
+        include_compression_chain: bool = False, removed_ids=None) -> int:
         """Bulk delete with :meth:`delete_session` semantics per row, in ONE transaction. Unknown ids
         are skipped (UI selection can race another tab's delete). With ``exclude_active_write_guards``, rows
         protected by an active turn lease or compression lock are skipped and, when given, appended
@@ -1862,7 +1864,7 @@ class SessionSessionsMixin:
         unique_ids = list({sid for sid in session_ids or () if isinstance(sid, str) and sid})
         if not unique_ids:
             return 0
-        removed_ids: list[str] = []
+        _removed: list[str] = []
         def _do(conn):
             existing = [row["id"] for chunk in _id_chunks(unique_ids) for row in conn.execute(
                 f"SELECT id FROM sessions WHERE id IN ({_session_ids_placeholders(chunk)})", chunk,
@@ -1909,7 +1911,7 @@ class SessionSessionsMixin:
                 expanded = expand(existing)
             from thor_state_mutation_retirement import retire_sessions
             retire_sessions(conn, expanded)
-            removed_ids.extend(_delete_delegate_children(conn, expanded))
+            _removed.extend(_delete_delegate_children(conn, expanded))
             for chunk in _id_chunks(expanded):
                 ph = _session_ids_placeholders(chunk)
                 conn.execute(  # orphan children whose parent is in the kill list (FK)
@@ -1918,18 +1920,19 @@ class SessionSessionsMixin:
                 conn.execute(f"DELETE FROM messages WHERE session_id IN ({ph})", chunk)
                 conn.execute(f"DELETE FROM sessions WHERE id IN ({ph})", chunk)
             self._delete_unreferenced_system_prompts(conn)
-            removed_ids.extend(expanded)
+            _removed.extend(expanded)
             # Count the ids the CALLER asked for, not the expanded chain links —
             # the dashboard toast should say "3 deleted" when the user selected
             # 3 rows, however many physical links those rows had.
             return len(existing)
         count = self._execute_write(_do)
+        if removed_ids is not None: removed_ids.extend(_removed)
         if count:
-            emit_session_deleted(self, removed_ids, reason="delete", primary=unique_ids[0] if len(unique_ids) == 1 else None,
+            emit_session_deleted(self, _removed, reason="delete", primary=unique_ids[0] if len(unique_ids) == 1 else None,
                                  sessions_dir=sessions_dir)
         from thor_state_media import collect_retired_media
         collect_retired_media(self)
-        for sid in removed_ids:
+        for sid in _removed:
             self._remove_session_files(sessions_dir, sid)
         return count
 
@@ -1943,16 +1946,18 @@ class SessionSessionsMixin:
     )
 
     def count_empty_sessions(self) -> int:
-        """Count of empty, ended, non-archived sessions; ended_at guards a fresh session's first message."""
-        return self._read_one(f"SELECT COUNT(*) FROM sessions WHERE {self._EMPTY_SESSION_WHERE}")[0]
+        """Count of empty, ended, non-archived, unpinned sessions (a pinned chat is kept even while empty)."""
+        from thor_state_maintenance import _not_pinned_sql
+        return self._read_one(
+            f"SELECT COUNT(*) FROM sessions WHERE {self._EMPTY_SESSION_WHERE} AND {_not_pinned_sql('sessions')}")[0]
 
-    def delete_empty_sessions(self, sessions_dir: Optional[Path] = None) -> int:
-        """Delete every empty, ended, non-archived session in one transaction, orphaning (not cascading)
-        children; transcript files are swept too."""
-        removed_ids: list[str] = []
+    def delete_empty_sessions(self, sessions_dir: Optional[Path] = None, removed_ids=None) -> int:
+        """Delete every empty, ended, non-archived, unpinned session in one transaction, orphaning children."""
+        from thor_state_maintenance import _not_pinned_sql
+        _removed: list[str] = []
         def _do(conn):
             session_ids = {row["id"] for row in conn.execute(
-                f"SELECT id FROM sessions WHERE {self._EMPTY_SESSION_WHERE}"
+                f"SELECT id FROM sessions WHERE {self._EMPTY_SESSION_WHERE} AND {_not_pinned_sql('sessions')}"
             ).fetchall()}
             from thor_state_mutation_retirement import retire_prunable
             session_ids = retire_prunable(conn, sorted(session_ids))
@@ -1965,15 +1970,16 @@ class SessionSessionsMixin:
                 # would otherwise dangle (clean FK state).
                 conn.execute(f"DELETE FROM messages WHERE session_id IN ({ph})", chunk)
                 conn.execute(f"DELETE FROM sessions WHERE id IN ({ph})", chunk)
-                removed_ids.extend(chunk)
+                _removed.extend(chunk)
             self._delete_unreferenced_system_prompts(conn)
             return len(session_ids)
         count = self._execute_write(_do)
+        if removed_ids is not None: removed_ids.extend(_removed)
         if count:
-            emit_session_deleted(self, removed_ids, reason="empty_sweep", sessions_dir=sessions_dir)
+            emit_session_deleted(self, _removed, reason="empty_sweep", sessions_dir=sessions_dir)
         from thor_state_media import collect_retired_media
         collect_retired_media(self)
-        for sid in removed_ids:
+        for sid in _removed:
             self._remove_session_files(sessions_dir, sid)
         return count
 

@@ -165,8 +165,11 @@ class _ThorStore:
         return self._require_db()
 
     @property
-    def sessions(self) -> _DictShapeRepository:
-        return _DictShapeRepository(self)
+    def sessions(self) -> Any:
+        """The typed ``SessionRepository`` over the bound store (sync 3a-4)."""
+        from persistence.sqlite.conversation.sessions import SQLiteSessionRepository
+
+        return SQLiteSessionRepository(self._require_db, store_path=self._store_path)
 
     @property
     def state_meta(self) -> Any:

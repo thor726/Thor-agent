@@ -65,7 +65,7 @@ def test_dict_shape_matches_direct_session_db(home):
     with open_persistence(_scope(home), eager=True) as handle:
         handle.create_session("s1", "cli")
         via_handle = handle.get_session("s1")
-        via_repo = handle.sessions.get_session("s1")
+        via_repo = handle.sessions.get("s1").as_session_row()
         assert isinstance(via_handle, dict)
         assert via_handle == via_repo
         assert via_handle["id"] == "s1" and via_handle["source"] == "cli"
@@ -149,7 +149,7 @@ def test_aio_view_awaits_dict_shape_verbs(home):
 
     with open_persistence(_scope(home), eager=True) as handle:
         handle.create_session("async-s", "cli")
-        row = asyncio.run(handle.aio.sessions.get_session("async-s"))
+        row = asyncio.run(handle.aio.sessions.get("async-s")).as_session_row()
         assert row["id"] == "async-s"
 
 

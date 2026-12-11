@@ -7,6 +7,12 @@ from collections import OrderedDict
 from thor_state_runtime import RuntimeStoreError, _epoch, _json
 
 POLICY_PREFIX = 'gateway.local_policy.v1:'
+LOCAL_POLICY_GLOB_LITERAL = f"'{POLICY_PREFIX}*'"
+
+
+def local_policy_target_expr(value_col: str = 'value') -> str:
+    """Routed target of a local-policy receipt, as a SQL expression over its stored JSON."""
+    return f"(CASE WHEN json_valid({value_col}) THEN json_extract({value_col}, '$.entry.session_id') END)"
 API_BINDING_PREFIX = 'gateway.api.binding.v1.'
 API_DECLARED_PREFIX = 'gateway.api.conversation.v1.'
 

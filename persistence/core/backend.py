@@ -2,7 +2,7 @@
 
 A backend is assembled over the stores it serves and opens one store handle per profile through ``PersistenceBackend.open(scope)``. The handle carries the backend's declared capabilities, the awaitable view ``aio``, the health probe, and one named repository attribute per capability the Thor store implements so far; no verb takes a scope. The admin doors answer the physical admin capability, or ``AdminUnsupported`` on a backend without it.
 
-Thor divergence (sync 3a-2): upstream declares one typed repository protocol per domain (sessions, messages, lineage, search, usage, authority, gateway, workers, housekeeping). Thor's live store is still ``SessionDB`` over the ``thor_state_*`` split, so the one repository declared here is the dict-shape session surface ``SessionDB`` already returns — the adapter slice 3a-3 migrates construction sites onto without changing callers. Typed per-domain protocols land in slice 3a-4, replacing this surface domain by domain; declaring them now would name verbs no Thor store implements. ``session_db`` is the documented escape hatch to the bound ``SessionDB`` for the same migration window, not part of the long-term contract.
+Thor divergence (sync 3a-2, updated 3a-4): upstream declares one typed repository protocol per domain (sessions, messages, lineage, search, usage, authority, gateway, workers, housekeeping). Thor's live store is still ``SessionDB`` over the ``thor_state_*`` split; typed per-domain protocols land in slice 3a-4, replacing the dict-shape surface domain by domain (sessions, search, usage, state_meta and profile_identity have landed). ``SessionDictRepository`` remains declared for the handle's forwarding surface during the migration window. ``session_db`` is the documented escape hatch to the bound ``SessionDB`` for the same window, not part of the long-term contract.
 """
 
 from __future__ import annotations
@@ -17,6 +17,7 @@ from .capabilities import PersistenceCapabilities
 from .context import ProfileScope
 from .health import StorageHealth
 from ..conversation.search import SessionSearch
+from ..conversation.sessions import SessionRepository
 from ..conversation.usage import UsageAnalytics, UsageRepository
 from ..housekeeping.profile_identity import ProfileIdentityRepository
 from ..housekeeping.state_meta import StateMetaRepository
@@ -65,7 +66,7 @@ class PersistenceStore(Protocol):
     capabilities: PersistenceCapabilities
     aio: AwaitableStore
     health: StorageHealth
-    sessions: SessionDictRepository
+    sessions: SessionRepository
     state_meta: StateMetaRepository
     profile_identity: ProfileIdentityRepository
     search: SessionSearch
