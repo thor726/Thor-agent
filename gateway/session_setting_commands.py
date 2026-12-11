@@ -90,7 +90,7 @@ async def commit_reasoning_command(authority, actor, ref, value, persist_global)
     from gateway.config import Platform
     from gateway.session_mutations import mutate_session
     from thor_constants import parse_reasoning_effort
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
     from thor_state_runtime import RuntimeStoreError
     if value == 'reset' and not persist_global:  # ``reset --global`` is the handler's named refusal
         effort = None
@@ -126,7 +126,7 @@ async def apply_pending_reasoning(authority, ref, live):
     under the claim gate and mutation lock, before a deferred model pick (whose level wins, as on main)."""
     import asyncio
     from gateway.session_mutations import write_mutation
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
     from thor_state_runtime import RuntimeStoreError
     pending, live.pending_reasoning = live.pending_reasoning, None
     if pending is None:

@@ -384,7 +384,7 @@ class SessionGatewayMixin:
         namespaces the index per sessions_dir so two stores never share routing state."""
         if not session_key or not entry_json:
             return
-        from thor_state_mutation_retirement import ROUTE_RETIRED_SQL, route_retired_params
+        from persistence.sqlite.state.mutation_retirement import ROUTE_RETIRED_SQL, route_retired_params
         self._write_sql(
             f"""INSERT INTO gateway_routing (scope, session_key, entry_json, updated_at)
                SELECT :scope, :key, :entry, :now WHERE NOT {ROUTE_RETIRED_SQL}
@@ -398,7 +398,7 @@ class SessionGatewayMixin:
         """Atomically replace the routing index for *scope* (keys absent from *entries*
         are removed); other scopes untouched. Returns the keys skipped as retired routes, which
         the sessions.json mirror must leave out too."""
-        from thor_state_mutation_retirement import ROUTE_RETIRED_SQL, route_retired_params
+        from persistence.sqlite.state.mutation_retirement import ROUTE_RETIRED_SQL, route_retired_params
         now = time.time()
         rows = [{'scope': scope, 'key': k, **route_retired_params(k, v, now)} for k, v in entries.items() if k and v]
         def _do(conn):
@@ -505,7 +505,7 @@ class SessionGatewayMixin:
             return
 
         def _do(conn):
-            from thor_state_mutation_retirement import fence_shared_routes
+            from persistence.sqlite.state.mutation_retirement import fence_shared_routes
             fence_shared_routes(conn, namespace, ids, expiring=expiring)
         self._execute_write(_do)
 

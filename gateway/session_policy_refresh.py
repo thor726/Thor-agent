@@ -141,7 +141,7 @@ def _prepare(authority, session_id, mcp_only=False, adopt_only=False):
     from gateway.session_local import load_profile_config
     from gateway.session_policy import SURFACES, restore_policy
     from persistence.sqlite.state.local import local_receipt
-    from thor_state_mutation_prepared import policy_picks
+    from persistence.sqlite.state.mutation_prepared import policy_picks
     from tools.terminal_scope import build_profile_terminal_scope
     generation = authority.db.get_session(session_id)['runtime_generation']
     stored = local_receipt(authority.db, session_id)['policy']
@@ -218,7 +218,7 @@ async def commit_refresh(authority, ref, *, mcp_only=False, adopt_only=False):
 
 async def _commit_refresh(authority, ref, mcp_only, adopt_only=False):
     from gateway.session_runtime_workers import tracked_write
-    from thor_state_mutation_prepared import commit_refreshed_policy
+    from persistence.sqlite.state.mutation_prepared import commit_refreshed_policy
     prepared = await asyncio.to_thread(_prepare, authority, ref.session_id, mcp_only, adopt_only)
     # An MCP-only refresh never runs follow_bot_chat: it neither settles nor commits an adoption, so it
     # leaves a pending one for the next open.

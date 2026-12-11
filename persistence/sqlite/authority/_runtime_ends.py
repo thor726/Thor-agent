@@ -77,7 +77,7 @@ def current_epoch(holder):
 
 # Store *record* as *session_id*'s pending viewer close, only while this authority owns the store.
 def _persist_close(holder, *, epoch, session_id, record):
-    from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
+    from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
 
     def write(conn):
         _epoch(conn, epoch)
@@ -90,7 +90,7 @@ def forget_persisted_close(holder, *, epoch, session_id, record):
     """Blocking: drop *session_id*'s stored close only if it is still exactly *record* (that close
     completed or was cancelled), and only while this authority owns the store. Returns whether a
     row went."""
-    from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
+    from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
 
     def write(conn):
         _epoch(conn, epoch)
@@ -117,7 +117,7 @@ def forget_finished_closes(holder, *, epoch):
     """Blocking: drop every stored close with nothing left to finish, in one owner write; returns
     how many went."""
     from persistence.sqlite.state.local import POLICY_PREFIX
-    from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
+    from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
     start = len(CLOSE_PREFIX) + 1
 
     def write(conn):
@@ -128,13 +128,13 @@ def forget_finished_closes(holder, *, epoch):
 
 def stored_close(holder, session_id):
     """The stored close record, read as ``get_meta`` reads (on the writer connection under its lock)."""
-    from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
+    from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
     return holder.get_meta(CLOSE_PREFIX + session_id)
 
 
 def stored_closes(holder):
     """``(session_id, record)`` of every stored close, in store order."""
-    from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
+    from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
     with holder._read_ctx() as conn:
         stored = conn.execute('SELECT key, value FROM state_meta WHERE key LIKE ?', (CLOSE_PREFIX + '%',)).fetchall()
     return [(key[len(CLOSE_PREFIX):], record) for key, record in stored]

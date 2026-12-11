@@ -289,7 +289,7 @@ class RepairPlan:
                 _fix=lambda s, st=store, r=row: s.db(st).relabel_telegram_topic_rows([r])))
 
     def _scan_routing(self, session: _Session, store: Store) -> None:
-        from thor_state_profile_repair import session_key_profile
+        from persistence.sqlite.state.profile_repair import session_key_profile
         rows = session.db(store).list_gateway_routing_rows()
         for row in rows:
             key_profile = session_key_profile(row["session_key"])
@@ -352,7 +352,7 @@ class RepairPlan:
                 _fix=lambda s, p=path, k=key, o=owner: _rekey_voice_mode_entry(p, k, o)))
 
     def _scan_sessions_json(self, store: Store) -> None:
-        from thor_state_profile_repair import session_key_profile
+        from persistence.sqlite.state.profile_repair import session_key_profile
         path = store.home / "sessions" / "sessions.json"
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -419,7 +419,7 @@ class _MoveBatch:
         if self._result is not None:
             return self._result
         src_db, dst_db = session.db(self.src), session.db(self.dst)
-        from thor_state_profile_repair import SessionLedgeredError
+        from persistence.sqlite.state.profile_repair import SessionLedgeredError
         payloads: dict[str, Optional[dict[str, Any]]] = {}
         for sid in self.ids:
             try:

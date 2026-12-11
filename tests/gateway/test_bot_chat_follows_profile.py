@@ -520,7 +520,7 @@ async def test_a_route_pick_without_a_model_holds_on_a_following_create(home, pi
 async def test_a_busy_first_open_leaves_adoption_to_the_next_open_on_that_connection(home, monkeypatch, by):
     """Desktop keeps its connection: a warm reopen (``session.activate`` is ``session.resume``) must still
     adopt a chat whose first open found a turn running."""
-    import thor_state_mutation_guards as guards
+    from persistence.sqlite.state import mutation_guards as guards
     from gateway.session_controls import AuthorityConnection
     from thor_state_runtime import RuntimeStoreError
     _profile(home, 'old-model', 1, 'old-key')
@@ -641,7 +641,7 @@ def test_follows_profile_parses_each_frozen_blob_once_per_policy(monkeypatch):
 async def test_an_mcp_reload_keeps_a_busy_first_opens_adoption_pending(home, monkeypatch):
     """``reload.mcp`` refreshes only the MCP section (it never runs ``follow_bot_chat``): it must not
     forget an adoption a busy first open left pending, or the warm reopen returns early on the old route."""
-    import thor_state_mutation_guards as guards
+    from persistence.sqlite.state import mutation_guards as guards
     from gateway.session_controls import AuthorityConnection
     from gateway.session_policy_refresh import commit_refresh
     from thor_state_runtime import RuntimeStoreError

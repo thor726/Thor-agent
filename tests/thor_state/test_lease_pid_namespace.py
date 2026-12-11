@@ -18,10 +18,10 @@ import pytest
 
 from persistence.sqlite.state import common as thor_state_common
 import process_identity
-import thor_state_pidns
+from persistence.sqlite.state import pidns as thor_state_pidns
 from agent.conversation_compression import _compression_lock_holder
 from thor_state import SessionDB
-from thor_state_pidns import LocalPidNamespace
+from persistence.sqlite.state.pidns import LocalPidNamespace
 
 _OURS, _SIBLING = "111", "222"
 

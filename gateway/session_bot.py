@@ -155,7 +155,7 @@ def _pin_committed(authority, record, request_id):
     admissions moved to retired receipts keyed by the route principal the pin never recorded)."""
     if _admission_at(authority, record['session_id'], request_id) is not None:
         return True
-    from thor_state_mutation_retirement import RETIRED_PREFIX
+    from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
     with authority.db._read_ctx() as conn:
         return conn.execute('SELECT 1 FROM state_meta WHERE key=?',
                             (RETIRED_PREFIX + record['session_id'],)).fetchone() is not None
@@ -391,7 +391,7 @@ def _bot_chat_creation_id(authority, actor):
     title, and reusing that row would put the next delivery into the archived chat (#139779)."""
     from gateway.session_local_recovery import local_identity
     from gateway.session_route_recovery import _messaging_platform
-    from thor_state_mutation_retirement import first_generation
+    from persistence.sqlite.state.mutation_retirement import first_generation
     base = 'bot-chat:' + authority.profile_id
     request_id = lambda generation: base if generation == 0 else f'{base}:{generation}'
 
@@ -447,7 +447,7 @@ def _expired_outcome(authority, record):
     (``prune_retired_tombstones``). A final receipt keeps the answer it already holds; a pending one
     whose session was deleted (retired, or its row gone) can never learn its outcome and becomes
     ``ambiguous``, never resent. A live session missing its admission is still a storage fault."""
-    from thor_state_mutation_retirement import retired_session
+    from persistence.sqlite.state.mutation_retirement import retired_session
     record = record or {}
     if record.get('status') in _TERMINAL:
         return record['status'], record.get('reply', '')

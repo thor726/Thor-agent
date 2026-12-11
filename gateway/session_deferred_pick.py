@@ -9,7 +9,7 @@ runs before a model pick: a level picked with a later model pick wins, a later l
 import json
 import logging
 
-from thor_state_mutation_prepared import DEFERRED_PICK_PREFIX as _PREFIX
+from persistence.sqlite.state.mutation_prepared import DEFERRED_PICK_PREFIX as _PREFIX
 from thor_state_runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
@@ -22,7 +22,7 @@ def defer_pick(authority, actor, ref, params):
     Blocking SQLite: callers run it off the event loop. Acceptance writes the request's durable
     mutation receipt in the same transaction, so an exact retry returns this result instead of
     overwriting a newer pick, and the stored pick carries a stable application id."""
-    from thor_state_mutations import validate_action
+    from persistence.sqlite.state.mutations import validate_action
     from thor_state_runtime import _epoch, _json, mutation_receipt_key, replay_mutation_receipt
     operation = params.get('operation', 'model')
     validate_action(operation, params['payload'])
@@ -85,8 +85,8 @@ async def _commit(authority, ref, entry, operation):
     the transcript (the pick waits for the next boundary), else the mutation's result."""
     import asyncio
     from gateway.session_mutations import write_mutation
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
-    from thor_state_mutation_retirement import has_mutation_receipt
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
+    from persistence.sqlite.state.mutation_retirement import has_mutation_receipt
     if await asyncio.to_thread(has_mutation_receipt, authority.db, entry['principal_id'], ref.session_id,
                                entry['application_id']):
         return {'status': 'replayed'}  # committed before a restart, not yet removed: never apply it twice

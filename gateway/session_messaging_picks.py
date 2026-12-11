@@ -76,7 +76,7 @@ async def apply_chat_pick(authority, ref, owner, live, params, *, principal_id):
     exact retry answers its stored receipt without re-applying the override, and the commit bumps the
     mount's revision, so a retry of an older pick refuses ``revision_conflict``."""
     from persistence.sqlite.state.mutation_chat_pick import chat_pick_key, commit_chat_pick, prepare_chat_pick
-    from thor_state_mutations import validate_action
+    from persistence.sqlite.state.mutations import validate_action
     operation, payload = params['operation'], params['payload']
     validate_action(operation, payload)
     key, digest = chat_pick_key(principal_id, owner.session_id, params)

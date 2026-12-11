@@ -24,7 +24,7 @@ from pathlib import Path
 
 from gateway.session_history_mount import is_history_mount
 from persistence.sqlite.state.local import local_receipt
-from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX
+from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX
 from thor_state_runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)

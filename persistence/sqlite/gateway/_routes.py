@@ -17,7 +17,7 @@ _DELEGATE_CHILD_SQL = (f"((COALESCE({_sql_json_extract('{a}.model_config', '$._d
     " OR COALESCE({a}.created_source, '') = 'subagent')"
     f" AND {_sql_json_extract('{a}.model_config', '$._reset_from')} IS NULL"
     f" AND {_sql_json_extract('{a}.model_config', '$._chat_adopted')} IS NULL)")
-from thor_state_mutation_retirement import RETIRED_PREFIX, _mark_retired, entry_session_id
+from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX, _mark_retired, entry_session_id
 
 # Accidental end reasons recovery treats as resumable: superseded_by_resume = sentinel-parked runtime replaced
 # by a fresh session.resume; startup_orphan_reap = dead-gateway sweep, same class as ws_orphan_reap but kept

@@ -895,7 +895,7 @@ class AuthorityConnection:
 
     async def mutate(self, ref, params):
         from gateway.session_mutations import mutate_session
-        from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS, busy_refusal
+        from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS, busy_refusal
         try:
             result = await mutate_session(self.authority, self.actor, ref, params)
         except MUTATION_GUARD_REFUSALS as exc:

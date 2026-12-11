@@ -13,7 +13,7 @@ import process_identity
 import session_keys
 import session_rescue
 import storage_limits
-import thor_state_pidns
+from persistence.sqlite.state import pidns as thor_state_pidns
 from persistence.core.keys import (
     profile_from_session_key_namespace,
     session_key_profile,

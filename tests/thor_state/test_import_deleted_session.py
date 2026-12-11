@@ -9,7 +9,7 @@ import pytest
 
 import thor_state_runtime as rt
 from thor_state import SessionDB
-from thor_state_mutation_retirement import prune_retired_tombstones
+from persistence.sqlite.state.mutation_retirement import prune_retired_tombstones
 
 
 def _exported_then_deleted(db, epoch, sid):

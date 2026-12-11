@@ -95,7 +95,7 @@ async def forward(connection, params):
     from gateway.session_local import stage_local_session
     from gateway.session_runtime_workers import tracked_write
     from persistence.sqlite.state.local import commit_local_session, local_receipt
-    from thor_state_mutation_retirement import first_generation
+    from persistence.sqlite.state.mutation_retirement import first_generation
     from thor_state_terminal import identity_key
     # A context whose session the user deleted continues on its next generation (the deleted id
     # stays retired). An exact retry of an input the deleted session took stays on it and is

@@ -156,7 +156,7 @@ async def test_compress_mutation_copies_parent_or_uses_the_policy_surface(tmp_pa
     """The compress mutation copies the parent's surface. A NULL or ``local`` parent is not a
     surface, so the child falls back to the policy label."""
     from persistence.sqlite.state.mutation_compress import compress_in_transaction
-    from thor_state_mutation_prepared import local_snapshot
+    from persistence.sqlite.state.mutation_prepared import local_snapshot
 
     store, authority, owner = _owner(tmp_path / 'home', monkeypatch)
     try:

@@ -224,7 +224,7 @@ def _collect_delegate_child_ids(conn, parent_ids: list[str]) -> list[str]:
 
 def _delete_delegate_children(conn, parent_ids: list[str]) -> list[str]:
     ids = _collect_delegate_child_ids(conn, parent_ids)
-    from thor_state_mutation_retirement import retire_sessions
+    from persistence.sqlite.state.mutation_retirement import retire_sessions
     retire_sessions(conn, ids)
     for chunk in _id_chunks(ids):
         ph = _session_ids_placeholders(chunk)
@@ -1763,7 +1763,7 @@ class SessionSessionsMixin:
                 for covered_id, expected in expected_display_messages.items()
             ):
                 return False
-            from thor_state_mutation_retirement import retire_sessions
+            from persistence.sqlite.state.mutation_retirement import retire_sessions
             retire_sessions(conn, scope)
             _removed.extend(_delete_delegate_children(conn, scope))
             for sid in scope:  # orphan remaining children (branches) so FK is satisfied
@@ -1832,7 +1832,7 @@ class SessionSessionsMixin:
             # Same BEGIN IMMEDIATE transaction as the check above: retire the ledger rows
             # (ON DELETE RESTRICT) and delete without re-evaluating eligibility. Housekeeping, not
             # a user delete: its fence ages out at the horizon (an untitled row is never a Bot Chat).
-            from thor_state_mutation_retirement import retire_sessions
+            from persistence.sqlite.state.mutation_retirement import retire_sessions
             retire_sessions(conn, [session_id], expiring=[session_id])
             conn.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
             self._delete_unreferenced_system_prompts(conn)
@@ -1909,7 +1909,7 @@ class SessionSessionsMixin:
                 if not existing:
                     return 0
                 expanded = expand(existing)
-            from thor_state_mutation_retirement import retire_sessions
+            from persistence.sqlite.state.mutation_retirement import retire_sessions
             retire_sessions(conn, expanded)
             _removed.extend(_delete_delegate_children(conn, expanded))
             for chunk in _id_chunks(expanded):
@@ -1959,7 +1959,7 @@ class SessionSessionsMixin:
             session_ids = {row["id"] for row in conn.execute(
                 f"SELECT id FROM sessions WHERE {self._EMPTY_SESSION_WHERE} AND {_not_pinned_sql('sessions')}"
             ).fetchall()}
-            from thor_state_mutation_retirement import retire_prunable
+            from persistence.sqlite.state.mutation_retirement import retire_prunable
             session_ids = retire_prunable(conn, sorted(session_ids))
             if not session_ids:
                 return 0

@@ -115,7 +115,7 @@ def bind_legacy_target(db, conn, receipt):
     from persistence.sqlite.state.compression import _CHAIN_STEP_SQL
     if conn.execute(_CHAIN_STEP_SQL, (target,)).fetchone() is not None:
         raise RuntimeStoreError('admission_conflict')
-    from thor_state_mutation_guards import require_idle
+    from persistence.sqlite.state.mutation_guards import require_idle
     require_idle(db, conn, [target])
     root = db._session_turn_lease_key_on_conn(conn, target)
     if conn.execute('SELECT 1 FROM session_turn_leases WHERE conversation_id=? AND expires_at>?',

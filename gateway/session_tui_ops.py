@@ -352,7 +352,7 @@ async def _rewind_last_turn(connection, ref, taken=None):
         return 0
     target = rows[users[-1]]['row_id']
     from gateway.session_mutations import mutate_session
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
     handle = authority._handle(ref)
     try:
         result = await mutate_session(authority, connection.actor, ref, {

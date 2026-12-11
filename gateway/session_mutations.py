@@ -10,7 +10,7 @@ from contextlib import nullcontext
 from functools import partial
 
 from gateway.session_messaging_picks import CHAT_PICKS, is_chat_pick
-from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
+from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
 from thor_state_runtime import RuntimeStoreError, mutate_runtime_session
 
 logger = logging.getLogger(__name__)
@@ -29,7 +29,7 @@ def _authorize_import(authority, actor, ref, params):
         raise RuntimeStoreError('profile_mismatch')
     if 'session:create' not in actor.capabilities:
         raise RuntimeStoreError('permission_denied')
-    from thor_state_mutations import validate_action
+    from persistence.sqlite.state.mutations import validate_action
     validate_action('import', params['payload'])
     normalized, errors = authority.db._validate_import_payload(params['payload']['sessions'])
     if errors:
@@ -40,7 +40,7 @@ def _authorize_import(authority, actor, ref, params):
 def _authorize_control(authority, actor, ref, params, owner=None):
     """Control authorization; True when the session is cold history the write must claim. *owner* is
     ``_owner_ref``'s answer when the caller already resolved it (one read per mutation, not two)."""
-    from thor_state_mutation_retirement import has_mutation_receipt
+    from persistence.sqlite.state.mutation_retirement import has_mutation_receipt
     if actor.profile_id != authority.profile_id or ref.profile_id != authority.profile_id:
         raise RuntimeStoreError('profile_mismatch')
     if 'session:control' not in actor.capabilities:
@@ -402,7 +402,7 @@ def retire_live_sessions(authority, session_ids, *, require_fence=False):
         if session_ids and routing is not None and routing.db_path != authority.db.db_path:
             try:
                 from gateway.session import _session_key_namespace
-                from thor_state_mutation_retirement import expiring_retirements
+                from persistence.sqlite.state.mutation_retirement import expiring_retirements
                 registry = getattr(authority.runner, 'session_authorities', None)
                 profile = registry.profile_name(authority) if registry is not None else None
                 store.fence_retired_routes(

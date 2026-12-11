@@ -43,7 +43,7 @@ from agent.model_metadata import estimate_messages_tokens_rough, estimate_reques
 from agent.session_activity import ActivityProvenance, normalize_activity_provenance
 from agent.usage_anchor import set_usage_anchor
 from persistence.sqlite.state.ids import new_session_id as mint_session_id
-from thor_state_pidns import holder_namespace_token
+from persistence.sqlite.state.pidns import holder_namespace_token
 from agent.conversation_compression_watermark import held_archive_watermark
 
 logger = logging.getLogger(__name__)

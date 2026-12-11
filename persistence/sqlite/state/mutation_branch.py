@@ -4,7 +4,7 @@ import uuid
 
 from persistence.sqlite.state.local import POLICY_PREFIX
 from persistence.sqlite.state.local_lineage import validate_local_lineage
-from thor_state_mutation_guards import require_idle
+from persistence.sqlite.state.mutation_guards import require_idle
 from thor_state_runtime import RuntimeStoreError, _json
 from thor_state_titles import lineage_title_on_conn
 
@@ -96,7 +96,7 @@ def branch_in_transaction(db, conn, session_id, payload, prepared=None):
                    request_id=request_id, session_id=child, route=route, entry=entry.to_dict(), policy=policy)
     # The copied policy holds the parent's picks; the child's refresh must keep them as picks, not defaults.
     # Always written: a receipt without it predates the field, and picks_on reads that one's lineage.
-    from thor_state_mutation_prepared import picks_on
+    from persistence.sqlite.state.mutation_prepared import picks_on
     receipt['picks'] = sorted(picks_on(conn, session_id))
     conn.execute("INSERT INTO gateway_routing(scope,session_key,entry_json,updated_at) VALUES('',?,?,?)",
                  (route, _json(entry.to_dict()), now.timestamp()))

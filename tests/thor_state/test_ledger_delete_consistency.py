@@ -79,7 +79,7 @@ def test_legacy_delete_publishes_the_full_retirement_fence(tmp_path, delete):
     """Same contract as the canonical mutate(delete): the exact retry of a settled request
     still returns its terminal receipt, and a late accounting backfill cannot recreate the
     row (which would let the same request be admitted a second time)."""
-    from thor_state_mutation_retirement import retired_session
+    from persistence.sqlite.state.mutation_retirement import retired_session
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
         _old_ended(db, 's', source='tui')
@@ -98,7 +98,7 @@ def test_legacy_delete_publishes_the_full_retirement_fence(tmp_path, delete):
 
 
 def test_legacy_delete_fences_cascaded_delegate_children(tmp_path):
-    from thor_state_mutation_retirement import retired_session
+    from persistence.sqlite.state.mutation_retirement import retired_session
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
         db.create_session('parent', source='cli')
@@ -245,7 +245,7 @@ def test_discarding_an_unadmitted_row_leaves_no_fence_but_an_admitted_row_is_fen
     """Seed-copy compensation removes a row nobody was admitted against WITHOUT the retirement
     marker (the lazy first-prompt path must be able to recreate the id); once any receipt
     exists the same call takes the fenced delete so the id cannot be resurrected."""
-    from thor_state_mutation_retirement import RETIRED_PREFIX
+    from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
     with closing(SessionDB(db_path=tmp_path / 'state.db')) as db:
         db.create_session('fresh', source='desktop')
         assert db.discard_unadmitted_session('fresh') is True
@@ -280,8 +280,8 @@ def test_pending_and_idle_probes_do_not_scan_finished_history(tmp_path, monkeypa
     pending/idle probe walked the session's whole finished ledger. Probes must stay O(live rows)."""
     from contextlib import nullcontext
     from persistence.sqlite.state.local import end_idle_local_session
-    from thor_state_mutation_guards import require_idle
-    from thor_state_mutation_retirement import _LIVE_LEDGER_SQL
+    from persistence.sqlite.state.mutation_guards import require_idle
+    from persistence.sqlite.state.mutation_retirement import _LIVE_LEDGER_SQL
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         db.create_session('s', source='api_server')
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')

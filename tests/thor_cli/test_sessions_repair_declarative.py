@@ -90,7 +90,7 @@ def test_canonical_store_is_unchanged(tmp_path, monkeypatch, with_history):
 
 @pytest.mark.parametrize('missing', ['sessions', 'messages'])
 def test_missing_history_table_is_not_recreated_as_empty(tmp_path, monkeypatch, missing):
-    from thor_state_reconcile import repair_declarative_schema
+    from persistence.sqlite.state.reconcile import repair_declarative_schema
     path = tmp_path / 'state.db'
     kept = 'messages' if missing == 'sessions' else 'sessions'
     with closing(sqlite3.connect(path)) as conn:
@@ -106,7 +106,7 @@ def test_missing_history_table_is_not_recreated_as_empty(tmp_path, monkeypatch, 
 
 def test_snapshot_history_loss_is_not_promoted(tmp_path, monkeypatch):
     import thor_state_repair as repair
-    from thor_state_reconcile import repair_declarative_schema
+    from persistence.sqlite.state.reconcile import repair_declarative_schema
     path = _legacy_store(tmp_path, monkeypatch)
     before = path.read_bytes()
     copy = repair._copy_database_snapshot

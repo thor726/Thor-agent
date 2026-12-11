@@ -10,7 +10,7 @@ import logging
 
 import pytest
 
-import thor_state_readpool
+from persistence.sqlite.state import readpool as thor_state_readpool
 from thor_state import SessionDB
 
 

@@ -34,7 +34,7 @@ def implicit_api_session(db, session_id, request_id=None):
     only, so every later turn of that conversation (same opening) lands on the same session. An
     exact retry stays on the generation holding its request id's terminal identity; explicit ids
     never come here."""
-    from thor_state_mutation_retirement import first_generation
+    from persistence.sqlite.state.mutation_retirement import first_generation
     from thor_state_terminal import identity_key
     pinned = None if not request_id else lambda conn, sid: conn.execute(
         'SELECT 1 FROM state_meta WHERE key=?', (identity_key('api', sid, request_id),)).fetchone() is not None
@@ -69,7 +69,7 @@ def hosted_member_session(db, identity):
     """``(generation, session_id)`` of the hidden session a hosted room member's dispatches land on:
     a deleted one stays retired, so the room's next task moves to the next generation. A room
     retry is replayed by the run's Idempotency-Key, never by this id, so nothing pins it."""
-    from thor_state_mutation_retirement import first_generation
+    from persistence.sqlite.state.mutation_retirement import first_generation
     return first_generation(db, lambda n: room_session_id(identity, n))
 
 
@@ -201,7 +201,7 @@ def bind_api_steps(authority, session_id, *, hosted_dispatch=None, declared_key=
     def write(conn):
         _epoch(conn, authority.epoch)
         authority._require_admission_open()  # a drain that began while this waited on the writer wins
-        from thor_state_mutation_retirement import RETIRED_PREFIX, keep_passed_fences
+        from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX, keep_passed_fences
         if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (RETIRED_PREFIX + session_id,)).fetchone():
             raise RuntimeStoreError('not_found')
         # The walk ran before this write: a sweep marker it passed may have been reclaimed since,

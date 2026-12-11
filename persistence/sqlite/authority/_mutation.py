@@ -243,7 +243,7 @@ def _carrier_live_view(holder, conn, session_id, message_id):
 
 
 def _import(holder, conn, session_id, payload, *, owner, memberships):
-    from thor_state_portability import _IMPORT_MAX_SESSIONS
+    from persistence.sqlite.state.portability import _IMPORT_MAX_SESSIONS
     rows = payload['sessions']
     if len(rows) > _IMPORT_MAX_SESSIONS:
         raise AuthorityRefusal('invalid_params')
@@ -254,7 +254,7 @@ def _import(holder, conn, session_id, payload, *, owner, memberships):
     for item in normalized:
         raw = item['session']
         sid = raw['id']
-        from thor_state_mutation_retirement import RETIRED_PREFIX
+        from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
         if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (RETIRED_PREFIX + sid,)).fetchone():
             # Refused by name at import time: a row restored beside the fence would refuse every turn.
             raise AuthorityRefusal('admission_conflict', field='sessions',

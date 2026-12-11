@@ -210,7 +210,7 @@ async def test_a_resume_cancelled_mid_commit_still_publishes_the_committed_polic
     policy ahead of the live one (restore_local_session refuses that mismatch, and a later refresh that finds
     the stored policy current returns early without repairing it)."""
     import threading
-    import thor_state_mutation_prepared as prepared
+    from persistence.sqlite.state import mutation_prepared as prepared
     from gateway.session_policy import restore_policy
     from gateway.session_runtime_workers import mutation_tasks
     from persistence.sqlite.state.local import local_receipt
@@ -311,7 +311,7 @@ def hold_refresh_commit(monkeypatch):
     """A barrier at the refresh's commit seam (its preflight has read the stored policy and generation, its
     write transaction has not begun): ``(entered, release, done, outcome)``, *outcome* what the commit did."""
     import threading
-    import thor_state_mutation_prepared as prepared
+    from persistence.sqlite.state import mutation_prepared as prepared
     entered, release, done, outcome = threading.Event(), threading.Event(), threading.Event(), []
     commit = prepared.commit_refreshed_policy
 
@@ -433,7 +433,7 @@ async def test_a_branch_stored_before_receipts_carried_picks_keeps_its_lineages_
     receipts committed before the branch, and the parent's own inherited picks, walking up. A pick the parent
     committed after the branch is not the branch's."""
     from persistence.sqlite.state.local import POLICY_PREFIX
-    from thor_state_mutation_prepared import policy_picks
+    from persistence.sqlite.state.mutation_prepared import policy_picks
     home = _home(monkeypatch)
     store, authority = await _owner_authority(home)
     owner, later = _connect(authority), _connect(authority)

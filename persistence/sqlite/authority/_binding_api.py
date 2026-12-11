@@ -36,7 +36,7 @@ def bind_api(holder, *, epoch, session_id, route, storage_source, title, declare
     def write(conn):
         _epoch(conn, epoch)
         raise_gate(gate)
-        from thor_state_mutation_retirement import RETIRED_PREFIX
+        from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
         from ._runtime_retirement import keep_passed_fences
         if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (RETIRED_PREFIX + session_id,)).fetchone():
             raise AuthorityRefusal('not_found')

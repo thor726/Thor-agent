@@ -218,7 +218,7 @@ def insert_session_row_in_transaction(
     validated before entry; this helper never opens or commits a DB.
     """
     from thor_state_sessions import _UPSERT_KEEP_EXISTING_SQL
-    from thor_state_mutation_retirement import RETIRED_PREFIX
+    from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
     # A delayed constructor/accounting backfill must not recreate a deleted session
     # beside its durable tombstone (the exact delete retry would then report a stale
     # success while a fresh delete collides with the existing marker).

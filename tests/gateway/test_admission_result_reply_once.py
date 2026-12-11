@@ -110,7 +110,7 @@ def test_a_deleted_session_keeps_the_exact_retry_reply(owner):
     assert retired['result']['final_response'] == REPLY and retired['result']['messages'] == []
     assert retired['usage'] == expected['usage']
     # Retirement decodes before compacting: its row is what it kept from a pre-LC-9 row, byte for byte.
-    from thor_state_mutation_retirement import _TRANSCRIPT_FIELDS
+    from persistence.sqlite.state.mutation_retirement import _TRANSCRIPT_FIELDS
     kept = {**expected, 'result': {**{k: v for k, v in expected['result'].items() if k not in _TRANSCRIPT_FIELDS},
                                    'messages': []}}
     with owner.db._read_ctx() as conn:
@@ -192,7 +192,7 @@ def test_any_stored_row_reads_back_as_the_pre_change_shape(owner, result, copies
     mutate_runtime_session(owner.db, epoch=owner.epoch, principal_id='human', session_id='r', request_id='del',
                            operation='delete', payload={}, expected_revision=snap['runtime_revision'],
                            expected_generation=snap['runtime_generation'])
-    from thor_state_mutation_retirement import _TRANSCRIPT_FIELDS
+    from persistence.sqlite.state.mutation_retirement import _TRANSCRIPT_FIELDS
     kept = json.loads(_json({**expected, 'result': {
         **{k: v for k, v in expected['result'].items() if k not in _TRANSCRIPT_FIELDS}, 'messages': []}}))
     assert json.dumps(admission_result(owner.db, admission_id)) == json.dumps(kept)

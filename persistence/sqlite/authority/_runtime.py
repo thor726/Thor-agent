@@ -300,7 +300,7 @@ def retry_terminal_admission(holder, *, epoch, principal_id, session_id, request
         payload={'input': retry_input(json.loads(_sqlite_payload_json(payload))), 'intent': intent})
     with holder._read_ctx() as conn:
         _epoch(conn, epoch)
-        from thor_state_mutation_retirement import RETIRED_PREFIX
+        from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
         if not conn.execute('SELECT 1 FROM state_meta WHERE key=?', (RETIRED_PREFIX + session_id,)).fetchone():
             return None
         saved = conn.execute('SELECT value FROM state_meta WHERE key=?',

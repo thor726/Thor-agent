@@ -36,7 +36,7 @@ from persistence.sqlite.state.common import (
     stat_db_file_identity as _stat_db_file_identity,
 )
 from persistence.sqlite.state.holders import read_only_db_uri
-from thor_state_pidns import holder_pid_checkable
+from persistence.sqlite.state.pidns import holder_pid_checkable
 from persistence.sqlite.state.health import (
     STORAGE_CORRUPT, mark_storage_corrupt, note_storage_error, storage_corrupt_reason, storage_state,
 )
@@ -50,12 +50,12 @@ from persistence.sqlite.state.guard import (
     _STATE_DB_GUARD_BYPASS_ENV, _in_test_context, _is_production_state_db, _real_platform_state_root,
     _register_test_instance, _set_last_init_error, get_last_init_error,
 )
-from thor_state_readpool import _READ_POOL_MAX, _proc_fd_targets, _read_budget_for, note_read_pool_exhausted
+from persistence.sqlite.state.readpool import _READ_POOL_MAX, _proc_fd_targets, _read_budget_for, note_read_pool_exhausted
 from thor_state_sessions import SessionSessionsMixin
 from persistence.sqlite.state.fts import SessionFtsSetupMixin
-from thor_state_portability import SessionPortabilityMixin
+from persistence.sqlite.state.portability import SessionPortabilityMixin
 from thor_state_telegram import SessionTelegramTopicsMixin
-from thor_state_profile_repair import SessionProfileRepairMixin
+from persistence.sqlite.state.profile_repair import SessionProfileRepairMixin
 from thor_state_schema import SessionSchemaMixin
 from persistence.sqlite.state import holders as _state_holders
 from persistence.sqlite.state import lockguard as _lockguard
@@ -70,7 +70,7 @@ from persistence.sqlite.state.dbfile import (
     RetiredGenerationCaptureError, capture_retired_wal_generation, refuse_deleted_wal_generation,
 )
 from persistence.sqlite.state.messages import SessionMessagesMixin
-from thor_state_prune_rewrite import SessionPruneRewriteMixin
+from persistence.sqlite.state.prune_rewrite import SessionPruneRewriteMixin
 from persistence.sqlite.state.api_content import SessionApiContentMixin
 from persistence.sqlite.state.coverage import SessionCoverageMixin
 from thor_state_rewind import SessionRewindMixin
@@ -79,7 +79,7 @@ from thor_state_wal import (
 )
 from thor_state_repair import _claim_repair_attempt, preflight_db_writability, repair_state_db_schema
 from thor_state_titles import SessionTitlesMixin
-from thor_state_prompt_refresh import SessionPromptRefreshMixin
+from persistence.sqlite.state.prompt_refresh import SessionPromptRefreshMixin
 from thor_state_usage import SessionUsageMixin
 from persistence.sqlite.state.maintenance import SessionMaintenanceMixin
 from persistence.sqlite.state.gateway import SessionGatewayMixin

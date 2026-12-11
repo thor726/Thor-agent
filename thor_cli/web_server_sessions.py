@@ -276,7 +276,7 @@ async def _mutate_session_request(request, profile, session_id, *, request_id,
     from gateway.session_contract import SessionRef
     from gateway.session_mutations import mutate_session
     from thor_cli.gateway_client import GatewayClientError
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
     from thor_state_runtime import RuntimeStoreError
 
     authority, actor = _session_mutation_context(request, profile)
@@ -370,7 +370,7 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
             status_code=503,
             detail="Session store is not initialized. Start this profile's gateway to initialize it.")
 
-    from thor_state_reconcile import (
+    from persistence.sqlite.state.reconcile import (
         DeclarativeDriftError, is_declarative_drift_error, reconcile_drift_for_browse,
     )
 

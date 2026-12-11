@@ -49,7 +49,7 @@ def commit_local_session(holder, *, epoch, receipt, client_request, created_sour
             if not same:
                 raise AuthorityRefusal('invalid_params')
             return saved, False
-        from thor_state_mutation_retirement import RETIRED_PREFIX
+        from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
         if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (RETIRED_PREFIX + sid,)).fetchone():
             # Deleted: its receipt was retired with the transcript; a create/cron retry must not
             # resurrect the row (and re-fire its prompt) under the same deterministic id.
@@ -214,7 +214,7 @@ _BOOT_RECEIPTS_SQL = (
 def local_receipt_ids(holder):
     """The ids of the receipts boot restores, in one read."""
     from persistence.sqlite.state.local import POLICY_PREFIX
-    from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
+    from persistence.sqlite.state.mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
     start = len(POLICY_PREFIX) + 1
     with holder._read_ctx() as conn:
         return [row[0][len(POLICY_PREFIX):] for row in conn.execute(

@@ -10,7 +10,7 @@ from ._runtime import _text, identity_key
 
 
 def retired_session(holder, session_id):
-    from thor_state_mutation_retirement import retired_in
+    from persistence.sqlite.state.mutation_retirement import retired_in
     with holder._read_ctx() as conn:
         return retired_in(conn, session_id)
 
@@ -22,7 +22,7 @@ def first_generation(holder, derive, *, pinned=None, start=0):
     deleted moves to its next generation, never recreated. *pinned* ``(principal_id, request_id)`` keeps
     an exact retry on the retired generation holding its terminal identity. Read from durable rows only,
     so a restart and every concurrent caller pick the same id."""
-    from thor_state_mutation_retirement import retired_in
+    from persistence.sqlite.state.mutation_retirement import retired_in
     generation = start
     with holder._read_ctx() as conn:
         while True:
@@ -42,7 +42,7 @@ def keep_passed_fences(conn, derive, session_id):
     conversation, so a sweep marker aging out would send a later walk back to the passed
     generation. False when a passed generation has lost its marker since the walk (a sweep's was
     reclaimed): a walk now stops there, so *session_id* must not be bound as its successor."""
-    from thor_state_mutation_retirement import RETIRED_PREFIX
+    from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
     generation = 0
     while (sid := derive(generation)) != session_id:
         if not conn.execute('SELECT 1 FROM state_meta WHERE key=?', (RETIRED_PREFIX + sid,)).fetchone():
@@ -64,7 +64,7 @@ def has_mutation_receipt(holder, principal_id, session_id, request_id):
 
 def delete_in_transaction(holder, conn, session_id, payload, *, media_root, owner=None):
     from ._runtime_guards import require_idle, delete_targets
-    from thor_state_mutation_retirement import retire_sessions
+    from persistence.sqlite.state.mutation_retirement import retire_sessions
     targets = delete_targets(conn, session_id, owner)
     if payload.get('keep_pinned'):
         # In the writer's transaction, over the writer's own target walk: a pin set after the caller's
@@ -85,7 +85,7 @@ def delete_in_transaction(holder, conn, session_id, payload, *, media_root, owne
 
 def expiring_retirements(holder, session_ids):
     """The ids among *session_ids* whose own marker in *holder*'s store is a sweep's (ages out at the horizon)."""
-    from thor_state_mutation_retirement import RETIRED_PREFIX
+    from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
     with holder._read_ctx() as conn:
         return {key[len(RETIRED_PREFIX):] for (key,) in conn.execute(
             "SELECT key FROM state_meta WHERE key IN (SELECT ? || value FROM json_each(?)) "

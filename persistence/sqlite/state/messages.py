@@ -1870,7 +1870,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         ``expected_active_ids`` / ``expected_target_content`` pin the active set and canonical live payload
         in-txn before any mutation (presentation-only metadata changes don't invalidate a rewind). A live turn
         lease refuses; expired/dead holders are reclaimed. ``rewind_count`` always increments."""
-        from thor_state_mutation_transcript import rewind_in_transaction
+        from persistence.sqlite.state.mutation_transcript import rewind_in_transaction
         def _do(conn):
             target_row, ids, head_id, replacement_id = rewind_in_transaction(
                 self, conn, session_id, target_message_id,

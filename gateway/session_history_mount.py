@@ -57,7 +57,7 @@ def require_history_leaf(authority, sid):
     chain nothing else hangs off (as #140692 by @pnpwin did for subagents)."""
     if not is_history_mount(authority.sessions[sid]):
         return
-    from thor_state_mutation_guards import delete_targets
+    from persistence.sqlite.state.mutation_guards import delete_targets
     chain = set(authority.db.get_compression_lineage(sid))
     with authority.db._read_ctx() as conn:
         targets = delete_targets(conn, sid)

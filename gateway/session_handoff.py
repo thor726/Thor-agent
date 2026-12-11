@@ -63,7 +63,7 @@ def require_settled(db, session_id, conn):
     turn has no resident drain task, yet moving its route would hand the lane a turn whose outcome
     nobody resolved. Runs on the caller's write transaction: inside ``request_handoff``'s, and again
     when the watcher repoints (``check_settled``), so a turn admitted after the request still wins."""
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS, require_idle
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS, require_idle
     from thor_state_runtime_workers import runtime_lineage
     try:
         require_idle(db, conn, sorted(runtime_lineage(conn, session_id)))

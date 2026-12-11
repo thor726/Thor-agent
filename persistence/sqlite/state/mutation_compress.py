@@ -1,6 +1,6 @@
 """Commit a prepared summary, physical target, generation and receipt atomically."""
 import uuid
-from thor_state_mutation_prepared import validate_prepared
+from persistence.sqlite.state.mutation_prepared import validate_prepared
 
 
 def compress_in_transaction(db, conn, session_id, payload, prepared):

@@ -568,7 +568,7 @@ def mutate_runtime_session(db, *, epoch: int, principal_id: str, session_id: str
         _text(value)
     if type(expected_revision) is not int or expected_revision < 0:
         raise RuntimeStoreError('invalid_params')
-    from thor_state_mutations import validate_action, apply_action
+    from persistence.sqlite.state.mutations import validate_action, apply_action
     validate_action(operation, payload)
     if expected_generation is not None and (type(expected_generation) is not int or expected_generation < 0):
         raise RuntimeStoreError('invalid_params')
@@ -594,17 +594,17 @@ def mutate_runtime_session(db, *, epoch: int, principal_id: str, session_id: str
         if expected_generation is not None and (session is None or session['runtime_generation'] != expected_generation):
             raise RuntimeStoreError('stale_generation')
         if _live_guard is not None:
-            from thor_state_mutation_guards import delete_targets
+            from persistence.sqlite.state.mutation_guards import delete_targets
             targets = delete_targets(conn, session_id) if operation == 'delete' else [session_id]
             _live_guard(targets)
         if _authorize_write is not None:
             _authorize_write(conn)
         if _prepare_only:
-            from thor_state_mutation_prepared import local_snapshot
+            from persistence.sqlite.state.mutation_prepared import local_snapshot
             snapshot = local_snapshot(db, conn, session_id)
             if operation == 'branch':
                 # The branch commit's own idle rule (queued input too), before the owner starts servers.
-                from thor_state_mutation_guards import require_idle
+                from persistence.sqlite.state.mutation_guards import require_idle
                 require_idle(db, conn, list({session_id, snapshot['target']}))
             return {'snapshot': snapshot}, None
         affected, projection = apply_action(db, conn, session_id, operation, payload, prepared=_prepared)

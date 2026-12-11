@@ -5,6 +5,19 @@ value changes. Plain dicts and no imports, because a process from an older relea
 """
 
 MOVES: dict[str, str] = {
+    "thor_state_reconcile": "persistence.sqlite.state.reconcile",
+    "thor_state_readpool": "persistence.sqlite.state.readpool",
+    "thor_state_prune_rewrite": "persistence.sqlite.state.prune_rewrite",
+    "thor_state_prompt_refresh": "persistence.sqlite.state.prompt_refresh",
+    "thor_state_profile_repair": "persistence.sqlite.state.profile_repair",
+    "thor_state_portability": "persistence.sqlite.state.portability",
+    "thor_state_pidns": "persistence.sqlite.state.pidns",
+    "thor_state_mutation_transcript": "persistence.sqlite.state.mutation_transcript",
+    "thor_state_mutations": "persistence.sqlite.state.mutations",
+    "thor_state_mutation_retirement": "persistence.sqlite.state.mutation_retirement",
+    "thor_state_mutation_reset": "persistence.sqlite.state.mutation_reset",
+    "thor_state_mutation_prepared": "persistence.sqlite.state.mutation_prepared",
+    "thor_state_mutation_guards": "persistence.sqlite.state.mutation_guards",
     "thor_state_mutation_compress": "persistence.sqlite.state.mutation_compress",
     "thor_state_mutation_chat_pick": "persistence.sqlite.state.mutation_chat_pick",
     "thor_state_mutation_branch": "persistence.sqlite.state.mutation_branch",

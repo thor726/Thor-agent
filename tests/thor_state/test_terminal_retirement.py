@@ -9,8 +9,8 @@ from gateway.session_results import retain_result, admission_result
 
 
 def test_used_history_retirement_is_atomic_and_exact(tmp_path, monkeypatch):
-    import thor_state_mutation_retirement as retirement
-    import thor_state_mutations
+    from persistence.sqlite.state import mutation_retirement as retirement
+    from persistence.sqlite.state import mutations as thor_state_mutations
     monkeypatch.setattr(thor_state_mutations, '_delete',
         getattr(retirement, 'delete_in_transaction', thor_state_mutations._delete))
     path = tmp_path / 'state.db'
@@ -73,8 +73,8 @@ def test_used_history_retirement_is_atomic_and_exact(tmp_path, monkeypatch):
 
 
 def test_nonterminal_obligations_prevent_any_retirement(tmp_path):
-    import thor_state_mutation_retirement as retirement
-    import thor_state_mutations
+    from persistence.sqlite.state import mutation_retirement as retirement
+    from persistence.sqlite.state import mutations as thor_state_mutations
     delete_in_transaction = getattr(retirement, 'delete_in_transaction', thor_state_mutations._delete)
     with SessionDB(tmp_path / 'state.db') as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
@@ -133,7 +133,7 @@ def test_late_accounting_backfill_cannot_resurrect_a_retired_session(tmp_path):
 def test_deletion_tombstone_keeps_only_the_closing_worker_result(tmp_path):
     """Full worker results (history reads) must not outlive the user's delete;
     only the closing receipt stays replayable, earlier digests still detect conflicts."""
-    import thor_state_mutation_retirement as retirement
+    from persistence.sqlite.state import mutation_retirement as retirement
     from thor_state_terminal import terminal_worker_receipt
     with SessionDB(tmp_path / 'state.db') as db:
         db.create_session('gone', source='api_server')
@@ -220,7 +220,7 @@ def test_a_malformed_unrelated_route_or_policy_row_cannot_abort_a_delete(tmp_pat
                                                   (old, old, 'target')))
             assert db.prune_sessions(older_than_days=30) == 1
         assert db.get_session('target') is None
-        from thor_state_mutation_retirement import retired_session
+        from persistence.sqlite.state.mutation_retirement import retired_session
         assert retired_session(db, 'target')
         with db._read_ctx() as c:  # the unrelated row is left exactly as it was
             assert c.execute("SELECT (SELECT COUNT(*) FROM gateway_routing) + (SELECT COUNT(*) FROM state_meta "
@@ -335,7 +335,7 @@ def test_tombstones_past_the_retry_horizon_are_reclaimed_by_the_prune_pass(tmp_p
     """Deletion tombstones keep byte-exact retry replies for the 7-day horizon, then the maintenance
     prune pass reclaims every row they hold but the deletion fence itself (B2-06)."""
     import time
-    import thor_state_mutation_retirement as retirement
+    from persistence.sqlite.state import mutation_retirement as retirement
     now = time.time()
     with SessionDB(tmp_path / 'state.db') as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
