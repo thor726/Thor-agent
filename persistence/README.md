@@ -31,6 +31,13 @@ against the upstream audit clone).
   3a-4. Capabilities/health are readable without opening the store; the
   physical-admin doors answer `AdminUnsupported` (`physical_admin=False`)
   until Thor's admin operations move behind the `StoreAdmin` protocol.
+- Repository protocols per domain (sync 3a-4, landing domain by domain):
+  `housekeeping/state_meta.py` contract + `sqlite/housekeeping/state_meta.py`
+  adapter over the bound `SessionDB` (`handle.state_meta`), with
+  `persistence/sqlite/_errors.py` translating store failures into the
+  contract error family. Adapters delegate to the live store; the holder,
+  writer and registry are not replaced, and `thor_state_*` does not move
+  until 3a-5.
 - Top-level helpers: `process_identity.py`, `session_rescue.py`,
   `storage_limits.py`, `session_keys.py` (repo root, same as upstream).
 - Checkpoints moved to `agent/checkpoints/` with `tools/checkpoint_*`

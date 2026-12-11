@@ -16,6 +16,7 @@ from .aio import AwaitableStore
 from .capabilities import PersistenceCapabilities
 from .context import ProfileScope
 from .health import StorageHealth
+from ..housekeeping.state_meta import StateMetaRepository
 
 __all__ = ["PersistenceBackend", "PersistenceStore", "SessionDictRepository"]
 
@@ -62,6 +63,7 @@ class PersistenceStore(Protocol):
     aio: AwaitableStore
     health: StorageHealth
     sessions: SessionDictRepository
+    state_meta: StateMetaRepository
     session_db: Any
     executor: Executor
 

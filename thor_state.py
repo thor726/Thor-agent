@@ -1659,6 +1659,15 @@ class SessionDB(
         else:
             self._write_sql(sql, (key, value))
 
+    def replace_meta(self, key: str, expected: str, value: str) -> bool:
+        """Compare-and-set state_meta[key]: write ``value`` only while the row
+        still holds exactly ``expected``; whether it wrote. One UPDATE, so the
+        check and the write are a single store operation."""
+        return self._write_rowcount(
+            "UPDATE state_meta SET value = ? WHERE key = ? AND value = ?",
+            (value, key, expected),
+        ) > 0
+
     def retag_kanban_worker_sessions(self, workspaces_root: str) -> int:
         """Retag legacy kanban worker rows from ``cli`` to ``kanban`` by cwd under the board's workspaces
         root; gated once per root via state_meta. Returns rows retagged."""

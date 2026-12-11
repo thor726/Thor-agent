@@ -62,7 +62,7 @@ _CAPABILITIES = PersistenceCapabilities(
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"aio", "executor", "ready", "session_db", "sessions"})
+_DECLARED = frozenset({"aio", "executor", "ready", "session_db", "sessions", "state_meta"})
 
 
 def transcript_write_patience_s() -> float:
@@ -167,6 +167,13 @@ class _ThorStore:
     @property
     def sessions(self) -> _DictShapeRepository:
         return _DictShapeRepository(self)
+
+    @property
+    def state_meta(self) -> Any:
+        """The typed ``StateMetaRepository`` over the bound store (sync 3a-4)."""
+        from persistence.sqlite.housekeeping.state_meta import SQLiteStateMetaRepository
+
+        return SQLiteStateMetaRepository(self._require_db)
 
     @property
     def aio(self) -> AwaitableStore:
