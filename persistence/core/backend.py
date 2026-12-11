@@ -19,6 +19,7 @@ from .health import StorageHealth
 from ..authority.admissions import AdmissionRepository
 from ..authority.bindings import SessionBindingRepository
 from ..authority.coordination import CoordinationRepository
+from ..gateway.routing import RoutingRepository
 from ..authority.runtime import SessionRuntimeRepository
 from ..conversation.messages import MessageRepository
 from ..conversation.lineage import LineageRepository
@@ -84,6 +85,7 @@ class PersistenceStore(Protocol):
     admissions: AdmissionRepository
     bindings: SessionBindingRepository
     coordination: CoordinationRepository
+    routing: RoutingRepository
     runtime: SessionRuntimeRepository
     search: SessionSearch
     usage: UsageRepository

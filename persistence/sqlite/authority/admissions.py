@@ -42,12 +42,13 @@ __all__ = ["SQLiteAdmissionRepository"]
 class _BoundStore:
     """The bound ``SessionDB`` as the holder the transaction bodies take (Thor adaptation, sync 3a-4)."""
 
-    def __init__(self, db, *, store_path=None) -> None:
+    def __init__(self, db, *, store_path=None, require_db=None) -> None:
         from pathlib import Path
 
         self._db = db
         self.store_path = Path(store_path) if store_path else Path(getattr(db, "db_path", "state.db"))
         self.read_only = bool(getattr(db, "_read_only", False))
+        self._require_db = require_db or (lambda: db)
 
     @property
     def scope(self):
@@ -58,6 +59,12 @@ class _BoundStore:
 
     def holder(self):
         return self._db
+
+    @property
+    def sessions(self):
+        from ..conversation.sessions import SQLiteSessionRepository
+
+        return SQLiteSessionRepository(self._require_db, store_path=self.store_path)
 
     def require_open(self) -> None:
         if getattr(self._db, "_conn", None) is None and getattr(self._db, "_read_only", False) is False:
