@@ -1,7 +1,7 @@
 name: whiteboard
 title: Thor Whiteboard
 repo: https://github.com/Adolanium/thor-whiteboard
-sha: eeb336546628e4a5d203630dc55fbdeeddffc879
+sha: ffd8012018239e941ef8d0608409582b771e1b96
 description: >-
   An agentic whiteboard. Say what you're planning and Thor lays it out as a
   route, columns or a map, with hand-drawn stickers. Add rough notes and
@@ -50,17 +50,17 @@ description: >-
   plugin-data/whiteboard/ as ids only, whether or not chat access is on; no
   telemetry, no credentials, no background processes of its own, and no
   command other than `thor kanban`. Independent community
-  project, not affiliated with Thor Labs.
+  project, not affiliated with Nous Research.
 maintainer: Adolanium
 tier: community
 category: desktop
 requires_thor: ">=0.22.6"
 docs_url: https://github.com/Adolanium/thor-whiteboard#readme
-version: "0.1.9"
-image: https://raw.githubusercontent.com/Adolanium/thor-whiteboard/eeb336546628e4a5d203630dc55fbdeeddffc879/docs/assets/catalog.png
+version: "0.1.10"
+image: https://raw.githubusercontent.com/Adolanium/thor-whiteboard/ffd8012018239e941ef8d0608409582b771e1b96/docs/assets/catalog.png
 screenshots:
-  - https://raw.githubusercontent.com/Adolanium/thor-whiteboard/eeb336546628e4a5d203630dc55fbdeeddffc879/docs/assets/route.jpg
-  - https://raw.githubusercontent.com/Adolanium/thor-whiteboard/eeb336546628e4a5d203630dc55fbdeeddffc879/docs/assets/delivered.jpg
+  - https://raw.githubusercontent.com/Adolanium/thor-whiteboard/ffd8012018239e941ef8d0608409582b771e1b96/docs/assets/route.jpg
+  - https://raw.githubusercontent.com/Adolanium/thor-whiteboard/ffd8012018239e941ef8d0608409582b771e1b96/docs/assets/delivered.jpg
 capabilities:
   provides_tools:
     - whiteboard_list
