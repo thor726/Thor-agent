@@ -50,7 +50,7 @@ _KNOWN_PROVIDERS = ("sqlite",)
 _CAPABILITIES = PersistenceCapabilities(
     full_text_search=True,
     substring_search=True,
-    transactional_claims=False,
+    transactional_claims=True,
     cross_process=True,
     remote=False,
     reopen_durability=True,
@@ -62,7 +62,7 @@ _CAPABILITIES = PersistenceCapabilities(
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"admissions", "aio", "bindings", "runtime", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
+_DECLARED = frozenset({"admissions", "aio", "bindings", "coordination", "runtime", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
 
 
 def transcript_write_patience_s() -> float:
@@ -247,6 +247,12 @@ class _ThorStore:
         from persistence.sqlite.authority.runtime import SQLiteSessionRuntimeRepository
 
         return SQLiteSessionRuntimeRepository(self._require_db, store_path=self._store_path)
+
+    @property
+    def coordination(self) -> Any:
+        from persistence.sqlite.authority.coordination import SQLiteCoordinationRepository
+
+        return SQLiteCoordinationRepository(self._require_db, store_path=self._store_path)
 
     @property
     def aio(self) -> AwaitableStore:

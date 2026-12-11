@@ -2,7 +2,7 @@
 
 A backend is assembled over the stores it serves and opens one store handle per profile through ``PersistenceBackend.open(scope)``. The handle carries the backend's declared capabilities, the awaitable view ``aio``, the health probe, and one named repository attribute per capability the Thor store implements so far; no verb takes a scope. The admin doors answer the physical admin capability, or ``AdminUnsupported`` on a backend without it.
 
-Thor divergence (sync 3a-2, updated 3a-4): upstream declares one typed repository protocol per domain (sessions, messages, lineage, search, usage, authority, gateway, workers, housekeeping). Thor's live store is still ``SessionDB`` over the ``thor_state_*`` split; typed per-domain protocols land in slice 3a-4, replacing the dict-shape surface domain by domain (sessions, messages, lineage, search, usage, state_meta, profile_identity, maintenance, workers, admissions, bindings and runtime have landed). ``SessionDictRepository`` remains declared for the handle's forwarding surface during the migration window. ``session_db`` is the documented escape hatch to the bound ``SessionDB`` for the same window, not part of the long-term contract.
+Thor divergence (sync 3a-2, updated 3a-4): upstream declares one typed repository protocol per domain (sessions, messages, lineage, search, usage, authority, gateway, workers, housekeeping). Thor's live store is still ``SessionDB`` over the ``thor_state_*`` split; typed per-domain protocols land in slice 3a-4, replacing the dict-shape surface domain by domain (sessions, messages, lineage, search, usage, state_meta, profile_identity, maintenance, workers, admissions, bindings, runtime and coordination have landed). ``SessionDictRepository`` remains declared for the handle's forwarding surface during the migration window. ``session_db`` is the documented escape hatch to the bound ``SessionDB`` for the same window, not part of the long-term contract.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from .context import ProfileScope
 from .health import StorageHealth
 from ..authority.admissions import AdmissionRepository
 from ..authority.bindings import SessionBindingRepository
+from ..authority.coordination import CoordinationRepository
 from ..authority.runtime import SessionRuntimeRepository
 from ..conversation.messages import MessageRepository
 from ..conversation.lineage import LineageRepository
@@ -82,6 +83,7 @@ class PersistenceStore(Protocol):
     worker_executions: WorkerExecutionRepository
     admissions: AdmissionRepository
     bindings: SessionBindingRepository
+    coordination: CoordinationRepository
     runtime: SessionRuntimeRepository
     search: SessionSearch
     usage: UsageRepository

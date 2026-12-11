@@ -43,8 +43,10 @@ class _BoundStore:
     """The bound ``SessionDB`` as the holder the transaction bodies take (Thor adaptation, sync 3a-4)."""
 
     def __init__(self, db, *, store_path=None) -> None:
+        from pathlib import Path
+
         self._db = db
-        self.store_path = store_path
+        self.store_path = Path(store_path) if store_path else Path(getattr(db, "db_path", "state.db"))
         self.read_only = bool(getattr(db, "_read_only", False))
 
     @property
@@ -56,6 +58,12 @@ class _BoundStore:
 
     def holder(self):
         return self._db
+
+    def require_open(self) -> None:
+        if getattr(self._db, "_conn", None) is None and getattr(self._db, "_read_only", False) is False:
+            # A closed writer reopens on next write; only a missing store path refuses.
+            if not self.store_path.parent.exists():
+                raise RuntimeError("persistence store is gone")
 
 _RECORD_FIELDS = tuple(f.name for f in fields(AdmissionRecord))
 
