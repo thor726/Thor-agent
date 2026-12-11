@@ -62,7 +62,7 @@ _CAPABILITIES = PersistenceCapabilities(
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"aio", "executor", "ready", "search", "session_db", "sessions", "state_meta", "usage", "usage_analytics"})
+_DECLARED = frozenset({"aio", "executor", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
 
 
 def transcript_write_patience_s() -> float:
@@ -195,6 +195,13 @@ class _ThorStore:
         from persistence.sqlite.conversation.usage_analytics import SQLiteUsageAnalytics
 
         return SQLiteUsageAnalytics(self._require_db)
+
+    @property
+    def profile_identity(self) -> Any:
+        """The typed ``ProfileIdentityRepository`` over the bound store (sync 3a-4)."""
+        from persistence.sqlite.housekeeping.profile_identity import SQLiteProfileIdentityRepository
+
+        return SQLiteProfileIdentityRepository(self._require_db)
 
     @property
     def aio(self) -> AwaitableStore:

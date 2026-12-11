@@ -18,6 +18,7 @@ from .context import ProfileScope
 from .health import StorageHealth
 from ..conversation.search import SessionSearch
 from ..conversation.usage import UsageAnalytics, UsageRepository
+from ..housekeeping.profile_identity import ProfileIdentityRepository
 from ..housekeeping.state_meta import StateMetaRepository
 
 __all__ = ["PersistenceBackend", "PersistenceStore", "SessionDictRepository"]
@@ -66,6 +67,7 @@ class PersistenceStore(Protocol):
     health: StorageHealth
     sessions: SessionDictRepository
     state_meta: StateMetaRepository
+    profile_identity: ProfileIdentityRepository
     search: SessionSearch
     usage: UsageRepository
     usage_analytics: UsageAnalytics
