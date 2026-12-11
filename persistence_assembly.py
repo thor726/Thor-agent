@@ -55,14 +55,14 @@ _CAPABILITIES = PersistenceCapabilities(
     remote=False,
     reopen_durability=True,
     authority_fences=False,
-    durable_admissions=False,
+    durable_admissions=True,
     receipted_writes=True,
     physical_admin=False,
 )
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"aio", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
+_DECLARED = frozenset({"admissions", "aio", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
 
 
 def transcript_write_patience_s() -> float:
@@ -229,6 +229,12 @@ class _ThorStore:
         from persistence.sqlite.workers.executions import SQLiteWorkerExecutionRepository
 
         return SQLiteWorkerExecutionRepository(self._require_db)
+
+    @property
+    def admissions(self) -> Any:
+        from persistence.sqlite.authority.admissions import SQLiteAdmissionRepository
+
+        return SQLiteAdmissionRepository(self._require_db)
 
     @property
     def aio(self) -> AwaitableStore:
