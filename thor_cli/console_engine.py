@@ -10,7 +10,6 @@ import importlib
 import io
 import json
 import sys
-from contextlib import closing
 from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
@@ -580,14 +579,16 @@ def _logs(_engine: ThorConsoleEngine, args: list[str]) -> str:
 
 
 def _session_db(*, read_only: bool = True):
-    """``with _session_db() as db:`` — SessionDB closed on exit.
+    """``with _session_db() as db:`` — a persistence handle closed on exit.
 
     The console runs inside the dashboard process, which already owns a handle on state.db;
-    reads attach ``read_only`` so they never add a writer connection beside it (#100896).
-    Mutating commands pass ``read_only=False``.
+    reads attach read-only so they never add a writer connection beside it (#100896).
+    Mutating commands pass ``read_only=False`` and share the registry writer.
     """
-    from thor_state import SessionDB
-    return closing(SessionDB(read_only=read_only))
+    from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
+    if read_only:
+        return open_persistence_reader(profile_scope().profile_dir)
+    return open_persistence(profile_scope(), eager=True)
 
 
 def _sessions_list(_engine: ThorConsoleEngine, args: list[str]) -> str:

@@ -794,7 +794,7 @@ def _timeline_session_id(db, session_id: str, owner: str) -> str:
     # Durable jump addresses are exact ids, never title/prefix guesses. A NULL
     # legacy owner belongs to this profile's store, just like /messages pages.
     def owned(sid):
-        row = db._read_one("SELECT profile_name FROM sessions WHERE id = ?", (sid,))
+        row = getattr(db, "session_db", db)._read_one("SELECT profile_name FROM sessions WHERE id = ?", (sid,))
         return row is not None and row["profile_name"] in (None, owner)
 
     if not owned(session_id):

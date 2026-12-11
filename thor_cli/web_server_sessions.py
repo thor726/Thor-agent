@@ -355,7 +355,6 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
     import sqlite3
 
     from fastapi import HTTPException
-    from thor_state import SessionDB
     from thor_state_errors import is_transient_sqlite_error
     from thor_state_registry import acquire
 
@@ -376,15 +375,23 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
     )
 
     def _open_probed():
-        db = SessionDB(db_path=db_path, read_only=True)
+        from contextlib import ExitStack
+
+        from persistence_assembly import open_persistence_reader
+        handles = ExitStack()
+        db = handles.enter_context(open_persistence_reader(db_path))
         try:
-            conn = getattr(db, "_conn", None)
+            db.ready()
+            conn = getattr(db.session_db, "_conn", None)
             if conn is not None:
                 for statement in _session_db_read_probe_statements():
                     conn.execute(statement).fetchone()
+            # The reader stays open while its handle lives; callers close the
+            # handle (release_or_close/db.close), which closes the owned store.
+            db._reader_handles = handles
             return db
         except BaseException:
-            db.close()
+            handles.close()
             raise
 
     try:

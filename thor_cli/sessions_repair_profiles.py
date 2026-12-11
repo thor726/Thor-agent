@@ -78,6 +78,7 @@ class _Session:
     def __init__(self, *, read_only: bool) -> None:
         self.read_only = read_only
         self._dbs: dict[Path, Any] = {}
+        self._handles: dict[Path, Any] = {}
 
     def db(self, store: Store):
         """The store's SessionDB. Read-only runs never create a file: a live profile that has no
@@ -85,8 +86,16 @@ class _Session:
         path = store.db_path
         if path not in self._dbs:
             if self.read_only:
-                from thor_state import SessionDB
-                self._dbs[path] = SessionDB(path, read_only=True) if path.exists() else _EMPTY_STORE
+                if not path.exists():
+                    self._dbs[path] = _EMPTY_STORE
+                else:
+                    from persistence_assembly import open_persistence_reader
+                    handles = contextlib.ExitStack()
+                    handle = handles.enter_context(open_persistence_reader(path))
+                    handle.ready()
+                    self._handles[path] = handles
+                    # Callers use private SessionDB verbs: escape hatch (3a-4).
+                    self._dbs[path] = handle.session_db
             else:
                 from thor_state_registry import acquire
                 self._dbs[path] = acquire(path)
@@ -94,12 +103,16 @@ class _Session:
 
     def close(self) -> None:
         from thor_state_registry import release_or_close
-        for db in self._dbs.values():
+        for path, db in self._dbs.items():
             if db is _EMPTY_STORE:
                 continue
             with contextlib.suppress(Exception):
-                release_or_close(db) if not self.read_only else db.close()
+                if self.read_only:
+                    self._handles[path].close()
+                else:
+                    release_or_close(db)
         self._dbs.clear()
+        self._handles.clear()
 
 
 class _EmptyStore:

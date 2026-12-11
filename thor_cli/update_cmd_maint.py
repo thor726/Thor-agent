@@ -119,8 +119,8 @@ def _print_fts_optimize_available_notice() -> None:
         return
 
     try:
+        from persistence_assembly import open_persistence_reader
         from thor_constants import get_thor_home
-        from thor_state import SessionDB
     except Exception:
         return
     db_path = get_thor_home() / "state.db"
@@ -133,11 +133,15 @@ def _print_fts_optimize_available_notice() -> None:
     # Small DBs: the win isn't worth the nag.
     if size_gb < 0.5:
         return
-    db = None
+    from contextlib import ExitStack
+
+    handles = ExitStack()
     legacy_inline = False
     drift: list[str] = []
     try:
-        db = SessionDB(db_path=db_path, read_only=True)
+        handle = handles.enter_context(open_persistence_reader(db_path))
+        handle.ready()
+        db = handle.session_db  # private FTS probes: escape hatch (3a-4)
         # read_only opens skip schema init; probe the stored layout directly.
         from thor_state_fts import fts_layout_drift
         drift = fts_layout_drift(db._conn)
@@ -157,9 +161,8 @@ def _print_fts_optimize_available_notice() -> None:
     except Exception:
         return
     finally:
-        if db is not None:
-            with suppress(Exception):
-                db.close()
+        with suppress(Exception):
+            handles.close()
     if not drift and not interrupted:
         return  # current layout already present (fresh/optimized)
 

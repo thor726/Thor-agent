@@ -79,7 +79,8 @@ async def update_config_raw(body: RawConfigUpdate, profile: Optional[str] = None
 
 
 def _rows(db, sql: str, cutoff: float) -> list[dict[str, Any]]:
-    return [dict(r) for r in db._conn.execute(sql, (cutoff,)).fetchall()]
+    raw = getattr(db, "session_db", db)  # persistence handle escape hatch (3a-4)
+    return [dict(r) for r in raw._conn.execute(sql, (cutoff,)).fetchall()]
 
 
 def _get_usage_analytics(days: int = 30, profile: Optional[str] = None):
@@ -132,7 +133,7 @@ def _get_usage_analytics(days: int = 30, profile: Optional[str] = None):
                    SUM(COALESCE(api_call_count, 0)) as total_api_calls
             FROM sessions WHERE started_at > ?
         """, cutoff)[0]
-        usage = InsightsEngine(db).get_usage_breakdown(days=days)
+        usage = InsightsEngine(getattr(db, "session_db", db)).get_usage_breakdown(days=days)
 
         return {
             "daily": daily,
@@ -319,7 +320,7 @@ def _get_models_analytics(days: int = 30, profile: Optional[str] = None):
         # grouping it attributed the whole session to it (#71778). Insights
         # (_compute_model_breakdown) reads the same table.
         try:
-            cur = db._conn.execute("""
+            cur = getattr(db, "session_db", db)._conn.execute("""
                 SELECT u.model,
                        u.billing_provider,
                        SUM(u.input_tokens) as input_tokens,

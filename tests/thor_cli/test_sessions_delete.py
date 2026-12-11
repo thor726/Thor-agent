@@ -9,6 +9,10 @@ def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
     captured = {}
 
     class FakeDB:
+        # The writable door binds through the registry, which keys release on db_path.
+        def __init__(self, db_path=None):
+            self.db_path = db_path
+
         def resolve_session_id(self, session_id):
             captured["resolved_from"] = session_id
             return "20260315_092437_c9a6ff"
@@ -23,7 +27,7 @@ def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
         def close(self):
             captured["closed"] = True
 
-    monkeypatch.setattr(thor_state, "SessionDB", lambda *args, **kwargs: FakeDB())
+    monkeypatch.setattr(thor_state, "SessionDB", lambda *args, **kwargs: FakeDB(kwargs.get("db_path")))
     monkeypatch.setattr(
         sys,
         "argv",

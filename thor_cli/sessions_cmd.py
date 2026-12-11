@@ -124,7 +124,7 @@ def _write_output(output, text, summary) -> None:
 # -- handlers that must run BEFORE SessionDB() is opened ----------------------
 
 def _cmd_repair(args):
-    from thor_state import DEFAULT_DB_PATH as db_path, SessionDB
+    from thor_state import DEFAULT_DB_PATH as db_path
     from thor_state_repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
     if not db_path.exists():
         print(f"No session database at {db_path} (nothing to repair).")
@@ -158,8 +158,12 @@ def _cmd_repair(args):
             print(f"  backup: {report['backup_path']}")
         print(f"  strategy: {report.get('strategy')}")
         try:
-            with SessionDB(db_path=db_path, read_only=drift_only) as _repair_db:
-                n = _repair_db._conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+            from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
+            door = (open_persistence_reader(db_path) if drift_only
+                    else open_persistence(profile_scope(home=db_path.parent), eager=True))
+            with door as _repair_db:
+                _repair_db.ready()
+                n = _repair_db.session_db._conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
             print(f"✓ Repaired — {n} sessions recovered.")
         except Exception:
             print("✓ Repaired.")
@@ -309,7 +313,8 @@ def _default_exclude(args):
 def _surface_reader(db):
     """``--source cli`` also matches a gateway row stored as ``local`` with that created surface."""
     from thor_cli.gateway_session_store import SurfaceLabelReader
-    return SurfaceLabelReader(db)
+    # SurfaceLabelReader reads private SQL helpers: escape hatch (3a-4).
+    return SurfaceLabelReader(getattr(db, "session_db", db))
 
 
 def _cmd_list(db, args):
@@ -1411,7 +1416,9 @@ def cmd_sessions(args, sessions_parser=None):
     pre = _PRE_DB_HANDLERS.get(action)
     if pre is not None:
         return pre(args)
-    from thor_state import SessionDB
+    from contextlib import ExitStack
+
+    from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
     from thor_constants import get_thor_home
     # Verified deletion is an explicit mutation, not a read-only export.
     deleting_export = (
@@ -1428,9 +1435,14 @@ def cmd_sessions(args, sessions_parser=None):
         observational = args.owner_endpoint is not None
     # A served-profile process has no single default home: pass the store path explicitly.
     path = get_thor_home() / "state.db"
+    handles = ExitStack()
     try:
-        db = SessionDB(db_path=path, read_only=observational)
+        door = (open_persistence_reader(path) if observational
+                else open_persistence(profile_scope(home=path.parent), eager=True))
+        db = handles.enter_context(door)
+        db.ready()
     except Exception as e:
+        handles.close()
         # mode=ro cannot create the store; a reader on a fresh profile reports empty rather than failing.
         if observational and not path.exists():
             return _print_empty_store(action, args)
@@ -1462,4 +1474,4 @@ def cmd_sessions(args, sessions_parser=None):
             print(f"Error: session database needs migration — run any writing thor command first ({e})")
             return 1
     finally:
-        db.close()
+        handles.close()

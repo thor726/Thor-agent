@@ -167,9 +167,10 @@ def advise(home: Optional[Path] = None) -> Optional[Advice]:
     prunable = total = prunable_bytes = total_bytes = 0
     estimate_ok = True
     try:
-        from thor_state import SessionDB
-        db = SessionDB(db_path=_home(home) / "state.db", read_only=True)
-        try:
+        from persistence_assembly import open_persistence_reader
+        with open_persistence_reader(_home(home) / "state.db") as handle:
+            handle.ready()
+            db = handle.session_db  # private prune SQL helpers: escape hatch (3a-4)
             where, params = db._prune_where(retention, None, {}, whole_lineages=True)
             prunable, total = tuple(db._read_one(
                 f"SELECT (SELECT COUNT(*) FROM sessions s WHERE {where}), (SELECT COUNT(*) FROM sessions)",
@@ -187,8 +188,6 @@ def advise(home: Optional[Path] = None) -> Optional[Advice]:
                         f"SELECT COALESCE(SUM({row_bytes}), 0) FROM messages m", []) or (0,))[0]
                     _store_estimate(home, total_bytes=total_bytes, total_at_db_bytes=snap.db_bytes)
                 total_bytes = max(total_bytes, prunable_bytes)  # a stale scaled total never under-counts
-        finally:
-            db.close()
     except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:  # a busy/damaged store: no estimate
         logger.debug("auto-prune advice: reclaim estimate unavailable: %s", exc)
         estimate_ok = False
