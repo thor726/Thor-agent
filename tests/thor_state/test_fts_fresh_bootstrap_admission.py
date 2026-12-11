@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 from thor_state import SessionDB
 
 
@@ -14,7 +14,7 @@ import sys
 import time
 from pathlib import Path
 
-from thor_state_common import fts_rebuild_admission
+from persistence.sqlite.state.common import fts_rebuild_admission
 
 with fts_rebuild_admission(Path(sys.argv[1]), timeout_seconds=0) as acquired:
     assert acquired

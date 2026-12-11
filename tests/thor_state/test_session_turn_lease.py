@@ -13,7 +13,7 @@ import pytest
 import process_identity
 import thor_state
 from thor_state import SessionDB
-from thor_state_errors import SessionTurnLeaseLostError
+from persistence.sqlite.state.errors import SessionTurnLeaseLostError
 
 
 def test_turn_lease_serializes_separate_session_db_instances(tmp_path):

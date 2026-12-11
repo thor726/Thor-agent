@@ -255,7 +255,7 @@ class TurnExplainersMixin:
             body = t(key, model=model or t("explainer.shared.the_model"))
         elif reason == "session_persistence_failed":
             from thor_constants import display_thor_home, profile_cli_selector
-            from thor_state_errors import STORAGE_RECOVERY_DOCS_URL
+            from persistence.sqlite.state.errors import STORAGE_RECOVERY_DOCS_URL
 
             # Copy-pasteable, so pin every `thor` command to the profile whose store failed:
             # a multi-profile backend (Desktop serve) hosts sessions whose state.db is NOT the

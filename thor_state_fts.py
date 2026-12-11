@@ -7,8 +7,8 @@ import sqlite3
 import time
 from typing import Sequence
 
-from thor_state_common import FTS_SQL, FTS_STALE_KEY, FTS_TRIGRAM_SQL, _FTS_TRIGGERS
-from thor_state_errors import is_fts_scoped_corruption_error, is_sqlite_lock_error
+from persistence.sqlite.state.common import FTS_SQL, FTS_STALE_KEY, FTS_TRIGRAM_SQL, _FTS_TRIGGERS
+from persistence.sqlite.state.errors import is_fts_scoped_corruption_error, is_sqlite_lock_error
 
 # caplog tests pin the "thor_state" logger name.
 logger = logging.getLogger("thor_state")

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from thor_state_errors import STORAGE_RECOVERY_DOCS_URL, classify_persistence_error, is_disk_full_error
+from persistence.sqlite.state.errors import STORAGE_RECOVERY_DOCS_URL, classify_persistence_error, is_disk_full_error
 
 
 @dataclass(frozen=True)

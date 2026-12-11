@@ -12,8 +12,8 @@ from typing import Any, Optional
 
 from persistence.conversation.messages import TranscriptCursor, TranscriptView
 from persistence.core.identity import MessageId, SessionId
-from thor_state_common import _lineage_rows_sql, _placeholders
-from thor_state_identity import _uid_list
+from persistence.sqlite.state.common import _lineage_rows_sql, _placeholders
+from persistence.sqlite.state.identity import _uid_list
 from thor_state_tool_preview import (
     build_tool_preview_select,
     fetch_rows_by_ids_with_preview,

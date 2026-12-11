@@ -237,7 +237,7 @@ class DurableTurnLease:
         except Exception as exc:
             if self.stop.is_set():
                 return False
-            from thor_state_errors import is_sqlite_lock_error
+            from persistence.sqlite.state.errors import is_sqlite_lock_error
 
             if is_sqlite_lock_error(exc):
                 # The scheduler will not try again until one interval from now. If that attempt

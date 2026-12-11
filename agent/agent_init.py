@@ -46,7 +46,7 @@ from thor_cli.config import DEFAULT_CONFIG, cfg_get
 from thor_cli.route_identity import normalize_route_base_url
 from thor_cli.timeouts import get_provider_request_timeout
 from thor_constants import get_thor_home
-from thor_state_ids import new_session_id
+from persistence.sqlite.state.ids import new_session_id
 from utils import base_url_host_matches, is_truthy_value
 
 # Same logger name as run_agent so caplog/patches on "run_agent" see our records.

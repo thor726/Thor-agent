@@ -18,7 +18,7 @@ from typing import Any, Iterable
 
 from agent.context_compressor import MODEL_ONLY_DISPLAY_METADATA_KEY
 from agent.prompt_builder import _STEER_MARKER_LEAD, STEER_DISPLAY_KIND
-from thor_state_common import _sql_json_extract
+from persistence.sqlite.state.common import _sql_json_extract
 
 _ORIGINAL_VISIBLE_SQL = (
     f"COALESCE({_sql_json_extract('original.display_metadata', '$.' + MODEL_ONLY_DISPLAY_METADATA_KEY)}, 0) = 0")

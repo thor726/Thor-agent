@@ -121,7 +121,7 @@ def lose_admission_worker(db, row, scope):
 # The ``child.reserve`` handler: a new subagent session and running child execution under this worker, within the
 # depth and live-children limits (a refusal is returned, not raised).
 def reserve_child_execution(db, conn, session_id, payload, *, epoch, execution_id, identity, principal, limits, refused):
-    from thor_state_ids import new_session_id
+    from persistence.sqlite.state.ids import new_session_id
     secret = payload.get('secret') if isinstance(payload, dict) else None
     if set(payload) != {'secret'} or not isinstance(secret, str) or not 16 <= len(secret) <= 256:
         raise AuthorityRefusal('invalid_params')

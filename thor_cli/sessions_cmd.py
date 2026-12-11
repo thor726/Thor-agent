@@ -16,7 +16,7 @@ from pathlib import Path
 
 from thor_cli.cli_output import print_truncated
 from thor_cli.sessions_cmd_browse import _relative_time, _session_browse_picker
-from thor_state_errors import SessionActiveWriteGuardError
+from persistence.sqlite.state.errors import SessionActiveWriteGuardError
 
 
 def get_thor_home():

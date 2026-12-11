@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 from thor_state import SessionDB
-from thor_state_errors import CompressionSessionBusyError
+from persistence.sqlite.state.errors import CompressionSessionBusyError
 
 
 @pytest.fixture

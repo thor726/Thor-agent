@@ -304,7 +304,7 @@ def _integrity_problem(path: Path, budget: _Budget):
     except sqlite3.DatabaseError as exc:
         if budget.expired:
             raise BrowseBudgetExceeded('integrity check exceeded the browse time budget') from exc
-        from thor_state_errors import is_malformed_db_error
+        from persistence.sqlite.state.errors import is_malformed_db_error
         if is_malformed_db_error(exc):
             return str(exc)
         raise

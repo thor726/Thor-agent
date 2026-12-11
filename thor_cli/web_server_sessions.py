@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, Optional
 
-from thor_state_common import _RESET_CHILD_SQL, _sql_json_extract
+from persistence.sqlite.state.common import _RESET_CHILD_SQL, _sql_json_extract
 
 # Same logger the code used before extraction (record parity).
 _log = logging.getLogger("thor_cli.web_server")
@@ -355,7 +355,7 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
     import sqlite3
 
     from fastapi import HTTPException
-    from thor_state_errors import is_transient_sqlite_error
+    from persistence.sqlite.state.errors import is_transient_sqlite_error
     from thor_state_registry import acquire
 
     if not read_only:
@@ -410,7 +410,7 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
                 raise HTTPException(status_code=503, detail=str(drift)) from exc
             return _open_probed()
     except (sqlite3.DatabaseError, UnicodeDecodeError) as exc:
-        from thor_state_errors import is_malformed_db_error
+        from persistence.sqlite.state.errors import is_malformed_db_error
         if isinstance(exc, sqlite3.DatabaseError) and is_malformed_db_error(exc):
             # Same structured 503 the analytics routers publish (``corrupt_store_as_status``): a
             # corrupt image names the repair (`thor doctor`), never a generic "schema unavailable".

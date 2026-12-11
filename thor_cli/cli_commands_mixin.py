@@ -27,7 +27,7 @@ from rich.markup import escape as _escape
 from rich.panel import Panel
 
 from thor_constants import display_thor_home
-from thor_state_ids import new_session_id as mint_session_id
+from persistence.sqlite.state.ids import new_session_id as mint_session_id
 from agent.i18n import t
 from agent.message_metadata import message_identity
 from agent.turn_context import extract_api_content_sidecar

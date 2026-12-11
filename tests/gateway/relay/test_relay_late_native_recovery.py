@@ -93,7 +93,7 @@ def _admissions_db(statuses):
     import contextlib
     import sqlite3
 
-    from thor_state_common import SCHEMA_SQL
+    from persistence.sqlite.state.common import SCHEMA_SQL
 
     conn = sqlite3.connect(':memory:')
     conn.row_factory = sqlite3.Row

@@ -12,7 +12,7 @@ import pytest
 
 from thor_cli.sessions_cmd import _cmd_optimize_storage, _optimize_progress_line
 from thor_state import SessionDB
-from thor_state_common import LEGACY_FTS_SQL, LEGACY_FTS_TRIGRAM_SQL, SCHEMA_SQL
+from persistence.sqlite.state.common import LEGACY_FTS_SQL, LEGACY_FTS_TRIGRAM_SQL, SCHEMA_SQL
 
 GAP_AFTER, GAP_IDS = 600, 100_000  # a pruned store: ids jump after the first 600 messages
 

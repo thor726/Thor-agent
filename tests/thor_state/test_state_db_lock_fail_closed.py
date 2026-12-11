@@ -35,7 +35,7 @@ import pytest
 
 import thor_state
 import thor_state_repair
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 from thor_state import SessionDB
 from thor_state_repair import repair_state_db_schema
 

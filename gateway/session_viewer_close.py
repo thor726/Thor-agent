@@ -237,7 +237,7 @@ async def arm_detached_orphan_close(authority, session_id):
 
 
 def _idle_s(authority, session_id):
-    from thor_state_common import _sql_session_last_active
+    from persistence.sqlite.state.common import _sql_session_last_active
     # Resolve the target BEFORE opening a read context: ``_physical_target`` reads the receipt, and
     # a read that lands on the degraded path (non-WAL, or every read permit spent) waits on the
     # writer's non-reentrant lock. Nested inside this block it would wait on the lock this thread

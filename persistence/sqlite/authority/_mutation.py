@@ -17,7 +17,7 @@ from persistence.core.errors import AuthorityRefusal
 from ._legacy import bindings_agree
 from agent.message_metadata import typed_prompt_content
 
-from thor_state_common import TITLE_SOURCE_USER
+from persistence.sqlite.state.common import TITLE_SOURCE_USER
 from ._runtime import _epoch, _json, _sqlite_text, _text, replay_mutation_receipt
 
 

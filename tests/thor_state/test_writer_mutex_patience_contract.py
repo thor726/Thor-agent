@@ -18,7 +18,7 @@ import time
 import pytest
 
 from thor_state import SessionDB, classify_persistence_error
-from thor_state_errors import is_sqlite_lock_error
+from persistence.sqlite.state.errors import is_sqlite_lock_error
 from tests.waiting import wait_until
 
 

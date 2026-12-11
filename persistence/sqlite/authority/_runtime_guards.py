@@ -4,7 +4,7 @@ gateway's history-mount check."""
 
 from persistence.core.errors import AuthorityRefusal
 
-from thor_state_common import _non_continuation_child_sql
+from persistence.sqlite.state.common import _non_continuation_child_sql
 
 
 _ENDED_ROW_SQL = "SELECT ended_at, end_reason FROM sessions WHERE id = ?"

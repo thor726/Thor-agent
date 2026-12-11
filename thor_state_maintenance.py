@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from thor_state_common import (
+from persistence.sqlite.state.common import (
     AUTO_VACUUM_MIN_FREELIST_RATIO, _id_chunks, _non_continuation_child_sql, _placeholders, _sql_session_last_active,
     escape_like as _escape_like, emit_session_deleted,
 )
@@ -244,7 +244,7 @@ class SessionMaintenanceMixin:
         """True when a live turn lease / compression lock protects ``sid``; expired or
         dead-holder guards are reclaimed and fenced as a side effect."""
         from thor_state import SessionCompressionInProgressError
-        from thor_state_errors import SessionTurnLeaseLostError
+        from persistence.sqlite.state.errors import SessionTurnLeaseLostError
         try:
             self._check_transcript_write_guards(
                 conn, sid, compression_lock_holder=None, turn_lease_holder=None,

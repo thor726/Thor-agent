@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Callable, List, Optional, Sequence, Set, Tuple
 
-from thor_state_errors import is_sqlite_lock_error
+from persistence.sqlite.state.errors import is_sqlite_lock_error
 
 try:  # Hard dependency, but tolerate scaffold-phase imports before pip install.
     import psutil
@@ -681,7 +681,7 @@ def held_store_refusal(db_path: Path, *, command: str, force_hint: Optional[str]
     if not holders:
         return None
     from thor_constants import profile_cli_selector
-    from thor_state_errors import STORAGE_RECOVERY_DOCS_URL
+    from persistence.sqlite.state.errors import STORAGE_RECOVERY_DOCS_URL
 
     by_pid: dict[int, set[str]] = {}
     unknown: list[str] = []

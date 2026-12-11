@@ -12,7 +12,7 @@ import time
 from collections.abc import Iterable, Mapping
 from typing import Any, Optional
 
-from thor_state_errors import StateDbReplacedError
+from persistence.sqlite.state.errors import StateDbReplacedError
 from persistence.core.errors import SessionRowMissing
 from persistence.core.identity import JsonValue, SessionId
 from persistence.core.artifacts import SessionArtifacts

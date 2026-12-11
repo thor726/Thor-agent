@@ -15,11 +15,11 @@ import pytest
 
 import thor_state
 import thor_state_wal
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 import thor_state_schema
 from agent.session_activity import ActivityProvenance, build_activity_snapshot
 from thor_state import SessionDB
-from thor_state_common import FTS_SQL, FTS_STORAGE_VERSION, SCHEMA_SQL, SCHEMA_VERSION
+from persistence.sqlite.state.common import FTS_SQL, FTS_STORAGE_VERSION, SCHEMA_SQL, SCHEMA_VERSION
 
 
 def _activity_snapshot(db, session_id):
@@ -1967,7 +1967,7 @@ class TestSchemaInit:
         This is the architectural invariant: SCHEMA_SQL declares the
         desired schema, _reconcile_columns ensures it matches reality.
         """
-        from thor_state_common import SCHEMA_SQL
+        from persistence.sqlite.state.common import SCHEMA_SQL
 
         expected = SessionDB._parse_schema_columns(SCHEMA_SQL)
         for table_name, declared_cols in expected.items():
@@ -2007,7 +2007,7 @@ class TestAsyncDelegationsSchemaAgreement:
     def _canonical_shape(self):
         ref = __import__("sqlite3").connect(":memory:")
         try:
-            from thor_state_common import SCHEMA_SQL
+            from persistence.sqlite.state.common import SCHEMA_SQL
 
             ref.executescript(SCHEMA_SQL)
             return self._table_info(ref), {
@@ -2024,7 +2024,7 @@ class TestAsyncDelegationsSchemaAgreement:
         pre-existing delegation row that must survive every opening order."""
         import sqlite3
 
-        from thor_state_common import SCHEMA_SQL
+        from persistence.sqlite.state.common import SCHEMA_SQL
 
         legacy_sql = SCHEMA_SQL.replace(
             "    origin_session_id TEXT NOT NULL DEFAULT ''\n", ""
@@ -2384,7 +2384,7 @@ class TestFtsRebuildLoopWithoutTrigram:
         that always works. Renaming a trigger without updating its DDL would
         otherwise silently reintroduce an unsatisfiable check.
         """
-        from thor_state_common import (
+        from persistence.sqlite.state.common import (
             FTS_SQL,
             FTS_TRIGRAM_SQL,
             LEGACY_FTS_SQL,
@@ -2886,7 +2886,7 @@ class TestListSessionsRich:
         ],
     )
     def test_rich_list_keeps_legacy_reset_children_visible(self, db, end_reason):
-        from thor_state_common import _ephemeral_child_sql
+        from persistence.sqlite.state.common import _ephemeral_child_sql
 
         lane_key = "agent:main:telegram:dm:lane"
         parent_id = f"parent_{end_reason}"
@@ -3716,7 +3716,7 @@ class TestVacuum:
 
     def test_auto_maintenance_freelist_ratio_exactly_at_threshold_skips(self, db, monkeypatch):
         """Gate is strictly greater-than: 25.0% reclaimable does not VACUUM."""
-        from thor_state_common import AUTO_VACUUM_MIN_FREELIST_RATIO
+        from persistence.sqlite.state.common import AUTO_VACUUM_MIN_FREELIST_RATIO
 
         monkeypatch.setattr(db, "prune_sessions", lambda **_kwargs: 1)
         monkeypatch.setattr(db, "_freelist_ratio", lambda: AUTO_VACUUM_MIN_FREELIST_RATIO)
@@ -3756,7 +3756,7 @@ class TestVacuum:
 
     def test_freelist_ratio_reads_real_pragmas(self, db):
         """Real-DB check: freeing most of the file pushes the ratio past the gate."""
-        from thor_state_common import AUTO_VACUUM_MIN_FREELIST_RATIO
+        from persistence.sqlite.state.common import AUTO_VACUUM_MIN_FREELIST_RATIO
 
         db.create_session(session_id="keep", source="cli")
         db.append_message(session_id="keep", role="user", content="hi")
@@ -4124,7 +4124,7 @@ class TestFTS5ToolCallMigration:
             assert len(session_db.search_messages("LEGACYARG")) == 1, \
                 "v23 optimize must index tool_calls JSON into FTS"
             # schema_version bumped once the FTS layer is v23
-            from thor_state_common import SCHEMA_VERSION
+            from persistence.sqlite.state.common import SCHEMA_VERSION
             row = session_db._conn.execute(
                 "SELECT version FROM schema_version LIMIT 1"
             ).fetchone()
@@ -4396,7 +4396,7 @@ class TestFTSExternalContentMigration:
         Mirrors what happened when ``_ensure_fts_schema`` ran inside
         ``_execute_write`` and the process died before the marker writes.
         """
-        from thor_state_common import FTS_SQL, FTS_TRIGRAM_SQL
+        from persistence.sqlite.state.common import FTS_SQL, FTS_TRIGRAM_SQL
 
         conn = db._conn
         db._drop_fts_triggers(conn)

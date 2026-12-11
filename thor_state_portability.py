@@ -15,13 +15,13 @@ from typing import Any, Dict, List, Optional
 from agent.skill_commands import AUTO_LOAD_SCAFFOLD_SQL_LIKE, SKILL_SCAFFOLD_SQL_LIKE
 from utils import safe_json_loads
 from thor_cli.timefmt import coerce_epoch
-from thor_state_ids import new_session_id
-from thor_state_keys import (
+from persistence.sqlite.state.ids import new_session_id
+from persistence.sqlite.state.keys import (
     CRON_PRINCIPAL_ID, CRON_REQUEST_PREFIX, cron_request_range, cron_run_from_request, legacy_cron_run_job,
     prefix_range,
 )
 from thor_state_local import POLICY_PREFIX
-from thor_state_common import SCHEMA_SQL, _shape_preview, _sql_preview_raw, _sql_session_last_active
+from persistence.sqlite.state.common import SCHEMA_SQL, _shape_preview, _sql_preview_raw, _sql_session_last_active
 from thor_state_messages import _parse_tool_calls, _tool_calls_count
 import itertools
 

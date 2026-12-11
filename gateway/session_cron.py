@@ -12,7 +12,7 @@ from pathlib import Path
 import threading
 
 from gateway.session_contract import SessionActor, SessionRef
-from thor_state_keys import CRON_PRINCIPAL_ID, cron_request_id
+from persistence.sqlite.state.keys import CRON_PRINCIPAL_ID, cron_request_id
 from thor_state_runtime import RuntimeStoreError, admit_session_input, get_session_admission
 
 _execution: ContextVar[tuple | None] = ContextVar('cron_owner_execution', default=None)

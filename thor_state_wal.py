@@ -16,7 +16,7 @@ import time
 from typing import Any, Dict, Optional
 
 from thor_cli.sqlite_runtime import is_sqlite_wal_reset_vulnerable as _is_sqlite_wal_reset_vulnerable
-from thor_state_errors import is_sqlite_lock_error
+from persistence.sqlite.state.errors import is_sqlite_lock_error
 
 # Log-record parity with the origin module (caplog tests pin "thor_state").
 logger = logging.getLogger("thor_state")

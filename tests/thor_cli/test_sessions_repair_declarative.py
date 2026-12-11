@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
+from persistence.sqlite.state.common import SCHEMA_VERSION
 from thor_cli import sessions_cmd
 from thor_cli.web_server_sessions import _open_session_db_at_path
 

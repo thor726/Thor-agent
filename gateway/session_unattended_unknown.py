@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 
-from thor_state_keys import CRON_PRINCIPAL_ID
+from persistence.sqlite.state.keys import CRON_PRINCIPAL_ID
 
 logger = logging.getLogger(__name__)
 

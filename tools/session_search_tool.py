@@ -16,7 +16,7 @@ from datetime import datetime, timezone, UTC
 from typing import Any, Dict, List, Optional, Union
 
 from agent.redact import redact_derived_text
-from thor_state_common import _BOUNDARY_END_REASONS, _PREVIEW_MAX_CHARS
+from persistence.sqlite.state.common import _BOUNDARY_END_REASONS, _PREVIEW_MAX_CHARS
 from thor_time import safe_strftime
 
 # Hidden from browsing/searching — integrations (THOR_SESSION_SOURCE=tool), delegate

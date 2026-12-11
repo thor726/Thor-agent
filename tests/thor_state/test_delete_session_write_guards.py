@@ -3,7 +3,7 @@
 import os
 import pytest
 from thor_state import SessionDB
-from thor_state_errors import SessionActiveWriteGuardError
+from persistence.sqlite.state.errors import SessionActiveWriteGuardError
 
 
 def test_delete_session_refuses_when_write_guard_active(tmp_path):

@@ -16,7 +16,7 @@ import time
 import psutil
 import pytest
 
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 import process_identity
 import thor_state_pidns
 from agent.conversation_compression import _compression_lock_holder

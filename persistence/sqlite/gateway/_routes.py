@@ -10,8 +10,8 @@ from thor_cli.timefmt import EPOCH_MAX, EPOCH_MIN
 from persistence.authority.vocabulary import RETRY_HORIZON_S
 from persistence.gateway.routing import route_namespace
 
-from thor_state_common import _RESET_CHILD_SQL, _RESET_END_REASONS_SQL
-from thor_state_common import _sql_json_extract
+from persistence.sqlite.state.common import _RESET_CHILD_SQL, _RESET_END_REASONS_SQL
+from persistence.sqlite.state.common import _sql_json_extract
 
 _DELEGATE_CHILD_SQL = (f"((COALESCE({_sql_json_extract('{a}.model_config', '$._delegate_from')}, '') <> ''"
     " OR COALESCE({a}.created_source, '') = 'subagent')"

@@ -467,7 +467,7 @@ async def prepare_branch_editor(authority, ref, servers, gate):
     Discovery starts every server, so *gate* (the branch's prepare-only fences: receipt, revision,
     generation, idle) runs first; an exact retry's durable receipt comes back as ``prepared``."""
     from gateway.session_policy import restore_policy
-    from thor_state_keys import local_identity
+    from persistence.sqlite.state.keys import local_identity
     from thor_state_local import local_receipt
     try:
         saved = await asyncio.to_thread(local_receipt, authority.db, ref.session_id)

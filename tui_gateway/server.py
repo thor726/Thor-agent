@@ -35,7 +35,7 @@ from thor_cli.env_loader import load_thor_dotenv
 from thor_cli.process_identity import release_process_group_once_empty, spawn_owned
 from tui_gateway.pet_sheet import _clone_pet_payload, _pet_row_frame_counts, _pet_sheet_revision, _pet_state_rows
 from utils import is_truthy_value
-from thor_state_ids import new_session_id
+from persistence.sqlite.state.ids import new_session_id
 from tools.environments.local import thor_subprocess_env
 from agent.fast_mode import STATIC_TIERS
 from agent.replay_cleanup import canonicalize_replay_history

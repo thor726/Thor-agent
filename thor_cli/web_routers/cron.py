@@ -27,7 +27,7 @@ from thor_cli.web_server_cron import (
 from thor_cli.web_models import AutomationBlueprintInstantiate, CronJobCreate, CronJobUpdate
 from thor_cli.web_routers._common import log as _log
 from thor_time import get_timezone as _get_timezone
-from thor_state_keys import legacy_cron_run_job
+from persistence.sqlite.state.keys import legacy_cron_run_job
 from thor_constants import (
     get_thor_home as _get_thor_home,
     reset_thor_home_override as _reset_thor_home_override,

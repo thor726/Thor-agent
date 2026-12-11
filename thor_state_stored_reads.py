@@ -14,7 +14,7 @@ import threading
 from contextlib import contextmanager
 from typing import Any, Iterable, Iterator, Optional
 
-from thor_state_common import _placeholders
+from persistence.sqlite.state.common import _placeholders
 
 # The rows that can hold a compaction handoff (``ContextCompressor.classify_summary_content``'s prefixes,
 # the merged delimiter, or the stored flag) for each shown row: the row itself, or an earlier copy of its
@@ -414,7 +414,7 @@ class SessionStoredReadsMixin:
         decoded.
 
         Storage interface: port as ``picker_session_facts``."""
-        from thor_state_common import _sql_preview_raw, _sql_session_last_active
+        from persistence.sqlite.state.common import _sql_preview_raw, _sql_session_last_active
         from thor_state_messages import DISPLAY_VISIBLE_SQL
         unlisted_ids = list(unlisted_ids)
         with self._read_ctx() as conn:
@@ -454,7 +454,7 @@ class SessionStoredReadsMixin:
         *marker_key*, newest ``started_at`` first (ties: id descending). The caller proves ownership.
 
         Storage interface: port as ``subagent_session_ids``."""
-        from thor_state_common import _sql_json_extract
+        from persistence.sqlite.state.common import _sql_json_extract
         rows = self._read_all(
             "SELECT id FROM sessions WHERE source = 'subagent' AND "
             f"{_sql_json_extract('model_config', '$.' + marker_key)} = ? ORDER BY started_at DESC, id DESC",

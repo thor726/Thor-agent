@@ -29,11 +29,11 @@ def repo(tmp_path):
     _git(root, "init", "-b", "main")
     _git(root, "config", "user.email", "t@example.invalid")
     _git(root, "config", "user.name", "T")
-    (root / "thor_state_common.py").write_text("SCHEMA_SQL = 'CREATE TABLE IF NOT EXISTS sessions (id TEXT)'\n")
+    (root / "persistence.sqlite.state.common.py").write_text("SCHEMA_SQL = 'CREATE TABLE IF NOT EXISTS sessions (id TEXT)'\n")
     _git(root, "add", ".")
     _git(root, "commit", "-m", "release before the cutover")
     _git(root, "tag", "old-release")
-    (root / "thor_state_common.py").write_text(
+    (root / "persistence.sqlite.state.common.py").write_text(
         "SCHEMA_SQL = '''CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER)'''\n")
     _git(root, "commit", "-am", "gateway runtime")
     return root
@@ -141,7 +141,7 @@ def test_a_runtime_target_whose_state_modules_moved_into_the_package_is_not_refu
     _git(repo, "checkout", "-q", "-b", "moved", "HEAD~1")
     package = repo / "thor_agent" / "thor_state"
     package.mkdir(parents=True)
-    _git(repo, "mv", "thor_state_common.py", str(package / "common.py"))
+    _git(repo, "mv", "persistence.sqlite.state.common.py", str(package / "common.py"))
     (package / "common.py").write_text(
         "SCHEMA_SQL = '''CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER)'''\n")
     _git(repo, "commit", "-qam", "state store inside the package")
@@ -162,7 +162,7 @@ def test_a_runtime_target_whose_state_modules_moved_into_the_package_is_not_refu
 
 
 def test_the_runtime_schema_marker_is_still_in_this_trees_state_schema():
-    from thor_state_common import SCHEMA_SQL
+    from persistence.sqlite.state.common import SCHEMA_SQL
 
     assert guard.defines_runtime([SCHEMA_SQL])
 
@@ -181,7 +181,7 @@ def test_present_commit_with_missing_schema_blobs_uses_remote_without_git_writes
     _git(repo, "commit", "-qm", "release version bump")
     target = _git(repo, "rev-parse", "HEAD")
     _git(repo, "checkout", "-q", "main")
-    (repo / "thor_state_common.py").write_text(
+    (repo / "persistence.sqlite.state.common.py").write_text(
         "SCHEMA_SQL = '''CREATE TABLE IF NOT EXISTS session_admissions (seq INTEGER, extra TEXT)'''\n",
         encoding="utf-8")
     _git(repo, "commit", "-qam", "newer runtime schema")

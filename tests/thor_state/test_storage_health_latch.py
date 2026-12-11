@@ -12,7 +12,7 @@ import sqlite3
 import pytest
 
 from thor_state import SessionDB, StateDbCorruptError
-from thor_state_errors import classify_persistence_error
+from persistence.sqlite.state.errors import classify_persistence_error
 from thor_state_health import (
     is_structural_corruption_error,
     note_storage_error,

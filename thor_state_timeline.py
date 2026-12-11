@@ -10,7 +10,7 @@ from agent.compaction_display import project_compaction_message_for_display
 from agent.context_compressor import split_user_originated_turn, user_originated_turn_view
 from agent.message_content import flatten_message_text
 from agent.prompt_builder import STEER_DISPLAY_KIND, steer_marker_text
-from thor_state_common import _lineage_rows_sql, _placeholders
+from persistence.sqlite.state.common import _lineage_rows_sql, _placeholders
 from thor_state_compaction_display import display_copy_order_sql, not_a_later_tool_copy_sql
 from thor_state_messages import _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL
 from thor_state_tool_preview import build_tool_preview_select, fetch_rows_by_ids_with_preview

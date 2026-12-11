@@ -13,7 +13,7 @@ from agent.conversation_compression_archive import ABSORBED_ROW_IDS
 from agent.message_metadata import (
     CANONICAL_ROW, DATA_USE, DB_ROW_SNAPSHOT, MESSAGE_UID, PERSISTENCE_ONLY_MESSAGE_FIELDS, TOOL_CALL_UID, TOOL_CALL_UIDS,
 )
-from thor_state_keys import admission_fingerprint
+from persistence.sqlite.state.keys import admission_fingerprint
 
 
 class SessionGoneEvent(NamedTuple):
@@ -624,7 +624,7 @@ def mutate_runtime_session(db, *, epoch: int, principal_id: str, session_id: str
         return result, event
     result, event = db._execute_write(write)
     if event is not None:
-        from thor_state_common import emit_session_deleted
+        from persistence.sqlite.state.common import emit_session_deleted
         emit_session_deleted(db, event.session_ids, reason=event.reason, primary=session_id)
     return result
 

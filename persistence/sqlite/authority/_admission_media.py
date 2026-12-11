@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from gateway.session_ingress_media import hosted_document_references
-from thor_state_keys import prefix_range
+from persistence.sqlite.state.keys import prefix_range
 
 __all__ = [
     "drop_retired_candidates",

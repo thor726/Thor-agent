@@ -4,7 +4,7 @@ import sqlite3
 import pytest
 
 from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
+from persistence.sqlite.state.common import SCHEMA_VERSION
 import thor_state_runtime as rt
 
 

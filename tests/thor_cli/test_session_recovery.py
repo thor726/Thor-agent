@@ -13,7 +13,7 @@ import pytest
 
 import thor_state
 from thor_state import SessionDB
-from thor_state_common import FTS_STORAGE_VERSION, SCHEMA_VERSION
+from persistence.sqlite.state.common import FTS_STORAGE_VERSION, SCHEMA_VERSION
 from thor_cli import session_recovery
 from thor_cli.session_recovery import (
     SessionRecoverySafetyError,

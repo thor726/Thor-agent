@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from agent.message_metadata import DB_ROW_SNAPSHOT, MESSAGE_UID, message_uid_or_none
 from thor_cli.timefmt import coerce_epoch
-from thor_state_common import _id_chunks, _placeholders
+from persistence.sqlite.state.common import _id_chunks, _placeholders
 from thor_state_messages import _parse_tool_calls
 
 

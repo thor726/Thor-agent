@@ -12,7 +12,7 @@ from gateway.config import Platform
 from gateway.session import SessionEntry, SessionSource, build_session_key
 from gateway.session_lifecycle import _now
 
-from thor_state_common import TITLE_SOURCE_DERIVED, TITLE_SOURCE_USER
+from persistence.sqlite.state.common import TITLE_SOURCE_DERIVED, TITLE_SOURCE_USER
 from ._runtime import _json
 from ._runtime_guards import require_idle, require_target_advanceable
 from ._runtime_picks import validate_prepared

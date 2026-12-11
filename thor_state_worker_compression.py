@@ -381,7 +381,7 @@ def worker_claim_origin(db, params):
 
 def worker_retry_target(db, params):
     """Transport verification accepts old targets only for exact publication replay."""
-    from thor_state_keys import admission_fingerprint
+    from persistence.sqlite.state.keys import admission_fingerprint
     if params.get('operation') != 'compression.publish':
         return params['session_id']
     digest = admission_fingerprint(canonical_target=params['session_id'],
@@ -392,7 +392,7 @@ def worker_retry_target(db, params):
     return row['session_id']
 
 
-from thor_state_common import _COMPRESSION_LOCK_ROW_SQL as _LOCK_ROW_SQL, _ENDED_ROW_SQL, _ended_by_compression
+from persistence.sqlite.state.common import _COMPRESSION_LOCK_ROW_SQL as _LOCK_ROW_SQL, _ENDED_ROW_SQL, _ended_by_compression
 
 def reopen_on_connection(db, conn, session_id):
     if not _ended_by_compression(conn.execute(_ENDED_ROW_SQL, (session_id,)).fetchone()):

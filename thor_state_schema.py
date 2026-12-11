@@ -21,7 +21,7 @@ from thor_constants import get_thor_home
 from thor_state_legacy_refusal import LEGACY_REFUSAL_REPAIR_DONE, advance_legacy_refusal_repair
 from thor_startup_watchdog import report_startup_progress
 from utils import safe_json_loads
-from thor_state_common import (
+from persistence.sqlite.state.common import (
     DEFERRED_INDEX_SQL, FTS_REBUILD_DEFERRAL_KEY, FTS_STALE_KEY, FTS_SQL,
     FTS_STORAGE_VERSION, FTS_TOOL_CONTENT_PREFIX_CHARS, FTS_TRIGRAM_SQL, LEGACY_FTS_SQL,
     LEGACY_FTS_TRIGRAM_SQL, SCHEMA_SQL,
@@ -33,7 +33,7 @@ from thor_state_fts import (_drop_orphan_fts_shadow_tables, base_index_recognise
                               drop_retired_cjk_index, fts_layout_current)
 from thor_state_holders import _read_proc_argv
 from thor_state_search import _delete_meta, _meta_row
-from thor_state_errors import is_sqlite_lock_error
+from persistence.sqlite.state.errors import is_sqlite_lock_error
 from thor_state_titles import next_title_in_lineage
 
 # Pre-split logger identity so log filtering/capture is unchanged.

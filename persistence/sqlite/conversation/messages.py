@@ -36,8 +36,8 @@ from persistence.core.conventions import RowVisibility
 from persistence.core.errors import CooldownRestoreRefused, PersistenceError, RewindRefused, SessionRowMissing
 from persistence.core.identity import JsonValue, MessageId, SessionId
 from thor_state import SessionResumeTooLargeError
-from thor_state_errors import classify_persistence_error
-from thor_state_identity import _restore_row_identity
+from persistence.sqlite.state.errors import classify_persistence_error
+from persistence.sqlite.state.identity import _restore_row_identity
 from thor_state_messages import _parse_tool_calls
 from thor_state_rewind import RewindTargetUnavailableError
 from thor_state_search import SUPERSEDED_ORIGINAL_SQL

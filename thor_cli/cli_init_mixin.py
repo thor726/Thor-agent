@@ -12,7 +12,7 @@ import queue
 import threading
 from datetime import datetime
 from thor_cli.fallback_config import get_fallback_chain
-from thor_state_ids import new_session_id
+from persistence.sqlite.state.ids import new_session_id
 from pathlib import Path
 from rich.console import Console
 from typing import Any, Dict, List, Optional
@@ -488,7 +488,7 @@ class CLIInitMixin:
         from thor_cli.gateway_session_store import GatewaySessionStore
         store = getattr(self, "_session_db", None)
         if not isinstance(store, GatewaySessionStore) or not getattr(self, "_gateway_session_open", False):
-            from thor_state_ids import new_session_id
+            from persistence.sqlite.state.ids import new_session_id
             return new_session_id(now)
         from thor_cli.gateway_owner_restart import through_owner_restart
         if branch_of:

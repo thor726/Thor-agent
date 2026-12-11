@@ -19,14 +19,14 @@ from agent.message_metadata import (
     index_tool_call_uids, message_uid_or_none, resolve_tool_call_uid, mint_uid, stamp_message_uid)
 from agent.message_sanitization import _sanitize_surrogates, coalesce_tool_call_id
 from thor_cli.timefmt import coerce_epoch
-from thor_state_common import (
+from persistence.sqlite.state.common import (
     _COMPRESSION_LOCK_ROW_SQL, _ENDED_ROW_SQL, _RESET_END_REASONS, _RESET_END_REASONS_SQL, _ended_by_compression,
     _MERGE_DISPLAY_META, _json_or, _legacy_reset_child_sql, _placeholders, _sql_json_extract)
 from thor_state_compaction_display import display_copy_order_sql, later_tool_copy_ids, not_a_later_tool_copy_sql
 from thor_state_detached_results import SessionDetachedResultsMixin
 from thor_state_todo import SessionTodoResultMixin
 from thor_state_stored_reads import SessionStoredReadsMixin
-from thor_state_identity import (
+from persistence.sqlite.state.identity import (
     _absorbed_uids_json, _restore_identity_columns, _stable_tool_key, _tool_call_uid_map, _tool_call_uid_or_none, _tool_call_uids_json, _uid_list)
 
 logger = logging.getLogger("thor_state")  # caplog tests pin the origin module's name
@@ -227,7 +227,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         unowned turn lease in that same transaction.
         """
         from thor_state import SessionCompressionInProgressError
-        from thor_state_errors import CompressionSessionClosedError, SessionTurnLeaseLostError
+        from persistence.sqlite.state.errors import CompressionSessionClosedError, SessionTurnLeaseLostError
         # NOTE (#75316 redesign): appends do NOT check compression_locks. The lock's job is to stop two
         # COMPRESSIONS colliding, not to fence ordinary transcript writes. Concurrent appends during a
         # compression are safe by construction: archive_and_compact() commits against a watermark captured
@@ -751,7 +751,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         """:meth:`replace_messages` inside the caller's write transaction (the gateway ``/retry``
         rewrite commits in its re-send's own admission). ``expected_active_ids`` pins the active set
         the replacement was computed from: a row committed since refuses (``RuntimeError``)."""
-        from thor_state_errors import CompressionSessionClosedError
+        from persistence.sqlite.state.errors import CompressionSessionClosedError
         if reject_active_turn_lease:
             self._check_transcript_write_guards(
                 conn, session_id, None, reject_active_turn_lease=True, reject_active_compression_lock=True)
@@ -978,7 +978,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         if held_for_cas:
             mismatches = getattr(self, "held_row_mismatches", None)
             if callable(mismatches) and mismatches(conn, session_id, held_for_cas):
-                from thor_state_errors import HeldRowRewrittenError
+                from persistence.sqlite.state.errors import HeldRowRewrittenError
                 raise HeldRowRewrittenError(
                     f"a held row of session {session_id} was rewritten in place before the commit")
         proved = self._proved_coverage(conn, session_id, covered_ids, unresolved_held, watermark)

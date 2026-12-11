@@ -292,7 +292,7 @@ def _parent_ended(row: Optional[dict[str, Any]]) -> Optional[str]:
     reason = row.get("end_reason")
     if row.get("ended_at") is None or not reason:
         return None
-    from thor_state_common import is_automatic_end_reason
+    from persistence.sqlite.state.common import is_automatic_end_reason
     return None if is_automatic_end_reason(reason) else f"its parent session ended ({reason})"
 
 
@@ -666,7 +666,7 @@ def supersede_for_session(*, session_key: str = "", origin_ui_session_id: str = 
     """A person stopped, reset or closed a conversation: its resumable children must not wake up later. Automatic
     cleanup (a gateway restart, an orphan reap) is not a decision about them and changes nothing. With
     ``auto_resume`` off it still cancels the promised ones, so turning it back on cannot wake them."""
-    from thor_state_common import is_automatic_end_reason
+    from persistence.sqlite.state.common import is_automatic_end_reason
     if is_automatic_end_reason(reason.rsplit(":", 1)[-1]):
         return 0
     promised_only = "" if enabled() else f" AND {OWED_SQL}"

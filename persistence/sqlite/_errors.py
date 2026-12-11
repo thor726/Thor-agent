@@ -21,7 +21,7 @@ from persistence.core.errors import (
     StoreQuarantined, StoreReplaced, StoreUnavailable, TransientStoreError, TurnLeaseLost, UnknownExecution,
 )
 from persistence.core.identity import SessionId
-from thor_state_errors import (
+from persistence.sqlite.state.errors import (
     _DISK_IO_ERROR_MARKER, CompressionSessionBusyError, CompressionSessionClosedError,
     DeletedWalGenerationError, HeldRowRewrittenError, PruneRowStaleError, PruneRowUnresolvedError,
     SessionActiveWriteGuardError, SessionCompressionInProgressError, SessionTurnLeaseLostError,

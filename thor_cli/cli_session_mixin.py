@@ -14,7 +14,7 @@ import sys
 
 from agent.i18n import t
 from thor_constants import get_thor_home
-from thor_state_ids import new_session_id
+from persistence.sqlite.state.ids import new_session_id
 from pathlib import Path
 from rich.console import Console
 from rich.markup import escape as _escape

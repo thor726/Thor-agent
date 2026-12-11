@@ -12,7 +12,7 @@ from unittest.mock import patch
 import pytest
 
 from thor_state import SessionDB
-from thor_state_errors import CompressionSessionBusyError
+from persistence.sqlite.state.errors import CompressionSessionBusyError
 
 
 def _setup_db(tmp_path):

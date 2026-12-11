@@ -8,7 +8,7 @@ from pathlib import Path
 from gateway.config import Platform
 from gateway.session import SessionEntry, SessionSource
 from gateway.session_contract import SessionRef
-from thor_state_keys import local_identity
+from persistence.sqlite.state.keys import local_identity
 from thor_state_local import POLICY_PREFIX, local_receipt
 from thor_state_runtime import RuntimeStoreError, list_session_admissions
 

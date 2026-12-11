@@ -8,8 +8,8 @@ import sqlite3
 import time
 from typing import Any, Dict, List, Optional
 
-from thor_state_common import _sql_preview_raw, _sql_session_last_active
-from thor_state_errors import StateDbReplacedError
+from persistence.sqlite.state.common import _sql_preview_raw, _sql_session_last_active
+from persistence.sqlite.state.errors import StateDbReplacedError
 
 # caplog tests pin the "thor_state" logger name.
 logger = logging.getLogger("thor_state")

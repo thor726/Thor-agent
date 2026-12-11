@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 
 from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
+from persistence.sqlite.state.common import SCHEMA_VERSION
 
 
 def _config(db: SessionDB, session_id: str) -> dict:

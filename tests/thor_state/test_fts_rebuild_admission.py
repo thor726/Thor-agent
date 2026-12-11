@@ -26,9 +26,9 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 from thor_state import SessionDB
-from thor_state_common import FTS_STALE_KEY, _FTS_TRIGGERS
+from persistence.sqlite.state.common import FTS_STALE_KEY, _FTS_TRIGGERS
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="POSIX flock child-process harness"
@@ -245,7 +245,7 @@ class TestSchemaPathAdmission:
 _ORPHANING_HOLDER_SCRIPT = """
 import os, sys, time
 sys.path.insert(0, {repo!r})
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 
 admission = thor_state_common.fts_rebuild_admission({db!r})
 admitted = admission.__enter__()

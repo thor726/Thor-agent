@@ -37,8 +37,8 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Dict, Iterator, List, Optional, Tuple
 
-from thor_state_common import path_is_under as _path_is_under
-from thor_state_common import stat_db_file_identity as _stat_db_file_identity
+from persistence.sqlite.state.common import path_is_under as _path_is_under
+from persistence.sqlite.state.common import stat_db_file_identity as _stat_db_file_identity
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard, typed only
     from thor_state import SessionDB

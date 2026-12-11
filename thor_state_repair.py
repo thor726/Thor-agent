@@ -23,9 +23,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from thor_constants import get_thor_home
 from thor_startup_watchdog import report_startup_progress
-from thor_state_errors import is_disk_full_error
+from persistence.sqlite.state.errors import is_disk_full_error
 from thor_state_holders import read_only_db_uri
-from thor_state_common import (
+from persistence.sqlite.state.common import (
     _acquire_db_flock, _clear_lock_holder_record, _describe_lock_holder, _read_lock_holder_record,
     is_advisory_lock_contention,
 )
