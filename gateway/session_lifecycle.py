@@ -57,7 +57,7 @@ def is_delegate_child_row(row: dict) -> bool:
     ``_reset_from`` is a /new continuation of the chat whose config picked up the marker (#109073), and
     one carrying ``CHAT_ADOPTED_MARKER`` was chosen by the user; both stay routable (same rule as peer
     recovery's ``_DELEGATE_CHILD_EXCLUSION_SQL``)."""
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     config = _parse_model_config(row.get("model_config"))
     return (bool(config.get("_delegate_from")) and "_reset_from" not in config
             and not config.get(CHAT_ADOPTED_MARKER))
@@ -132,7 +132,7 @@ class SessionLifecycleMixin:
         import sqlite3
 
         from persistence.sqlite.state.local import local_receipt
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         try:
             receipt = local_receipt(db, str(origin.chat_id))
             if receipt.get("route") != entry.session_key:

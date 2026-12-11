@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import uuid
 
 from gateway.session_contract import SessionActor
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

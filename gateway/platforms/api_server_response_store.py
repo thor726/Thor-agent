@@ -297,7 +297,7 @@ class ResponseStore:
 
     @_locked
     def bind_request_admission(self, key: str, admission_id: str) -> None:
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         with self._conn:
             self._conn.execute('INSERT OR IGNORE INTO response_admissions VALUES (?,?)', (key, admission_id))
             if self.request_admission(key) != admission_id:

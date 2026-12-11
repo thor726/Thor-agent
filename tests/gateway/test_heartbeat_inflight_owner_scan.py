@@ -9,7 +9,7 @@ from gateway.session import SessionSource
 from gateway.session_authority import SessionAuthority
 from thor_cli.heartbeat import HeartbeatState, save_heartbeat
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch
 
 
 @pytest.mark.asyncio

@@ -4,7 +4,7 @@ from dataclasses import asdict
 
 from acp_adapter.catalog import catalog_sessions, logical_session_id
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def _acp_local_session(db, epoch, cwd):

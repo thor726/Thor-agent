@@ -60,7 +60,7 @@ def _require_settled(holder, conn, session_id: str) -> None:
     admission, a live worker, or a live turn lease or compression lock, checked on the caller's write."""
     from persistence.sqlite._state.errors import SessionCompressionInProgressError, SessionTurnLeaseLostError
 
-    from thor_state_runtime_workers import runtime_lineage
+    from persistence.sqlite.state.runtime_workers import runtime_lineage
     from ._runtime_guards import require_idle
     try:
         require_idle(holder, conn, sorted(runtime_lineage(conn, session_id)))

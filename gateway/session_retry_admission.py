@@ -16,7 +16,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 _bound: ContextVar[Optional[RetryRewrite]] = ContextVar('retry_rewrite', default=None)
 

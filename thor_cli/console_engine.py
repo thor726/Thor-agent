@@ -595,7 +595,7 @@ def _sessions_list(_engine: ThorConsoleEngine, args: list[str]) -> str:
     ns = _parse("sessions list", args, (("--limit",), dict(type=int, default=20)))
     if ns.limit < 1 or ns.limit > 200:
         raise ConsoleCommandError("sessions list --limit must be between 1 and 200")
-    from thor_state_sessions import INTERNAL_LISTING_SOURCES
+    from persistence.sqlite.state.sessions import INTERNAL_LISTING_SOURCES
     with _session_db() as db:
         sessions = db.list_sessions_rich(
             exclude_sources=list(INTERNAL_LISTING_SOURCES), limit=ns.limit, order_by_last_active=True)
@@ -604,7 +604,7 @@ def _sessions_list(_engine: ThorConsoleEngine, args: list[str]) -> str:
 
 def _sessions_stats(_engine: ThorConsoleEngine, args: list[str]) -> str:
     _expect_no_args(args, "sessions stats")
-    from thor_state_sessions import INTERNAL_LISTING_SOURCES
+    from persistence.sqlite.state.sessions import INTERNAL_LISTING_SOURCES
     with _session_db() as db:
         total = db.session_count()
         listable = db.session_count(exclude_children=True, exclude_sources=list(INTERNAL_LISTING_SOURCES))
@@ -713,7 +713,7 @@ def _sessions_repair(_engine: ThorConsoleEngine, args: list[str]) -> int | None:
         "sessions repair", args, (("--check-only",), dict(action="store_true")),
         (("--no-backup",), dict(action="store_true")))
     from thor_state import DEFAULT_DB_PATH
-    from thor_state_repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
+    from persistence.sqlite.state.repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
     db_path = DEFAULT_DB_PATH
     if not db_path.exists():
         print(f"No session database at {db_path} (nothing to repair).")

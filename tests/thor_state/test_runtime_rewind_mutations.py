@@ -1,7 +1,7 @@
 """Rewind fences the generation and preserves archived history."""
 import pytest
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def test_rewind_has_existing_semantics_with_atomic_retry(tmp_path):

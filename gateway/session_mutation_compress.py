@@ -5,7 +5,7 @@ import logging
 from pathlib import Path
 from types import SimpleNamespace
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

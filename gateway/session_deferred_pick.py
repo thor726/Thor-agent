@@ -10,7 +10,7 @@ import json
 import logging
 
 from persistence.sqlite.state.mutation_prepared import DEFERRED_PICK_PREFIX as _PREFIX
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ def defer_pick(authority, actor, ref, params):
     mutation receipt in the same transaction, so an exact retry returns this result instead of
     overwriting a newer pick, and the stored pick carries a stable application id."""
     from persistence.sqlite.state.mutations import validate_action
-    from thor_state_runtime import _epoch, _json, mutation_receipt_key, replay_mutation_receipt
+    from persistence.sqlite.state.runtime import _epoch, _json, mutation_receipt_key, replay_mutation_receipt
     operation = params.get('operation', 'model')
     validate_action(operation, params['payload'])
     shown = None
@@ -114,7 +114,7 @@ async def _commit_level(authority, ref, key, raw, pick):
     """Commit the level deferred in *pick* (stored as *raw*) and drop it from the slot. Returns the
     remaining slot value, or None when nothing is left or a worker still holds the transcript."""
     import asyncio
-    from thor_state_runtime import _json
+    from persistence.sqlite.state.runtime import _json
     result = await _commit(authority, ref, pick.pop('reasoning'), 'reasoning')
     if result is None:
         return None
@@ -163,7 +163,7 @@ async def apply_deferred_pick(authority, ref, live):
         # A guarded target (cost / data policy / large context): nothing was written. The pick stays
         # pending, marked as asked, and the owner's confirmation exchange goes to every viewer; the
         # confirmed resend (``payload.confirm``) commits it through session.mutate.
-        from thor_state_runtime import _json
+        from persistence.sqlite.state.runtime import _json
         await asyncio.to_thread(authority.db._execute_write, lambda conn: conn.execute(
             'UPDATE state_meta SET value=? WHERE key=? AND value=?',
             (_json({**pick, 'awaiting_confirm': result['confirm']}), key, raw)))

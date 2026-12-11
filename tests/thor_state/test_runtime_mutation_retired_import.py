@@ -1,7 +1,7 @@
 """A retired physical ID cannot be assigned to a different imported transcript."""
 import pytest
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def test_import_cannot_reuse_a_deleted_receipt_identity(tmp_path):

@@ -149,7 +149,7 @@ def test_a_managed_worker_clock_carries_the_owner_generation(tmp_path, monkeypat
     generation (stamped in the usage receipt, no extra read through the write journal), so the owner's
     agentless read sees the fresh window as warm, not compacted."""
     from agent.runtime_session_store import RuntimeSessionStore
-    from thor_state_runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
+    from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
 
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
     db = SessionDB(db_path=tmp_path / "state.db")

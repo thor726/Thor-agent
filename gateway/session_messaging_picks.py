@@ -13,7 +13,7 @@ route, so it applies to the compression tip the next turn writes.
 """
 import asyncio
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 CHAT_PICKS = frozenset({'model', 'reasoning'})
 

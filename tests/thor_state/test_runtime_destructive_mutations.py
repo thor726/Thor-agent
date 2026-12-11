@@ -1,7 +1,7 @@
 """Deletion cannot erase an admitted input or an adopted worker."""
 import pytest
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 @pytest.mark.parametrize('obligation', ['queued', 'started', 'unknown', 'worker'])

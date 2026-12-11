@@ -7,7 +7,7 @@ from gateway.session_authority import SessionAuthority
 from gateway.session_contract import SessionActor, SessionRef
 from gateway.session_mutations import mutate_session
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 _CAPS = frozenset({'session:read', 'session:control', 'session:create'})
 

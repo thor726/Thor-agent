@@ -200,7 +200,7 @@ class TestQuarantineScope:
 
 @pytest.fixture
 def _clean_registry():
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
 
     registry.close_all()
     registry._generations.clear()

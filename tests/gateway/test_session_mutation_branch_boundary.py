@@ -12,7 +12,7 @@ import pytest
 from gateway.session_authority import SessionAuthority
 from gateway.session_controls import AuthorityConnection
 from gateway.session_local import create_local_session
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 @pytest.mark.asyncio

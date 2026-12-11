@@ -22,7 +22,7 @@ async def _api_turn(authority, owner, tmp_path, api):
     from gateway.session_api_turn import admit_api_turn_async
     _, ref, row = await admit_api_turn_async(api, session_id='api', user_message='hi', conversation_history=[])
     await authority._drain(ref)
-    from thor_state_runtime import get_session_admission
+    from persistence.sqlite.state.runtime import get_session_admission
     assert get_session_admission(authority.db, admission_id=row['admission_id'])['status'] == 'terminal'
 
 

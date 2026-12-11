@@ -35,7 +35,7 @@ def test_doctor_write_probe_never_touches_a_store_a_live_writer_holds(monkeypatc
     import sqlite3
 
     from persistence.sqlite.state import holders as thor_state_holders
-    import thor_state_repair
+    from persistence.sqlite.state import repair as thor_state_repair
     from thor_cli import doctor_state
 
     state_db = tmp_path / "state.db"

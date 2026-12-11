@@ -97,12 +97,12 @@ class _Session:
                     # Callers use private SessionDB verbs: escape hatch (3a-4).
                     self._dbs[path] = handle.session_db
             else:
-                from thor_state_registry import acquire
+                from persistence.sqlite.state.registry import acquire
                 self._dbs[path] = acquire(path)
         return self._dbs[path]
 
     def close(self) -> None:
-        from thor_state_registry import release_or_close
+        from persistence.sqlite.state.registry import release_or_close
         for path, db in self._dbs.items():
             if db is _EMPTY_STORE:
                 continue

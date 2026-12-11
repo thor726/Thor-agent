@@ -137,7 +137,7 @@ async def context_breakdown(connection, ref, params) -> dict:
     started, or reaped): the same categories from what the session froze (``_stored_breakdown``) beside
     its stored usage."""
     from gateway.session_busy_controls import authorize
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     if set(params) - {'session_id', 'profile'} or not isinstance(ref.session_id, str) or not ref.session_id:
         raise RuntimeStoreError('invalid_params')
     authorize(connection, ref, params, 'session:read')
@@ -207,7 +207,7 @@ def _stored_breakdown(row, conversation, usage, *, tip, db) -> dict:
 def _saved_route(row) -> tuple:
     """``(provider, base_url, model)`` as the row persists them (``session.mutate`` writes the model and
     ``model_config.provider``; ``update_session_model`` also the base_url)."""
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     config = _parse_model_config(row.get('model_config'))
     return config.get('provider'), config.get('base_url'), row.get('model')
 

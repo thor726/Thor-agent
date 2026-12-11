@@ -101,7 +101,7 @@ def _write_codex_fixture(tmp_path, extra_lines=None):
 def _route_store(monkeypatch, mutate):
     """Answer the importer's gateway calls with *mutate* (``session.mutate`` params -> receipt)."""
     from thor_cli.gateway_client import GatewayClientError
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     calls = []
 
     def call(method, **params):
@@ -122,7 +122,7 @@ def gateway(tmp_path, monkeypatch):
     from gateway.session_contract import SessionActor, SessionRef
     from gateway.session_mutations import mutate_session
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     db = SessionDB(db_path=tmp_path / "state.db")
     authority = SessionAuthority(SimpleNamespace(_draining=False), profile_id="p", instance_id="owner",

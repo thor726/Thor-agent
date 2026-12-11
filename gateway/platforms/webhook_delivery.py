@@ -3,7 +3,7 @@ from copy import deepcopy
 import hashlib
 import json
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def route_digest(adapter, chat_id):

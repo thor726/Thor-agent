@@ -37,7 +37,7 @@ KEPT_ON_LOOP = {
 # turn). Their direct reads (the innermost caller of the store) must never be on the loop again.
 MOVED_OFF_LOOP = {('gateway/session_cron.py', 'operation'), ('gateway/session_cron.py', '_read_admission'),
                   ('gateway/session_authority.py', '_claim_next'), ('gateway/session_results.py', 'admission_result')}
-HOT_READS = {('thor_state_runtime.py', 'get_session_admission'), ('thor_state_runtime.py', 'list_session_admissions'),
+HOT_READS = {('persistence.sqlite.state.runtime.py', 'get_session_admission'), ('persistence.sqlite.state.runtime.py', 'list_session_admissions'),
              ('gateway/session_results.py', 'admission_result')}
 
 

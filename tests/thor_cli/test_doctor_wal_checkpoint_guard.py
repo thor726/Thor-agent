@@ -6,7 +6,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-import thor_state_repair
+from persistence.sqlite.state import repair as thor_state_repair
 from thor_cli.doctor_report import Finding
 from thor_cli.doctor_state import _state_db_wal
 

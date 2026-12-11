@@ -75,7 +75,7 @@ async def test_a_create_without_client_keeps_its_request_and_info_shape(tmp_path
     {'name': 'x', 'version': None}, {'name': 'x', 'version': 1}, {'name': 'x', 'version': 'caf\u00e9'},
 ])
 async def test_a_malformed_client_is_refused_as_invalid_params(tmp_path, monkeypatch, bad):
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     home = _home(tmp_path)
     owner, connection = await _owner(home, monkeypatch)
     try:
@@ -110,7 +110,7 @@ def test_the_client_label_changes_no_policy_decision(tmp_path, monkeypatch, sour
 async def test_an_exact_retry_must_repeat_the_same_client(tmp_path, monkeypatch):
     """The label is part of the exact-retry identity, like every other create field."""
     from gateway.session_local import create_local_session
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     home = _home(tmp_path)
     owner, connection = await _owner(home, monkeypatch)
     params = {'request_id': 'retry', 'source': 'tui', 'cwd': str(home), 'toolsets': [], 'client': dict(TERN)}

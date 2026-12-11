@@ -985,7 +985,7 @@ def test_budget_refusal_on_unowned_store_names_repair_not_a_gateway(tmp_path, mo
     # The named command really closes it: repair has no budget and catches the store up.
     monkeypatch.setattr(ssr, "connect_tracked", original)
     from persistence.sqlite.state.reconcile import repair_declarative_schema
-    import thor_state_repair
+    from persistence.sqlite.state import repair as thor_state_repair
     monkeypatch.setattr(thor_state_repair, "_live_writer_holds_db", lambda _p: False)
     report = repair_declarative_schema(path, backup=False)
     assert report["repaired"], report
@@ -1099,8 +1099,8 @@ def test_every_raw_schema_catch_up_handles_an_old_indexed_column(tmp_path):
     """alt-glitch S1: three hand-ordered catch-ups (reconcile_state_schema, the repair snapshot and the
     browse DDL) each encoded the columns -> SCHEMA_SQL -> columns order. One apply_declared_schema
     now owns it; every raw caller catches an old store (indexed column missing) up the same way."""
-    import thor_state_schema
-    from thor_state_schema import reconcile_state_schema
+    from persistence.sqlite.state import schema as thor_state_schema
+    from persistence.sqlite.state.schema import reconcile_state_schema
 
     path = _lagging_store_with_history(_profile_home(tmp_path), rows=5)
     with closing(sqlite3.connect(path)) as conn:

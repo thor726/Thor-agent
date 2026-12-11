@@ -1,7 +1,7 @@
 """Transcript mutation guards evaluated on the receipt's writer connection."""
 from persistence.sqlite.state.common import _ENDED_ROW_SQL, _ended_by_compression
 from persistence.sqlite.state.errors import SessionCompressionInProgressError, SessionTurnLeaseLostError
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 # What ``require_idle``'s transcript-guard check raises when a live turn lease or a
 # compression lock protects a target: the same retryable "busy" verdict as a running
@@ -79,7 +79,7 @@ def _continuation_edges(conn, sid):
 
 
 def delete_targets(conn, session_id):
-    from thor_state_sessions import _collect_delegate_child_ids
+    from persistence.sqlite.state.sessions import _collect_delegate_child_ids
     import json
     from persistence.sqlite.state.compression import _CHAIN_CAP
     from persistence.sqlite.state.local import POLICY_PREFIX

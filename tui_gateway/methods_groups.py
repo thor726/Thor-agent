@@ -348,7 +348,7 @@ def _(rid, params: dict, service) -> dict:
 
     @contextlib.contextmanager
     def publication():
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         try:
             with route_publication_lock(service):
                 yield

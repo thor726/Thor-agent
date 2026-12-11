@@ -34,7 +34,7 @@ from persistence.workers.sessions import (
     RowAnnotation, ToolPin, TranscriptAppendOptions, WorkerActivity, WorkerAppendResult, WorkerBillingRoute,
     WorkerMessage, WorkerSessionCreate, WorkerTitleResult,
 )
-from thor_state_runtime import RuntimeStoreError, _worker_public, mutate_worker_execution
+from persistence.sqlite.state.runtime import RuntimeStoreError, _worker_public, mutate_worker_execution
 from thor_state_worker_compression import worker_claim_origin, worker_retry_target
 
 from .._errors import refusals
@@ -117,7 +117,7 @@ class SQLiteWorkerExecutionRepository:
     # ── WorkerExecutionRepository ─────────────────────────────────────────────
 
     def register(self, *, epoch: AuthorityEpoch, execution_id: WorkerExecutionId, session_id: SessionId, generation: ExecutionGeneration, kind: WorkerKind, adoption_secret: str, require_idle: bool = False) -> WorkerExecutionRecord:
-        from thor_state_runtime import register_worker_execution
+        from persistence.sqlite.state.runtime import register_worker_execution
         with _refused():
             row = register_worker_execution(self._db, epoch=epoch, execution_id=execution_id,
                                             session_id=session_id, generation=generation,
@@ -126,7 +126,7 @@ class SQLiteWorkerExecutionRepository:
         return _record(row)
 
     def adopt(self, *, epoch: AuthorityEpoch, execution_id: WorkerExecutionId, session_id: SessionId, generation: ExecutionGeneration, adoption_secret: str) -> WorkerExecutionRecord:
-        from thor_state_runtime import adopt_worker_execution
+        from persistence.sqlite.state.runtime import adopt_worker_execution
         with _refused():
             row = adopt_worker_execution(self._db, epoch=epoch, execution_id=execution_id,
                                          session_id=session_id, generation=generation, adoption_secret=adoption_secret)

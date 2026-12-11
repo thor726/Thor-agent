@@ -58,7 +58,7 @@ def make_store(tmp_path):
 @pytest.fixture
 def boot_db(monkeypatch):
     """Make boot recovery's default state.db the given handle."""
-    import thor_state_registry
+    from persistence.sqlite.state import registry as thor_state_registry
 
     def use(db):
         monkeypatch.setattr(thor_state_registry, "acquire", lambda: db)

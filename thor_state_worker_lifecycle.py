@@ -3,7 +3,7 @@ import json
 import time
 
 from persistence.sqlite.state.common import _MERGE_DISPLAY_META
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 _IDENTITY_FIELDS = frozenset({
@@ -50,7 +50,7 @@ def worker_end(db, conn, session_id, payload):
 
 
 def worker_lifecycle(db, conn, session_id, payload):
-    from thor_state_sessions import classify_session_status
+    from persistence.sqlite.state.sessions import classify_session_status
     if payload:
         raise RuntimeStoreError('invalid_params')
     row = conn.execute("SELECT role,tool_calls IS NOT NULL AS has_tool_calls,finish_reason "
@@ -217,7 +217,7 @@ def insert_session_row_in_transaction(
     The ordinary constructor should delegate here too. Worker identity is
     validated before entry; this helper never opens or commits a DB.
     """
-    from thor_state_sessions import _UPSERT_KEEP_EXISTING_SQL
+    from persistence.sqlite.state.sessions import _UPSERT_KEEP_EXISTING_SQL
     from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
     # A delayed constructor/accounting backfill must not recreate a deleted session
     # beside its durable tombstone (the exact delete retry would then report a stale

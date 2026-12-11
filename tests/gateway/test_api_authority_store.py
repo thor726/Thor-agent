@@ -9,7 +9,7 @@ from gateway.config import PlatformConfig
 from gateway.platforms.api_server import APIServerAdapter
 from gateway.session_authority import SessionAuthority
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
 @pytest.fixture

@@ -63,7 +63,7 @@ def _unrecovered_owner(tmp_path, instance_id):
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore
     from gateway.session_authority import SessionAuthority
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
     store = SessionStore(tmp_path / 'sessions', GatewayConfig())
     runner = SimpleNamespace(session_store=store, _session_db=store._db, adapters={}, _draining=False,
                              _cached_agent_for=lambda route: None, _adapter_for_source=lambda source: None)
@@ -116,7 +116,7 @@ async def test_a_child_without_the_receipts_route_is_not_adopted(tmp_path, monke
     compression child (a row that never had the route) keeps the receipt refused, unchanged."""
     from gateway.session_local import create_local_session
     from gateway.session_local_recovery import restore_local_session
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     first, connection = await _owner(tmp_path, monkeypatch, 'first')
     ref = create_local_session(first, connection.actor, {'request_id': 'r', 'source': 'tui',
@@ -303,7 +303,7 @@ async def test_a_restore_on_the_owner_loop_hands_the_catch_up_to_a_worker(tmp_pa
     from gateway.session_local import create_local_session
     from gateway.session_local_recovery import restore_local_session
     from gateway.session_runtime_workers import mutation_tasks
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     first, connection = await _owner(tmp_path, monkeypatch, 'first')
     ref = create_local_session(first, connection.actor, {'request_id': 'r', 'source': 'tui',

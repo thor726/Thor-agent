@@ -120,7 +120,7 @@ def _tick(job, home, deliveries, resolve):
          patch("cron.scheduler_delivery._resolve_origin", return_value=None), \
          patch("thor_cli.env_loader.load_thor_dotenv"), \
          patch("thor_cli.env_loader.reset_secret_source_cache"), \
-         patch("thor_state_registry.acquire", return_value=MagicMock()), \
+         patch("persistence.sqlite.state.registry.acquire", return_value=MagicMock()), \
          patch("tools.mcp_tool_discovery.discover_mcp_tools", return_value=[]), \
          patch("thor_cli.runtime_provider.resolve_runtime_provider", side_effect=resolve), \
          patch("cron.delivery_queue.enqueue",

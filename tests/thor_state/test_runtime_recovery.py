@@ -4,7 +4,7 @@ import sqlite3
 import pytest
 
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def legacy(path, rows):

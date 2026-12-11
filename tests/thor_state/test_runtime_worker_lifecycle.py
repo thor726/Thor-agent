@@ -3,7 +3,7 @@ import pytest
 
 from agent.runtime_session_store import RuntimeSessionStore, WorkerPersistenceError
 from thor_state import SessionDB
-from thor_state_runtime import (
+from persistence.sqlite.state.runtime import (
     RuntimeStoreError, begin_runtime_epoch, mutate_worker_execution, register_worker_execution,
 )
 

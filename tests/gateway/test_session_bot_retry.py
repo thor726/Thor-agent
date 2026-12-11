@@ -14,7 +14,7 @@ import pytest
 import pytest_asyncio
 
 from gateway.session_contract import SessionActor
-from thor_state_runtime import list_session_admissions
+from persistence.sqlite.state.runtime import list_session_admissions
 
 KEY = 'c' * 32
 

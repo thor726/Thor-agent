@@ -136,7 +136,7 @@ async def test_reload_never_changes_a_running_or_queued_turns_servers(tmp_path, 
     from gateway.session_authority import initialize_session_authority
     from gateway.session_contract import SessionRef, Submission
     from gateway.session_policy import policy_for_source
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     home = _home(monkeypatch)
     monkeypatch.setattr('gateway.session_policy.launch_key', lambda authority, policy: None)
     store = SessionStore(home / 'sessions', GatewayConfig())
@@ -175,7 +175,7 @@ async def test_reload_never_changes_a_running_or_queued_turns_servers(tmp_path, 
 async def test_an_admission_queued_during_a_reload_commit_keeps_the_old_servers(tmp_path, monkeypatch):
     """reload.mcp's session commit is fenced inside its write transaction: a turn queued after the refresh
     read the stored policy refuses it (``session: busy``), and that turn runs without the new server."""
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     from persistence.sqlite.state.local import local_receipt
     from tests.gateway.test_session_resume_config_refresh import admit_during_refresh, hold_refresh_commit
     home = _home(monkeypatch)
@@ -448,7 +448,7 @@ def test_reload_counts_only_changes_that_took_effect(monkeypatch):
     applied change. Only a server that registered (live or lazy), a completed removal or a committed session
     generation turns an unavailable server into partial success."""
     from gateway import session_ancillary
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     refreshed = []
     runner = SimpleNamespace(config=SimpleNamespace(multiplex_profiles=False),
                              _mcp_reload_refresh_cached_agents=lambda multiplex, profile: refreshed.append(profile))

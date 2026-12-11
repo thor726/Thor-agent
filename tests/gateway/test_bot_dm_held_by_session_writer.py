@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import pytest
 import pytest_asyncio
 
-from thor_state_runtime import RuntimeStoreError, list_session_admissions
+from persistence.sqlite.state.runtime import RuntimeStoreError, list_session_admissions
 
 CHAT = 'old-bot-chat'
 

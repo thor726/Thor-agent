@@ -209,9 +209,9 @@ def test_a_busy_message_saved_behind_a_pause_is_not_dropped(rows, monkeypatch, r
     row. When this process later runs that row (a ``session_busy`` pause lifting), it counts as
     ``queued`` with its wait; after a restart the next process runs it and nothing is counted."""
     import gateway.session_authority  # binds the real reader before the patch below
-    import thor_state_runtime
+    from persistence.sqlite.state import runtime as thor_state_runtime
     from gateway.session_ingress import admit_message
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     monkeypatch.setattr(thor_state_runtime, "get_session_admission",
                         lambda db, admission_id: {"status": "queued"})

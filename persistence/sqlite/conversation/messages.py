@@ -39,8 +39,8 @@ from thor_state import SessionResumeTooLargeError
 from persistence.sqlite.state.errors import classify_persistence_error
 from persistence.sqlite.state.identity import _restore_row_identity
 from persistence.sqlite.state.messages import _parse_tool_calls
-from thor_state_rewind import RewindTargetUnavailableError
-from thor_state_search import SUPERSEDED_ORIGINAL_SQL
+from persistence.sqlite.state.rewind import RewindTargetUnavailableError
+from persistence.sqlite.state.search import SUPERSEDED_ORIGINAL_SQL
 from thor_state_tool_preview import get_display_message
 from thor_state_transcript_paging import get_messages_page
 

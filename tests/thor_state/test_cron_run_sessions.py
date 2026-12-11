@@ -12,7 +12,7 @@ import pytest
 from cron import jobs
 from gateway import session_cron
 from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 from tests.fakes.cron_owner import admit_fire, cron_owner
 
 

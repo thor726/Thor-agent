@@ -548,7 +548,7 @@ def test_legacy_fallback_never_writes_an_authority_owned_session(monkeypatch, tm
     from types import SimpleNamespace
     from gateway.session_authority import LiveSession, SessionAuthority
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     monkeypatch.setattr(server, "_WS_ORPHAN_REAP_GRACE_S", 0)
     with SessionDB(db_path=tmp_path / "state.db") as db:

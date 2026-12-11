@@ -14,7 +14,7 @@ from agent.turn_author import parse_turn_author
 from gateway.session_contract import SessionActor, SessionRef
 from gateway.config import Platform
 from gateway.platforms.event import MessageEvent
-from thor_state_runtime import RuntimeStoreError, get_session_admission
+from persistence.sqlite.state.runtime import RuntimeStoreError, get_session_admission
 from tools.bot_failure_reasons import HELD_NOT_SENT, UNKNOWN
 from tools.bot_live_delivery import _TERMINAL, _delivery_id, _read
 logger = logging.getLogger(__name__)

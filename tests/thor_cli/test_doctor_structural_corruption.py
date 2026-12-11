@@ -14,7 +14,7 @@ import sqlite3
 from thor_cli.doctor_report import Finding
 from thor_cli.doctor_state import _state_db_health
 from thor_state import SessionDB
-from thor_state_repair import integrity_damage_is_structural, state_db_has_structural_damage
+from persistence.sqlite.state.repair import integrity_damage_is_structural, state_db_has_structural_damage
 
 
 def test_integrity_damage_classifier_maps_tree_ids_through_rootpage():

@@ -10,7 +10,7 @@ import asyncio
 import logging
 from functools import partial
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

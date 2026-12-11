@@ -522,7 +522,7 @@ async def test_a_busy_first_open_leaves_adoption_to_the_next_open_on_that_connec
     adopt a chat whose first open found a turn running."""
     from persistence.sqlite.state import mutation_guards as guards
     from gateway.session_controls import AuthorityConnection
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     _profile(home, 'old-model', 1, 'old-key')
     store, runner, authority, owner = _owner(home)
     runner._peek_session_state = lambda key: None
@@ -644,7 +644,7 @@ async def test_an_mcp_reload_keeps_a_busy_first_opens_adoption_pending(home, mon
     from persistence.sqlite.state import mutation_guards as guards
     from gateway.session_controls import AuthorityConnection
     from gateway.session_policy_refresh import commit_refresh
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     _profile(home, 'old-model', 1, 'old-key')
     store, runner, authority, owner = _owner(home)
     runner._peek_session_state = lambda key: None

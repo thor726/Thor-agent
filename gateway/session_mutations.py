@@ -11,7 +11,7 @@ from functools import partial
 
 from gateway.session_messaging_picks import CHAT_PICKS, is_chat_pick
 from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
-from thor_state_runtime import RuntimeStoreError, mutate_runtime_session
+from persistence.sqlite.state.runtime import RuntimeStoreError, mutate_runtime_session
 
 logger = logging.getLogger(__name__)
 

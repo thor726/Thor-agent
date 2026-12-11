@@ -5,7 +5,7 @@ import gc
 import sqlite3
 from pathlib import Path
 
-import thor_state_repair as repair
+from persistence.sqlite.state import repair
 from tests.thor_state import test_fts_cjk_index_retirement as retirement
 from tests.thor_state.test_state_db_malformed_repair import _corrupt_duplicate_fts
 

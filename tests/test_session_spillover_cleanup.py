@@ -160,7 +160,7 @@ def test_canonical_delete_retires_the_spill_for_collection(_home):
     """The web/gateway DELETE goes through ``mutate_runtime_session(operation='delete')``, not
     ``delete_session``: the deletion fence records the pointer, the owner's post-delete
     collection unlinks it."""
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     from persistence.sqlite.state.media import collect_retired_media
     db = SessionDB(db_path=_home / "state.db")
     try:

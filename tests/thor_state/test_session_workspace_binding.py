@@ -6,8 +6,8 @@ coarse workspace identity derived from fields already recorded on sessions
 NOT part of the key.
 """
 
-import thor_state_sessions
-from thor_state_sessions import workspace_key
+from persistence.sqlite.state import sessions as thor_state_sessions
+from persistence.sqlite.state.sessions import workspace_key
 
 
 def test_repo_root_is_the_key_when_known():

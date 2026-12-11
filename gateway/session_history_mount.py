@@ -11,7 +11,7 @@ here: resume adopts them as writable conversations (gateway/session_local_migrat
 app's self-labelled chat (``mobile``, ``ios``) for its native owner; anyone else still reads that one here.
 """
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 # Never a lane key, so no lane publishing a conversation takes this mount over.
 _ROUTE_PREFIX = 'history:'

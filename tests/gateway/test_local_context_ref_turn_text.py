@@ -149,7 +149,7 @@ def _managed(tmp_path, monkeypatch, text):
         async def next_frame(self, *_args, **_kwargs):
             if not sent:
                 return {'pid': 1}
-            from thor_state_runtime import RuntimeStoreError
+            from persistence.sqlite.state.runtime import RuntimeStoreError
             raise RuntimeStoreError('managed_worker_failed')  # end the turn once the bootstrap went out
 
         def send(self, frame):

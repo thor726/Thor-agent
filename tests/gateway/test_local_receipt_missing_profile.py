@@ -59,7 +59,7 @@ async def test_secondary_receipt_restores_without_losing_its_owner(tmp_path, mon
         await initialize_gateway_runtime(second)
         restored = second.session_authorities.for_home(home)
         if variant not in ('current', 'missing'):
-            from thor_state_runtime import RuntimeStoreError
+            from persistence.sqlite.state.runtime import RuntimeStoreError
             assert ref.session_id not in restored.sessions
             with pytest.raises(RuntimeStoreError):
                 restore_local_session(restored, ref.session_id)

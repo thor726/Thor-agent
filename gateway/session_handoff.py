@@ -10,7 +10,7 @@ import asyncio
 from functools import partial
 
 from gateway.session_busy_controls import authorize
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def handlers(connection):
@@ -64,7 +64,7 @@ def require_settled(db, session_id, conn):
     nobody resolved. Runs on the caller's write transaction: inside ``request_handoff``'s, and again
     when the watcher repoints (``check_settled``), so a turn admitted after the request still wins."""
     from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS, require_idle
-    from thor_state_runtime_workers import runtime_lineage
+    from persistence.sqlite.state.runtime_workers import runtime_lineage
     try:
         require_idle(db, conn, sorted(runtime_lineage(conn, session_id)))
     except MUTATION_GUARD_REFUSALS:

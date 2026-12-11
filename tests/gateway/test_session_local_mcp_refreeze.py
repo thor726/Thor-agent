@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from gateway.config import Platform
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 from tests.gateway.test_session_authority_cancel_settlement import REF, _authority, _submit
 from tests.waiting import async_wait_until
 

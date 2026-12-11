@@ -21,7 +21,7 @@ import logging
 import threading
 import uuid
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

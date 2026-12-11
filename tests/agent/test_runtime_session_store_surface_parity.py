@@ -12,7 +12,7 @@ import pytest
 from thor_agent.compat.paths import current_path
 from agent.runtime_session_store import RuntimeSessionStore
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
+from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
 
 ROOT = Path(__file__).resolve().parents[2]
 # The agent core: everything a worker's AIAgent runs (tools open their own handles, or refuse).

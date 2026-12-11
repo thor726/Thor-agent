@@ -12,7 +12,7 @@ from gateway.runtime_ownership import ProfileOwnership
 from thor_cli.gateway_runtime import GatewayDiscovery
 from thor_cli.web_routers.sessions import manage_router
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch
 
 AUTH = {'Authorization': 'Bearer standalone-token'}
 

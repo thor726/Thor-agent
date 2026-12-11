@@ -2,7 +2,7 @@ import pytest
 import sqlite3
 
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def setup_worker(tmp_path):

@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = {
     "persistence_assembly.py",
-    "thor_state_registry.py",
+    "persistence.sqlite.state.registry.py",
     "thor_cli/session_recovery.py",
 }
 SKIP_DIRS = {"tests", "evals", ".git", "__pycache__", "node_modules"}

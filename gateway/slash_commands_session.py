@@ -152,7 +152,7 @@ async def discard_lost_turns(authority, session_id) -> str:
     the TUI queue and ``thor sessions discard`` use. Never replays the input; the saved
     followers run once it commits."""
     from gateway.session_contract import SessionRef
-    from thor_state_runtime import RuntimeStoreError, list_session_admissions
+    from persistence.sqlite.state.runtime import RuntimeStoreError, list_session_admissions
     rows = await asyncio.to_thread(list_session_admissions, authority.db, session_id=session_id)
     lost = [row for row in rows if row['status'] == 'unknown']
     if not lost:
@@ -176,7 +176,7 @@ async def paused_followers(runner, session_id) -> int:
     resume button, so unsaid they look lost. Counted after the route rotated: nothing can join the
     old queue from then on, so the count includes a message admitted while the reset ran."""
     from gateway.session_authorities import active_authority
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     authority = active_authority(runner)
     if authority is None or not session_id:
         return 0
@@ -632,8 +632,8 @@ class GatewaySessionCommandsMixin:
         transcript changed since the read refuses both."""
         from gateway import session_retry_admission as retry_admission
         from gateway.session_ingress_context import carry_callback
-        from thor_state_rewind import RewindTargetUnavailableError
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state.rewind import RewindTargetUnavailableError
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         session_id = session_entry.session_id
         if composite:
             # The carrier-aware rewind, planned on the same snapshot: archive the carrier, keep its scaffold.
@@ -712,8 +712,8 @@ class GatewaySessionCommandsMixin:
         authority = active_authority(self)
         if authority is None:
             return None
-        import thor_state_runtime
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state import runtime as thor_state_runtime
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         try:
             authority._require_admission_open()
         except RuntimeStoreError:

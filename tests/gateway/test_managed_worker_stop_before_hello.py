@@ -79,7 +79,7 @@ def test_stop_acknowledged_during_spawn_never_bootstraps_the_worker(tmp_path, mo
     from gateway.session_controls import AuthorityConnection
     from gateway.session_policy import build_policy
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch, claim_session_input
+    from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     db = SessionDB(db_path=tmp_path / 'state.db')

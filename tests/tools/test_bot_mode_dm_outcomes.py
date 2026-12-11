@@ -6,7 +6,7 @@ import json
 from types import SimpleNamespace
 
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch, claim_session_input, settle_session_input
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input, settle_session_input
 from gateway.session_bot import _result
 from gateway.session_results import retain_result
 from tools import bot_mode_dm, bot_mode_dm_outcome

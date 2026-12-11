@@ -5,6 +5,19 @@ value changes. Plain dicts and no imports, because a process from an older relea
 """
 
 MOVES: dict[str, str] = {
+    "thor_state_telegram": "persistence.sqlite.state.telegram",
+    "thor_state_stored_reads": "persistence.sqlite.state.stored_reads",
+    "thor_state_settled_results": "persistence.sqlite.state.settled_results",
+    "thor_state_sessions": "persistence.sqlite.state.sessions",
+    "thor_state_sessions_model_config": "persistence.sqlite.state.sessions_model_config",
+    "thor_state_session_list": "persistence.sqlite.state.session_list",
+    "thor_state_search": "persistence.sqlite.state.search",
+    "thor_state_schema": "persistence.sqlite.state.schema",
+    "thor_state_runtime_workers": "persistence.sqlite.state.runtime_workers",
+    "thor_state_runtime": "persistence.sqlite.state.runtime",
+    "thor_state_rewind": "persistence.sqlite.state.rewind",
+    "thor_state_repair": "persistence.sqlite.state.repair",
+    "thor_state_registry": "persistence.sqlite.state.registry",
     "thor_state_reconcile": "persistence.sqlite.state.reconcile",
     "thor_state_readpool": "persistence.sqlite.state.readpool",
     "thor_state_prune_rewrite": "persistence.sqlite.state.prune_rewrite",

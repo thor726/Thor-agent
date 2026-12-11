@@ -181,7 +181,7 @@ def test_a_failing_profile_does_not_strand_the_profiles_after_it(two_homes, monk
     running) ended the per-profile loop before B, on every tick. Serve defers each served
     profile's sweep to this loop, so B had no archiver at all.
     """
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
     from agent.secret_scope import set_multiplex_active
     from thor_constants import get_thor_home
     from thor_state import SessionDB

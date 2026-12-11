@@ -775,7 +775,7 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
     from persistence_assembly import open_persistence_reader
     from thor_constants import get_thor_home
     from thor_state import format_session_db_unavailable
-    from thor_state_registry import release_or_close
+    from persistence.sqlite.state.registry import release_or_close
     owned_dbs: list[Any] = []
     handles = ExitStack()
     # A raw `@session:<profile>/<id>` link as session_id: ids never contain "/", so

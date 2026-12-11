@@ -11,7 +11,7 @@ import uuid
 from gateway.config import Platform
 from gateway.session_api import bind_api_steps, restore_api_session, run_steps, run_steps_off_loop
 from gateway.session_results import admission_result
-from thor_state_runtime import RuntimeStoreError, admit_session_input, _json
+from persistence.sqlite.state.runtime import RuntimeStoreError, admit_session_input, _json
 
 api_execution: ContextVar[dict | None] = ContextVar('api_execution', default=None)
 _SETTINGS_PREFIX = 'gateway.api.settings.v1.'
@@ -289,7 +289,7 @@ def recover_api_turns(adapter):
 
 
 def recover_authority_api_turns(adapter, authority):
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     from gateway.session_ingress_media import collect_unheld_api_images
     import logging
     collect_unheld_api_images(authority.db)
@@ -339,7 +339,7 @@ async def run_api_turn(adapter, *, approval_notify_callback=None, approval_sessi
 
 async def observe_api_turn(admitted, **kwargs):
     authority, ref, row = admitted
-    from thor_state_runtime import get_session_admission
+    from persistence.sqlite.state.runtime import get_session_admission
     # The admission-time snapshot is stale once a drain already running ahead claims and settles
     # (or a stop cancels) the row; a waiter registered after that is never resolved. The current
     # row decides, read with no suspension before the waiter is registered.
@@ -386,7 +386,7 @@ async def observe_api_turn(admitted, **kwargs):
 def _settled_api_result(authority, admission_id):
     saved = admission_result(authority.db, admission_id)
     if saved is None:
-        from thor_state_runtime import get_session_admission
+        from persistence.sqlite.state.runtime import get_session_admission
         current = get_session_admission(authority.db, admission_id=admission_id)
         if current['outcome'] == 'cancelled':
             return {'final_response': '', 'interrupted': True, 'completed': False}, {}
@@ -407,7 +407,7 @@ def observe_api_controls(admitted, sink):
     source ``GET /v1/runs/{id}`` reports). Subscribing and snapshotting in ONE stream-lock hold
     is the consistent cut: prompts are registered and answered under that lock, so each one is
     either in the snapshot or arrives live (never both), and one already answered is absent."""
-    from thor_state_runtime import get_session_admission
+    from persistence.sqlite.state.runtime import get_session_admission
     authority, ref, row = admitted
     from gateway.session_retirement import restore_retired
     restore_retired(authority, ref.session_id)  # idle between its bind and this admission's commit

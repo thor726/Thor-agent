@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from gateway.session_results import retain_result
 from thor_state import SessionDB
 

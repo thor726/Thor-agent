@@ -8,7 +8,7 @@ import hmac
 import os
 
 from gateway.session_admission import admission_fingerprint
-from thor_state_runtime import (
+from persistence.sqlite.state.runtime import (
     RuntimeStoreError, _secret_digest, adopt_worker_execution,
     mutate_worker_execution, register_worker_execution,
 )

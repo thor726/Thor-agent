@@ -125,7 +125,7 @@ def _write_output(output, text, summary) -> None:
 
 def _cmd_repair(args):
     from thor_state import DEFAULT_DB_PATH as db_path
-    from thor_state_repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
+    from persistence.sqlite.state.repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
     if not db_path.exists():
         print(f"No session database at {db_path} (nothing to repair).")
         return
@@ -318,7 +318,7 @@ def _surface_reader(db):
 
 
 def _cmd_list(db, args):
-    from thor_state_sessions import workspace_key as _ws_key
+    from persistence.sqlite.state.sessions import workspace_key as _ws_key
     # LIMIT lives in the query, so probe one row past the cap: it is the only way to know the
     # page was cut without a second COUNT query (``--limit 0`` is ``LIMIT 0``: no rows, no probe).
     limit = args.limit
@@ -675,7 +675,7 @@ def _cmd_delete(db, args):
             return refused
     elif _pinned_note:
         print(f"Warning: deleting a pinned session '{resolved_session_id}'.")
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     try:
         if not db.delete_session(resolved_session_id, sessions_dir=_sessions_dir(), exclude_active_write_guards=True):
             return _not_found(args.session_id)
@@ -1466,7 +1466,7 @@ def cmd_sessions(args, sessions_parser=None):
         try:
             return handler(db, args)
         except sqlite3.OperationalError as e:
-            from thor_state_repair import _schema_not_built
+            from persistence.sqlite.state.repair import _schema_not_built
 
             if not observational or not _schema_not_built(e):
                 raise

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_repair as repair
+from persistence.sqlite.state import repair
 from thor_state import SessionDB
 from persistence.sqlite.state.fts import drop_retired_cjk_index
 from tests.thor_state import test_fts_cjk_index_retirement as retirement

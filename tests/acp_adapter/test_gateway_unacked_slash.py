@@ -11,7 +11,7 @@ from gateway.session import SessionStore
 from gateway.session_authority import initialize_session_authority
 from gateway.session_controls import AuthorityConnection
 from thor_cli.gateway_client import GatewayClientError
-from thor_state_runtime import list_session_admissions
+from persistence.sqlite.state.runtime import list_session_admissions
 from tests.acp_adapter.test_gateway_submit_retry import Wire
 from tests.waiting import async_wait_until
 

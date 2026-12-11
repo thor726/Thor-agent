@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from thor_cli import main, source_releases, update_cmd
 from thor_cli.subcommands.update import build_update_parser
 from thor_cli.update_channel import set_install_channel

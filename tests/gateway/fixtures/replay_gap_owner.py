@@ -26,7 +26,7 @@ class Owner:
         from gateway.session_contract import SessionRef
         from gateway.session_controls import AuthorityConnection
         from thor_state import SessionDB
-        from thor_state_runtime import begin_runtime_epoch
+        from persistence.sqlite.state.runtime import begin_runtime_epoch
         self.loop, self.events, self.running = asyncio.get_running_loop(), asyncio.Queue(), threading.Event()
         self.pause, self.gaps, self.turns, self.ref = pause, [], [], SessionRef("owned", "s")
         self.running.set()
@@ -49,7 +49,7 @@ class Owner:
         return None
 
     async def rpc(self, method, _timeout=None, **params):
-        from thor_state_runtime import admit_session_input, claim_session_input
+        from persistence.sqlite.state.runtime import admit_session_input, claim_session_input
         if method == "prompt.submit":
             admit_session_input(self.db, epoch=self.epoch, principal_id=self.conn.actor.subject, session_id="s",
                                 request_id=params.get("input_id") or params.get("submission_id"),

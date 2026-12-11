@@ -21,7 +21,7 @@ def two_profiles(monkeypatch, tmp_path):
     from gateway.session_authority import SessionAuthority
     from thor_cli import web_server as server
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     launch = tmp_path / ".thor"
     beta = launch / "profiles" / "beta"

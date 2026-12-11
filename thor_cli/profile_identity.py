@@ -116,7 +116,7 @@ def _purge_profile_identity(canon: str, live_mux: bool) -> bool:
 
     from thor_cli.profiles import get_profile_dir
     from thor_constants import get_default_thor_root
-    from thor_state_registry import acquire, release_or_close
+    from persistence.sqlite.state.registry import acquire, release_or_close
     root = get_default_thor_root()
     purged = True
     for db_path in (root / "state.db", get_profile_dir(canon) / "state.db"):
@@ -215,7 +215,7 @@ def _migrate_profile_identity(old_canon: str, new_canon: str, live_mux: bool) ->
         return False
 
     from thor_cli.profiles import get_profile_dir
-    from thor_state_registry import acquire, release_or_close
+    from persistence.sqlite.state.registry import acquire, release_or_close
     from thor_constants import get_default_thor_root
     root = get_default_thor_root()
     migrated = checkpoint_migrated

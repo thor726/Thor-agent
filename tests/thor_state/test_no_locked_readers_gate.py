@@ -47,8 +47,8 @@ _STATE_PY = _REPO_ROOT / "thor_state.py"
 # (source file, class name to scan in that file).
 _ALL_STATE_SOURCES: list[tuple[Path, str]] = [
     (_STATE_PY, "SessionDB"),
-    (_REPO_ROOT / "thor_state_search.py", "SessionSearchMixin"),
-    (_REPO_ROOT / "thor_state_schema.py", "SessionSchemaMixin"),
+    (_REPO_ROOT / "persistence.sqlite.state.search.py", "SessionSearchMixin"),
+    (_REPO_ROOT / "persistence.sqlite.state.schema.py", "SessionSchemaMixin"),
     (_REPO_ROOT / "persistence.sqlite.state.portability.py", "SessionPortabilityMixin"),
 ]
 

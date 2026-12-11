@@ -4,7 +4,7 @@ import asyncio
 import pytest
 
 from gateway.session_contract import Submission
-from thor_state_runtime import RuntimeStoreError, get_session_admission
+from persistence.sqlite.state.runtime import RuntimeStoreError, get_session_admission
 from tests.gateway.test_session_authority_cancel_settlement import _authority, ACTOR, REF
 
 

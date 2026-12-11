@@ -11,7 +11,7 @@ from pathlib import Path
 import shlex
 
 from gateway.session_cron_commands import cron_read
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

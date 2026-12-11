@@ -108,7 +108,7 @@ def test_runtime_health_is_sanitized_and_recovers() -> None:
 
 def test_session_store_and_runner_reopen_after_failed_construction(monkeypatch, tmp_path) -> None:
     import thor_state
-    import thor_state_registry
+    from persistence.sqlite.state import registry as thor_state_registry
     from gateway.run import GatewayRunner, _SESSION_DB_UNPINNED
     from gateway.session import SessionStore
     from gateway.session_persistence import _DB_UNPINNED

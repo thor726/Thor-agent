@@ -10,7 +10,7 @@ from pathlib import Path
 import sys
 
 from gateway.session_busy_controls import authorize
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 _SUBAGENT_FIELDS = (

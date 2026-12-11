@@ -3,7 +3,7 @@ import functools
 import json
 import time
 
-from thor_state_runtime import RuntimeStoreError, _json
+from persistence.sqlite.state.runtime import RuntimeStoreError, _json
 
 LEGACY_PREFIX = 'gateway.local_legacy.v1:'
 

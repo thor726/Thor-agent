@@ -8,7 +8,7 @@ from functools import partial
 import math
 import time
 
-from thor_state_runtime import RuntimeStoreError, _text
+from persistence.sqlite.state.runtime import RuntimeStoreError, _text
 from persistence.sqlite.state.compression import _claim_lease_row
 
 
@@ -108,7 +108,7 @@ class CompressionSnapshot:
     """
     from persistence.sqlite.state.compression import SessionCompressionMixin as _C
     from persistence.sqlite.state.messages import SessionMessagesMixin as _M
-    from thor_state_sessions import SessionSessionsMixin as _S
+    from persistence.sqlite.state.sessions import SessionSessionsMixin as _S
 
     get_compression_chain = _C.get_compression_chain
     get_compression_tip = _C.get_compression_tip
@@ -232,7 +232,7 @@ def worker_watermark(db, conn, sid, payload):
 
 
 def _handoff_messages(conn, sid, messages):
-    from thor_state_runtime import HANDOFF_MESSAGE_FIELDS
+    from persistence.sqlite.state.runtime import HANDOFF_MESSAGE_FIELDS
     if not isinstance(messages, list) or len(messages) > 1000:
         raise RuntimeStoreError('invalid_params')
     for msg in messages:
@@ -284,7 +284,7 @@ def worker_archive(db, conn, sid, payload):
     value = archive_on_connection(db, conn, sid, payload['messages'], model_config_patch=patch,
         watermark=payload['watermark'], lock_holder=payload['lock_holder'], tail_count=payload['tail_count'],
         carried_messages=carried, covered_ids=covered, unresolved_held=unresolved, held_for_cas=cas)
-    from thor_state_runtime import row_annotations
+    from persistence.sqlite.state.runtime import row_annotations
     return {'value': value, 'annotations': row_annotations(payload['messages'])}
 
 
@@ -309,7 +309,7 @@ def _migrate_worker_automation(db, conn, parent, child):
 
 
 def worker_publish(db, conn, sid, payload):
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     _fields(payload, ('child_session_id', 'source', 'messages', 'model', 'model_config', 'system_prompt',
                       'cwd', 'profile_name', 'compression_lock_holder', 'require_compression_lease',
                       'require_lease_refresh', 'lease_ttl_seconds', 'watermark', 'watermark_ceiling'))
@@ -352,14 +352,14 @@ def worker_publish(db, conn, sid, payload):
                  "WHERE json_extract(lineage_json,'$[#-1]')=? AND generation=? AND owner_epoch=? "
                  "AND status IN ('started','unknown')",
                  (child, sid, worker['generation'], worker['owner_epoch']))
-    from thor_state_runtime import row_annotations
+    from persistence.sqlite.state.runtime import row_annotations
     return {'value': None, 'worker_assignment': {'parent': sid, 'session_id': child},
             'annotations': row_annotations(payload['messages'])}
 
 
 def worker_receipt_assignment(conn, execution_id, session_id, generation, sequence, digest):
     """Only an identical already-committed publication can retry its old assignment."""
-    from thor_state_runtime import _worker_assignment
+    from persistence.sqlite.state.runtime import _worker_assignment
     receipt = conn.execute('SELECT payload_digest,result_json FROM worker_receipts WHERE execution_id=? AND sequence=?',
                            (execution_id, sequence)).fetchone()
     if receipt and receipt['payload_digest'] == digest:
@@ -439,7 +439,7 @@ def worker_compression_append(db, conn, sid, payload):
     if not 0.1 <= _number(payload['turn_lease_ttl_seconds']) <= 3600:
         raise RuntimeStoreError('invalid_params')
     count = db._append_messages_in_transaction(conn, sid, **payload)
-    from thor_state_runtime import row_annotations
+    from persistence.sqlite.state.runtime import row_annotations
     return {'count': count, 'annotations': row_annotations(payload['messages'])}
 
 

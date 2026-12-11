@@ -161,7 +161,7 @@ def test_snapshot_restore_rejoins_the_restored_authority(local_gateway, multiple
     assert store.get_messages_as_conversation(sid) == history_before
     old_reader = store._reader
     assert old_reader is not None
-    from thor_state_registry import acquire
+    from persistence.sqlite.state.registry import acquire
     shared_reader = acquire(home / "state.db")
     before = discover_gateway_endpoint(home).endpoint
     assert before is not None

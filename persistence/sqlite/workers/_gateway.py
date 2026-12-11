@@ -16,8 +16,8 @@ from gateway.owner_identity import same_owner
 from persistence.authority.vocabulary import admission_fingerprint
 from persistence.core.errors import AuthorityRefusal
 from persistence.workers.vocabulary import CHILD_SEPARATOR
-from thor_state_runtime import _admission, _epoch, _secret_digest, _session, apply_worker_receipt
-from thor_state_runtime_workers import compact_terminal_receipts, descendant_range
+from persistence.sqlite.state.runtime import _admission, _epoch, _secret_digest, _session, apply_worker_receipt
+from persistence.sqlite.state.runtime_workers import compact_terminal_receipts, descendant_range
 
 # The delegation ledger's closed key sets and bounds (Thor's gateway values).
 DELEGATION_TASK_KEYS = {'goal', 'goals', 'context', 'toolsets', 'role', 'model', 'is_batch', 'task_indexes'}

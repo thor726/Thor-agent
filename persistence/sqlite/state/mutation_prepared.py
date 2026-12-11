@@ -3,7 +3,7 @@ import json
 from persistence.sqlite.state.local import POLICY_PREFIX
 from persistence.sqlite.state.local_lineage import validate_local_lineage
 from persistence.sqlite.state.mutation_guards import require_target_advanceable
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 # A model pick made while a turn ran, committed at the next turn boundary (gateway/session_deferred_pick.py).
 DEFERRED_PICK_PREFIX = 'gateway.deferred_pick.v1.'
@@ -31,7 +31,7 @@ def validate_prepared(db, conn, session_id, prepared):
 
 def _commit_policy(db, conn, session_id, prepared):
     """Write the prepared policy over the snapshot it was derived from and bump the generation."""
-    from thor_state_runtime import _json
+    from persistence.sqlite.state.runtime import _json
     snapshot = validate_prepared(db, conn, session_id, prepared)
     saved = snapshot['receipt']
     saved['policy'] = prepared['policy']
@@ -42,7 +42,7 @@ def _commit_policy(db, conn, session_id, prepared):
 
 
 def model_in_transaction(db, conn, session_id, payload, prepared):
-    from thor_state_runtime import _json
+    from persistence.sqlite.state.runtime import _json
     snapshot, generation = _commit_policy(db, conn, session_id, prepared)
     model = prepared['policy']['model']
     config = json.loads(prepared['policy']['config_json'])['model']
@@ -67,7 +67,7 @@ def model_in_transaction(db, conn, session_id, payload, prepared):
 
 
 def reasoning_in_transaction(db, conn, session_id, payload, prepared):
-    from thor_state_runtime import _json
+    from persistence.sqlite.state.runtime import _json
     snapshot, generation = _commit_policy(db, conn, session_id, prepared)
     # This level is newer than any still waiting for a turn boundary, beside or inside a deferred model pick.
     key = DEFERRED_PICK_PREFIX + session_id
@@ -153,7 +153,7 @@ def commit_refreshed_policy(db, *, epoch, session_id, old, new, generation):
     """The owner's config refresh of an idle session: *new* replaces exactly *old* at *generation* (a
     concurrent mutation or turn wins) and opens the next policy generation. Returns that generation."""
     from persistence.sqlite.state.mutation_guards import require_idle
-    from thor_state_runtime import _epoch
+    from persistence.sqlite.state.runtime import _epoch
 
     def write(conn):
         _epoch(conn, epoch)

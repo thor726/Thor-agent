@@ -6,7 +6,7 @@ import pytest
 from gateway.session_api_turn import _settled_api_result
 from gateway.session_bot import _admission_outcome
 from gateway.session_results import _redacted, admission_result, finish_result, retain_result
-from thor_state_runtime import _json, admit_session_input, claim_session_input, mutate_runtime_session
+from persistence.sqlite.state.runtime import _json, admit_session_input, claim_session_input, mutate_runtime_session
 from thor_state_terminal import RESULT_PREFIX, compact_result, encode_result, load_result
 
 REPLY = 'x' * 2000

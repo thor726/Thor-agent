@@ -16,7 +16,7 @@ from pathlib import Path
 
 def schema_drift_reason(path: Path):
     """Return a missing declared table/column, not a corruption diagnosis."""
-    from thor_state_schema import schema_read_probe_statements
+    from persistence.sqlite.state.schema import schema_read_probe_statements
     from thor_cli.sqlite_safe_read import connect_tracked
 
     with closing(connect_tracked(path.resolve().as_uri() + '?mode=ro', uri=True, tracking_path=path)) as conn:
@@ -24,7 +24,7 @@ def schema_drift_reason(path: Path):
             for statement in schema_read_probe_statements():
                 conn.execute(statement).fetchone()
         except sqlite3.OperationalError as exc:
-            from thor_state_repair import _schema_not_built
+            from persistence.sqlite.state.repair import _schema_not_built
             if _schema_not_built(exc):
                 return str(exc)
             raise
@@ -32,11 +32,11 @@ def schema_drift_reason(path: Path):
 
 
 def _reconcile_snapshot(path, guard):
-    from thor_state_repair import (
+    from persistence.sqlite.state.repair import (
         _copy_database_snapshot, _db_opens_cleanly, _repair_conn,
         _repair_scratch_space_error, _unlink_db_triple,
     )
-    from thor_state_schema import apply_declared_schema
+    from persistence.sqlite.state.schema import apply_declared_schema
 
     scratch = path.with_name(path.name + '.reconcile-scratch')
     if error := _repair_scratch_space_error(path):
@@ -67,7 +67,7 @@ def _require_history_tables(conn):
 
 
 def _reconcile_locked(path, backup, report):
-    from thor_state_repair import (
+    from persistence.sqlite.state.repair import (
         _backup_db_file, _db_opens_cleanly, _exclusive_repair_db_guard,
         _live_writer_holds_db,
     )
@@ -128,7 +128,7 @@ class DeclarativeDriftError(RuntimeError):
 
 def is_declarative_drift_error(exc: BaseException) -> bool:
     """``no such table/column`` from a schema read probe: drift, never corruption."""
-    from thor_state_repair import _schema_not_built
+    from persistence.sqlite.state.repair import _schema_not_built
     return isinstance(exc, sqlite3.OperationalError) and _schema_not_built(exc)
 
 
@@ -242,8 +242,8 @@ def _apply_additive_schema(path: Path, budget: _Budget | None = None) -> None:
     the shared reconciler could not add (it logs and continues) or an expired budget rolls the
     store back to exactly what it was, never a partial upgrade."""
     from thor_cli.sqlite_safe_read import connect_tracked
-    from thor_state_repair import _reapply_durability_barriers, _schema_not_built
-    from thor_state_schema import apply_declared_schema, schema_read_probe_statements
+    from persistence.sqlite.state.repair import _reapply_durability_barriers, _schema_not_built
+    from persistence.sqlite.state.schema import apply_declared_schema, schema_read_probe_statements
 
     budget = budget or _Budget(BROWSE_RECONCILE_BUDGET_S)
     budget.check()
@@ -524,7 +524,7 @@ def reconcile_drift_for_browse(path: Path) -> bool:
 def repair_declarative_schema(path: Path, *, backup: bool = True):
     """Reuse repair's snapshot/SQLite exclusion beneath the runtime owner lock."""
     from gateway.runtime_ownership import OwnershipConflict, exclusive_maintenance
-    from thor_state_repair import _cross_process_repair_lock
+    from persistence.sqlite.state.repair import _cross_process_repair_lock
 
     report = {'repaired': False, 'strategy': None, 'backup_path': None, 'error': None}
     try:

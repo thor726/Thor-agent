@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from thor_state import SessionDB
-from thor_state_repair import repair_state_db_schema
+from persistence.sqlite.state.repair import repair_state_db_schema
 
 _HOLDER = """
 import sqlite3, sys

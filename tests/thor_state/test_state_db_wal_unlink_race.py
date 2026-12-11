@@ -12,8 +12,8 @@ import sqlite3
 import pytest
 
 import thor_state
-import thor_state_repair
-from thor_state_repair import repair_state_db_schema
+from persistence.sqlite.state import repair as thor_state_repair
+from persistence.sqlite.state.repair import repair_state_db_schema
 
 
 def _make_db(path):

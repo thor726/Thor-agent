@@ -74,7 +74,7 @@ def _policy(authority, ref):
 
 
 def _refusal(call, *args):
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     with pytest.raises(RuntimeStoreError) as refused:
         call(*args)
     return refused.value.reason
@@ -201,7 +201,7 @@ async def test_a_receipt_committed_before_this_change_still_takes_its_exact_retr
 
 
 def _attempt(call, *args):
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     try:
         return call(*args)
     except RuntimeStoreError as exc:

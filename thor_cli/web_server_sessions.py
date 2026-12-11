@@ -158,7 +158,7 @@ def _mutate_offline_store(profile, actor, params):
     second writer beside it); revision/generation/idle guards are the gateway's own.
     """
     from fastapi import HTTPException
-    from thor_state_runtime import begin_runtime_epoch, mutate_runtime_session
+    from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_runtime_session
 
     def run():
         db = _open_session_db_for_profile(profile, read_only=False)
@@ -277,7 +277,7 @@ async def _mutate_session_request(request, profile, session_id, *, request_id,
     from gateway.session_mutations import mutate_session
     from thor_cli.gateway_client import GatewayClientError
     from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     authority, actor = _session_mutation_context(request, profile)
     if operation == 'import' and authority is not None:
@@ -338,7 +338,7 @@ def _with_session_maintenance(profile, operation, *args):
 
 def _session_db_read_probe_statements() -> tuple:
     """Probe the declared schema without reconciling it on a browsing request."""
-    from thor_state_schema import schema_read_probe_statements
+    from persistence.sqlite.state.schema import schema_read_probe_statements
 
     return schema_read_probe_statements()
 
@@ -356,7 +356,7 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
 
     from fastapi import HTTPException
     from persistence.sqlite.state.errors import is_transient_sqlite_error
-    from thor_state_registry import acquire
+    from persistence.sqlite.state.registry import acquire
 
     if not read_only:
         return acquire(db_path)

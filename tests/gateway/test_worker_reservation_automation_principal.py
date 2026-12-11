@@ -8,7 +8,7 @@ import psutil
 import pytest
 
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch, claim_session_input
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
 AUTOMATION = 'automation:agent:main:local:dm:owned'
 

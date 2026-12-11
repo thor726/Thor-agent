@@ -83,7 +83,7 @@ def test_dict_shape_matches_direct_session_db(home):
 
 
 def test_registry_refcount_is_respected(home):
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
     from persistence_assembly import open_persistence
 
     before = registry.stats()["total_refcounts"]
@@ -112,7 +112,7 @@ def test_registry_refcount_is_respected(home):
 
 
 def test_unbound_handle_close_acquires_nothing(home):
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
     from persistence_assembly import open_persistence
 
     before = registry.stats()

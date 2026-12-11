@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError, begin_runtime_epoch
+from persistence.sqlite.state.runtime import RuntimeStoreError, begin_runtime_epoch
 
 
 def test_unknown_discard_is_exact_and_never_requeues(tmp_path, monkeypatch):

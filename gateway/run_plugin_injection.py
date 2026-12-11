@@ -92,7 +92,7 @@ def wake_background_wait(authority, ref, *, person_input=False):
 
 def _wake_if_person_queued(authority, ref, wait):
     from gateway.session_unattended_unknown import is_unattended
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     if any(row["status"] == "queued" and not is_unattended(row)
            for row in list_session_admissions(authority.db, session_id=ref.session_id)):
         wait.set()
@@ -499,7 +499,7 @@ class GatewayPluginInjectionMixin:
             return None
         import json
         import uuid
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         identity = json.dumps([_PLUGIN_PRODUCER, plugin_id, session_key, uuid.uuid4().hex], separators=(",", ":"))
         event = MessageEvent(
             text=content, message_type=MessageType.TEXT, source=source, internal=True,

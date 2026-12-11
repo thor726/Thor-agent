@@ -12,7 +12,7 @@ from unittest.mock import Mock
 
 import pytest
 
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from thor_cli import update_downgrade_guard as guard
 from thor_state import SessionDB
 

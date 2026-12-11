@@ -163,7 +163,7 @@ def reset_in_transaction(holder, conn, session_id, payload):
         raise AuthorityRefusal('runtime_coordination_required')
     receipt = json.loads(saved[0])
     target = validate_local_lineage(conn, receipt)
-    from thor_state_runtime_workers import discard_orphan_workers_on_reset, runtime_lineage
+    from persistence.sqlite.state.runtime_workers import discard_orphan_workers_on_reset, runtime_lineage
     discard_orphan_workers_on_reset(conn, runtime_lineage(conn, session_id))
     require_target_advanceable(holder, conn, list({session_id, target}))
     parent = conn.execute('SELECT * FROM sessions WHERE id=?', (target,)).fetchone()

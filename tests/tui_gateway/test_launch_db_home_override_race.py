@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-import thor_state_registry as registry
+from persistence.sqlite.state import registry
 from thor_constants import reset_thor_home_override, set_thor_home_override
 from tui_gateway import server
 

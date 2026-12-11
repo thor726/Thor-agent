@@ -25,7 +25,7 @@ from persistence.sqlite.state.common import (
 from persistence.sqlite.state.compaction_display import display_copy_order_sql, later_tool_copy_ids, not_a_later_tool_copy_sql
 from persistence.sqlite.state.detached_results import SessionDetachedResultsMixin
 from thor_state_todo import SessionTodoResultMixin
-from thor_state_stored_reads import SessionStoredReadsMixin
+from persistence.sqlite.state.stored_reads import SessionStoredReadsMixin
 from persistence.sqlite.state.identity import (
     _absorbed_uids_json, _restore_identity_columns, _stable_tool_key, _tool_call_uid_map, _tool_call_uid_or_none, _tool_call_uids_json, _uid_list)
 

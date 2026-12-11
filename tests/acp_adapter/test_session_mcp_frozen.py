@@ -6,7 +6,7 @@ import time
 import pytest
 
 from gateway.session_policy import policy_scope
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 from tests.acp_adapter.test_session_mcp_policy import owner, policy
 
 

@@ -16,7 +16,7 @@ from gateway.config import Platform
 from gateway.runtime_bootstrap import TicketStore
 from gateway.session_authorities import SessionAuthorities
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
 
 
 def _runner(tmp_path, monkeypatch, *, window=0.2):

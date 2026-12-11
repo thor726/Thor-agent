@@ -57,7 +57,7 @@ async def probe(peer, target):
     from thor_cli import web_server
     from gateway.run_api import start_gateway_api, stop_gateway_api
     from tools.approval import list_gateway_approvals, resolve_gateway_approval
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     from run_agent import AIAgent
 
     class NativeAdapter(BasePlatformAdapter):

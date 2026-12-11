@@ -5,7 +5,7 @@ import pytest
 
 from thor_state import SessionDB
 from persistence.sqlite.state.common import SCHEMA_VERSION
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def test_schema_reconciles_existing_sessions_without_losing_history(tmp_path):

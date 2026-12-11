@@ -50,7 +50,7 @@ def test_sessions_delete_with_unfinished_turn_points_to_discard(tmp_path, monkey
     with what to do), not an uncaught RuntimeStoreError traceback."""
     import thor_cli.main as main_mod
     import thor_state
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     from thor_state import SessionDB
 
     db = SessionDB(tmp_path / 'state.db')

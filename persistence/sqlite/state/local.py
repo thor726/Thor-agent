@@ -4,7 +4,7 @@ import threading
 import time
 from collections import OrderedDict
 
-from thor_state_runtime import RuntimeStoreError, _epoch, _json
+from persistence.sqlite.state.runtime import RuntimeStoreError, _epoch, _json
 
 POLICY_PREFIX = 'gateway.local_policy.v1:'
 LOCAL_POLICY_GLOB_LITERAL = f"'{POLICY_PREFIX}*'"

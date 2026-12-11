@@ -72,7 +72,7 @@ def _resume(session_id, **extra):
 def _turn_runs_in(cwd):
     """The owner's readiness gate a resumed turn passes through (``policy_scope``)."""
     from gateway.session_policy import policy_scope
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     try:
         with policy_scope(SimpleNamespace(cwd=str(cwd))):
             pass

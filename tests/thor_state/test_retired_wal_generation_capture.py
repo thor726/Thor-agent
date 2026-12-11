@@ -170,7 +170,7 @@ def test_failed_capture_still_pins_the_handle_and_surfaces_through_the_registry(
     """Production closes go through thor_state_registry.release_or_close, which swallows close()
     errors. A failed capture must still (a) log above DEBUG and (b) on runtimes without setconfig take
     the retention pin, so an interpreter exit before the retry cannot checkpoint the stale frames."""
-    from thor_state_registry import release_or_close
+    from persistence.sqlite.state.registry import release_or_close
 
     path = tmp_path / "state.db"
     db = make_db(path, "gw-0", "seed")

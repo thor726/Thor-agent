@@ -4,7 +4,7 @@ import hashlib
 import logging
 import uuid
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def request_binding(adapter, request, durable_key):
@@ -34,7 +34,7 @@ def _lookup_admission(authority, store, durable_key, request_id):
     loss between the authority commit and pointer commit is repaired from that exact request id.
     """
     from gateway.session_contract import SessionRef
-    from thor_state_runtime import get_session_admission, _row
+    from persistence.sqlite.state.runtime import get_session_admission, _row
     admission_id = store.request_admission(durable_key[0])
     if admission_id:
         row = get_session_admission(authority.db, admission_id=admission_id)

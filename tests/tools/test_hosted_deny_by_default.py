@@ -273,7 +273,7 @@ def test_session_search_reads_no_host_history():
 
 
 def test_recall_never_opens_the_profile_state_db(monkeypatch):
-    import thor_state_registry
+    from persistence.sqlite.state import registry as thor_state_registry
     from run_agent import AIAgent
     opened = []
     monkeypatch.setattr(thor_state_registry, "acquire", lambda *a, **k: opened.append(1) or object())

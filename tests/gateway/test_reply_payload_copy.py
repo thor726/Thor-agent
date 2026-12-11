@@ -13,7 +13,7 @@ from gateway.session_events import SessionEvents
 from thor_cli.active_sessions import ActiveSessionRefusal
 from thor_cli.cli_backtrack import BacktrackResend
 from thor_cli.plugins_cmd_install import _ConsentRefusal
-from thor_state_repair import _ProbeFailure
+from persistence.sqlite.state.repair import _ProbeFailure
 from tools.process_registry_notifications import TimelineNotification
 
 _db_error = sqlite3.OperationalError("disk I/O error")

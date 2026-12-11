@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from gateway.session_results import retain_result, admission_result
 
 

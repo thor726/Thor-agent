@@ -8,7 +8,7 @@ import logging
 from gateway.config import Platform
 from gateway.session import SessionEntry, SessionSource, _is_path_unsafe
 from gateway.session_contract import SessionRef
-from thor_state_runtime import RuntimeStoreError, _epoch, _json
+from persistence.sqlite.state.runtime import RuntimeStoreError, _epoch, _json
 
 from persistence.sqlite.state.local import API_BINDING_PREFIX as _BINDING_PREFIX, API_DECLARED_PREFIX as _DECLARED_PREFIX
 

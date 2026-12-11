@@ -63,9 +63,9 @@ def test_session_search_lazily_opens_db_when_entrypoint_did_not_pass_one(monkeyp
     thor_state = ModuleType("thor_state")
     thor_state.SessionDB = FakeSessionDB
     monkeypatch.setitem(sys.modules, "thor_state", thor_state)
-    thor_state_registry = ModuleType("thor_state_registry")
+    thor_state_registry = ModuleType("persistence.sqlite.state.registry")
     thor_state_registry.acquire = lambda db_path=None: sentinel_db
-    monkeypatch.setitem(sys.modules, "thor_state_registry", thor_state_registry)
+    monkeypatch.setitem(sys.modules, "persistence.sqlite.state.registry", thor_state_registry)
 
     session_search_mod = ModuleType("tools.session_search_tool")
 

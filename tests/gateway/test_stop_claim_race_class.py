@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from thor_state_runtime import claim_session_input, list_session_admissions
+from persistence.sqlite.state.runtime import claim_session_input, list_session_admissions
 
 
 def _claim_after_read(authority, session_id):
@@ -40,7 +40,7 @@ def _cron(hosted_owner, tmp_path, monkeypatch):
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionActor
     from thor_state import SessionDB
-    from thor_state_runtime import admit_session_input, begin_runtime_epoch
+    from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     db = SessionDB(tmp_path / 'cron.db')
     db.create_session('s', source='cron')

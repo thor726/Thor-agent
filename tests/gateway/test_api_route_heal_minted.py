@@ -8,7 +8,7 @@ from gateway.config import Platform
 from gateway.session import SessionEntry, SessionSource
 from gateway.session_api import bind_api_session
 from persistence.sqlite.state.local import API_BINDING_PREFIX
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def _mint_on_route(owner, caller):

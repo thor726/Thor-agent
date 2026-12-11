@@ -7,7 +7,7 @@ import json
 import time
 
 from persistence.sqlite.state.local import POLICY_PREFIX
-from thor_state_runtime import RuntimeStoreError, _epoch, _json
+from persistence.sqlite.state.runtime import RuntimeStoreError, _epoch, _json
 import itertools
 
 

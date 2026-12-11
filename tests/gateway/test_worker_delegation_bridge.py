@@ -15,7 +15,7 @@ import pytest
 
 from thor_cli.process_identity import worker_birth
 from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError, begin_runtime_epoch, register_worker_execution
+from persistence.sqlite.state.runtime import RuntimeStoreError, begin_runtime_epoch, register_worker_execution
 from gateway.session_contract import SessionRef
 from gateway.session_worker import _claim
 from tools.async_delegation import _initialize_schema

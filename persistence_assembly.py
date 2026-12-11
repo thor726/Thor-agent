@@ -100,7 +100,7 @@ class _RegistryStorageHealth:
         self._path = Path(path)
 
     def storage_state(self) -> StorageState:
-        import thor_state_registry as registry
+        from persistence.sqlite.state import registry
 
         try:
             resolved = self._path.resolve()
@@ -358,12 +358,12 @@ class _RegistryBackend:
                               release=lambda db: db.close())
 
         def acquire_shared() -> Any:
-            import thor_state_registry as registry
+            from persistence.sqlite.state import registry
 
             return registry.acquire(path)
 
         def release_shared(db: Any) -> None:
-            import thor_state_registry as registry
+            from persistence.sqlite.state import registry
 
             registry.release(db)
 
@@ -597,7 +597,7 @@ def store_exists(scope: ProfileScope) -> bool:
 @contextmanager
 def live_stores() -> Iterator[list[Persistence]]:
     """A handle on every store this process holds open, for in-process maintenance such as the deferred search-index retry. Each store stays open for the block even when its last owner releases it meanwhile; a handle acts on the store as it is held and never opens it again. The handles close when the block exits."""
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
 
     handles: list[Persistence] = []
     try:
@@ -621,13 +621,13 @@ def live_stores() -> Iterator[list[Persistence]]:
 
 def close_stores_under(directory: str | Path) -> int:
     """Force-close every store this process holds under ``directory`` (profile delete); returns how many closed. A backend that held one acquires it again on its next touch."""
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
 
     return registry.close_all_under(directory)
 
 
 def close_all_stores() -> int:
     """Close every store this process holds, regardless of references (gateway shutdown); returns how many closed."""
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
 
     return registry.close_all()

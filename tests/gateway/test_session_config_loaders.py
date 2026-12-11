@@ -324,7 +324,7 @@ async def test_overlapping_exact_creates_keep_the_committed_attempts_prefill(tmp
 
 @pytest.mark.asyncio
 async def test_a_conflicting_losing_create_never_replaces_the_winners_prefill(tmp_path, monkeypatch):
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     home, owner, connection = await _prefill_owner(tmp_path, monkeypatch)
     try:
         winner = _stage(owner, connection, home, 'conflict')
@@ -346,7 +346,7 @@ async def test_a_create_refused_by_a_retirement_tombstone_holds_no_prefill(tmp_p
     """Retrying the create of a deleted session is refused at commit (``not_found``); the attempt
     must not leave a snapshot behind for a session that cannot exist."""
     from gateway.session_mutations import mutate_session
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     home, owner, connection = await _prefill_owner(tmp_path, monkeypatch)
     owner.runner.session_store._db = owner.db  # one routing store: the delete's live guard requires it
     try:

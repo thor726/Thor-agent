@@ -338,7 +338,7 @@ class TestOrphanedHolderStalenessBreak:
 import os, sys, time
 sys.path.insert(0, {str(Path(thor_state_common.__file__).parent)!r})
 from pathlib import Path
-import thor_state_repair
+from persistence.sqlite.state import repair as thor_state_repair
 
 lock_cm = thor_state_repair._cross_process_repair_lock(Path({str(db_path)!r}))
 assert lock_cm.__enter__() is True
@@ -358,7 +358,7 @@ os._exit(1)
         grandchild = int(proc.stdout.readline().strip().split()[1])
         proc.wait(timeout=10)
         try:
-            import thor_state_repair
+            from persistence.sqlite.state import repair as thor_state_repair
 
             with thor_state_repair._cross_process_repair_lock(db_path) as holding:
                 assert holding is True
@@ -391,7 +391,7 @@ class TestNonContentionErrnoFailsFast:
         self, tmp_path, monkeypatch
     ):
         """Gateway-shaped: same SessionDB stays open and retries after deferral."""
-        import thor_state_schema
+        from persistence.sqlite.state import schema as thor_state_schema
 
         monkeypatch.setattr(thor_state_schema, "_FTS_STALE_RETRY_SECONDS", 0.0)
         db_path = tmp_path / "state.db"
@@ -463,7 +463,7 @@ class TestNonContentionErrnoFailsFast:
         import fcntl
 
         import thor_state
-        import thor_state_repair
+        from persistence.sqlite.state import repair as thor_state_repair
 
         monkeypatch.setattr(thor_state, "_REPAIR_LOCK_TIMEOUT_SECONDS", 30.0)
 
@@ -513,7 +513,7 @@ class TestDeferredFtsRetryInProcess:
     def test_retry_is_non_blocking_while_live_holder_and_backs_off(
         self, tmp_path, fast_timeout, monkeypatch
     ):
-        import thor_state_schema
+        from persistence.sqlite.state import schema as thor_state_schema
 
         db_path = tmp_path / "state.db"
         d = SessionDB(db_path=db_path)
@@ -571,8 +571,8 @@ class TestDeferredFtsRetryInProcess:
         and reaches shared-registry instances."""
         import threading
 
-        import thor_state_registry
-        import thor_state_schema
+        from persistence.sqlite.state import registry as thor_state_registry
+        from persistence.sqlite.state import schema as thor_state_schema
         import gateway.run as grun
 
         monkeypatch.setattr(thor_state_schema, "_FTS_STALE_RETRY_SECONDS", 0.0)

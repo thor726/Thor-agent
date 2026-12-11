@@ -84,7 +84,7 @@ def _stored_close(db, sid):
 async def test_a_dropped_viewer_ends_the_session_after_its_turn_settles(tmp_path, monkeypatch):
     import gateway.session_finite as finite
     import tools.async_delegation as delegation
-    from thor_state_runtime import admit_session_input, list_session_admissions
+    from persistence.sqlite.state.runtime import admit_session_input, list_session_admissions
 
     armed = _capture_timers(monkeypatch)
     authority, finalized = await _owner(tmp_path, monkeypatch)
@@ -145,7 +145,7 @@ async def test_a_viewer_back_within_the_grace_keeps_the_session_open(tmp_path, m
 @pytest.mark.asyncio
 async def test_an_orphan_end_leaves_an_unknown_turn_for_its_user(tmp_path, monkeypatch):
     """Nobody closed the session, so nobody decided to drop the turn a hard-killed owner lost."""
-    from thor_state_runtime import admit_session_input, claim_session_input, get_session_admission
+    from persistence.sqlite.state.runtime import admit_session_input, claim_session_input, get_session_admission
 
     armed = _capture_timers(monkeypatch)
     first, _ = await _owner(tmp_path, monkeypatch)
@@ -321,7 +321,7 @@ async def test_the_legacy_reap_opt_outs_hold_until_the_new_key_is_set(tmp_path, 
 async def test_a_session_left_with_queued_input_ends_after_boot_once_it_drains(tmp_path, monkeypatch):
     import gateway.session_finite as finite
     from gateway.session_local_recovery import recover_local_sessions
-    from thor_state_runtime import admit_session_input, list_session_admissions
+    from persistence.sqlite.state.runtime import admit_session_input, list_session_admissions
 
     armed = _capture_timers(monkeypatch)
     _stale_rows(monkeypatch)

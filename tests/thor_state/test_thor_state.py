@@ -16,7 +16,7 @@ import pytest
 import thor_state
 import thor_state_wal
 from persistence.sqlite.state import common as thor_state_common
-import thor_state_schema
+from persistence.sqlite.state import schema as thor_state_schema
 from agent.session_activity import ActivityProvenance, build_activity_snapshot
 from thor_state import SessionDB
 from persistence.sqlite.state.common import FTS_SQL, FTS_STORAGE_VERSION, SCHEMA_SQL, SCHEMA_VERSION
@@ -2391,7 +2391,7 @@ class TestFtsRebuildLoopWithoutTrigram:
             LEGACY_FTS_TRIGRAM_SQL,
             _FTS_TRIGGERS,
         )
-        from thor_state_schema import _FTS_BASE_TRIGGERS, _FTS_TRIGRAM_TRIGGERS
+        from persistence.sqlite.state.schema import _FTS_BASE_TRIGGERS, _FTS_TRIGRAM_TRIGGERS
 
         # Exhaustive and disjoint: nothing may fall out of the classification.
         assert set(_FTS_BASE_TRIGGERS) | set(_FTS_TRIGRAM_TRIGGERS) == set(_FTS_TRIGGERS)
@@ -6415,7 +6415,7 @@ class TestFts5SanitizerCharacterClass:
 
     @staticmethod
     def _sanitize(query):
-        from thor_state_search import SessionSearchMixin
+        from persistence.sqlite.state.search import SessionSearchMixin
 
         return SessionSearchMixin._sanitize_fts5_query(query)
 

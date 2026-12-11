@@ -8,7 +8,7 @@ capability, local-source, admission and busy rules), answered with the owner's c
 import asyncio
 import logging
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

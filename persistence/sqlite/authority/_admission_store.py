@@ -167,7 +167,7 @@ def claim_session_input(holder, *, epoch: int, session_id: str, gate=None, head=
         blocked = conn.execute("SELECT status FROM session_admissions WHERE target_session_id=? AND status IN ('started','unknown')", (session_id,)).fetchall()
         if any(row[0] == 'unknown' for row in blocked):
             raise AuthorityRefusal('unknown_execution')
-        from thor_state_runtime_workers import worker_states
+        from persistence.sqlite.state.runtime_workers import worker_states
         workers = worker_states(conn, session_id)
         if 'unknown' in workers:
             raise AuthorityRefusal('unknown_execution')
@@ -380,7 +380,7 @@ def recover_session_inputs(holder, *, epoch: int) -> int:
     """Never replay started work. Live worker adoption is a separate explicit operation."""
     def write(conn):
         _epoch(conn, epoch)
-        from thor_state_runtime_workers import retire_stale_children
+        from persistence.sqlite.state.runtime_workers import retire_stale_children
         retire_stale_children(conn, epoch)
         conn.execute("UPDATE worker_executions SET status='unknown' WHERE status IN ('registered','running') AND owner_epoch!=?", (epoch,))
         # A steer handed to a lost claim may or may not have reached its agent: never replayed.

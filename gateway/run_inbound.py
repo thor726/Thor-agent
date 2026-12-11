@@ -716,7 +716,7 @@ class GatewayInboundMixin(
                 authority.fence_route(_quick_key)
             return
         from gateway.session_contract import SessionActor, SessionRef
-        from thor_state_runtime import RuntimeStoreError, list_session_admissions
+        from persistence.sqlite.state.runtime import RuntimeStoreError, list_session_admissions
         ref = SessionRef(authority.profile_id, sid)
         actor = SessionActor('messaging-control', authority.profile_id,
                           frozenset({'session:submit', 'session:control'}), 'busy-command')
@@ -1332,7 +1332,7 @@ class GatewayInboundMixin(
         if (authority is None and not is_internal and not event.get_command()
                 and getattr(self, 'session_authority', None) is not None):
             # Scoped to a home this process does not serve: never fall back to the launch ledger.
-            from thor_state_runtime import RuntimeStoreError
+            from persistence.sqlite.state.runtime import RuntimeStoreError
             raise RuntimeStoreError('profile_mismatch')
         return False, None
 

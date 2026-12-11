@@ -9,7 +9,7 @@ from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_contract import SessionActor
 from gateway.session_local_title import resolve_titled_session
 from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError, begin_runtime_epoch
+from persistence.sqlite.state.runtime import RuntimeStoreError, begin_runtime_epoch
 
 
 def _authority(db):

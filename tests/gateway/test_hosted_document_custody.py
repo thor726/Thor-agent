@@ -4,7 +4,7 @@ import json
 
 from gateway.session_ingress_media import capture_native_media, release_admission_media
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
 
 
 def _document(tmp_path, name, data):

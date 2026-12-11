@@ -29,7 +29,7 @@ def adoptable_sessions(path) -> list[dict]:
     from persistence_assembly import open_persistence_reader
     from persistence.sqlite.state.local import POLICY_PREFIX
     from persistence.sqlite.state.local_migration import LEGACY_LOCAL_SOURCES, LEGACY_PREFIX, not_client_labels, validate_legacy_row
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     handles = ExitStack()
     handle = handles.enter_context(open_persistence_reader(path))
@@ -112,7 +112,7 @@ def _unreadable_store(exc: sqlite3.Error, store: str) -> str:
     """One line for a store adopt cannot read: what is wrong and what to run. Adopt opens the store
     read-only, so it neither upgrades a store from an older release nor waits out another writer."""
     from persistence.sqlite.state.errors import is_sqlite_lock_error
-    from thor_state_repair import _schema_not_built
+    from persistence.sqlite.state.repair import _schema_not_built
 
     if is_sqlite_lock_error(exc):
         return f'Error: {store} is locked by another program. Close that program, then run this command again.'

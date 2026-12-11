@@ -16,7 +16,7 @@ import thor_cli.web_routers.cron as cron_routes
 import thor_cli.web_routers.sessions as session_routes
 import thor_time
 from cron import executions, jobs
-from thor_state_runtime import claim_session_input, settle_session_input
+from persistence.sqlite.state.runtime import claim_session_input, settle_session_input
 from tests.fakes.cron_owner import admit_fire, cron_owner
 
 

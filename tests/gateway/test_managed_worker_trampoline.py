@@ -20,7 +20,7 @@ import pytest
 
 from thor_cli.process_identity import worker_birth
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch, claim_session_input
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 from tests.gateway.fixtures.local_recovery_probe import child_env, daemon, rpc, websocket
 from tests.waiting import async_wait_until
 

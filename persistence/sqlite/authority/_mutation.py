@@ -128,7 +128,7 @@ def apply_action(holder, conn, session_id, operation, payload, *, prepared=None,
                 'reset': reset_in_transaction}
     if operation in handlers:
         return handlers[operation](holder, conn, session_id, payload)
-    from thor_state_sessions import _LINEAGE_CTE_SQL
+    from persistence.sqlite.state.sessions import _LINEAGE_CTE_SQL
     from persistence.conversation.sessions import sanitize_title
     affected = set()
     result = {}
@@ -222,7 +222,7 @@ def _summarized_by_compaction(conn, physical, message_id):
         return row['active'] == 0 and row['compacted'] == 1
     if not (row['active'] == 1 or row['compacted'] == 1):
         return False
-    from thor_state_sessions import _expand_compression_lineage_ids
+    from persistence.sqlite.state.sessions import _expand_compression_lineage_ids
     from persistence.sqlite.state.compression import _CHAIN_CAP
     lineage, frontier = {physical}, [physical]
     for _ in range(_CHAIN_CAP):

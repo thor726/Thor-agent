@@ -13,7 +13,7 @@ import pytest
 
 from gateway.owner_identity import host_owner_subject, same_owner
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 MEMBERS = [{'member_id': 'one', 'profile': 'default', 'handle': 'one'},
            {'member_id': 'two', 'profile': 'two', 'handle': 'two'}]
@@ -118,7 +118,7 @@ def test_a_chat_a_webapp_tab_imported_before_the_upgrade_still_opens(store):
 
 def test_an_old_chat_a_webapp_tab_edited_is_adopted_by_the_owner(store):
     from persistence.sqlite.state.local_migration import bind_legacy_target
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     _bind(store, 'legacy-web', WEBAPP_LOGIN, source='cli')
 
     def adopt(subject):

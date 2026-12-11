@@ -379,7 +379,7 @@ class CLISessionMixin:
             return []
         try:
             from thor_cli.session_listing import query_session_listing
-            from thor_state_sessions import INTERNAL_LISTING_SOURCES
+            from persistence.sqlite.state.sessions import INTERNAL_LISTING_SOURCES
 
             return query_session_listing(
                 self._session_db, source="cli", current_session_id=self.session_id,

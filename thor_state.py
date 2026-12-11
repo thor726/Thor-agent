@@ -51,12 +51,12 @@ from persistence.sqlite.state.guard import (
     _register_test_instance, _set_last_init_error, get_last_init_error,
 )
 from persistence.sqlite.state.readpool import _READ_POOL_MAX, _proc_fd_targets, _read_budget_for, note_read_pool_exhausted
-from thor_state_sessions import SessionSessionsMixin
+from persistence.sqlite.state.sessions import SessionSessionsMixin
 from persistence.sqlite.state.fts import SessionFtsSetupMixin
 from persistence.sqlite.state.portability import SessionPortabilityMixin
-from thor_state_telegram import SessionTelegramTopicsMixin
+from persistence.sqlite.state.telegram import SessionTelegramTopicsMixin
 from persistence.sqlite.state.profile_repair import SessionProfileRepairMixin
-from thor_state_schema import SessionSchemaMixin
+from persistence.sqlite.state.schema import SessionSchemaMixin
 from persistence.sqlite.state import holders as _state_holders
 from persistence.sqlite.state import lockguard as _lockguard
 from persistence.sqlite.state.lockowners import log_write_lock_holders
@@ -73,18 +73,18 @@ from persistence.sqlite.state.messages import SessionMessagesMixin
 from persistence.sqlite.state.prune_rewrite import SessionPruneRewriteMixin
 from persistence.sqlite.state.api_content import SessionApiContentMixin
 from persistence.sqlite.state.coverage import SessionCoverageMixin
-from thor_state_rewind import SessionRewindMixin
+from persistence.sqlite.state.rewind import SessionRewindMixin
 from thor_state_wal import (
     _WAL_INCOMPAT_MARKERS, _on_disk_journal_mode, apply_database_pragmas, apply_wal_with_fallback,
 )
-from thor_state_repair import _claim_repair_attempt, preflight_db_writability, repair_state_db_schema
+from persistence.sqlite.state.repair import _claim_repair_attempt, preflight_db_writability, repair_state_db_schema
 from thor_state_titles import SessionTitlesMixin
 from persistence.sqlite.state.prompt_refresh import SessionPromptRefreshMixin
 from thor_state_usage import SessionUsageMixin
 from persistence.sqlite.state.maintenance import SessionMaintenanceMixin
 from persistence.sqlite.state.gateway import SessionGatewayMixin
 from persistence.sqlite.state.compression import SessionCompressionMixin
-from thor_state_search import SessionSearchMixin
+from persistence.sqlite.state.search import SessionSearchMixin
 
 try:  # Hard dependency, but tolerate scaffold-phase imports before pip install.
     import psutil
@@ -1529,7 +1529,7 @@ class SessionDB(
         sites return their reference instead of leaking it.
         """
         if self._shared_registry_owned:
-            from thor_state_registry import release
+            from persistence.sqlite.state.registry import release
             release(self)
             return
         self._stop_token_writer()

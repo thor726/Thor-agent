@@ -1,7 +1,7 @@
 """Exact execution results commit with settlement, before delivery/publication."""
 from contextvars import ContextVar
 
-from thor_state_runtime import RuntimeStoreError, _admission, _epoch, settle_session_input
+from persistence.sqlite.state.runtime import RuntimeStoreError, _admission, _epoch, settle_session_input
 
 execution_result: ContextVar[dict | None] = ContextVar("execution_result", default=None)
 from thor_state_terminal import RESULT_PREFIX as _RESULT_PREFIX, load_result
@@ -148,7 +148,7 @@ def close_discarded_turn(db, conn, row, notice=None, *, replace_after=None, disp
     import time
     from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, PARTIAL_FAILED_TURN_NOTICE
     from persistence.sqlite.state.local_lineage import local_physical_target
-    from thor_state_runtime import _canonical_chain
+    from persistence.sqlite.state.runtime import _canonical_chain
     target = _canonical_chain(conn, local_physical_target(conn, row['target_session_id']))[-1]
     tail = conn.execute("SELECT role, tool_calls, id, display_kind FROM messages WHERE session_id=? AND active=1 "
                         "AND role NOT IN ('session_meta','system') ORDER BY id DESC LIMIT 1", (target,)).fetchone()

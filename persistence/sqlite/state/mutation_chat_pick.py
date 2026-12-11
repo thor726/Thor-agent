@@ -8,7 +8,7 @@ one fenced transaction.
 """
 import json
 
-from thor_state_runtime import (
+from persistence.sqlite.state.runtime import (
     RuntimeStoreError, _epoch, _json, _text, mutation_receipt_key, replay_mutation_receipt,
 )
 

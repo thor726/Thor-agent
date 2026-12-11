@@ -128,7 +128,7 @@ async def test_resume_never_changes_a_running_turns_policy(tmp_path, monkeypatch
     from gateway.session_authority import initialize_session_authority
     from gateway.session_contract import Submission
     from gateway.session_controls import AuthorityConnection
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     home = _home(monkeypatch)
     store = SessionStore(home / 'sessions', GatewayConfig())
     assert store._db.db_path.parent.resolve() == home.resolve()
@@ -334,10 +334,10 @@ async def admit_during_refresh(authority, actor, sid, refresh, barrier):
     while that admission is still queued: the owner loop is held until it finishes, so the drain (a task the
     admission scheduled) cannot start the turn first. The refused transaction left the stored policy and its
     generation as they were. ``(refresh result, admission)``."""
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     from gateway.session_contract import SessionRef, Submission
     from persistence.sqlite.state.local import local_receipt
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     entered, release, done, outcome = barrier
     task = asyncio.create_task(refresh)
     await async_wait_until(entered.is_set, what='the refresh to reach its commit')
@@ -359,7 +359,7 @@ async def admit_during_refresh(authority, actor, sid, refresh, barrier):
 async def test_an_admission_queued_during_an_attach_refresh_keeps_the_old_policy(tmp_path, monkeypatch):
     """The idle check is inside the refresh's write transaction: a turn queued after the refresh read the
     stored policy refuses the commit, and that turn runs the policy it was admitted under."""
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
     from persistence.sqlite.state.local import local_receipt
     home = _home(monkeypatch)
     seen = []
@@ -660,7 +660,7 @@ def test_a_skipped_resume_refresh_warns_unless_the_session_is_busy(monkeypatch, 
     silent no-refresh, so it is a WARNING."""
     import logging
     from gateway import session_policy_refresh as refresh
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     for failure in (RuntimeStoreError('session_busy'), RuntimeStoreError('launch_credentials_unavailable'),
                     OSError('config.yaml unreadable')):
         async def fail(authority, ref, failure=failure):

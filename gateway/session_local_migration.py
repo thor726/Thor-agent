@@ -14,7 +14,7 @@ from urllib.parse import urlsplit
 from gateway.config import Platform
 from gateway.session import SessionEntry, SessionSource
 from gateway.session_contract import SessionRef
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def bind_native_transport(authority, actor, identity):
@@ -84,7 +84,7 @@ def legacy_launch_params(row):
     returned apart.
     """
     params = {key: row[key] for key in ('cwd', 'model') if row.get(key)}
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     saved = _parse_model_config(row.get('model_config'))
     from persistence.sqlite.state.gateway import SessionGatewayMixin
     route = SessionGatewayMixin.session_gateway_runtime(row)
@@ -133,7 +133,7 @@ def legacy_launch_params(row):
 def bot_chat_row(row):
     """Main's Bot Chat rule for a stored row: the ``follow_profile_config`` marker, or, for a row
     written before the marker existed, the exact title ``Bot Chat``."""
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     saved = _parse_model_config(row.get('model_config'))
     return saved.get('follow_profile_config') is True or str(row.get('title') or '').strip() == 'Bot Chat'
 
@@ -141,7 +141,7 @@ def bot_chat_row(row):
 def composer_pick_holds(row, config):
     """Whether *row*'s composer pick still holds: the profile (*config*) targets what it diverged from."""
     from gateway.session_policy import profile_target
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     composer = _parse_model_config(row.get('model_config')).get('composer_override_profile')
     return isinstance(composer, dict) and (
         str(composer.get('model') or '').strip(), str(composer.get('provider') or '').strip(),
@@ -210,7 +210,7 @@ def _route_is_usage_stamp(row):
     usage stamp: no ``gateway_runtime`` and no top-level ``provider``/``base_url`` in ``model_config``.
     That stamp records which endpoint billed the last turn (the profile's route at the time), not a
     route the user picked for this session."""
-    from thor_state_sessions import _parse_model_config
+    from persistence.sqlite.state.sessions import _parse_model_config
     saved = _parse_model_config(row.get('model_config'))
     runtime = saved.get('gateway_runtime')
     if isinstance(runtime, dict) and runtime.get('provider'):

@@ -11,7 +11,7 @@ import pytest
 from gateway import run_runtime
 from gateway.session_authority import LiveSession
 from thor_state import SessionDB
-from thor_state_runtime import admit_session_input, begin_runtime_epoch
+from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch
 from tools.bot_live_delivery import _locked, _write
 
 

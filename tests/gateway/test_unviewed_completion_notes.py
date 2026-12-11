@@ -21,7 +21,7 @@ def _no_delegations():
 
 
 def _human(authority, ref, request_id, text):
-    from thor_state_runtime import admit_session_input
+    from persistence.sqlite.state.runtime import admit_session_input
     return admit_session_input(authority.db, epoch=authority.epoch, principal_id='test-owner',
                                session_id=ref.session_id, request_id=request_id, payload={'text': text})
 

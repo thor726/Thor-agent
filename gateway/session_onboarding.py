@@ -17,7 +17,7 @@ import uuid
 from functools import partial
 
 from gateway.session_contract import SessionRef
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

@@ -1,7 +1,7 @@
 """An owner ``rewind`` of a composite compaction carrier keeps its handoff (main parity)."""
 from agent.context_compressor import HISTORICAL_TASK_HEADING, SUMMARY_PREFIX, _SUMMARY_END_MARKER
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def _rewind(db, target, request_id, **extra):

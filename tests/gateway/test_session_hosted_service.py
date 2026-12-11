@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch, RuntimeStoreError
+from persistence.sqlite.state.runtime import begin_runtime_epoch, RuntimeStoreError
 
 
 @pytest.mark.asyncio

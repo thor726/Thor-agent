@@ -44,7 +44,7 @@ def _frozen_cwd(db, session_id) -> str:
     import sqlite3
 
     from persistence.sqlite.state.local import local_receipt
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     try:
         return str(local_receipt(db, session_id)["policy"].get("cwd") or "").strip()
     except (RuntimeStoreError, KeyError, AttributeError, sqlite3.Error):  # no readable policy: use the row's cwd

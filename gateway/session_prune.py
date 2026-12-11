@@ -8,7 +8,7 @@ the store under a live gateway would be a second writer, so it never does.
 import asyncio
 from pathlib import Path
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 _SCALARS = (type(None), bool, int, float, str)
 

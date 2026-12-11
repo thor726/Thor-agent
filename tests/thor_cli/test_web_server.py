@@ -229,7 +229,7 @@ def mutation_owner(monkeypatch, _isolate_thor_home):
     from thor_constants import get_thor_home
     from thor_cli.web_server import app
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     home = get_thor_home()
     db = SessionDB(db_path=home / 'state.db')
@@ -4167,7 +4167,7 @@ class TestDeleteSessionEndpoint:
         from thor_cli import profiles as profiles_mod
         from thor_cli.web_server import app
         from thor_state import SessionDB
-        from thor_state_runtime import begin_runtime_epoch
+        from persistence.sqlite.state.runtime import begin_runtime_epoch
 
         profile_home = profiles_mod.get_profile_dir("worker")
         profile_home.mkdir(parents=True)

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 import thor_yaml as yaml
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 from gateway.session_tui_config import _set_display, _write_profile_config
 

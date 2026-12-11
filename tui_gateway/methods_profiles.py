@@ -124,14 +124,14 @@ def _resurrect_recoverable_canonical(db, profile_path, session_id):
         tip_id = _try(lambda: db.get_compression_tip(session_id), None) or session_id
         tip = (_try(lambda: db.get_session(tip_id), None) or row) if tip_id != session_id else row
         from thor_state import SessionDB
-        from thor_state_registry import acquire
+        from persistence.sqlite.state.registry import acquire
         if (tip.get("end_reason") or "") not in SessionDB.RECOVERABLE_END_REASONS:
             return False
         wdb = acquire(Path(profile_path) / "state.db")
         try:
             return bool(wdb.unarchive_recoverable_session(session_id))
         finally:
-            _best_effort(lambda: _lazy("thor_state_registry", "release_or_close")(wdb))
+            _best_effort(lambda: _lazy("persistence.sqlite.state.registry", "release_or_close")(wdb))
     except Exception:
         return False
 

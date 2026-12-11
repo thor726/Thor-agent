@@ -1,6 +1,6 @@
 """Control-only ownership for unbound legacy history; never an execution policy."""
 import json
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 BINDING_PREFIX = 'gateway.history_control.v1.'
 

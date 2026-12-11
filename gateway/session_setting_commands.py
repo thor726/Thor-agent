@@ -91,7 +91,7 @@ async def commit_reasoning_command(authority, actor, ref, value, persist_global)
     from gateway.session_mutations import mutate_session
     from thor_constants import parse_reasoning_effort
     from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     if value == 'reset' and not persist_global:  # ``reset --global`` is the handler's named refusal
         effort = None
     elif value != 'reset' and parse_reasoning_effort(value) is not None:
@@ -127,7 +127,7 @@ async def apply_pending_reasoning(authority, ref, live):
     import asyncio
     from gateway.session_mutations import write_mutation
     from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     pending, live.pending_reasoning = live.pending_reasoning, None
     if pending is None:
         return

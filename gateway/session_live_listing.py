@@ -17,7 +17,7 @@ import json
 from dataclasses import dataclass
 
 from gateway.session_contract import SessionHandle, SessionRef
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 # Sessions per worker-thread read; each batch is one await, so the loop serves other work between them.
 LISTING_BATCH = 256

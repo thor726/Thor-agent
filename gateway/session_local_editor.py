@@ -3,7 +3,7 @@ from contextlib import contextmanager
 from dataclasses import asdict
 import uuid
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def validate_editor(source, editor):

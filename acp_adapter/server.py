@@ -1022,7 +1022,7 @@ class ThorACPAgent(SlashCommandsMixin, acp.Agent):
                         and _adb is not None and _adb is self.session_manager._get_db()
                         and getattr(state.agent, "_session_db_created", False)):
                     from agent.turn_failure_copy import CONTENT_REFUSED_NOTICE
-                    from thor_state_rewind import retain_refused_turn_for_display
+                    from persistence.sqlite.state.rewind import retain_refused_turn_for_display
                     retain_refused_turn_for_display(
                         _adb, getattr(state.agent, "session_id", session_id),
                         notice=CONTENT_REFUSED_NOTICE,

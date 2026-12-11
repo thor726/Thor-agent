@@ -29,7 +29,7 @@ import shutil
 from thor_cli.sqlite_safe_read import LiveConnectionError, offline_file_access
 from thor_cli.web_server_sessions import _open_session_db_at_path
 from thor_state import SessionDB
-from thor_state_repair import _db_fingerprint
+from persistence.sqlite.state.repair import _db_fingerprint
 
 
 def _ids(db) -> list:

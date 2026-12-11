@@ -9,7 +9,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from gateway.session_results import retain_result
 from thor_state import SessionDB
 from tools.bot_live_delivery import _locked, _read, _write

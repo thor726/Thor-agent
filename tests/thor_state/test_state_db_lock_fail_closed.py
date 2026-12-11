@@ -34,10 +34,10 @@ from pathlib import Path
 import pytest
 
 import thor_state
-import thor_state_repair
+from persistence.sqlite.state import repair as thor_state_repair
 from persistence.sqlite.state import common as thor_state_common
 from thor_state import SessionDB
-from thor_state_repair import repair_state_db_schema
+from persistence.sqlite.state.repair import repair_state_db_schema
 
 
 def _make_unopenable(lock_path: Path) -> None:

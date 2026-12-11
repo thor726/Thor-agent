@@ -7,7 +7,7 @@ subscriptions that ``kanban_create`` bound to a subagent while that subagent's r
 
 from __future__ import annotations
 
-from thor_state_sessions import _collect_delegate_child_ids, _parse_model_config
+from persistence.sqlite.state.sessions import _collect_delegate_child_ids, _parse_model_config
 
 
 def delegate_descendant_ids(db, session_id: str) -> list[str]:

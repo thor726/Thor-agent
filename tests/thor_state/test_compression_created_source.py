@@ -30,7 +30,7 @@ def test_desktop_worker_heals_gui_to_desktop(tmp_path, child_created):
     """A managed Desktop worker's platform is the policy label ``gui``. The healed
     column is ``desktop``, the same surface the in-process agent and the insert stamp.
     An auxiliary-usage ``unknown`` placeholder is unset too, as in the creator upsert."""
-    import thor_state_runtime as rt
+    from persistence.sqlite.state import runtime as rt
 
     db = SessionDB(db_path=tmp_path / "state.db")
     try:

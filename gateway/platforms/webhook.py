@@ -855,7 +855,7 @@ class WebhookAdapter(BasePlatformAdapter):
         return "accepted"
 
     async def _finalize_delivery(self, event, authority, receipt):
-        from thor_state_runtime import get_session_admission
+        from persistence.sqlite.state.runtime import get_session_admission
         try:
             row = get_session_admission(authority.db, admission_id=receipt.admission_id)
             if row['status'] in {'queued', 'started'}:

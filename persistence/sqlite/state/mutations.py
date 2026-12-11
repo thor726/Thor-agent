@@ -1,6 +1,6 @@
 """Closed action handlers inside the runtime mutation receipt transaction."""
 import time
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 METADATA_FIELDS = {'title': str, 'archived': bool, 'hidden': bool, 'pinned': bool, 'unread': bool}
 
@@ -178,7 +178,7 @@ def _summarized_by_compaction(conn, physical, message_id):
         return row['active'] == 0 and row['compacted'] == 1
     if not (row['active'] == 1 or row['compacted'] == 1):
         return False
-    from thor_state_sessions import _expand_compression_lineage_ids
+    from persistence.sqlite.state.sessions import _expand_compression_lineage_ids
     from persistence.sqlite.state.compression import _CHAIN_CAP
     lineage, frontier = {physical}, [physical]
     for _ in range(_CHAIN_CAP):

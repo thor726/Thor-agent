@@ -695,7 +695,7 @@ def owner(tmp_path):
     from gateway.session import SessionStore
     from gateway.session_authority import SessionAuthority
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     db = SessionDB(tmp_path / 'state.db')
     store = SessionStore(config=GatewayConfig(), sessions_dir=tmp_path / 'sessions')

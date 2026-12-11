@@ -264,7 +264,7 @@ class TestSessionDbCacheAfterProfileDelete:
         import shutil
 
         import thor_state
-        import thor_state_registry as registry
+        from persistence.sqlite.state import registry
         from thor_constants import reset_thor_home_override, set_thor_home_override
         from thor_cli.goals import GoalState, _get_session_db, load_goal, save_goal
 
@@ -940,7 +940,7 @@ def test_goal_session_db_is_the_registry_shared_handle(thor_home):
     minting a bare ``SessionDB()``: a second writer per profile carries its own token-writer
     thread and close-time checkpoint beside the gateway's handle (the #90837 corruption shape)."""
     from thor_cli import goals
-    import thor_state_registry as registry
+    from persistence.sqlite.state import registry
 
     db = goals._get_session_db()
     assert db is not None

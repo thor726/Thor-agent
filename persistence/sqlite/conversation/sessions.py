@@ -33,8 +33,8 @@ from persistence.sqlite.state.common import _RESET_CHILD_SQL, _shape_preview, _s
 from persistence.sqlite.state.local import LOCAL_POLICY_GLOB_LITERAL, POLICY_PREFIX, local_policy_target_expr
 from persistence.sqlite.state.local_migration import LEGACY_PREFIX
 from persistence.sqlite.state.mutation_retirement import create_conflict
-from thor_state_runtime import RuntimeStoreError
-from thor_state_sessions_model_config import recent_model_config_key_ids
+from persistence.sqlite.state.runtime import RuntimeStoreError
+from persistence.sqlite.state.sessions_model_config import recent_model_config_key_ids
 
 from .._errors import refusals
 

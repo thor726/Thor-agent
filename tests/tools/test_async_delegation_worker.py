@@ -8,7 +8,7 @@ import psutil
 
 from thor_cli.process_identity import worker_birth
 from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 from tools import async_delegation as ledger
 
 

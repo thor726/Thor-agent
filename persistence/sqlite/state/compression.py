@@ -330,7 +330,7 @@ class SessionCompressionMixin:
         """INSERT the compression child's ``sessions`` row copied from *parent*. Same contract as
         _insert_session_row's compression-fork backfill: the child stays on the parent's profile and keeps
         gateway routing/origin columns; no owner on either side -> this store's profile."""
-        from thor_state_sessions import _parse_model_config
+        from persistence.sqlite.state.sessions import _parse_model_config
         # Pin/archive and the conversation keys are compression-lineage state; canonical branch/reset
         # verbs also publish through here, and their child is its own conversation.
         continuation = not any(k in (model_config or {}) for k in ("_branched_from", "_reset_from"))

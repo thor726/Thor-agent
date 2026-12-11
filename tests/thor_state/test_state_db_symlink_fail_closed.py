@@ -122,7 +122,7 @@ class TestSecureStateDbSymlinkFailClosed:
         """The shared registry (gateway, CLI) resolves the path before SessionDB
         sees it, so it must judge the link first: a dangling one never gets a
         store created behind it."""
-        import thor_state_registry
+        from persistence.sqlite.state import registry as thor_state_registry
 
         target = tmp_path / "unmounted" / "state.db"
         target.parent.mkdir()
@@ -136,7 +136,7 @@ class TestSecureStateDbSymlinkFailClosed:
         assert not target.exists()
 
     def test_registry_opens_through_operator_store_link(self, tmp_path):
-        import thor_state_registry
+        from persistence.sqlite.state import registry as thor_state_registry
 
         store = tmp_path / "dataset" / "state.db"
         store.parent.mkdir()

@@ -14,7 +14,7 @@ from gateway import run_runtime
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_contract import SessionActor, SessionRef, Submission
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch, list_session_admissions
+from persistence.sqlite.state.runtime import begin_runtime_epoch, list_session_admissions
 from tests.waiting import async_wait_until
 
 pytestmark = pytest.mark.usefixtures("authority_cwd_in_tmp")  # symbolic profile ids are relative homes

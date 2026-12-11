@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import shutil
 
-import thor_state_registry as registry
+from persistence.sqlite.state import registry
 
 
 def _seed(path):

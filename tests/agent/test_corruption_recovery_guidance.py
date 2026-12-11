@@ -105,7 +105,7 @@ def test_corrupt_guidance_pins_the_failing_profile(tmp_path, monkeypatch):
 
     import gateway.run as gateway_run
     from thor_state import _default_db_path
-    from thor_state_repair import _persistent_repair_exhausted_error
+    from persistence.sqlite.state.repair import _persistent_repair_exhausted_error
     from run_agent import AIAgent
 
     root = tmp_path / "thor"

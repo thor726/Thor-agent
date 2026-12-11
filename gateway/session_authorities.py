@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from thor_constants import get_thor_home, get_thor_home_override, thor_home_key
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 class SessionAuthorities:
@@ -223,7 +223,7 @@ def require_active_authority(runner, store=None):
         from gateway.run_runtime import refuse_parked_scope
         refuse_parked_scope(runner)  # retryable while its profile is parked
     if authority is None or (store is not None and store() is not authority.db):
-        from thor_state_runtime import RuntimeStoreError
+        from persistence.sqlite.state.runtime import RuntimeStoreError
         raise RuntimeStoreError('profile_mismatch')
     return authority
 

@@ -96,7 +96,7 @@ def _mcp_servers(policy, config, live, toolsets, secrets, replaced):
     names into the returned toolsets. An editor-MCP session keeps its frozen servers."""
     from gateway.session_policy import _extract_config_secrets, _resolve_toolsets
     from thor_cli.tools_config import enabled_mcp_server_names
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     if policy.editor_mcp_json is not None:
         return toolsets
     request = json.loads(policy.request_json)

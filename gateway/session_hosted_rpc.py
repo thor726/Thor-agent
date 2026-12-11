@@ -14,7 +14,7 @@ import json
 from gateway.hosted_room_driver import TaskIdentity
 from gateway.owner_identity import same_owner
 from gateway.session_contract import SessionRef, Submission
-from thor_state_runtime import RuntimeStoreError, list_session_admissions
+from persistence.sqlite.state.runtime import RuntimeStoreError, list_session_admissions
 
 _RESULTLESS_OUTCOMES = frozenset({'interrupted', 'cancelled'})
 # Encoded receipts per ``results`` read; under the 512 KiB private-socket response line.
@@ -110,7 +110,7 @@ class HostedRoomAuthorityRPC:
             await tracked_write(self.authority, partial(
                 commit_local_session, self.authority.db, epoch=self.authority.epoch, receipt=staged))
             restore_local_session(self.authority, staged['session_id'])
-        from thor_state_runtime import _epoch
+        from persistence.sqlite.state.runtime import _epoch
         def label(conn):
             _epoch(conn, self.authority.epoch)
             conn.execute('UPDATE sessions SET title=?, hidden=1 WHERE id=?',

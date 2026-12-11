@@ -26,7 +26,7 @@ def _like(value: str) -> str:
 
 
 def _cwd_prefix_filter(value: str) -> tuple[list[str], list]:
-    from thor_state_sessions import _cwd_prefix_clause
+    from persistence.sqlite.state.sessions import _cwd_prefix_clause
     clause, params = _cwd_prefix_clause(value)
     return [clause], list(params)
 
@@ -185,7 +185,7 @@ class SessionMaintenanceMixin:
     def compact_settled_results(self) -> int:
         """Compact one bounded batch of settled admissions' stored results past the retry horizon
         (``thor_state_settled_results``); 0 without a write when nothing is due."""
-        from thor_state_settled_results import compact_settled_results, settled_results_due
+        from persistence.sqlite.state.settled_results import compact_settled_results, settled_results_due
         with self._read_ctx() as conn:
             if not settled_results_due(conn):
                 return 0
@@ -599,7 +599,7 @@ class SessionMaintenanceMixin:
         ``request_dump_*``) for pruned sessions are removed as part of the same sweep (issue #3015).
         Messaging and UI sources are never touched here. See #54189.
         """
-        from thor_state_repair import _release_auto_maintenance_lock, _try_acquire_auto_maintenance_lock
+        from persistence.sqlite.state.repair import _release_auto_maintenance_lock, _try_acquire_auto_maintenance_lock
         result: dict[str, Any] = {"skipped": False, "pruned": 0, "closed": 0, "vacuumed": False}
         if retention_days is None or retention_days < 0:
             # A negative retention would build a future cutoff and match every ended

@@ -222,7 +222,7 @@ class SessionTitlesMixin:
         it is an ordinary archived conversation now, listed under Archived and back in the sidebar
         if the user unarchives it. The idle sweep, bulk archive and the reapers never call this.
         Returns the ids whose title was released."""
-        from thor_state_sessions import _LINEAGE_CTE_SQL
+        from persistence.sqlite.state.sessions import _LINEAGE_CTE_SQL
         lineage = (session_id, session_id)
         # Visible reaped rows retire too: no reaper archives, so this call is always the user's.
         # A legacy accidental archive (old code, title + recoverable stamp kept) never comes here

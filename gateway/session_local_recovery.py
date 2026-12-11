@@ -10,7 +10,7 @@ from gateway.session import SessionEntry, SessionSource
 from gateway.session_contract import SessionRef
 from persistence.sqlite.state.keys import local_identity
 from persistence.sqlite.state.local import POLICY_PREFIX, local_receipt
-from thor_state_runtime import RuntimeStoreError, list_session_admissions
+from persistence.sqlite.state.runtime import RuntimeStoreError, list_session_admissions
 
 
 def local_adapter_map(authority):
@@ -453,7 +453,7 @@ def release_handed_off_receipts(db, *, epoch):
     now holds: any other refused receipt stays as it is, logged when it is touched."""
     from gateway.session_route_recovery import _messaging_platform
     from persistence.sqlite.state.local import hand_off_conversations, moved_receipts
-    from thor_state_runtime import _epoch
+    from persistence.sqlite.state.runtime import _epoch
 
     def write(conn):
         _epoch(conn, epoch)

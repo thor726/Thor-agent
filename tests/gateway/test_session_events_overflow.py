@@ -30,7 +30,7 @@ async def test_overflowed_subscriber_is_detached_and_told_to_resume(tmp_path):
     from gateway.session_contract import SessionRef
     from gateway.session_controls import AuthorityConnection
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
     from tui_gateway.transport import FanoutTransport
 
     with SessionDB(db_path=tmp_path / 'state.db') as db:

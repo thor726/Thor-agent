@@ -11,7 +11,7 @@ import pytest
 
 from thor_cli.process_identity import worker_birth
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def hello(process):

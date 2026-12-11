@@ -15,7 +15,7 @@ async def test_legacy_history_adoption_is_native_owned_atomic_and_retryable(tmp_
     from gateway.session_contract import SessionActor
     from gateway.session_local_title import resolve_titled_session
     from persistence.sqlite.state.local import local_receipt
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     # A code folder under focus: the row's saved cwd must not adopt it into the coding posture.
@@ -101,7 +101,7 @@ async def test_legacy_adoption_refuses_live_owner_and_foreign_profile_without_wr
     from gateway.session_contract import SessionActor
     from gateway.session_local_title import resolve_titled_session
     from thor_cli.active_sessions import try_acquire_active_session, release_active_session
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'cli': []}})

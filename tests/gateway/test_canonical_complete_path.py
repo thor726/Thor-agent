@@ -13,7 +13,7 @@ from gateway import session_policy
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_controls import AuthorityConnection
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
 @pytest.fixture

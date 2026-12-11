@@ -6,7 +6,7 @@ also proves dispatch ran AFTER the commit, never before.
 
 import pytest
 
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from thor_cli.plugins import get_plugin_manager
 from thor_state import SessionDB
 

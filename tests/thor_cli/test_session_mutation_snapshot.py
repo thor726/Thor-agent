@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from gateway.session_authority import SessionAuthority
 from thor_cli.web_routers.sessions import manage_router
 from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
 @pytest.mark.asyncio

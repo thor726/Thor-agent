@@ -41,7 +41,7 @@ def test_finished_worker_keeps_its_result_on_slow_or_nonzero_exit(tmp_path, monk
     from gateway.session_contract import Submission
     from gateway.session_policy import build_policy
     from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch, claim_session_input
+    from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     db = SessionDB(db_path=tmp_path / 'state.db')

@@ -35,7 +35,7 @@ from pathlib import Path
 import pytest
 
 from thor_state import repair_state_db_schema
-from thor_state_repair import _connect_repair_durable
+from persistence.sqlite.state.repair import _connect_repair_durable
 
 
 def _make_db(tmp_path: Path) -> Path:

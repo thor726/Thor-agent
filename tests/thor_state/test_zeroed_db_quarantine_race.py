@@ -11,7 +11,7 @@ import threading
 from pathlib import Path
 
 import thor_state as hs
-import thor_state_repair
+from persistence.sqlite.state import repair as thor_state_repair
 
 
 def test_preflight_cannot_observe_db_mid_quarantine(tmp_path, monkeypatch):

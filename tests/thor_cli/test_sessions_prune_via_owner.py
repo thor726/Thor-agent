@@ -15,7 +15,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_controls import AuthorityConnection
 from thor_cli import sessions_cmd

@@ -13,7 +13,7 @@ import pytest
 
 from gateway.session_contract import SessionActor, SessionRef
 from persistence.sqlite.state.local import POLICY_PREFIX
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 _CAPS = frozenset({'session:create', 'session:read', 'session:submit'})
 

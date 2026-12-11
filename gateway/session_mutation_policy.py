@@ -7,7 +7,7 @@ import asyncio
 import json
 from dataclasses import asdict, replace
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def _rebind(authority, prepared, old, policy, **extra):

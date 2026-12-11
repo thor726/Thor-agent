@@ -86,7 +86,7 @@ class TestDeleteSessionCompressionChain(_SessionsCompressionEndpoints):
         from thor_cli.web_server import app
         from thor_constants import get_thor_home
         from thor_state import SessionDB
-        from thor_state_runtime import begin_runtime_epoch
+        from persistence.sqlite.state.runtime import begin_runtime_epoch
 
         db = SessionDB()
         try:

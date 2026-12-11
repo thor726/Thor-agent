@@ -9,7 +9,7 @@ import logging
 from pathlib import Path
 
 from gateway.session_contract import SessionRef, Submission
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 _forward_identity = ContextVar('a2a_forward_identity', default=None)

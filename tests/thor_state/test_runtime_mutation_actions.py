@@ -2,7 +2,7 @@
 import sqlite3
 import pytest
 from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state import runtime as rt
 
 
 def test_sidebar_edit_is_atomic_and_revision_fenced(tmp_path):

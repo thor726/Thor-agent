@@ -7,7 +7,7 @@ decides which live rows read as closed.
 """
 from gateway.session_history_mount import is_history_mount
 from persistence.sqlite.state.local import local_receipt
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def _local_target(authority, session_id):
