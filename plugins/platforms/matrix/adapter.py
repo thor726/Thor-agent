@@ -81,6 +81,7 @@ from gateway.platforms.helpers import ThreadParticipationTracker, hash_for_log
 from plugins.platforms.matrix.media_download import MatrixMediaTooLarge, download_mxc_capped, read_body_capped
 from plugins.platforms.matrix.adapter_html import _latex_to_tokens, _pre_sanitize_matrix_markdown, _sanitize_matrix_html
 from plugins.platforms.matrix.session_proxy import matrix_redaction_proxy
+from plugins.platforms.matrix.adapter_catch_up import CatchUpRateLimited, MatrixCatchUp, resolve_catch_up_window
 from plugins.platforms.matrix.voice_mention import ParkedVoices, VoiceGate, has_voice_marker, is_voice_event
 
 logger = logging.getLogger(__name__)
@@ -706,6 +707,7 @@ class MatrixAdapter(BasePlatformAdapter):
         self._invite_join_tasks: dict[str, asyncio.Task] = {}
         self._closing = False
         self._startup_ts: float = 0.0
+        self._catch_up = MatrixCatchUp(resolve_catch_up_window(config.extra))  # startup replay + skip reports
         self._reset_clock_skew_detector()
         self._last_sync_ts: float = 0.0
         self._dm_rooms: dict[str, bool] = {}
@@ -1160,14 +1162,18 @@ class MatrixAdapter(BasePlatformAdapter):
                             "'not verified by its owner'): %s", exc)
 
     async def _connect_initial_sync(self, client: Any) -> None:
-        """Full initial sync: seed joined rooms, DM cache, and dispatch queued to-device events."""
+        """Full initial sync (or catch-up resume): seed joined rooms, DM cache, and dispatch queued to-device events."""
         try:
-            sync_data = await client.sync(timeout=10000, full_state=True)
+            sync_data = await self._catch_up.initial_sync(
+                client, store_dir=self._store_dir, user_id=self._user_id, startup_ts=self._startup_ts,
+                joined_rooms=self._joined_rooms)
             if isinstance(sync_data, dict):
-                self._joined_rooms.clear()
                 await self._absorb_sync(client, sync_data, initial=True)
+                self._catch_up.report_initial_sync(bool(self._encryption))
             else:
                 logger.warning("Matrix: initial sync returned unexpected type %s", type(sync_data).__name__)
+        except CatchUpRateLimited:  # fail the connect: the reconnect retries from the kept cursor
+            raise
         except Exception as exc:
             logger.warning("Matrix: initial sync error: %s", describe_proxy_error(exc, matrix_redaction_proxy(self._proxy_url, self._homeserver)) or exc)
 
@@ -1196,6 +1202,7 @@ class MatrixAdapter(BasePlatformAdapter):
         self._client = client
         if not await self._connect_authenticate(client, api):
             return False
+        self._catch_up.prepare_store(client, self._store_dir, self._user_id, inbound=self._message_handler is not None)
         if self._encryption and not await self._connect_setup_e2ee(client, api, state_store):
             return False
         from mautrix.client import InternalEventType as IntEvt
@@ -1205,6 +1212,7 @@ class MatrixAdapter(BasePlatformAdapter):
         client.add_event_handler(EventType.REACTION, self._on_reaction, wait_sync=True)
         client.add_event_handler(IntEvt.INVITE, self._on_invite, wait_sync=True)
         self._startup_ts = time.time()
+        self._catch_up.start_connect()  # disconnect() above flushed any open window; count only this connect
         self._reset_clock_skew_detector()  # a reconnect after an NTP fix starts clean
         self._closing = False
         await self._connect_initial_sync(client)
@@ -1220,6 +1228,7 @@ class MatrixAdapter(BasePlatformAdapter):
 
     async def disconnect(self) -> None:
         self._closing = True
+        self._catch_up.flush_backlog()
         if self._sync_task and not self._sync_task.done():
             self._sync_task.cancel()
             try:
@@ -1721,6 +1730,7 @@ class MatrixAdapter(BasePlatformAdapter):
                 sync_data = await asyncio.wait_for(client.sync(since=next_batch, timeout=30000), timeout=45.0)
                 if isinstance(sync_data, dict):
                     next_batch = await self._absorb_sync(client, sync_data) or next_batch
+                    self._catch_up.flush_backlog()  # quiet room: most startup decrypts are done (a slow one may undercount)
                     await asyncio.sleep(0)  # let fresh invite joins start before the next sync
             except asyncio.CancelledError:
                 return
@@ -1897,9 +1907,13 @@ class MatrixAdapter(BasePlatformAdapter):
             return
         # Startup grace: ignore old messages replayed by the initial sync.
         event_ts = _matrix_event_timestamp_seconds(event)
-        if event_ts and event_ts < self._startup_ts - _STARTUP_GRACE_SECONDS:
+        catch_up = self._catch_up.take_exemption(event_id)
+        if event_ts and event_ts < self._startup_ts - _STARTUP_GRACE_SECONDS and not catch_up:
+            self._catch_up.count_skip(self._startup_ts - event_ts)
             self._note_late_grace_drop(event_ts)
             return
+        if not catch_up:  # first live message closes the E2EE backlog window (a slow decrypt may undercount)
+            self._catch_up.flush_backlog()
         content = getattr(event, "content", None)
         if content is None:
             return
