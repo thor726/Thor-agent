@@ -232,6 +232,8 @@ COMMAND_REGISTRY: list[CommandDef] = [
     CommandDef("voice", "Toggle voice mode", "Configuration",
                args_hint="[on|off|tts|status]", subcommands=("on", "off", "tts", "status"),
                desktop="composer-voice"),
+    CommandDef("mute", "Mute this chat (slash commands still work)", "Configuration",
+               args_hint="[duration]"),
     CommandDef("wake", "Toggle the 'Hey Thor' wake word listener", "Configuration",
                cli_only=True, args_hint="[on|off|status]", subcommands=("on", "off", "status")),
     CommandDef("busy", "Control how messages behave while Thor is working", "Configuration",

@@ -5,6 +5,7 @@ gateway.platforms.*.
 """
 
 import re
+import time
 import unicodedata
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -149,6 +150,14 @@ class MessageEvent:
     # Where the webhook route that produced this event delivers its reply: target names only,
     # never deserialized from ingress metadata.
     _webhook_delivery_platforms: Optional[tuple[str, ...]] = field(default=None, init=False, repr=False, compare=False)
+
+    # When this message arrived (wall clock): /mute judges by arrival, not by when the
+    # gate runs, so a text batch flushed after the second /mute still drops a message
+    # sent while muted.
+    _received_at: float = field(default_factory=time.time, kw_only=True, repr=False, compare=False)
+    # A turn the gateway already accepted (queued, or produced by a slash command) is never
+    # re-judged by the mute gate.
+    _mute_exempt: bool = field(default=False, kw_only=True, repr=False, compare=False)
 
     def accept_interrupt(self) -> None:
         """The runner's stop/reset handler ran (past admission and slash access): the receiving adapter

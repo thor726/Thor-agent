@@ -68,6 +68,8 @@ async def _route(runner, event) -> bool:
     if reply is not None:
         event._consumer_reply = reply or None
         return True
+    if runner._mute_drops(event):  # /mute: dropped like a direct adapter's, after prompt answers
+        return True
     if not runner._is_session_running(key):
         return False
     return bool(await runner._route_plaintext_approval_while_busy(event, key)
