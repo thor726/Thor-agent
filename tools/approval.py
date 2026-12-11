@@ -38,6 +38,7 @@ from tools.approval_floors import (
 )
 from tools.approval_gateway_wait import _await_gateway_decision
 from tools.approval_provenance import allowlisted_result, preapproved_result
+from tools.approval_remote_vcs import detect_remote_writes
 from tools.approval_prompt import _present_with_selected_transport, _transport_choice, prompt_dangerous_approval
 from tools.approval_smart import _smart_verdict
 
@@ -738,6 +739,7 @@ class _Unattended:
     clause: str     # "why nobody can approve" (lower-case sentence fragment)
     scope: str      # "in cron jobs" — completes "To allow ... {scope}"
     trust: str      # execute_code: "approve only if {trust}"
+    person_asked: bool = False  # True when the turn is the person's own request (their `-q`): remote writes run unprompted
 
     def mode(self) -> str:
         # Looked up on the defining module at call time so tests patching the getters keep working.
@@ -757,6 +759,7 @@ _SINGLE_QUERY_CTX = _Unattended(
     "single_query", "single_query_mode",
     "single-query mode (-q) runs without a user present to approve it",
     "in single-query mode", "this single-query run is intentionally trusted",
+    person_asked=True,
 )
 _CRON_CTX = _Unattended(
     "cron", "cron_mode", "cron jobs run without a user present to approve it",
@@ -836,10 +839,9 @@ def _unattended_deny(command: str, ctx: _Unattended) -> dict | None:
     if ctx.mode() != "deny":
         return None
 
-    def block(subject: str) -> dict:
-        return {"approved": False, "message": ctx.block_message(
-            subject, noun="dangerous commands",
-            advice="Find an alternative approach that avoids this command.")}
+    def block(subject: str, noun: str = "dangerous commands",
+              advice: str = "Find an alternative approach that avoids this command.") -> dict:
+        return {"approved": False, "message": ctx.block_message(subject, noun=noun, advice=advice)}
 
     pending = _unapproved_findings(command, _is_permanently_approved)
     if pending is not None:
@@ -848,7 +850,16 @@ def _unattended_deny(command: str, ctx: _Unattended) -> dict | None:
         if ctx.name == "single_query":
             result.update(pattern_key=keys[0], description=description)
         return result
-    return None
+    # A person's own turn (attended, or -q) runs these unprompted; a turn Thor started may not.
+    if ctx.person_asked:
+        return None
+    writes = [key for key in detect_remote_writes(command) if not _is_permanently_approved(key)]
+    if not writes:
+        return None
+    description = "; ".join(writes)
+    return block(f"Command writes to a remote repository ({description})", noun="remote repository writes",
+                 advice="Do not retry it by another route; leave the merge or push for the user and report "
+                        "that it is waiting for them.")
 
 
 # --- Human-decision engine shared by the three gates ----------------------------------------------------------------
