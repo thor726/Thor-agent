@@ -1,8 +1,7 @@
 """Which requests a keep-alive may replay with its tiny output cap.
 
 A Chat Completions gateway turns a requested effort into a thinking budget for Claude models that
-predate adaptive thinking, and the bounded replay then keys a different cache entry (measured on Nous
-Portal, claude-haiku-4.5, 30K prompt: replay with effort read 11,457 / wrote 18,886; without it read
+predate adaptive thinking, and the bounded replay then keys a different cache entry (measured on a portal, claude-haiku-4.5, 30K prompt: replay with effort read 11,457 / wrote 18,886; without it read
 30,343 / wrote 0). Every wire shape of the effort counts; adaptive models and effort ``none`` replay."""
 
 import pytest

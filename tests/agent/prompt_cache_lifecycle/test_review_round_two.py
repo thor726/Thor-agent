@@ -36,7 +36,7 @@ def _record_write(agent, at):
 
 
 @pytest.mark.parametrize("managed", [True, False])
-@pytest.mark.skip(reason="needs the managed local runtime (hermes_cli.local_runtime.growth); Thor has none")
+@pytest.mark.skip(reason="needs the upstream managed local runtime; Thor has none")
 def test_a_managed_local_model_goes_cold_after_its_unload_and_a_users_own_server_never(monkeypatch, managed):
     from agent.prompt_cache_clock import cache_certainly_cold, cache_certainly_warm, cache_window
     from thor_cli.local_runtime import growth
@@ -57,7 +57,7 @@ def test_a_managed_local_model_goes_cold_after_its_unload_and_a_users_own_server
         assert not cache_certainly_cold(window, now=t0 + 24 * 3600)
 
 
-@pytest.mark.skip(reason="needs the managed local runtime (hermes_cli.local_runtime.growth); Thor has none")
+@pytest.mark.skip(reason="needs the upstream managed local runtime; Thor has none")
 def test_a_managed_local_models_unload_is_counted_from_when_its_reply_finished(monkeypatch):
     """The managed server's 15 min idle wait starts when the model goes idle: a reply that took ten
     minutes is still warm nine minutes after it finished, and cold once the unload (+ two sweeps) ran."""
@@ -81,21 +81,21 @@ def test_a_malformed_route_store_entry_is_dropped_never_raised(tmp_path, monkeyp
     path = tmp_path / "cache" / "prompt_cache_routes.json"
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({
-        routes.route_key("nous", "https://x/v1", "m", True): {"updated": "x"},
-        routes.route_key("nous", "https://x/v1", "n", True): {"updated": 1e12, "miss_gaps": ["a"]},
-        routes.route_key("nous", "https://x/v1", "o", True): {"updated": 1e12, "reads": "lots"},
+        routes.route_key("portal", "https://x/v1", "m", True): {"updated": "x"},
+        routes.route_key("portal", "https://x/v1", "n", True): {"updated": 1e12, "miss_gaps": ["a"]},
+        routes.route_key("portal", "https://x/v1", "o", True): {"updated": 1e12, "reads": "lots"},
     }), encoding="utf-8")
     # Valid JSON that decodes to infinity / NaN (``1e999``, ``NaN``): int() of either raises in rule_for.
     raw = path.read_text(encoding="utf-8")[:-1] + ", " + ", ".join(
-        f'"{routes.route_key("nous", "https://x/v1", model, True)}": {body}' for model, body in (
+        f'"{routes.route_key("portal", "https://x/v1", model, True)}": {body}' for model, body in (
             ("p", '{"updated": 1e12, "attempts": 1e999, "reads": 0, "miss_gaps": [5, 5], "miss_gaps_sessions": ["a", "b"]}'),
             ("q", '{"updated": 1e12, "write_on_hit": NaN}'),
             ("r", '{"updated": 1e12, "hit_gaps": [1e999]}'),
             ("s", '{"updated": 1e999}'))) + "}"
     path.write_text(raw, encoding="utf-8")
     for model in ("m", "n", "o", "p", "q", "r", "s"):
-        assert routes.rule_for("nous", "https://x/v1", model, True, tier_s=3600, now=1e12) is None
-        routes.observe(provider="nous", base_url="https://x/v1", model=model, explicit=True, read=0, write=0,
+        assert routes.rule_for("portal", "https://x/v1", model, True, tier_s=3600, now=1e12) is None
+        routes.observe(provider="portal", base_url="https://x/v1", model=model, explicit=True, read=0, write=0,
                        gap_s=10, tier_s=3600, now=1e12, session_id="s")
 
 

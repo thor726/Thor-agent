@@ -73,7 +73,7 @@ def _refresh_after_401(agent: Any, retry: Any, status_code: Optional[int]) -> Au
         if agent._try_refresh_vertex_client_credentials():
             return AuthRefresh(True, (("status", "🔐 Vertex AI token refreshed after 401. Retrying request..."),))
     if (agent.api_mode in ("chat_completions", "anthropic_messages")
-            and agent.provider in {"thor", "thorhub", "nous"}  # "nous" is the legacy ThorHub id
+            and agent.provider in {"thor", "thorhub", "nous"}  # last id is the legacy ThorHub id
             and not retry.thorhub_auth_retry_attempted):
         # ThorHub keys are static: a 401 means the key was revoked, never expired, so there is
         # nothing to refresh -- note it for diagnostics and fall through, as the turn loop does.

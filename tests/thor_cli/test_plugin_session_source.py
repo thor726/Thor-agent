@@ -1,6 +1,6 @@
 """Item 7 (Fase 1 sync): ``plugin_session.session_source`` / ``in_delegated_child`` (+ ctx).
 
-Ported from upstream v1.0.0 ``hermes_cli/plugin_session.py``: ``session_source`` reads the
+Ported from the upstream v1.0.0 plugin_session module: ``session_source`` reads the
 launch policy's ``source`` (Thor already carries it); ``in_delegated_child`` is the public
 wrapper around Thor's ``agent.delegation_context`` checks. ``turn_client`` / ``turn_origin`` /
 ``session_viewers`` / ``fork_origin`` are NOT ported here: Thor stamps no per-turn client or

@@ -86,16 +86,16 @@ def test_never_fires_on_small_contexts_or_machine_paced_sessions(monkeypatch, ca
 
 
 def test_a_5m_window_compacts_when_its_keep_alives_end_and_the_claim_keeps_the_tier(tmp_path, monkeypatch):
-    """Thor Portal keeps 1h like Anthropic; a ``{nous: 5m}`` ceiling (or a 5m tier) compacts too once its
+    """Thor Portal keeps 1h like Anthropic; a ``{portal: 5m}`` ceiling (or a 5m tier) compacts too once its
     keep-alives stop covering the pause. Claiming that compaction does not move an ``auto`` chat to 1h:
     the next message does, once its 5m entry is gone."""
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
-    nous = {"provider": "nous", "base_url": "https://inference-api.nousresearch.com/v1"}
-    agent = _spend_budget(_idle_chat(monkeypatch, **nous))
+    portal = {"provider": "portal", "base_url": "https://portal.example.com/v1"}
+    agent = _spend_budget(_idle_chat(monkeypatch, **portal))
     assert cache_expiry_compaction_due(agent, now=_SENT + 54 * 60) == (True, "due")
 
-    (tmp_path / "config.yaml").write_text("prompt_caching:\n  route_ttl_ceilings:\n    nous: 5m\n", encoding="utf-8")
-    agent = _spend_budget(_idle_chat(monkeypatch, **nous))
+    (tmp_path / "config.yaml").write_text("prompt_caching:\n  route_ttl_ceilings:\n    portal: 5m\n", encoding="utf-8")
+    agent = _spend_budget(_idle_chat(monkeypatch, **portal))
     assert cache_expiry_compaction_due(agent, now=_SENT + 54 * 60) == (True, "due")
 
     five = {"ttl": "5m", "raw": {"input_tokens": 5, "output_tokens": 1, "cache_creation_input_tokens": 150_000}}

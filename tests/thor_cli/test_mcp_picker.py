@@ -1,6 +1,6 @@
 """Thor-adapted port of the upstream MCP picker journey (Phase 1 item 4).
 
-Covers the picker helpers ported from ``hermes_cli/mcp_picker.py``: display
+Covers the picker helpers ported from the upstream mcp_picker module: display
 sanitising, server actions, live status derivation, tool loading with the
 include/exclude overlay, checklist persistence, and per-row actions. Live
 server interaction is mocked; no real MCP server is spawned.

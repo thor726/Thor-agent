@@ -210,7 +210,7 @@ def test_ruling_3_a_running_tool_is_kept_warm_until_it_returns_bounded_by_one_re
 # ── ThorHub catalog rule: input_cache_write in /v1/models = explicit markers (Anthropic spec) ───
 
 _THOR = "https://llm.thormarket.site/v1"
-_CATALOG = {  # per-token strings, as the Nous /v1/models pricing parses
+_CATALOG = {  # per-token strings, as the portal /v1/models pricing parses
     "qwen/qwen3.7-max": {"pricing": {"prompt": "0.000001475", "completion": "0.000004425",
                                      "cache_read": "0.000000295", "cache_write": "0.0000018437"}},
     "anthropic/claude-sonnet-4.6": {"pricing": {"prompt": "0.000003", "completion": "0.000015",
@@ -224,7 +224,7 @@ _CATALOG = {  # per-token strings, as the Nous /v1/models pricing parses
 
 
 @pytest.fixture
-def nous_catalog(monkeypatch, tmp_path):
+def portal_catalog(monkeypatch, tmp_path):
     import agent.model_metadata as mm
 
     monkeypatch.setattr(mm, "fetch_endpoint_model_metadata", lambda base_url, api_key="", **_: dict(_CATALOG))
@@ -241,7 +241,7 @@ def _policy(model):
     return anthropic_prompt_cache_policy(agent)
 
 
-def test_nous_rule_1_a_catalog_cache_write_rate_means_markers_at_the_tier_asked(nous_catalog):
+def test_portal_rule_1_a_catalog_cache_write_rate_means_markers_at_the_tier_asked(portal_catalog):
     """Qwen 3.7 Max is priced with ``input_cache_write`` on ThorHub: it gets markers, and its 1h ask is
     kept and trusted (measured: a 1h entry still read back after 13 idle minutes)."""
     from agent.prompt_cache_clock import attempt_facts, record_cache_response
@@ -257,7 +257,7 @@ def test_nous_rule_1_a_catalog_cache_write_rate_means_markers_at_the_tier_asked(
     assert (event.route_class, event.tier, event.confidence) == ("anthropic_spec", "1h", "declared")
 
 
-def test_nous_rule_2_no_catalog_cache_write_rate_means_no_markers_and_openai_spec(nous_catalog):
+def test_portal_rule_2_no_catalog_cache_write_rate_means_no_markers_and_openai_spec(portal_catalog):
     """Qwen 3.5 397B has no cache-write rate on ThorHub: no markers (it was marked as 'a Qwen'), its
     automatic cache follows the OpenAI spec; Claude keeps its markers because the catalog prices them."""
     assert _policy("qwen/qwen3.5-397b-a17b") == (False, False)
@@ -265,7 +265,7 @@ def test_nous_rule_2_no_catalog_cache_write_rate_means_no_markers_and_openai_spe
     assert _policy("anthropic/claude-sonnet-4.6") == (True, False)
 
 
-def test_nous_rule_3_a_1h_write_is_priced_at_the_catalog_rate_not_a_fixed_2x(nous_catalog, monkeypatch):
+def test_portal_rule_3_a_1h_write_is_priced_at_the_catalog_rate_not_a_fixed_2x(portal_catalog, monkeypatch):
     from agent.usage_pricing import CanonicalUsage, estimate_usage_cost
 
     monkeypatch.setattr("agent.usage_pricing.get_pricing_entry", _REAL_PRICING)  # served from the seeded catalog

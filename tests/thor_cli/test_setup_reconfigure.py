@@ -215,7 +215,7 @@ class TestFreshInstall:
 
 class TestFirstTimePowerQuestion:
     """First-time setup asks ONE question — how Thor is powered (ThorHub key or own
-    provider; Full/Blank Slate stay) — adapted from upstream without free-start/Nous."""
+    provider; Full/Blank Slate stay) — adapted from upstream without its free-start flow."""
 
     def test_own_provider_row_dispatches_power(self, fresh_install):
         args = _make_setup_args()

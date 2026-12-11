@@ -205,7 +205,7 @@ def test_chat_completions_gateway_is_warmed_on_the_tier_it_keeps(priced, tmp_pat
     """A Claude request through a Chat Completions gateway (Thor Portal, OpenRouter) is replayed on
     that wire on the ``1h`` schedule it asked for: the Portal keeps 1h like Anthropic."""
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
-    agent = _agent(api_mode="chat_completions", provider="nous", _cache_ttl="1h", client=_Client())
+    agent = _agent(api_mode="chat_completions", provider="portal", _cache_ttl="1h", client=_Client())
     request = {
         "model": "anthropic/claude-opus-5.5", "max_tokens": 8192, "stream": True,
         "stream_options": {"include_usage": True}, "extra_body": {"reasoning": {"effort": "medium"}},

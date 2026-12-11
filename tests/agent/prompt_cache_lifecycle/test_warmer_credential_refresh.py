@@ -1,7 +1,7 @@
 """A prompt-cache keep-alive goes out on the credential a request sent now would carry.
 
 The warmer arms on the agent's client of the moment and fires minutes to an hour later. Credentials
-rotate in between (Anthropic OAuth tokens about every 8 h, a pool row renewed by another process, Nous
+rotate in between (Anthropic OAuth tokens about every 8 h, a pool row renewed by another process, portal
 agent keys hourly), so replaying the armed client sends a revoked token: the keep-alive 401s and
 warming stops for the session (#159767). Real agent credential code and the real Anthropic SDK; only
 the wire (``httpx.Client.send``) and the OAuth refresh POST are stand-ins.

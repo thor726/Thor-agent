@@ -1,6 +1,6 @@
 """Teknium's rulings after the backtest on his real usage, one invariant each.
 
-1. A keep-alive miss served by another upstream than the one that cached the prefix (Nous serves one
+1. A keep-alive miss served by another upstream than the one that cached the prefix (a portal serves one
    Claude model from ``chatcmpl-*`` and ``gen-*`` upstreams), or one that still read the stable system
    prefix, does not end warming; real misses end it only on the second in a row.
 2. Under ``cache_ttl: auto`` a person's chat sends 5m markers until its 5m entry first expires and 1h
@@ -23,7 +23,7 @@ import agent.prompt_cache_routes as routes
 
 _OPUS = SimpleNamespace(input_cost_per_million=5, output_cost_per_million=25,
                         cache_read_cost_per_million=0.5, cache_write_cost_per_million=10)
-_NOUS = "https://inference-api.nousresearch.com/v1"
+_PORTAL = "https://portal.example.com/v1"
 
 
 class _Usage:
@@ -225,7 +225,7 @@ def test_2_a_human_auto_chat_sends_5m_until_its_first_long_pause_then_1h_for_goo
 # ── 3. Learning-store guards ─────────────────────────────────────────────────────────────────────────
 
 def _obs(model, *, read=0, write=0, gap, session, tier=3600.0):
-    routes.observe(provider="nous", base_url=_NOUS, model=model, explicit=True, read=read, write=write,
+    routes.observe(provider="portal", base_url=_PORTAL, model=model, explicit=True, read=read, write=write,
                    gap_s=gap, tier_s=tier, now=1_000_000.0, session_id=session)
 
 
@@ -234,7 +234,7 @@ def test_3_a_downgrade_needs_two_sessions_no_upstream_switch_and_never_undercuts
     from agent.usage_pricing import CanonicalUsage
 
     monkeypatch.setattr(routes.time, "time", lambda: 1_000_000.0)
-    rule = lambda m: routes.rule_for("nous", _NOUS, m, True, tier_s=3600)
+    rule = lambda m: routes.rule_for("portal", _PORTAL, m, True, tier_s=3600)
 
     _obs("claude-a", read=20_000, gap=10, session="one")
     for gap in (40, 46):  # one chat's routing streak
@@ -250,7 +250,7 @@ def test_3_a_downgrade_needs_two_sessions_no_upstream_switch_and_never_undercuts
         _obs("claude-b", gap=600, session=session)
     assert rule("claude-b") is None, "learned a lifetime shorter than a hit it saw"
 
-    agent = SimpleNamespace(provider="nous", base_url=_NOUS, model="claude-c", api_mode="chat_completions",
+    agent = SimpleNamespace(provider="portal", base_url=_PORTAL, model="claude-c", api_mode="chat_completions",
                             session_id="s", _session_db=None, _prompt_cache_clock_restored=True,
                             context_compressor=SimpleNamespace(compression_count=0))
     for session in ("p", "q"):  # each chat: cached on one upstream, the next reply from the other
@@ -258,5 +258,5 @@ def test_3_a_downgrade_needs_two_sessions_no_upstream_switch_and_never_undercuts
         for at, upstream in ((1_000_000.0, "chatcmpl"), (1_000_005.0, "gen")):
             agent._prompt_cache_attempt = {"sent_at": at, "marker_ttl": "1h"}
             record_cache_response(agent, CanonicalUsage(input_tokens=3, cache_write_tokens=6013), model=agent.model,
-                                  provider="nous", base_url=_NOUS, api_mode="chat_completions", upstream=upstream)
+                                  provider="portal", base_url=_PORTAL, api_mode="chat_completions", upstream=upstream)
     assert rule("claude-c") is None, "an upstream switch was learned as a miss"

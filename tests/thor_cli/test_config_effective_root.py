@@ -1,6 +1,6 @@
 """Item 7 (Fase 1 sync): ``thor_cli.config_effective.load_root_config``.
 
-Ported from upstream v1.0.0 ``hermes_cli/config_effective.py``: the root home's merged config,
+Ported from the upstream v1.0.0 config_effective module: the root home's merged config,
 never the context-local profile override; a managed worker serving a named profile raises
 ``RootConfigUnavailable`` instead of handing back the profile's snapshot as the root's.
 Dependencies are monkeypatched: these tests pin the branching, not the real config cache.

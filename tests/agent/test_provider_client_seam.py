@@ -111,17 +111,17 @@ def test_skip_flags_replace_the_isinstance_checks_for_in_and_out_of_tree_clients
         THOR_SKIP_TRANSPORT_WRAP = True
         THOR_ASYNC_CLIENT = _WrappedAsync
 
-    class _HermesNamedAsyncAdapter:
-        # The google plugin is a Hermes plugin: its client declares the Hermes name.
+    class _LegacyNamedAsyncAdapter:
+        # The google plugin is an external plugin: its client declares the legacy attribute name.
         HERMES_ASYNC_CLIENT = _WrappedAsync
 
     client = _FakeClient()  # never imported by auxiliary_client
     assert _maybe_wrap_anthropic(client, "m", "k", "acp://seam-test") is client
     assert _to_async_client(client, "m")[0] is client
 
-    for sync_client in (_SyncWithAsyncAdapter(), _HermesNamedAsyncAdapter()):
+    for sync_client in (_SyncWithAsyncAdapter(), _LegacyNamedAsyncAdapter()):
         assert _maybe_wrap_anthropic(sync_client, "m", "k", "https://example.invalid/v1") is sync_client \
-            or isinstance(sync_client, _HermesNamedAsyncAdapter)
+            or isinstance(sync_client, _LegacyNamedAsyncAdapter)
         wrapped, model = _to_async_client(sync_client, "m")
         assert isinstance(wrapped, _WrappedAsync) and wrapped.sync_client is sync_client and model == "m"
 
