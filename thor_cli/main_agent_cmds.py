@@ -118,18 +118,22 @@ def cmd_tools(args):
 
 
 def cmd_insights(args):
-    db = None
+    from contextlib import ExitStack
+
+    handles = ExitStack()
     try:
-        from thor_state import SessionDB
         from agent.insights import InsightsEngine
+        from persistence_assembly import open_persistence_reader
         from thor_cli.config import get_thor_home
         path = get_thor_home() / "state.db"
         if not path.exists():
             from agent.i18n import t
             print(f"  {t('cli.insights.no_session_data')}")
             return
-        db = SessionDB(db_path=path, read_only=True)
-        engine = InsightsEngine(db)
+        db = handles.enter_context(open_persistence_reader(path))
+        db.ready()
+        # InsightsEngine reads the raw connection: escape hatch (3a-4 removes it).
+        engine = InsightsEngine(db.session_db)
         report = engine.generate(days=args.days, source=args.source)
         print(engine.format_terminal(report))
     except Exception as e:
@@ -137,11 +141,10 @@ def cmd_insights(args):
         from agent.i18n import t
         print(t("gateway.insights.error", error=str(e)))
     finally:
-        if db is not None:
-            try:
-                db.close()
-            except Exception:
-                pass
+        try:
+            handles.close()
+        except Exception:
+            pass
 
 
 def _dict_or_empty(value) -> dict:

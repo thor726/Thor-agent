@@ -1139,25 +1139,22 @@ def _session_db():
     never opens a writer beside the one the CLI acquires from the registry a moment later.
     Open failures yield None and any error raised by the ``with`` body is swallowed —
     callers fall through to their ``return None``."""
-    db = None
+    handles, db = contextlib.ExitStack(), None
     try:
-        from thor_state import SessionDB
-
-        db = SessionDB(db_path=get_thor_home() / "state.db", read_only=True)
+        from persistence_assembly import open_persistence_reader
+        db = handles.enter_context(open_persistence_reader(get_thor_home() / "state.db"))
+        db.ready()
     except Exception:
         pass
     try:
-        # Gateway rows the CLI/TUI created are labelled ``local``; source-scoped lookups read main's labels.
+        # Gateway rows labelled ``local`` read main's labels; SurfaceLabelReader needs the raw store (3a-4).
         from thor_cli.gateway_session_store import SurfaceLabelReader
-        yield SurfaceLabelReader(db) if db is not None else None  # body errors (incl. AttributeError on a None db) are swallowed
+        yield SurfaceLabelReader(db.session_db) if db is not None else None  # body errors are swallowed
     except Exception:
         pass
     finally:
-        if db is not None:
-            try:
-                db.close()
-            except Exception:
-                pass
+        with contextlib.suppress(Exception):
+            handles.close()
 
 
 def _latest_session_id(use_tui: bool) -> Optional[str]:

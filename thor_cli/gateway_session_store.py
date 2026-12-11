@@ -72,6 +72,7 @@ class GatewaySessionStore:
         self.snapshots: dict[str, dict] = {}
         self.current: dict | None = None
         self._reader = None
+        self._reader_handles = None
         self._create_parameters = None
 
     def __bool__(self):
@@ -79,7 +80,11 @@ class GatewaySessionStore:
 
     def close_reader(self):
         """Release this viewer's SQLite handles before offline maintenance; keep its RPC store."""
-        if self._reader is not None:
+        if self._reader_handles is not None:
+            self._reader_handles.close()
+            self._reader_handles = None
+            self._reader = None
+        elif self._reader is not None:
             self._reader.close()
             self._reader = None
 
@@ -92,10 +97,18 @@ class GatewaySessionStore:
             path = get_thor_home() / "state.db"
             if not path.exists():
                 return None
+            from contextlib import ExitStack
+
+            handles = ExitStack()
             try:
-                from thor_state import SessionDB
-                self._reader = SurfaceLabelReader(SessionDB(db_path=path, read_only=True))
+                from persistence_assembly import open_persistence_reader
+                db = handles.enter_context(open_persistence_reader(path))
+                db.ready()
+                # SurfaceLabelReader reads private SQL helpers: escape hatch (3a-4).
+                self._reader = SurfaceLabelReader(db.session_db)
+                self._reader_handles = handles
             except Exception as exc:  # health: allow BLE001 -- reads find nothing; retried on the next read
+                handles.close()
                 logger.debug("read-only state.db unavailable: %s", exc)
         return self._reader
 

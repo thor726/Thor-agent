@@ -68,11 +68,14 @@ def print_exit_summary(session_id: str, *, command: str) -> None:
     """Print the lines a chat launcher shows after its client exits: how to resume the session
     with *command* (for example ``thor --tui``), its id, title, message count and tokens. Prints
     nothing when the profile's store has no such session or the session has no messages."""
-    db = None
+    from contextlib import ExitStack
+
+    handles = ExitStack()
     try:
-        from thor_state import SessionDB
+        from persistence_assembly import open_persistence_reader
         from thor_cli.config import get_thor_home
-        db = SessionDB(db_path=get_thor_home() / "state.db", read_only=True)
+        db = handles.enter_context(open_persistence_reader(get_thor_home() / "state.db"))
+        db.ready()
         session = db.get_session(session_id)
         if not session:
             return
@@ -89,8 +92,7 @@ def print_exit_summary(session_id: str, *, command: str) -> None:
     except Exception:  # health: allow BLE001 -- the epilogue never fails the launcher
         return
     finally:
-        if db is not None:
-            db.close()
+        handles.close()
 
     # Sessions live under the profile's THOR_HOME — mirror cli_session_mixin::_print_exit_summary.
     from thor_cli.profiles import get_active_profile_name

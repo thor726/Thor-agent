@@ -287,12 +287,10 @@ def _render_sessions(ctx):
     # Gateway session count: state.db is the source of truth; fall back to sessions.json for
     # pre-migration installs.
     try:
-        from thor_state import SessionDB
-        db = SessionDB(db_path=get_thor_home() / "state.db", read_only=True)
-        try:
+        from persistence_assembly import open_persistence_reader
+        with open_persistence_reader(get_thor_home() / "state.db") as db:
+            db.ready()
             gateway_rows = db.list_gateway_sessions(active_only=True) or []
-        finally:
-            db.close()
     except Exception:
         gateway_rows = []
 
