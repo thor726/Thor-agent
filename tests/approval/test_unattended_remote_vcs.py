@@ -41,6 +41,8 @@ NOT_REMOTE_WRITES = [
     "git push --dry-run origin main", "git pull origin main", "git checkout main", "grep -r 'git push origin main' docs",
     # A quoted GraphQL endpoint is still a read; a remote or option value named main is not a branch.
     "gh api 'graphql' -f query='query { viewer { login } }'", "git push main feature-x",
+    # Local-only stash (thor_cli/update_cmd_stash.py): not a remote write.
+    "git stash push -m backup", "git stash push --include-untracked",
     "git push --push-option main origin feature-x", "git push origin -o main feature-x",
 ]
 
