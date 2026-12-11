@@ -43,7 +43,7 @@ def reserve_child_execution(db, conn, session_id, payload, *, epoch, execution_i
     from persistence.sqlite.state.ids import new_session_id
     from persistence.sqlite.state.keys import admission_fingerprint
     from persistence.sqlite.state.runtime import _secret_digest
-    from thor_state_worker_lifecycle import insert_session_row_in_transaction
+    from persistence.sqlite.state.worker_lifecycle import insert_session_row_in_transaction
     secret = payload.get('secret') if isinstance(payload, dict) else None
     if set(payload) != {'secret'} or not isinstance(secret, str) or not 16 <= len(secret) <= 256:
         raise RuntimeStoreError('invalid_params')

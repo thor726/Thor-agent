@@ -53,7 +53,7 @@ def test_used_history_retirement_is_atomic_and_exact(tmp_path, monkeypatch):
         # Settlement stores this turn's suffix, flagged so no reader re-derives a boundary from it.
         assert admission_result(db, row['admission_id']) == {
             'result': {**result['result'], '_messages_are_turn_suffix': True}, 'usage': result['usage']}
-        from thor_state_terminal import terminal_worker_receipt
+        from persistence.sqlite.state.terminal import terminal_worker_receipt
         worker_args = dict(execution_id='worker', session_id='used', generation=row['generation'], sequence=1,
             adoption_secret='owned-proof', payload_digest=rt.admission_fingerprint(canonical_target='used',
                 payload={'operation': 'transcript.append', 'payload': worker_append}))
@@ -134,7 +134,7 @@ def test_deletion_tombstone_keeps_only_the_closing_worker_result(tmp_path):
     """Full worker results (history reads) must not outlive the user's delete;
     only the closing receipt stays replayable, earlier digests still detect conflicts."""
     from persistence.sqlite.state import mutation_retirement as retirement
-    from thor_state_terminal import terminal_worker_receipt
+    from persistence.sqlite.state.terminal import terminal_worker_receipt
     with SessionDB(tmp_path / 'state.db') as db:
         db.create_session('gone', source='api_server')
         db.append_message('gone', 'user', 'SECRET_HISTORY_LINE')
@@ -232,7 +232,7 @@ def test_deleted_history_is_not_recoverable_from_worker_or_mutation_receipts(tmp
     receipt, so its last receipt may be a history read; a rewind/compress receipt copies the
     rewound message / summary. Neither may replay the deleted transcript after the delete."""
     import json
-    from thor_state_terminal import terminal_worker_receipt
+    from persistence.sqlite.state.terminal import terminal_worker_receipt
     with SessionDB(tmp_path / 'state.db') as db:
         db.create_session('gone', source='cli')
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
@@ -358,7 +358,7 @@ def test_tombstones_past_the_retry_horizon_are_reclaimed_by_the_prune_pass(tmp_p
         young, young_id = settle_and_delete('young', now - 6 * 86400)
 
         def rows_naming(sid, admission_id):
-            from thor_state_terminal import ADMISSION_PREFIX, RESULT_PREFIX, identity_key
+            from persistence.sqlite.state.terminal import ADMISSION_PREFIX, RESULT_PREFIX, identity_key
             keys = (ADMISSION_PREFIX + admission_id, RESULT_PREFIX + admission_id,
                     identity_key('api', sid, 'r'), retirement.RETIRED_PREFIX + sid)
             return [k for k in keys if db.get_meta(k) is not None]

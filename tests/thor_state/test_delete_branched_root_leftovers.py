@@ -18,7 +18,7 @@ def _keys(db, prefix):
 
 def test_a_deleted_compressed_root_leaves_its_branch_and_no_reusable_id(tmp_path):
     from persistence.sqlite.state.mutation_retirement import RETIRED_PREFIX
-    from thor_state_terminal import ADMISSION_PREFIX, IDENTITY_PREFIX, RESULT_PREFIX
+    from persistence.sqlite.state.terminal import ADMISSION_PREFIX, IDENTITY_PREFIX, RESULT_PREFIX
     with SessionDB(tmp_path / 'state.db') as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
         db.create_session('root', source='cli')

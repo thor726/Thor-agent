@@ -34,7 +34,7 @@ from persistence.sqlite.state.fts import (_drop_orphan_fts_shadow_tables, base_i
 from persistence.sqlite.state.holders import _read_proc_argv
 from persistence.sqlite.state.search import _delete_meta, _meta_row
 from persistence.sqlite.state.errors import is_sqlite_lock_error
-from thor_state_titles import next_title_in_lineage
+from persistence.sqlite.state.titles import next_title_in_lineage
 
 # Pre-split logger identity so log filtering/capture is unchanged.
 logger = logging.getLogger("thor_state")

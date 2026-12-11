@@ -125,7 +125,7 @@ def _report_database_journal_modes(thor_home: Path | None = None, version_info: 
     """List each database's journal mode; warn on WAL under a vulnerable SQLite, and on a configured
     ``database.journal_mode: delete`` that never took effect."""
     from thor_cli.doctor import THOR_HOME
-    from thor_state_wal import (
+    from persistence.sqlite.state.wal import (
         _path_on_cross_vm_fs, _path_on_network_fs, _wal_reset_repair_hint, is_sqlite_wal_reset_vulnerable,
         resolve_journal_mode,
     )
@@ -449,7 +449,7 @@ def _check_python_environment(should_fix: bool, f: Finding) -> None:
     # python-build-standalone can keep a vulnerable SQLite across upgrades).
     with warn_on_error("SQLite version probe failed: {e}", ""):
         import sqlite3
-        from thor_state_wal import is_sqlite_wal_reset_vulnerable, sqlite_source_id
+        from persistence.sqlite.state.wal import is_sqlite_wal_reset_vulnerable, sqlite_source_id
         src = sqlite_source_id()
         # Warn-only: Thor already refuses WAL on fresh DBs and runtime repair is best-effort.
         check_bool(not is_sqlite_wal_reset_vulnerable(), f"SQLite {sqlite3.sqlite_version}",

@@ -24,7 +24,7 @@ from persistence.sqlite.state.common import (
     _MERGE_DISPLAY_META, _json_or, _legacy_reset_child_sql, _placeholders, _sql_json_extract)
 from persistence.sqlite.state.compaction_display import display_copy_order_sql, later_tool_copy_ids, not_a_later_tool_copy_sql
 from persistence.sqlite.state.detached_results import SessionDetachedResultsMixin
-from thor_state_todo import SessionTodoResultMixin
+from persistence.sqlite.state.todo import SessionTodoResultMixin
 from persistence.sqlite.state.stored_reads import SessionStoredReadsMixin
 from persistence.sqlite.state.identity import (
     _absorbed_uids_json, _restore_identity_columns, _stable_tool_key, _tool_call_uid_map, _tool_call_uid_or_none, _tool_call_uids_json, _uid_list)
@@ -1339,7 +1339,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
                                 tool_preview_chars: Optional[int] = None,
                                 extra_whole_tool_names: frozenset[str] = frozenset()):
         """One display-history projection; *after*: keyset paging past that ``display_order`` (before it when *latest*)."""
-        from thor_state_tool_preview import build_tool_preview_select
+        from persistence.sqlite.state.tool_preview import build_tool_preview_select
         direction = "DESC" if latest else "ASC"
         keyset = "" if after is None else f" AND display_order {'<' if latest else '>'} ?"
         keyset_params = [] if after is None else [int(after)]

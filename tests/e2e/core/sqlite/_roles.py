@@ -60,7 +60,7 @@ def _apply_sqlite_version_pin() -> None:
     pin = os.environ.get("THOR_E2E_SQLITE_VERSION_PIN")
     if not pin:
         return
-    import thor_state_wal
+    from persistence.sqlite.state import wal as thor_state_wal
 
     pinned = tuple(int(p) for p in pin.split("."))
     probe = thor_state_wal.is_sqlite_wal_reset_vulnerable

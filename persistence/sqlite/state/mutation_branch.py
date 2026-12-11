@@ -6,7 +6,7 @@ from persistence.sqlite.state.local import POLICY_PREFIX
 from persistence.sqlite.state.local_lineage import validate_local_lineage
 from persistence.sqlite.state.mutation_guards import require_idle
 from persistence.sqlite.state.runtime import RuntimeStoreError, _json
-from thor_state_titles import lineage_title_on_conn
+from persistence.sqlite.state.titles import lineage_title_on_conn
 
 
 def _branch_boundary(conn, target, through):

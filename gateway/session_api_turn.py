@@ -215,7 +215,7 @@ def admit_api_steps(adapter, **kwargs):
 
 
 def _admit_api_payload(authority, adapter, sid, request_id, payload, settings, declared_key, kwargs):
-    from thor_state_terminal import retry_terminal_admission
+    from persistence.sqlite.state.terminal import retry_terminal_admission
     row = retry_terminal_admission(authority.db, epoch=authority.epoch, principal_id='api',
         session_id=sid, request_id=request_id, payload=payload)
     if row is not None:
@@ -253,7 +253,7 @@ def _one_target(session_id, request_id, conn, *, client_key=True):
         raise RuntimeStoreError('admission_conflict')
     if not client_key:
         return
-    from thor_state_terminal import terminal_api_admissions
+    from persistence.sqlite.state.terminal import terminal_api_admissions
     if any(row['target_session_id'] != session_id for row in terminal_api_admissions(conn, request_id)):
         raise RuntimeStoreError('admission_conflict')
 

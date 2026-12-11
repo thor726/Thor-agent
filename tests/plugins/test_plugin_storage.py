@@ -42,7 +42,7 @@ def test_hostile_names_are_rejected(thor_home, bad):
 def test_plugin_db_journal_mode_is_the_shared_fallback_verdict(thor_home):
     """Plugin DBs take the journal mode the core WAL helper decides for this SQLite build and
     filesystem (WAL normally; DELETE on WAL-reset-bug builds or network FS) — never a raw PRAGMA."""
-    from thor_state_wal import is_sqlite_wal_reset_vulnerable
+    from persistence.sqlite.state.wal import is_sqlite_wal_reset_vulnerable
 
     conn = plugin_db("board")
     try:

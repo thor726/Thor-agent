@@ -24,7 +24,7 @@ import pytest
 
 import thor_state
 from persistence.sqlite.state import repair as thor_state_repair
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 from thor_state import SessionDB, is_malformed_db_error
 from persistence.sqlite.state.repair import repair_state_db_schema
 

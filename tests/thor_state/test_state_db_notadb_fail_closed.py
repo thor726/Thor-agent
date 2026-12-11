@@ -15,7 +15,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from thor_state import SessionDB, StateDbCorruptError
-from thor_state_wal import _on_disk_journal_mode
+from persistence.sqlite.state.wal import _on_disk_journal_mode
 
 
 class _NotADbOnce:

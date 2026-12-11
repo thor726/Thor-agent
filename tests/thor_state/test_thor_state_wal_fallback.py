@@ -19,9 +19,9 @@ from unittest.mock import patch
 import pytest
 
 import thor_state
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 from thor_state import SessionDB, get_last_init_error
-from thor_state_wal import WalUnsupportedError, apply_wal_with_fallback
+from persistence.sqlite.state.wal import WalUnsupportedError, apply_wal_with_fallback
 
 
 # ``sqlite3.Connection.execute`` is a C-level slot and can't be monkeypatched

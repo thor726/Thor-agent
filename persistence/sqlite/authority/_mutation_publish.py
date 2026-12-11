@@ -36,7 +36,7 @@ def compress_in_transaction(holder, conn, session_id, payload, prepared):
     snapshot = validate_prepared(holder, conn, session_id, prepared)
     policy = snapshot['receipt']['policy']
     target = snapshot['target']
-    from thor_state_worker_compression import archive_on_connection, publish_on_connection
+    from persistence.sqlite.state.worker_compression import archive_on_connection, publish_on_connection
     # No worker/turn/compactor can be active: validate_prepared checks those
     # obligations on this exact connection. No separate transaction runs.
     if prepared['in_place']:
@@ -137,7 +137,7 @@ def branch_in_transaction(holder, conn, session_id, payload, prepared=None):
     if payload.get('title'):
         holder._set_session_title_in_transaction(conn, child, payload['title'], source=TITLE_SOURCE_USER)
     else:
-        from thor_state_titles import next_title_in_lineage
+        from persistence.sqlite.state.titles import next_title_in_lineage
         # Untitled branch: the next name in the parent's lineage ("my session" → "my session #2"),
         # same rule as the legacy TUI /branch, so the child is its own titled sidebar row.
         holder._set_session_title_in_transaction(conn, child, next_title_in_lineage(conn, parent['title'] or 'branch'),

@@ -14,9 +14,9 @@ import sqlite3
 
 import pytest
 
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 from thor_state import apply_database_pragmas
-from thor_state_wal import resolve_synchronous_level
+from persistence.sqlite.state.wal import resolve_synchronous_level
 
 
 def _wal_conn(tmp_path):

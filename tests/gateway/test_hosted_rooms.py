@@ -11,7 +11,7 @@ import pytest
 
 from gateway import hosted_room_driver as driver
 from gateway import hosted_rooms as rooms
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 from gateway.hosted_room_policy_checkpoint import HostedRoomPolicyCheckpoint
 from thor_state import SessionDB
 

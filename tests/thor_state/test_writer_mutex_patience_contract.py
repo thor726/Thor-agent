@@ -46,7 +46,7 @@ def _hold_writer_mutex(db, hold_s):
 
 
 def test_refused_within_patience_and_classified_as_in_process_contention(db):
-    from thor_state_write import WriterMutexTimeout
+    from persistence.sqlite.state.write import WriterMutexTimeout
 
     holder, release = _hold_writer_mutex(db, hold_s=5)
     try:
@@ -70,7 +70,7 @@ def test_refused_within_patience_and_classified_as_in_process_contention(db):
 
 
 def test_refusal_names_the_in_process_holder_without_sql_or_values(db, caplog):
-    from thor_state_write import WriterMutexTimeout
+    from persistence.sqlite.state.write import WriterMutexTimeout
 
     holder, release = _hold_writer_mutex(db, hold_s=5)
     try:

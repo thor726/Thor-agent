@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pytest
 
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 
 from thor_cli.gateway import (
     _ORPHAN_EXIT_GRACE_SECONDS,

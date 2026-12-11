@@ -138,7 +138,7 @@ def reserve_child_execution(db, conn, session_id, payload, *, epoch, execution_i
         return {'refused': refused}
     parent = conn.execute('SELECT profile_name FROM sessions WHERE id=?', (session_id,)).fetchone()
     child_sid, child_eid = new_session_id(), prefix + secrets.token_hex(8)
-    from thor_state_worker_lifecycle import insert_session_row_in_transaction
+    from persistence.sqlite.state.worker_lifecycle import insert_session_row_in_transaction
     insert_session_row_in_transaction(db, conn, child_sid, 'subagent', model_config={'_delegate_from': session_id},
                                       parent_session_id=session_id, profile_name=parent['profile_name'])
     scope = dict(identity, session_id=child_sid, execution_id=child_eid, generation=0, secret=secret)

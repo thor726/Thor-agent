@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 
-from thor_state_titles import SessionTitlesMixin
+from persistence.sqlite.state.titles import SessionTitlesMixin
 
 _title_rank = SessionTitlesMixin._title_rank
 from persistence.sqlite.state.local import POLICY_PREFIX

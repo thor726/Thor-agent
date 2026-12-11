@@ -35,7 +35,7 @@ def implicit_api_session(db, session_id, request_id=None):
     exact retry stays on the generation holding its request id's terminal identity; explicit ids
     never come here."""
     from persistence.sqlite.state.mutation_retirement import first_generation
-    from thor_state_terminal import identity_key
+    from persistence.sqlite.state.terminal import identity_key
     pinned = None if not request_id else lambda conn, sid: conn.execute(
         'SELECT 1 FROM state_meta WHERE key=?', (identity_key('api', sid, request_id),)).fetchone() is not None
     return first_generation(db, partial(api_generation_id, session_id), pinned=pinned)[1]

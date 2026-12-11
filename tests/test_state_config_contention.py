@@ -13,9 +13,9 @@ from threading import Event, Thread
 import pytest
 
 from thor_cli import config
-from thor_state_wal import apply_wal_with_fallback
+from persistence.sqlite.state.wal import apply_wal_with_fallback
 from utils import atomic_yaml_write
-import thor_state_wal as wal
+from persistence.sqlite.state import wal
 
 
 def test_config_import_and_provider_env_catalog_never_read_config(tmp_path):
@@ -29,7 +29,7 @@ def test_config_import_and_provider_env_catalog_never_read_config(tmp_path):
         import os, sqlite3
 
         import providers
-        import thor_state_wal as wal
+        from persistence.sqlite.state import wal
 
         listed = []
         providers.list_providers = lambda: listed.append(1) or []

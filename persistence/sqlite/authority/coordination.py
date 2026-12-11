@@ -21,7 +21,7 @@ from persistence.core.errors import (
 )
 from persistence.core.identity import DelegationId, JsonValue, SessionId
 from persistence.core.errors import HandoffUnsettled
-from thor_state_write import write_site, writer_mutex_until
+from persistence.sqlite.state.write import write_site, writer_mutex_until
 from persistence.authority.coordination import (
     COMPLETION_DELIVERIES, DELEGATION_CLAIM_STALE_SECONDS, DELEGATION_FAILURE_WINDOW_SECONDS,
     DELEGATION_MAX_DELIVERY_ATTEMPTS, DELEGATION_MAX_DURABLE_PENDING, DELEGATION_MAX_RETAINED_TERMINAL,

@@ -4,7 +4,7 @@ from contextvars import ContextVar
 from persistence.sqlite.state.runtime import RuntimeStoreError, _admission, _epoch, settle_session_input
 
 execution_result: ContextVar[dict | None] = ContextVar("execution_result", default=None)
-from thor_state_terminal import RESULT_PREFIX as _RESULT_PREFIX, load_result
+from persistence.sqlite.state.terminal import RESULT_PREFIX as _RESULT_PREFIX, load_result
 
 
 def record_unexecuted_failure(reply, reason=None, error=None):
@@ -65,7 +65,7 @@ def prepare_result(row, response, outcome, result=None):
         value['failed' if outcome == 'failed' else 'interrupted'] = True
         value['completed'] = False
     # Compact before redacting, so the walk covers this turn's output, not every earlier turn.
-    from thor_state_terminal import compact_result
+    from persistence.sqlite.state.terminal import compact_result
     return outcome, _redacted(compact_result(result, user_message=row['payload'].get('text')))
 
 

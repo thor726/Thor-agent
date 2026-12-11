@@ -21,9 +21,9 @@ from persistence.authority.vocabulary import ADMITTED_REQUEST_CONFLICT, STEERING
 from persistence.core.canonical import canonical_json
 from persistence.core.errors import AuthorityRefusal, FenceStale, ProofRejected, StaleFenceKind, UnknownExecution
 from persistence.sqlite.state.runtime import RuntimeStoreError
-from thor_state_terminal import compact_result
+from persistence.sqlite.state.terminal import compact_result
 
-from thor_state_terminal import (
+from persistence.sqlite.state.terminal import (
     ADMISSION_PREFIX, IDENTITY_PREFIX, RESULT_PREFIX, WORKER_PREFIX, encode_result, identity_key, load_result,
 )
 

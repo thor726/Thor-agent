@@ -281,7 +281,7 @@ def _state_db_journal_mode(path: Path) -> Optional[str]:
     connection (no lock outlives it); ``None`` when undeterminable.  Never raises."""
     try:
         from thor_cli.sqlite_safe_read import connect_tracked
-        from thor_state_wal import _on_disk_journal_mode
+        from persistence.sqlite.state.wal import _on_disk_journal_mode
 
         with closing(connect_tracked(str(path), timeout=1.0, tracking_path=path)) as conn:
             return _on_disk_journal_mode(conn) or None

@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 import thor_state
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 from thor_state import SessionDB
 
 
@@ -120,7 +120,7 @@ _GATEWAY_CHILD = textwrap.dedent(
     repo, thor_home, db_path = sys.argv[1], sys.argv[2], sys.argv[3]
     sys.path.insert(0, repo)
     os.environ["THOR_HOME"] = thor_home
-    import thor_state_wal
+    from persistence.sqlite.state import wal as thor_state_wal
     if thor_state_wal.is_sqlite_wal_reset_vulnerable():
         thor_state_wal.is_sqlite_wal_reset_vulnerable = lambda version_info=None: False
     thor_state_wal.resolve_journal_mode = lambda: "wal"

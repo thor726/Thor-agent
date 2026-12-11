@@ -66,7 +66,7 @@ class ResponseStore:
             self._conn = sqlite3.connect(":memory:", check_same_thread=False)
             self._db_path = None
         # Shared WAL-fallback so response_store.db degrades gracefully on NFS/SMB/FUSE homes.
-        from thor_state_wal import apply_wal_with_fallback
+        from persistence.sqlite.state.wal import apply_wal_with_fallback
         apply_wal_with_fallback(self._conn, db_label="response_store.db")
         self._conn.execute(
             "CREATE TABLE IF NOT EXISTS responses ("
@@ -181,7 +181,7 @@ class ResponseStore:
             return
         from thor_cli.sqlite_safe_read import connect_tracked
         from persistence.sqlite.state.holders import read_only_db_uri
-        from thor_state_terminal import ADMISSION_PREFIX
+        from persistence.sqlite.state.terminal import ADMISSION_PREFIX
         terminal = []
         ids = list(pending)
         try:

@@ -7,7 +7,7 @@ from gateway.session_api_turn import _settled_api_result
 from gateway.session_bot import _admission_outcome
 from gateway.session_results import _redacted, admission_result, finish_result, retain_result
 from persistence.sqlite.state.runtime import _json, admit_session_input, claim_session_input, mutate_runtime_session
-from thor_state_terminal import RESULT_PREFIX, compact_result, encode_result, load_result
+from persistence.sqlite.state.terminal import RESULT_PREFIX, compact_result, encode_result, load_result
 
 REPLY = 'x' * 2000
 
@@ -121,7 +121,7 @@ def test_a_deleted_session_keeps_the_exact_retry_reply(owner):
 def test_every_raw_result_row_read_goes_through_the_decoder(owner, monkeypatch):
     """Delivery after settlement (finish_result) and retirement read stored rows too."""
     import gateway.session_results
-    import thor_state_terminal
+    from persistence.sqlite.state import terminal as thor_state_terminal
     seen = []
 
     def spy(text):

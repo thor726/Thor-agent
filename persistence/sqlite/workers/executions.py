@@ -35,7 +35,7 @@ from persistence.workers.sessions import (
     WorkerMessage, WorkerSessionCreate, WorkerTitleResult,
 )
 from persistence.sqlite.state.runtime import RuntimeStoreError, _worker_public, mutate_worker_execution
-from thor_state_worker_compression import worker_claim_origin, worker_retry_target
+from persistence.sqlite.state.worker_compression import worker_claim_origin, worker_retry_target
 
 from .._errors import refusals
 from . import _gateway

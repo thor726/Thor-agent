@@ -10,7 +10,7 @@ import time
 
 from persistence.authority.vocabulary import RETRY_HORIZON_S, STEERING
 from persistence.sqlite.state.mutation_retirement import _compact_result
-from thor_state_terminal import RESULT_PREFIX
+from persistence.sqlite.state.terminal import RESULT_PREFIX
 
 __all__ = ["compact_settled_results", "settled_results_due"]
 

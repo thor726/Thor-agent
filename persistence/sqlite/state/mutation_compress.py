@@ -7,7 +7,7 @@ def compress_in_transaction(db, conn, session_id, payload, prepared):
     snapshot = validate_prepared(db, conn, session_id, prepared)
     policy = snapshot['receipt']['policy']
     target = snapshot['target']
-    from thor_state_worker_compression import archive_on_connection, publish_on_connection
+    from persistence.sqlite.state.worker_compression import archive_on_connection, publish_on_connection
     # No worker/turn/compactor can be active: validate_prepared checks those
     # obligations on this exact connection. No separate legacy transaction runs.
     if prepared['in_place']:

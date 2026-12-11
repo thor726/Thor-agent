@@ -81,7 +81,7 @@ def _session(conn, session_id):
 def _admission(conn, admission_id):
     row = conn.execute('SELECT * FROM session_admissions WHERE admission_id=?', (admission_id,)).fetchone()
     if row is None:
-        from thor_state_terminal import terminal_admission
+        from persistence.sqlite.state.terminal import terminal_admission
         row = terminal_admission(conn, admission_id)
     if row is None:
         raise RuntimeStoreError('not_found')
@@ -193,7 +193,7 @@ def admit_session_input(db, *, epoch: int, principal_id: str, session_id: str,
     if intent not in ('queue', 'steer', 'redirect'):
         raise RuntimeStoreError('invalid_params')
     encoded = _json(payload)
-    from thor_state_terminal import retry_terminal_admission
+    from persistence.sqlite.state.terminal import retry_terminal_admission
     retired = retry_terminal_admission(db, epoch=epoch, principal_id=principal_id, session_id=session_id,
         request_id=request_id, payload=payload, intent=intent)
     if retired is not None:
@@ -229,7 +229,7 @@ def admit_session_input(db, *, epoch: int, principal_id: str, session_id: str,
 
 def get_session_admission(db, *, admission_id: str) -> dict | None:
     with db._read_ctx() as conn:
-        from thor_state_terminal import terminal_admission
+        from persistence.sqlite.state.terminal import terminal_admission
         row = conn.execute('SELECT * FROM session_admissions WHERE admission_id=?', (admission_id,)).fetchone()
         return _row(row if row is not None else terminal_admission(conn, admission_id))
 
@@ -317,7 +317,7 @@ def settle_session_input(db, *, epoch: int, admission_id: str, generation: int, 
     not commit, may run again on SQLite retry, and raising rolls the settlement back."""
     if outcome not in ('completed', 'interrupted', 'rejected', 'failed'):
         raise RuntimeStoreError('invalid_params')
-    from thor_state_terminal import compact_result, encode_result
+    from persistence.sqlite.state.terminal import compact_result, encode_result
     def write(conn):
         _epoch(conn, epoch)
         row = _admission(conn, admission_id)
@@ -330,7 +330,7 @@ def settle_session_input(db, *, epoch: int, admission_id: str, generation: int, 
         if _terminal_write is not None:
             _terminal_write(conn, row)
         if result is not None:
-            from thor_state_terminal import RESULT_PREFIX
+            from persistence.sqlite.state.terminal import RESULT_PREFIX
             encoded = _json(encode_result(compact_result(result, user_message=json.loads(row['payload_json']).get('text'))))
             conn.execute('INSERT INTO state_meta(key,value) VALUES(?,?) '
                          'ON CONFLICT(key) DO UPDATE SET value=excluded.value',
@@ -732,7 +732,7 @@ def resolve_unknown_session_input(db, *, epoch: int, admission_id: str, generati
     ``_captured=(outcome, stored_result)`` is the exact result this owner captured for the turn
     before its settlement write failed; it commits with the resolution (only for an ``unknown``
     row stamped by this same owner epoch), so the finished answer is not thrown away."""
-    from thor_state_terminal import RESULT_PREFIX
+    from persistence.sqlite.state.terminal import RESULT_PREFIX
     def write(conn):
         _epoch(conn, epoch)
         row = _admission(conn, admission_id)
@@ -747,7 +747,7 @@ def resolve_unknown_session_input(db, *, epoch: int, admission_id: str, generati
             outcome, stored = _captured
             if outcome not in ('completed', 'interrupted', 'failed'):
                 raise RuntimeStoreError('invalid_params')
-            from thor_state_terminal import compact_result, encode_result
+            from persistence.sqlite.state.terminal import compact_result, encode_result
             conn.execute('INSERT INTO state_meta(key,value) VALUES(?,?) '
                          'ON CONFLICT(key) DO UPDATE SET value=excluded.value',
                          (RESULT_PREFIX + admission_id, _json(encode_result(compact_result(
@@ -939,7 +939,7 @@ def _worker_turn(db, conn, session_id, payload, operation):
 
 
 def _worker_usage(db, conn, session_id, payload, *, auxiliary=False):
-    from thor_state_usage import _MODEL_USAGE_FIELDS, _TOKEN_COUNTERS
+    from persistence.sqlite.state.usage import _MODEL_USAGE_FIELDS, _TOKEN_COUNTERS
     source = None
     if not auxiliary:
         # ``source`` is the worker platform (turn_usage._agent_session_source). A Desktop
@@ -970,7 +970,7 @@ def _worker_usage(db, conn, session_id, payload, *, auxiliary=False):
         db._record_model_usage(conn, session_id, **({'api_call_count': 1} | payload))
     else:
         if payload.get('prompt_cache_clock') is not None:
-            from thor_state_worker_context import stamp_cache_generation
+            from persistence.sqlite.state.worker_context import stamp_cache_generation
             payload = dict(payload, prompt_cache_clock=stamp_cache_generation(conn, session_id,
                                                                               payload['prompt_cache_clock']))
         db._update_token_counts_in_transaction(conn, session_id, **payload)
@@ -997,10 +997,10 @@ def _worker_finish(db, conn, session_id, payload):
 def mutate_worker_execution(db, *, epoch, execution_id, session_id, generation,
                             sequence, operation, payload):
     """One closed durable mutation and receipt; never call a self-committing API here."""
-    from thor_state_worker_context import (worker_context, worker_prompt, worker_row_role, worker_sidecars,
+    from persistence.sqlite.state.worker_context import (worker_context, worker_prompt, worker_row_role, worker_sidecars,
                                              worker_tail_role, worker_tool_names)
-    from thor_state_worker_compression import WORKER_COMPRESSION_HANDLERS
-    from thor_state_worker_lifecycle import WORKER_LIFECYCLE_HANDLERS
+    from persistence.sqlite.state.worker_compression import WORKER_COMPRESSION_HANDLERS
+    from persistence.sqlite.state.worker_lifecycle import WORKER_LIFECYCLE_HANDLERS
     handlers = {
         **WORKER_LIFECYCLE_HANDLERS,
         **WORKER_COMPRESSION_HANDLERS,
@@ -1031,7 +1031,7 @@ def apply_worker_receipt(db, *, epoch, execution_id, session_id, generation, seq
     the transaction connection (it must not commit), and its result is stored as the receipt.
     ``execution.finish`` is the only operation that makes the execution terminal.
     """
-    from thor_state_worker_compression import worker_receipt_assignment
+    from persistence.sqlite.state.worker_compression import worker_receipt_assignment
     if type(sequence) is not int or sequence < 1 or not isinstance(operation, str) or operation not in handlers:
         raise RuntimeStoreError('invalid_params')
     encoded = _json(payload)

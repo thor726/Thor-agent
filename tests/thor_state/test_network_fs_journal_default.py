@@ -19,9 +19,9 @@ import sqlite3
 
 import pytest
 
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 import thor_yaml as yaml
-from thor_state_wal import apply_wal_with_fallback
+from persistence.sqlite.state.wal import apply_wal_with_fallback
 
 
 @pytest.fixture(autouse=True)

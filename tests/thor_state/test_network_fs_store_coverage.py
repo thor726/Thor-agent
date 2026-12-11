@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 
-import thor_state_wal
+from persistence.sqlite.state import wal as thor_state_wal
 
 
 @pytest.fixture()

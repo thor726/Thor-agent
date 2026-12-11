@@ -60,7 +60,7 @@ from persistence.sqlite.state.schema import SessionSchemaMixin
 from persistence.sqlite.state import holders as _state_holders
 from persistence.sqlite.state import lockguard as _lockguard
 from persistence.sqlite.state.lockowners import log_write_lock_holders
-from thor_state_write import WriterMutexTimeout, maintain_after_commit, write_site, writer_mutex_until
+from persistence.sqlite.state.write import WriterMutexTimeout, maintain_after_commit, write_site, writer_mutex_until
 from persistence.sqlite.state.dbfile import (
     _chmod_pinned_inode, _connect_tracked_db, _fd_is_truly_unlinked, _is_operator_store_link,
     _prepare_connection_retirement,
@@ -74,13 +74,13 @@ from persistence.sqlite.state.prune_rewrite import SessionPruneRewriteMixin
 from persistence.sqlite.state.api_content import SessionApiContentMixin
 from persistence.sqlite.state.coverage import SessionCoverageMixin
 from persistence.sqlite.state.rewind import SessionRewindMixin
-from thor_state_wal import (
+from persistence.sqlite.state.wal import (
     _WAL_INCOMPAT_MARKERS, _on_disk_journal_mode, apply_database_pragmas, apply_wal_with_fallback,
 )
 from persistence.sqlite.state.repair import _claim_repair_attempt, preflight_db_writability, repair_state_db_schema
-from thor_state_titles import SessionTitlesMixin
+from persistence.sqlite.state.titles import SessionTitlesMixin
 from persistence.sqlite.state.prompt_refresh import SessionPromptRefreshMixin
-from thor_state_usage import SessionUsageMixin
+from persistence.sqlite.state.usage import SessionUsageMixin
 from persistence.sqlite.state.maintenance import SessionMaintenanceMixin
 from persistence.sqlite.state.gateway import SessionGatewayMixin
 from persistence.sqlite.state.compression import SessionCompressionMixin
@@ -395,7 +395,7 @@ def format_session_db_unavailable(
             f"{prefix}. {_SESSION_DB_CONSEQUENCE} Run `thor {profile_arg}doctor` to check the "
             "storage location."
         )
-    from thor_state_user_copy import describe_storage_failure
+    from persistence.sqlite.state.user_copy import describe_storage_failure
     failure = describe_storage_failure(cause)
     gloss, action, hint = failure.gloss, failure.action, ""
     if any(m in cause.lower() for m in _WAL_INCOMPAT_MARKERS):
@@ -405,7 +405,7 @@ def format_session_db_unavailable(
             hint = _NETWORK_DRIVE_HINT
     text = f"{prefix}: {gloss}. {_SESSION_DB_CONSEQUENCE} {action}{hint}"
     if details:
-        from thor_state_user_copy import storage_failure_details
+        from persistence.sqlite.state.user_copy import storage_failure_details
         text += f"\nDetails: {storage_failure_details(cause)}"
     return text
 
