@@ -786,6 +786,25 @@ def _unattended_contexts() -> list[_Unattended]:
     return contexts
 
 
+def _unattended_scan(contexts: list[_Unattended] | None = None) -> tuple[list[_Unattended], _Unattended | None]:
+    """Active unattended contexts (or the given subset) and the first one whose mode is deny.
+
+    Single-query is listed ahead of cron or an unattended platform. A later deny
+    still blocks: an earlier approve does not waive it (#156677).
+    """
+    if contexts is None:
+        contexts = _unattended_contexts()
+    denial = next((ctx for ctx in contexts if ctx.mode() == "deny"), None)
+    return contexts, denial
+
+
+def _unattended_clause() -> str:
+    """Why nobody can approve in the ``unattended`` context: its platform, else what started its turn."""
+    if _is_unattended_platform_approval_context():
+        return f"this session runs on an unattended platform ({_get_session_platform()}) with no user present to approve it"
+    return "this turn was started by an unattended trigger, not by a user present to approve it"
+
+
 def _command_findings(command: str) -> list[tuple[str, str]]:
     """``[(pattern_key, description)]`` that each need their own consent; empty when clean. The first
     match plus every content-level rule (credential upload, invisible Unicode), so an approved
@@ -1253,32 +1272,31 @@ def _run_approval_gate(
             "single_query": single_query_deny_message, "cron": cron_deny_message,
             "unattended": unattended_deny_message,
         }
-        for ctx in _unattended_contexts():
-            if ctx.mode() == "deny":
-                message = deny_messages[ctx.name]
-                if not message and ctx.name == "unattended":
-                    # Platform contexts keep the generic wording (historical shape).
-                    message = ctx.block_message(f"approval required ({description})", noun="flagged actions",
-                                                advice="Find an alternative approach that avoids this action.")
-                elif not message:
-                    message = ctx.block_message(subject, noun=noun, advice=advice)
-                return _blocked(message, pattern_key=pattern_key, description=description)
-            if ctx.name == "single_query":
-                # Return here rather than fall through: the fail-closed branch would
-                # otherwise block what single_query_mode: approve just authorized.
-                logger.warning("%s (pattern: %s): %s — single-query auto-approve "
-                               "(approvals.single_query_mode: approve).", *log_args)
-                return _approved()
-            break  # cron/unattended approve-mode: auto-approve below
-        else:
-            if fail_closed_when_no_human:
-                logger.warning("%s (pattern: %s): %s — no interactive user/gateway present; "
-                               "BLOCKED (fail-closed). Set THOR_INTERACTIVE or "
-                               "THOR_GATEWAY_SESSION to answer the prompt.", *log_args)
-                return _blocked(no_human_block_message or (
-                    f"BLOCKED: approval required ({description}) but no "
-                    "interactive user or gateway is present to approve it."),
-                    pattern_key=pattern_key, description=description)
+        contexts, denial = _unattended_scan()
+        if denial is not None:
+            message = deny_messages[denial.name]
+            if not message and denial.name == "unattended":
+                # Platform contexts keep the generic wording (historical shape).
+                message = denial.block_message(
+                    f"approval required ({description})", noun="flagged actions",
+                    advice="Find an alternative approach that avoids this action.")
+            elif not message:
+                message = denial.block_message(subject, noun=noun, advice=advice)
+            return _blocked(message, pattern_key=pattern_key, description=description)
+        if any(ctx.name == "single_query" for ctx in contexts):
+            # Keeps the single-query log line; the fail-closed branch below fires only
+            # when no unattended context is active, and any deny already returned above.
+            logger.warning("%s (pattern: %s): %s — single-query auto-approve "
+                           "(approvals.single_query_mode: approve).", *log_args)
+            return _approved()
+        if not contexts and fail_closed_when_no_human:
+            logger.warning("%s (pattern: %s): %s — no interactive user/gateway present; "
+                           "BLOCKED (fail-closed). Set THOR_INTERACTIVE or "
+                           "THOR_GATEWAY_SESSION to answer the prompt.", *log_args)
+            return _blocked(no_human_block_message or (
+                f"BLOCKED: approval required ({description}) but no "
+                "interactive user or gateway is present to approve it."),
+                pattern_key=pattern_key, description=description)
         logger.warning("%s (pattern: %s): %s — set THOR_INTERACTIVE or "
                        "THOR_GATEWAY_SESSION to require approval.", *log_args)
         return _approved()
@@ -1395,12 +1413,23 @@ def request_tool_approval(tool_name: str, reason: str, *, rule_key: str = "", ap
     if not rule_key:
         rule_key = f"{tool_name}:{hashlib.sha256(description.encode('utf-8')).hexdigest()[:12]}"
     subject = f"Tool '{tool_name}' requires approval ({description})"
+    # A plugin escalates when a person has to decide, so the unattended block offers neither another
+    # route nor the approvals.<ctx>_mode: approve switch the agent could flip itself; it points at the
+    # user (#132507). ``rule_key`` is read after the derivation above: the identity ``pattern_key`` carries.
+    def plugin_deny(clause: str) -> str:
+        return (f"BLOCKED: {subject} but {clause}. Plugin rule '{rule_key}' reserves this action for a "
+                "human decision, so the block stands. Do not retry it by another route; ask the user "
+                "how to proceed when they are available.")
+
     return _run_approval_gate(
         # Namespaced so plugin-rule approvals share the allowlist machinery without ever colliding with a real
         # command pattern key; the display target is a synthetic label for the display/allowlist layer.
         pattern_key=f"plugin_rule:{rule_key}", description=description,
         display_target=f"<{tool_name}> (plugin approval rule)", approval_callback=approval_callback,
         subject=subject, advice="Find an alternative approach.",
+        single_query_deny_message=plugin_deny(_SINGLE_QUERY_CTX.clause),
+        cron_deny_message=plugin_deny(_CRON_CTX.clause),
+        unattended_deny_message=plugin_deny(_unattended_clause()),
         autoapprove_log_prefix=f"plugin-escalated tool call '{tool_name}' in non-interactive non-gateway context",
         fail_closed_when_no_human=True,
         no_human_block_message=(f"BLOCKED: {subject} but no interactive user or gateway is present "
@@ -1498,7 +1527,8 @@ def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = F
     (the terminal auto-approve contract); the hardline floor still blocks catastrophic
     ``terminal()`` commands the script issues. Running arbitrary code headlessly without any
     approval surface is trusted-by-config (set a gateway/ask surface or ``approvals.cron_mode``
-    to require approval). See #30882.
+    to require approval). See #30882. When several unattended contexts are active, any
+    deny blocks; an earlier approve does not waive a later one (#156677).
     """
     pattern_key = "execute_code"
     description = _EXECUTE_CODE_DESCRIPTION
@@ -1512,15 +1542,20 @@ def check_execute_code_guard(code: str, env_type: str, has_host_access: bool = F
 
     # (-q clears the presence flags, but its unattended context resolves first anyway.)
     approval_callback, is_cli, is_gateway, is_ask = _presence()
-    # No user is present to approve arbitrary code in -q / cron / unattended
-    # sessions: the first active context resolves instantly from its mode.
-    for ctx in _unattended_contexts():
-        if ctx.mode() == "deny":
-            return _denied(
-                "BLOCKED: execute_code runs arbitrary local Python (including "
-                "subprocess calls that bypass shell-string approval checks). " + ctx.exec_tail,
-                pattern_key=pattern_key, description=description, outcome="blocked", noun="code",
-            )
+    # Nobody can approve arbitrary code in -q / cron / unattended sessions.
+    # Every active context is consulted; any deny blocks (#156677). An unattended platform
+    # whose ask bridge _presence kept is not consulted: a client on this session (/v1/runs)
+    # can answer the card, so it is asked, as the terminal guards do, instead of deciding
+    # from unattended_mode.
+    contexts, denial = _unattended_scan(
+        [ctx for ctx in _unattended_contexts() if not (ctx.name == "unattended" and is_ask)])
+    if denial is not None:
+        return _denied(
+            "BLOCKED: execute_code runs arbitrary local Python (including "
+            "subprocess calls that bypass shell-string approval checks). " + denial.exec_tail,
+            pattern_key=pattern_key, description=description, outcome="blocked", noun="code",
+        )
+    if contexts:
         return _approved()
 
     # Only gateway/ask contexts get the one-shot whole-script approval. In an interactive CLI the script's terminal()
