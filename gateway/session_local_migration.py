@@ -37,7 +37,7 @@ def unbind_native_transport(authority, actor):
 def require_history_claim(authority, conn, actor, sid):
     """Import receipts confer ownership; merely knowing an old ID does not."""
     from gateway.owner_identity import same_owner
-    from thor_state_mutation_binding import BINDING_PREFIX, _owner_user
+    from persistence.sqlite.state.mutation_binding import BINDING_PREFIX, _owner_user
     row = conn.execute('SELECT * FROM sessions WHERE id=?', (sid,)).fetchone()
     if row is None or row['session_key'] or row['chat_id'] or row['origin_json']:
         return
@@ -56,13 +56,13 @@ def resolve_local_target(authority, actor, sid):
     row = db.get_session(sid)
     if row is None:
         raise RuntimeStoreError('not_found')
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     with db._read_ctx() as conn:
-        from thor_state_local_migration import LEGACY_PREFIX
+        from persistence.sqlite.state.local_migration import LEGACY_PREFIX
         bound = conn.execute('SELECT 1 FROM state_meta WHERE key IN (?,?)',
             (POLICY_PREFIX + (row.get('chat_id') or sid), LEGACY_PREFIX + (row.get('chat_id') or sid))).fetchone()
         if bound and row.get('chat_id'):
-            from thor_state_local import local_lineage_owner
+            from persistence.sqlite.state.local import local_lineage_owner
             # A copied chat_id is not evidence that this row belongs to the owner's lineage.
             if local_lineage_owner(conn, sid) != row['chat_id']:
                 raise RuntimeStoreError('storage_unavailable')
@@ -188,7 +188,7 @@ def follow_bot_chat(authority, session_id, policy, live, picked=()):
         titled = db.get_session_by_title('Bot Chat')
         if titled is None:
             return policy
-        from thor_state_local import local_conversation_ids
+        from persistence.sqlite.state.local import local_conversation_ids
         with db._read_ctx() as conn:
             if titled['id'] not in local_conversation_ids(conn, session_id):
                 return policy
@@ -259,7 +259,7 @@ def adopts_client_history(authority, actor, row):
     already open (a metadata read came first) is promoted in place (restore_local_session); a session
     this authority serves any other way is left alone."""
     from gateway.session_history_mount import is_history_mount
-    from thor_state_local_migration import client_history_row, validate_legacy_row
+    from persistence.sqlite.state.local_migration import client_history_row, validate_legacy_row
     live = authority.sessions.get(row['id'])
     if (not client_history_row(row) or (live is not None and not is_history_mount(live))
             or getattr(authority, '_native_legacy_transports', {}).get(actor.transport_id) != actor):
@@ -277,13 +277,13 @@ def adopt_legacy_session(authority, actor, row):
     if (getattr(authority, '_native_legacy_transports', {}).get(actor.transport_id) != actor
             or not {'session:read', 'session:create'} <= actor.capabilities):
         raise RuntimeStoreError('not_found')
-    from thor_state_local_migration import legacy_creation_source, validate_legacy_row
+    from persistence.sqlite.state.local_migration import legacy_creation_source, validate_legacy_row
     validate_legacy_row(authority.db, row, subject=actor.subject)
     authority._require_admission_open()
     from gateway.run import _load_gateway_config, _resolve_gateway_model
     from gateway.session_policy import build_policy, bind_launch_key
     from gateway.session_local_recovery import restore_local_session
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     from thor_cli.active_sessions import active_session_liveness_guard, ActiveSessionRegistryError
 
     request_id = 'legacy:' + row['id']

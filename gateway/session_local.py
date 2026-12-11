@@ -241,7 +241,7 @@ def create_local_session(authority, actor, params, *, trusted_policy=None, trust
                          client_local=False):
     """Stage, commit and publish a local session inline (synchronous callers)."""
     from gateway.session_local_recovery import restore_local_session
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     staged = stage_local_session(authority, actor, params, trusted_policy=trusted_policy,
                                  trusted_secrets=trusted_secrets, skills_prompt=skills_prompt,
                                  client_local=client_local)
@@ -262,7 +262,7 @@ def staged_creation_follows(authority, actor, request_id):
     if not isinstance(request_id, str) or not request_id:
         return True
     from gateway.session_local_recovery import local_identity
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     sid = local_identity(authority.profile_id, actor.subject, request_id)
     if authority.db.get_session(sid) is None:
         return True
@@ -330,10 +330,10 @@ def stage_local_session(authority, actor, params, *, trusted_policy=None, truste
     sid = local_identity(authority.profile_id, actor.subject, request_id)
     from gateway.session_policy import bind_launch_key, restore_policy, launch_key
     if authority.db.get_session(sid) is not None:
-        from thor_state_local import local_receipt
+        from persistence.sqlite.state.local import local_receipt
         saved = local_receipt(authority.db, sid)
         original = restore_policy(saved['policy'])
-        from thor_state_local import same_create_retry
+        from persistence.sqlite.state.local import same_create_retry
         if not same_create_retry(saved['policy'], policy.request_json, params):
             raise RuntimeStoreError('invalid_params', field='request_id',
                                     detail='a resumed request_id must carry the same frozen request')
@@ -381,7 +381,7 @@ def stage_local_session(authority, actor, params, *, trusted_policy=None, truste
 
 
 def publish_local_policy(authority, session_id, *, evict=True):
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from gateway.session_policy import restore_policy
     live = authority.sessions[session_id]
     from gateway.session_local_recovery import local_adapter_map
@@ -496,7 +496,7 @@ def _classic_cli_fields(authority, ref, live, agent, policy):
     import contextlib
     stored_id = ref.session_id
     with contextlib.suppress(Exception):
-        from thor_state_local import local_receipt
+        from persistence.sqlite.state.local import local_receipt
         stored_id = local_receipt(authority.db, ref.session_id)['entry']['session_id'] or stored_id
     row = {}
     with contextlib.suppress(Exception):

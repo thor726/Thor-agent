@@ -131,7 +131,7 @@ class SessionLifecycleMixin:
             return None
         import sqlite3
 
-        from thor_state_local import local_receipt
+        from persistence.sqlite.state.local import local_receipt
         from thor_state_runtime import RuntimeStoreError
         try:
             receipt = local_receipt(db, str(origin.chat_id))
@@ -155,7 +155,7 @@ class SessionLifecycleMixin:
         import json
         import sqlite3
 
-        from thor_state_local import API_BINDING_PREFIX
+        from persistence.sqlite.state.local import API_BINDING_PREFIX
         try:
             with db._read_ctx() as conn:
                 saved = conn.execute("SELECT value FROM state_meta WHERE key=?",

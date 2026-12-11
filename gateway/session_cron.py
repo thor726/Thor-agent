@@ -203,7 +203,7 @@ async def operation(authority, name, params, actor=None):
         if isinstance(ref, dict):
             # The creation commit waits on the writer off the owner loop, like session.create (N50).
             from gateway.session_local_recovery import restore_local_session
-            from thor_state_local import commit_local_session
+            from persistence.sqlite.state.local import commit_local_session
             await tracked_write(authority, partial(commit_local_session, authority.db, epoch=authority.epoch, receipt=ref))
             ref = restore_local_session(authority, ref['session_id'])
         receipt = await tracked_write(authority, partial(

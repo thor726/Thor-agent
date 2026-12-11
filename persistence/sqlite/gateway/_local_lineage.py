@@ -9,8 +9,8 @@ import json
 from thor_state_titles import SessionTitlesMixin
 
 _title_rank = SessionTitlesMixin._title_rank
-from thor_state_local import POLICY_PREFIX
-from thor_state_local_migration import LEGACY_PREFIX
+from persistence.sqlite.state.local import POLICY_PREFIX
+from persistence.sqlite.state.local_migration import LEGACY_PREFIX
 
 
 def moved_receipts(conn, target_ids=None):

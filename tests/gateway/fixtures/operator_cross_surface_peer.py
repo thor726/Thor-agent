@@ -22,7 +22,7 @@ async def probe(peer, creator):
     from gateway.runtime_ownership import process_ownership
     from thor_cli import web_server
     from thor_cli.dashboard_auth import register_provider, clear_providers
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from thor_state_runtime import list_session_admissions
     from tests.thor_cli.conftest_dashboard_auth import StubAuthProvider
     from tests.gateway.test_normal_runtime_boot import control

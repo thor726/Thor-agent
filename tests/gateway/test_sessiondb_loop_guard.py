@@ -12,7 +12,7 @@ import threading
 
 import pytest
 
-import thor_state_loop_guard as guard
+from persistence.sqlite.state import loop_guard as guard
 
 # Loop-side reads that stay on the loop on purpose (``(module, function)`` of the caller), each because
 # it is paired, in one loop step, with loop-only state:

@@ -240,7 +240,7 @@ class SessionStoredReadsMixin:
         A store without the display columns has no index: False.
 
         Storage interface: port as ``display_index_complete``."""
-        from thor_state_messages import _DISPLAY_INDEX_MISSING_SQL
+        from persistence.sqlite.state.messages import _DISPLAY_INDEX_MISSING_SQL
         with self._read_ctx() as conn:
             columns = set(self._message_column_names(conn))
         if not {"display_order", "display_identity"} <= columns:
@@ -288,7 +288,7 @@ class SessionStoredReadsMixin:
 
         Storage interface: port as ``transcript_handoffs_shown_before``."""
         from persistence.sqlite.state.compaction_display import not_a_later_tool_copy_sql
-        from thor_state_messages import DISPLAY_VISIBLE_SQL
+        from persistence.sqlite.state.messages import DISPLAY_VISIBLE_SQL
         handoffs = list(handoffs)
         uids = sorted({uid for uid, _ in handoffs if uid})
         # Structured (content-block) carriers are matched by their stored encoding, as strings are.
@@ -415,7 +415,7 @@ class SessionStoredReadsMixin:
 
         Storage interface: port as ``picker_session_facts``."""
         from persistence.sqlite.state.common import _sql_preview_raw, _sql_session_last_active
-        from thor_state_messages import DISPLAY_VISIBLE_SQL
+        from persistence.sqlite.state.messages import DISPLAY_VISIBLE_SQL
         unlisted_ids = list(unlisted_ids)
         with self._read_ctx() as conn:
             roots = {row['id']: dict(row) for row in conn.execute(
@@ -437,7 +437,7 @@ class SessionStoredReadsMixin:
         (``session_viewer_close._physical_target``'s rule). Ids with no session row are absent.
 
         Storage interface: port as ``current_segments``."""
-        from thor_state_local import POLICY_PREFIX
+        from persistence.sqlite.state.local import POLICY_PREFIX
         with self._read_ctx() as conn:
             rows = conn.execute(
                 "SELECT s.id, s.end_reason, (SELECT json_extract(m.value, '$.entry.session_id') FROM state_meta m "

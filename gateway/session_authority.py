@@ -217,9 +217,9 @@ class SessionAuthority:
             row = self.db.get_session(ref.session_id)
             if row is None:
                 raise RuntimeStoreError('not_found')
-            from thor_state_local import POLICY_PREFIX
+            from persistence.sqlite.state.local import POLICY_PREFIX
             with self.db._read_ctx() as conn:
-                from thor_state_local_migration import LEGACY_PREFIX
+                from persistence.sqlite.state.local_migration import LEGACY_PREFIX
                 local = conn.execute('SELECT 1 FROM state_meta WHERE key IN (?,?)',
                     (POLICY_PREFIX + ref.session_id, LEGACY_PREFIX + ref.session_id)).fetchone()
             if local or str(row.get('chat_id') or '').startswith('local-'):
@@ -780,7 +780,7 @@ class SessionAuthority:
             return
         from gateway.session_ingress_media import drop_capture_lease
         drop_capture_lease()  # its own lease must not keep the refused bytes from collection
-        from thor_state_media import collect_retired_media, retire_media
+        from persistence.sqlite.state.media import collect_retired_media, retire_media
         try:
             self.db._execute_write(lambda conn: retire_media(conn, {'attachments_v1': {'media': media}}))
             collect_retired_media(self.db)

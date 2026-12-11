@@ -267,7 +267,7 @@ def get_display_message(
     include_ancestors: bool = True,
 ) -> Optional[dict[str, Any]]:
     """Load one display-visible stored row of *session_id* (or its resume lineage) with full content."""
-    from thor_state_messages import _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL
+    from persistence.sqlite.state.messages import _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL
 
     if not session_id or type(message_id) is not int or message_id <= 0:
         return None

@@ -27,8 +27,8 @@ def adoptable_sessions(path) -> list[dict]:
 
     from gateway.owner_identity import host_owner_subject
     from persistence_assembly import open_persistence_reader
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_migration import LEGACY_LOCAL_SOURCES, LEGACY_PREFIX, not_client_labels, validate_legacy_row
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_migration import LEGACY_LOCAL_SOURCES, LEGACY_PREFIX, not_client_labels, validate_legacy_row
     from thor_state_runtime import RuntimeStoreError
 
     handles = ExitStack()

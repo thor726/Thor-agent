@@ -15,7 +15,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 from persistence.sqlite.state.common import (
     _RECOVERABLE_END_REASONS_SQL, _RESET_CHILD_SQL, _RESET_END_REASONS_SQL, _sql_json_extract,
     _sql_session_last_active)
-from thor_state_local import API_BINDING_PREFIX, POLICY_PREFIX, _receipt
+from persistence.sqlite.state.local import API_BINDING_PREFIX, POLICY_PREFIX, _receipt
 
 # Log-record parity with the origin module (caplog tests pin "thor_state").
 logger = logging.getLogger("thor_state")
@@ -348,7 +348,7 @@ class SessionGatewayMixin:
                 # An explicit repoint moved these rows to this lane: the local conversation whose receipt
                 # names one of them goes with it in the same write, or it would match neither lane (#143286).
                 from gateway.session_route_recovery import _messaging_platform
-                from thor_state_local import hand_off_conversations, moved_receipts
+                from persistence.sqlite.state.local import hand_off_conversations, moved_receipts
                 moved = {row[0] for row in conn.execute(
                     f"{_COMPRESSION_LINEAGE_CTE} SELECT id FROM compression_lineage", (session_id,))}
                 hand_off_conversations(conn, {owner: found for owner, found in moved_receipts(conn, moved).items()
@@ -527,7 +527,7 @@ class SessionGatewayMixin:
         candidates = self.list_never_active_keyed_sessions(older_than_days=older_than_days)
         # A fresh local reset tip is its conversation's current target, not a never-active chat:
         # the conversation holds the earlier segments' history and the owner's queued work.
-        from thor_state_local import owned_lineage_ids
+        from persistence.sqlite.state.local import owned_lineage_ids
         with self._read_ctx() as conn:
             ids = {str(row["id"]) for row in candidates if owned_lineage_ids(conn, str(row["id"])) == [str(row["id"])]}
         if not ids:

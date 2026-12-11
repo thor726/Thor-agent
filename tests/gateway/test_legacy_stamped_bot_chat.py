@@ -89,7 +89,7 @@ async def test_bot_chat_stamped_with_another_principal_stays_refused(tmp_path, m
 
 def test_legacy_validation_names_the_subject_it_adopts_for(tmp_path):
     from thor_state import SessionDB
-    from thor_state_local_migration import validate_legacy_row
+    from persistence.sqlite.state.local_migration import validate_legacy_row
     from thor_state_runtime import RuntimeStoreError
     db = SessionDB(db_path=tmp_path / 'state.db')
     try:

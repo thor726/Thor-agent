@@ -79,9 +79,9 @@ def delete_targets(conn, session_id, rule=None):
     from persistence.sqlite.state.delegate_children import _collect_delegate_child_ids
     import json
     from persistence.sqlite.state.compression import _CHAIN_CAP
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import validate_local_lineage
-    from thor_state_local import local_lineage_owner
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local import local_lineage_owner
     targets = {session_id}
     # A reset/compression segment of a local conversation is that conversation: the listing
     # shows one row for it, so its delete takes the creation id (policy, FIFO) and every segment.

@@ -9,7 +9,7 @@ from gateway.config import Platform
 from gateway.session import SessionEntry, SessionSource
 from gateway.session_contract import SessionRef
 from persistence.sqlite.state.keys import local_identity
-from thor_state_local import POLICY_PREFIX, local_receipt
+from persistence.sqlite.state.local import POLICY_PREFIX, local_receipt
 from thor_state_runtime import RuntimeStoreError, list_session_admissions
 
 
@@ -78,7 +78,7 @@ def _with_untracked_compression(authority, sid, receipt):
     (``session_local_adoption``); a sync restore on the loop that still finds it hands it to a tracked
     worker, which publishes the session once it commits, and refuses this read.
     """
-    from thor_state_local_lineage import adopt_untracked_compression, adoptable_compression
+    from persistence.sqlite.state.local_lineage import adopt_untracked_compression, adoptable_compression
     with authority.db._read_ctx() as conn:
         if adoptable_compression(conn, receipt) is None:
             return receipt
@@ -131,7 +131,7 @@ def restorable_receipt(authority, sid):
     judged read-only: ``owned_receipt`` plus the stored policy and lineage. A compression catch-up
     still to adopt is judged as the restore would commit it (``with_adopted_compression``)."""
     from gateway.session_policy import restore_policy
-    from thor_state_local_lineage import adoptable_compression, validate_local_lineage, with_adopted_compression
+    from persistence.sqlite.state.local_lineage import adoptable_compression, validate_local_lineage, with_adopted_compression
     receipt, source, route, entry = owned_receipt(authority, sid)
     restore_policy(receipt['policy'])
     with authority.db._read_ctx() as conn:
@@ -183,7 +183,7 @@ def restore_local_session(authority, sid):
         if adopted is not receipt:  # re-read after a catch-up: check the copy that will be served
             receipt, entry = adopted, _checked_entry(authority, adopted, source, route)
         target = entry.session_id
-        from thor_state_local_lineage import validate_local_lineage
+        from persistence.sqlite.state.local_lineage import validate_local_lineage
         with authority.db._read_ctx() as conn:
             validate_local_lineage(conn, receipt)
     except _CatchUpPending:
@@ -405,7 +405,7 @@ def reopen_local_session(authority, ref):
 
 
 def reset_local_session(store, old_entry, session_id, now, display_name):
-    from thor_state_local_lineage import reset_local_target
+    from persistence.sqlite.state.local_lineage import reset_local_target
     entry = SessionEntry(old_entry.session_key, session_id, now, now,
         origin=old_entry.origin, platform=old_entry.platform, chat_type=old_entry.chat_type,
         display_name=display_name if display_name is not None else old_entry.display_name,
@@ -452,7 +452,7 @@ def release_handed_off_receipts(db, *, epoch):
     there with it (``hand_off_conversations``). Only receipts whose CURRENT target a messaging lane
     now holds: any other refused receipt stays as it is, logged when it is touched."""
     from gateway.session_route_recovery import _messaging_platform
-    from thor_state_local import hand_off_conversations, moved_receipts
+    from persistence.sqlite.state.local import hand_off_conversations, moved_receipts
     from thor_state_runtime import _epoch
 
     def write(conn):

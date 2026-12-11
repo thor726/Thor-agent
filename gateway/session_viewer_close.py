@@ -23,7 +23,7 @@ from functools import partial
 from pathlib import Path
 
 from gateway.session_history_mount import is_history_mount
-from thor_state_local import local_receipt
+from persistence.sqlite.state.local import local_receipt
 from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX
 from thor_state_runtime import RuntimeStoreError
 

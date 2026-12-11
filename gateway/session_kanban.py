@@ -90,7 +90,7 @@ async def run_task(connection, params):
     from gateway.session_local import create_local_session
     from gateway.session_contract import Submission
     from gateway.session_local_recovery import local_identity
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from gateway.session_policy import restore_policy
     authority = connection.authority
     # Resolved off-loop up front: no await separates the saved-claim check from session

@@ -109,13 +109,13 @@ def settled_media(holder):
 
 # Records the references as durable retirement candidates, read back by ``retired_candidates``.
 def record_retired_media(holder, references):
-    from thor_state_media import retire_media
+    from persistence.sqlite.state.media import retire_media
     # No request id names a hosted prompt, so the media root is never read.
     holder._execute_write(lambda conn: retire_media(conn, {'attachments_v1': {'media': list(references)}}))
 
 
 def retired_candidates(holder, kind):
-    from thor_state_media import PREFIX, SPILLOVER_PREFIX
+    from persistence.sqlite.state.media import PREFIX, SPILLOVER_PREFIX
     with holder._read_ctx() as conn:
         # Primary-key range, not LIKE: the common no-candidate case costs one index probe.
         rows = conn.execute('SELECT key,value FROM state_meta WHERE key>=? AND key<?',

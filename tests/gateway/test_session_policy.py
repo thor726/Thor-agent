@@ -53,7 +53,7 @@ async def test_launch_options_reach_the_owner_frozen_and_hooks_consented(tmp_pat
     from gateway.session_authority import initialize_session_authority
     from gateway.session_controls import AuthorityConnection
     from gateway.session_policy import restore_policy
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from agent import shell_hooks
     from thor_cli.plugins import get_plugin_manager
 

@@ -54,11 +54,11 @@ def storage_source(db, source, session_id, fallback):
         return fallback
     if not str(source.chat_id).startswith('local-'):
         # An adopted pre-authority row keeps its historical id as the route (session_local_migration).
-        from thor_state_local_migration import LEGACY_PREFIX
+        from persistence.sqlite.state.local_migration import LEGACY_PREFIX
         with db._read_ctx() as conn:
             if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (LEGACY_PREFIX + str(source.chat_id),)).fetchone() is None:
                 return fallback
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     receipt = local_receipt(db, source.chat_id)
     if session_id not in receipt.get('lineage', [receipt['session_id']]):
         raise RuntimeStoreError('admission_conflict')
@@ -94,7 +94,7 @@ async def forward(connection, params):
     from gateway.session_local_recovery import local_identity, restore_local_session
     from gateway.session_local import stage_local_session
     from gateway.session_runtime_workers import tracked_write
-    from thor_state_local import commit_local_session, local_receipt
+    from persistence.sqlite.state.local import commit_local_session, local_receipt
     from thor_state_mutation_retirement import first_generation
     from thor_state_terminal import identity_key
     # A context whose session the user deleted continues on its next generation (the deleted id

@@ -116,7 +116,7 @@ _FINISHED_CLOSES_SQL = (
 def forget_finished_closes(holder, *, epoch):
     """Blocking: drop every stored close with nothing left to finish, in one owner write; returns
     how many went."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
     start = len(CLOSE_PREFIX) + 1
 
@@ -161,7 +161,7 @@ def _end_unless_ledger_busy(holder, session_id: str, session_key, end_reason: st
     route as stale (#54878) and replace the conversation (#140642). The ledger names a local session
     by its logical id (the row's ``chat_id``), so the physical id, the key and that id are checked: a
     ``local-`` id, or the lineage owner its receipt names (an adopted conversation keeps its legacy id)."""
-    from thor_state_local import local_lineage_owner
+    from persistence.sqlite.state.local import local_lineage_owner
 
     def write(conn):
         row = conn.execute("SELECT chat_id FROM sessions WHERE id=?", (session_id,)).fetchone()

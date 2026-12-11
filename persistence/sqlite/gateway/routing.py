@@ -23,7 +23,7 @@ from persistence.gateway.routing import (
 
 from .._errors import translated
 from ..authority.admissions import _BoundStore
-from thor_state_local import owned_lineage_ids
+from persistence.sqlite.state.local import owned_lineage_ids
 from ..conversation.sessions import session_record
 from ._local_lineage import hand_off_conversations, moved_receipts
 from ._routes import (

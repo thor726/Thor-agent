@@ -17,7 +17,7 @@ TERN = {'name': 'thor-tern', 'version': '0.4.1+g1a2b'}
 def _create(owner, actor, home, request_id, source='tui', **extra):
     from gateway.session_local import create_local_session
     from gateway.session_policy import restore_policy
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     ref = create_local_session(owner, actor, {'request_id': request_id, 'source': source, 'cwd': str(home),
                                               'toolsets': [], **extra})
     return ref, restore_policy(local_receipt(owner.db, ref.session_id)['policy'])
@@ -134,7 +134,7 @@ async def test_a_named_session_restores_after_restart(tmp_path, monkeypatch):
     from dataclasses import fields
     from gateway.session_local_recovery import restore_local_session
     from gateway.session_policy import LocalSessionPolicy, restore_policy
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     home = _home(tmp_path)
     owner, connection = await _owner(home, monkeypatch)
     try:

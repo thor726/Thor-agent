@@ -1340,7 +1340,7 @@ class SessionSessionsMixin:
         if not include_hidden and not archived_only:
             where_clauses.append("s.hidden = 0")
         heads = {}
-        from thor_state_local import exclude_superseded_segments
+        from persistence.sqlite.state.local import exclude_superseded_segments
         if not include_children:
             # A local reset lineage is one conversation (thor_state_local.local_lineage_index):
             # earlier segments leave the page in SQL, before LIMIT/OFFSET, not after it.
@@ -1463,7 +1463,7 @@ class SessionSessionsMixin:
             from thor_state_session_list import project_compression_tips
             sessions = project_compression_tips(self, sessions, compact_rows)
         if heads:
-            from thor_state_local import annotate_local_lineages
+            from persistence.sqlite.state.local import annotate_local_lineages
             sessions = annotate_local_lineages(sessions, heads)
         # last_read_at is lineage-stamped, so root and tip watermarks agree.
         for s in sessions:
@@ -1594,7 +1594,7 @@ class SessionSessionsMixin:
             local_created_sources=local_created_sources,
         )
         if exclude_children:
-            from thor_state_local import exclude_superseded_segments
+            from persistence.sqlite.state.local import exclude_superseded_segments
             exclude_superseded_segments(self, where_clauses, params)
         return self._read_one(f"SELECT COUNT(*) FROM sessions s{_where_sql(where_clauses, ' ')}", params)[0]
 
@@ -1612,7 +1612,7 @@ class SessionSessionsMixin:
             include_archived=include_archived,
         )
         if exclude_children:
-            from thor_state_local import exclude_superseded_segments
+            from persistence.sqlite.state.local import exclude_superseded_segments
             exclude_superseded_segments(self, where_clauses, params)
         with self._read_ctx() as conn:
             if self._conn is None:
@@ -1669,7 +1669,7 @@ class SessionSessionsMixin:
             # Use the borrowed read connection, never self._conn: handing the shared writer connection to a
             # helper here executes on it without self._lock — the same unsynchronized-read class as
             # #99349/#90734.
-            from thor_state_local import owned_lineage_ids
+            from persistence.sqlite.state.local import owned_lineage_ids
             scope = owned_lineage_ids(conn, session_id)
             delegate_ids = _collect_delegate_child_ids(conn, scope)
         return [session_id, *sorted(set(scope) - {session_id}), *sorted(delegate_ids)]
@@ -1706,7 +1706,7 @@ class SessionSessionsMixin:
             seen.update(frontier)
         # A local reset lineage (creation id + every segment, compression children included) is one
         # listed conversation: deleting any segment must not strand the others without an owner.
-        from thor_state_local import local_conversation_ids
+        from persistence.sqlite.state.local import local_conversation_ids
         for sid in list(seen):
             seen.update(local_conversation_ids(conn, sid))
         return list(seen)
@@ -1745,7 +1745,7 @@ class SessionSessionsMixin:
                 return False
             # A local reset/compression conversation deletes whole from any segment: the listed row
             # is its latest segment, and a lone segment delete strands the owner's policy and FIFO.
-            from thor_state_local import owned_lineage_ids
+            from persistence.sqlite.state.local import owned_lineage_ids
             scope = owned_lineage_ids(conn, session_id)
             target_ids = (
                 [*scope, *_collect_delegate_child_ids(conn, scope)]
@@ -1777,7 +1777,7 @@ class SessionSessionsMixin:
         if removed_ids is not None: removed_ids.extend(_removed)
         if deleted:
             emit_session_deleted(self, _removed, reason="delete", primary=session_id, sessions_dir=sessions_dir)
-        from thor_state_media import collect_retired_media
+        from persistence.sqlite.state.media import collect_retired_media
         collect_retired_media(self)
         for sid in _removed:
             self._remove_session_files(sessions_dir, sid)
@@ -1809,7 +1809,7 @@ class SessionSessionsMixin:
         row whose first turn is already leased but not yet flushed would be deleted mid-turn
         (#123583). A guarded row is simply not deleted (returns ``False``), like any non-empty row."""
         def _do(conn):
-            from thor_state_local import owned_lineage_ids
+            from persistence.sqlite.state.local import owned_lineage_ids
             if self._guarded_ids(conn, [session_id]) or owned_lineage_ids(conn, session_id) != [session_id]:
                 return False  # an empty reset tip is still its conversation's current target
             eligible = conn.execute(
@@ -1840,7 +1840,7 @@ class SessionSessionsMixin:
         deleted = self._execute_write(_do)
         if deleted:
             emit_session_deleted(self, [session_id], reason="empty_sweep", sessions_dir=sessions_dir)
-        from thor_state_media import collect_retired_media
+        from persistence.sqlite.state.media import collect_retired_media
         collect_retired_media(self)
         if deleted:
             self._remove_session_files(sessions_dir, session_id)
@@ -1871,7 +1871,7 @@ class SessionSessionsMixin:
             ).fetchall()]
             if not existing:
                 return 0
-            from thor_state_local import owned_lineage_ids
+            from persistence.sqlite.state.local import owned_lineage_ids
 
             def expand(ids):
                 # A local reset/compression segment deletes as its whole conversation (delete_session).
@@ -1930,7 +1930,7 @@ class SessionSessionsMixin:
         if count:
             emit_session_deleted(self, _removed, reason="delete", primary=unique_ids[0] if len(unique_ids) == 1 else None,
                                  sessions_dir=sessions_dir)
-        from thor_state_media import collect_retired_media
+        from persistence.sqlite.state.media import collect_retired_media
         collect_retired_media(self)
         for sid in _removed:
             self._remove_session_files(sessions_dir, sid)
@@ -1947,13 +1947,13 @@ class SessionSessionsMixin:
 
     def count_empty_sessions(self) -> int:
         """Count of empty, ended, non-archived, unpinned sessions (a pinned chat is kept even while empty)."""
-        from thor_state_maintenance import _not_pinned_sql
+        from persistence.sqlite.state.maintenance import _not_pinned_sql
         return self._read_one(
             f"SELECT COUNT(*) FROM sessions WHERE {self._EMPTY_SESSION_WHERE} AND {_not_pinned_sql('sessions')}")[0]
 
     def delete_empty_sessions(self, sessions_dir: Optional[Path] = None, removed_ids=None) -> int:
         """Delete every empty, ended, non-archived, unpinned session in one transaction, orphaning children."""
-        from thor_state_maintenance import _not_pinned_sql
+        from persistence.sqlite.state.maintenance import _not_pinned_sql
         _removed: list[str] = []
         def _do(conn):
             session_ids = {row["id"] for row in conn.execute(
@@ -1977,7 +1977,7 @@ class SessionSessionsMixin:
         if removed_ids is not None: removed_ids.extend(_removed)
         if count:
             emit_session_deleted(self, _removed, reason="empty_sweep", sessions_dir=sessions_dir)
-        from thor_state_media import collect_retired_media
+        from persistence.sqlite.state.media import collect_retired_media
         collect_retired_media(self)
         for sid in _removed:
             self._remove_session_files(sessions_dir, sid)

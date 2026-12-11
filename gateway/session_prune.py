@@ -14,7 +14,7 @@ _SCALARS = (type(None), bool, int, float, str)
 
 
 def _filters(raw):
-    from thor_state_maintenance import _PRUNE_FILTER_NAMES
+    from persistence.sqlite.state.maintenance import _PRUNE_FILTER_NAMES
     if (not isinstance(raw, dict) or set(raw) - (_PRUNE_FILTER_NAMES | {'older_than_days'})
             or not all(isinstance(value, _SCALARS) for value in raw.values())):
         raise RuntimeStoreError('invalid_params')

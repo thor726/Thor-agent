@@ -7,7 +7,7 @@ A later ``session/load`` + prompt reopens the row (``session_local_recovery.reop
 """
 import logging
 
-from thor_state_local import POLICY_PREFIX, end_idle_local_session, local_receipt
+from persistence.sqlite.state.local import POLICY_PREFIX, end_idle_local_session, local_receipt
 from thor_state_runtime import RuntimeStoreError
 
 ACP_END_REASON = 'acp_disconnect'

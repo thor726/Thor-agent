@@ -161,7 +161,7 @@ def test_canonical_delete_retires_the_spill_for_collection(_home):
     ``delete_session``: the deletion fence records the pointer, the owner's post-delete
     collection unlinks it."""
     import thor_state_runtime as rt
-    from thor_state_media import collect_retired_media
+    from persistence.sqlite.state.media import collect_retired_media
     db = SessionDB(db_path=_home / "state.db")
     try:
         _aged_session(db, "s_web", "web.txt")

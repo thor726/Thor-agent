@@ -49,7 +49,7 @@ def compress_in_transaction(holder, conn, session_id, payload, prepared):
             source=policy['source'], model=policy['model'], messages=prepared['messages'],
             model_config={'_compressed_from': target}, cwd=policy['cwd'], require_compression_lease=False)
         # The conversation's name moves to the live segment, as an automatic rotation's does.
-        from thor_state_local import _title_follows_head
+        from persistence.sqlite.state.local import _title_follows_head
         _title_follows_head(conn, target, child)
         affected = set()  # Rotation publication already advances the logical revision.
     conn.execute('UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=?', (session_id,))
@@ -100,8 +100,8 @@ def _child_policy(policy, child, prepared):
 
 
 def branch_in_transaction(holder, conn, session_id, payload, prepared=None):
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
     row = conn.execute('SELECT value FROM state_meta WHERE key=?',
                        (POLICY_PREFIX + session_id,)).fetchone()
     if row is None:
@@ -155,8 +155,8 @@ def branch_in_transaction(holder, conn, session_id, payload, prepared=None):
 
 
 def reset_in_transaction(holder, conn, session_id, payload):
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import advance_local_target, validate_local_lineage
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import advance_local_target, validate_local_lineage
     saved = conn.execute('SELECT value FROM state_meta WHERE key=?',
                          (POLICY_PREFIX + session_id,)).fetchone()
     if saved is None:

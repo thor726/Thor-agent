@@ -14,7 +14,7 @@ async def test_legacy_history_adoption_is_native_owned_atomic_and_retryable(tmp_
     from gateway.session_authority import initialize_session_authority
     from gateway.session_contract import SessionActor
     from gateway.session_local_title import resolve_titled_session
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from thor_state_runtime import RuntimeStoreError
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
@@ -129,8 +129,8 @@ async def test_legacy_adoption_refuses_live_owner_and_foreign_profile_without_wr
         release_active_session(lease)
     ref = resolve_titled_session(authority, native, 'old-live')
     db.set_session_title(ref.session_id, 'Bot Chat')
-    from thor_state_local_lineage import reset_local_target
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local_lineage import reset_local_target
+    from persistence.sqlite.state.local import local_receipt
     receipt = local_receipt(db, ref.session_id)
     entry = dict(receipt['entry'], session_id='reset-tip')
     reset_local_target(db, epoch=authority.epoch, parent_session_id=ref.session_id, entry=entry)

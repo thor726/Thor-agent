@@ -19,7 +19,7 @@ async def owner(tmp_path, monkeypatch):
     from gateway.session_authority import initialize_session_authority
     from gateway.session_controls import AuthorityConnection
     from gateway.session_local import create_local_session
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from thor_cli import goals
 
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'cli': []}})

@@ -154,7 +154,7 @@ def test_a_store_error_reading_the_policy_falls_back_to_the_row_cwd(tmp_path, mo
     the tree from the row's cwd instead of skipping the resume step."""
     import sqlite3
 
-    import thor_state_local
+    from persistence.sqlite.state import local as thor_state_local
     from thor_cli.worktree_ops import _setup_worktree
     from thor_constants import get_thor_home
     from thor_state import SessionDB

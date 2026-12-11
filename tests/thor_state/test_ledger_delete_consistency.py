@@ -167,7 +167,7 @@ def test_startup_repair_latches_after_a_refusal_and_warns_once(monkeypatch, capl
 
 def _local_session(db, epoch):
     """Commit a local (CLI-owned) logical session; returns ``(session_id, reset_entry_dict)``."""
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     from gateway.config import Platform
     from gateway.session import SessionEntry, SessionSource
     from gateway.session_lifecycle import _now
@@ -188,7 +188,7 @@ def _local_session(db, epoch):
 
 
 def test_local_reset_refuses_over_started_admission_then_fences_generation(tmp_path):
-    from thor_state_local_lineage import reset_local_target
+    from persistence.sqlite.state.local_lineage import reset_local_target
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
         sid, reset = _local_session(db, epoch)
@@ -216,7 +216,7 @@ def test_local_reset_refuses_over_live_compute_worker_but_not_a_queued_follower(
     idle-registered worker has none; an adopted one may finish through execution.finish). Reset
     over it would bump the generation, strand the worker's persists as stale_generation and
     leave the queued follower unclaimable. A queued follower alone must still allow reset."""
-    from thor_state_local_lineage import reset_local_target
+    from persistence.sqlite.state.local_lineage import reset_local_target
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
         sid, reset = _local_session(db, epoch)
@@ -265,7 +265,7 @@ def test_local_reset_stamps_ended_at_on_the_same_float_clock_as_started_at(tmp_p
     """``ended_at`` uses the ``time.time()`` clock of ``started_at`` and every sibling end path:
     SQLite's integer-second clock truncates, so a reset in the same second as the creation
     recorded a session that ended before it started."""
-    from thor_state_local_lineage import reset_local_target
+    from persistence.sqlite.state.local_lineage import reset_local_target
     with closing(SessionDB(tmp_path / 'state.db')) as db:
         epoch = rt.begin_runtime_epoch(db, instance_id='owner')
         sid, reset = _local_session(db, epoch)
@@ -279,7 +279,7 @@ def test_pending_and_idle_probes_do_not_scan_finished_history(tmp_path, monkeypa
     """pastels minor: ``status!='terminal'`` cannot bound the (session, status) indexes, so every
     pending/idle probe walked the session's whole finished ledger. Probes must stay O(live rows)."""
     from contextlib import nullcontext
-    from thor_state_local import end_idle_local_session
+    from persistence.sqlite.state.local import end_idle_local_session
     from thor_state_mutation_guards import require_idle
     from thor_state_mutation_retirement import _LIVE_LEDGER_SQL
     with closing(SessionDB(tmp_path / 'state.db')) as db:

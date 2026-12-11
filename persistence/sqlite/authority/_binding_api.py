@@ -16,7 +16,7 @@ logger = logging.getLogger("gateway.session_api")
 
 def declared_session(holder, key):
     """The session the declared conversation key *key* is registered to, else None (the registry read only)."""
-    from thor_state_local import API_DECLARED_PREFIX as _DECLARED_PREFIX
+    from persistence.sqlite.state.local import API_DECLARED_PREFIX as _DECLARED_PREFIX
     with holder._read_ctx() as conn:
         row = conn.execute('SELECT value FROM state_meta WHERE key=?',
                            (_DECLARED_PREFIX + key,)).fetchone()
@@ -30,7 +30,7 @@ def bind_api(holder, *, epoch, session_id, route, storage_source, title, declare
     """Only the authenticated API edge may reserve an API source; never public RPC. *source* and *entry* are the
     routing origin and entry as dicts, *receipt* the binding receipt before the write stamps an adopted key,
     *now* the epoch seconds a new row starts at and *gate* the admission gate (decided, or a callable answered inside the write)."""
-    from thor_state_local import API_BINDING_PREFIX as _BINDING_PREFIX, API_DECLARED_PREFIX as _DECLARED_PREFIX
+    from persistence.sqlite.state.local import API_BINDING_PREFIX as _BINDING_PREFIX, API_DECLARED_PREFIX as _DECLARED_PREFIX
     receipt = dict(receipt)
 
     def write(conn):
@@ -107,7 +107,7 @@ def _heal_replacement(conn, caller, holder):
     """The route is derived from the caller's id, so only the stale-route heal (#54878) names another
     session on it, one with no binding of its own: the caller takes the route back, used or not, and
     the replacement keeps its transcript under its own id. A holder with its own binding refuses."""
-    from thor_state_local import API_BINDING_PREFIX as _BINDING_PREFIX
+    from persistence.sqlite.state.local import API_BINDING_PREFIX as _BINDING_PREFIX
     if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (_BINDING_PREFIX + holder,)).fetchone():
         return False
     logger.warning('API route of %s taken back from heal replacement %s', caller, holder)
@@ -116,7 +116,7 @@ def _heal_replacement(conn, caller, holder):
 
 def api_binding_receipt(holder, session_id):
     """The stored API binding receipt, decoded, else None."""
-    from thor_state_local import API_BINDING_PREFIX as _BINDING_PREFIX
+    from persistence.sqlite.state.local import API_BINDING_PREFIX as _BINDING_PREFIX
     with holder._read_ctx() as conn:
         saved = conn.execute('SELECT value FROM state_meta WHERE key=?',
                              (_BINDING_PREFIX + session_id,)).fetchone()

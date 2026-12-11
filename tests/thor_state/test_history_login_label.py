@@ -12,7 +12,7 @@ import pytest
 
 from gateway.session_contract import SessionActor
 from thor_state import SessionDB
-from thor_state_mutation_binding import _login_label, authorize_history
+from persistence.sqlite.state.mutation_binding import _login_label, authorize_history
 
 LOGIN = 'auth:v1:["basic","","e2e"]'
 

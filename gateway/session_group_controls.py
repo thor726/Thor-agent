@@ -391,7 +391,7 @@ def _bot_sessions(authority, actor):
 
 
 def _read_bot_sessions(db, subject, operator):
-    from thor_state_local_migration import LEGACY_PREFIX
+    from persistence.sqlite.state.local_migration import LEGACY_PREFIX
     from thor_state_sessions import INTERNAL_LISTING_SOURCES
     hidden_sources = ','.join('?' * len(INTERNAL_LISTING_SOURCES))
     owner_filter, owner_params = ('', ()) if operator else ('user_id=? AND ', (subject,))

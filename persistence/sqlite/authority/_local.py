@@ -15,7 +15,7 @@ from persistence.authority.bindings import SessionBinding
 from persistence.authority.vocabulary import LEGACY_LOCAL_SOURCES
 from persistence.core.errors import AuthorityRefusal
 from persistence.core.identity import SessionId
-from thor_state_local import LOCAL_POLICY_GLOB_LITERAL, hand_off_conversations, local_policy_target_expr, moved_receipts, same_create_retry
+from persistence.sqlite.state.local import LOCAL_POLICY_GLOB_LITERAL, hand_off_conversations, local_policy_target_expr, moved_receipts, same_create_retry
 
 from ._legacy import not_client_labels
 from ._runtime import _epoch, _json
@@ -33,7 +33,7 @@ def commit_local_session(holder, *, epoch, receipt, client_request, created_sour
     encoded = _json(receipt)
     receipt = json.loads(encoded)
     sid, route = receipt['session_id'], receipt['route']
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     key = POLICY_PREFIX + sid
     def write(conn):
         _epoch(conn, epoch)
@@ -123,7 +123,7 @@ def release_handed_off_receipts(holder, *, epoch, lanes):
 
 
 def local_receipt(holder, session_id):
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     with holder._read_ctx() as conn:
         row = conn.execute('SELECT value FROM state_meta WHERE key=?', (POLICY_PREFIX + session_id,)).fetchone()
     if row is None:
@@ -167,8 +167,8 @@ def legacy_adoption_scan(holder, owner):
     """``(ids, marked)`` in one read: the candidate session ids ordered by start time then id (a legacy local
     source, or a routeless row whose label :func:`not_client_labels` does not refuse under *owner*), and the ids
     carrying a local creation receipt or a legacy binding (key prefix stripped)."""
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_migration import LEGACY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_migration import LEGACY_PREFIX
     local = tuple(sorted(LEGACY_LOCAL_SOURCES))
     refused = tuple(sorted(not_client_labels(owner)))
     with holder._read_ctx() as conn:
@@ -189,7 +189,7 @@ def handoff_head(holder, session_id):
     is looking at. A local conversation continues from its receipt's current target (its latest
     ``/new`` segment, then that segment's compression tip), never from an earlier segment; any other
     row from its compression tip."""
-    from thor_state_local import POLICY_PREFIX, _policy_target, local_lineage_owner
+    from persistence.sqlite.state.local import POLICY_PREFIX, _policy_target, local_lineage_owner
     with holder._read_ctx() as conn:
         owner = local_lineage_owner(conn, session_id)
         saved = conn.execute('SELECT value FROM state_meta WHERE key=?', (POLICY_PREFIX + owner,)).fetchone()
@@ -213,7 +213,7 @@ _BOOT_RECEIPTS_SQL = (
 
 def local_receipt_ids(holder):
     """The ids of the receipts boot restores, in one read."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     from thor_state_mutation_retirement import VIEWER_CLOSE_PREFIX as CLOSE_PREFIX
     start = len(POLICY_PREFIX) + 1
     with holder._read_ctx() as conn:
@@ -241,8 +241,8 @@ def end_idle_local_session(holder, *, epoch, session_id, target_id, reason):
 
 def local_physical_target(conn, session_id):
     """Resolve a local owner's current transcript on the caller's transaction."""
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
     saved = conn.execute('SELECT value FROM state_meta WHERE key=?',
                          (POLICY_PREFIX + session_id,)).fetchone()
     if saved is None:
@@ -276,7 +276,7 @@ def _untracked_steps(conn, tip, lineage):
 def adoptable_compression(conn, receipt):
     """``(steps, routed)``: the untracked compression steps *receipt* would adopt and its route's
     entry, else None. Read-only; ``adopt_untracked_compression`` repeats it inside its write."""
-    from thor_state_local_lineage import _routed_entry
+    from persistence.sqlite.state.local_lineage import _routed_entry
     tip = receipt['entry']['session_id']
     children = _untracked_steps(conn, tip, receipt.get('lineage', [receipt['session_id']]))
     if not children:
@@ -305,7 +305,7 @@ def with_adopted_compression(receipt, children):
 
 def restorable(holder, receipt):
     """*receipt* as a restore would commit it (any adoptable compression adopted), validated, in one read."""
-    from thor_state_local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
     with holder._read_ctx() as conn:
         adoptable = adoptable_compression(conn, receipt)
         if adoptable is not None:
@@ -326,8 +326,8 @@ def adopt_untracked_compression(holder, *, epoch, session_id, expected):
     it, nothing else. The stored receipt must still be *expected* (a ``SessionBinding``), the copy the
     caller checked against its owner. Anything else is left for validation to refuse, unchanged.
     """
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import _commit_local_target, validate_local_lineage
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import _commit_local_target, validate_local_lineage
     def write(conn):
         _epoch(conn, epoch)
         saved = conn.execute('SELECT value FROM state_meta WHERE key=?', (POLICY_PREFIX + session_id,)).fetchone()
@@ -348,8 +348,8 @@ def adopt_untracked_compression(holder, *, epoch, session_id, expected):
 
 
 def reset_local_target(holder, *, epoch, parent_session_id, entry):
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import advance_local_target, validate_local_lineage
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import advance_local_target, validate_local_lineage
     def write(conn):
         _epoch(conn, epoch)
         parent = conn.execute('SELECT * FROM sessions WHERE id=?', (parent_session_id,)).fetchone()
@@ -396,7 +396,7 @@ def target_has_history(holder, session_id):
 
 def local_session_ids(holder):
     """Every id holding a creation receipt, in store order."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     with holder._read_ctx() as conn:
         return [row[0][len(POLICY_PREFIX):] for row in conn.execute(
             'SELECT key FROM state_meta WHERE key LIKE ?', (POLICY_PREFIX + '%',))]
@@ -405,7 +405,7 @@ def local_session_ids(holder):
 def local_lineages(holder):
     """``(owner, lineage)`` of every receipt, as the catalog reads them: an undecodable receipt, a non-string owner
     or a non-list lineage is skipped, and non-string members are dropped."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     found = []
     with holder._read_ctx() as conn:
         rows = conn.execute('SELECT value FROM state_meta WHERE key GLOB ?', (POLICY_PREFIX + '*',)).fetchall()
@@ -424,8 +424,8 @@ def local_lineages(holder):
 def binding_marks(holder, session_id, lineage_of=None):
     """``(policy, legacy, lineage owner)``: whether a creation receipt and a legacy binding exist for *session_id*,
     and with *lineage_of* and either present, ``local_lineage_owner(lineage_of)``, in one read."""
-    from thor_state_local import POLICY_PREFIX, local_lineage_owner
-    from thor_state_local_migration import LEGACY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX, local_lineage_owner
+    from persistence.sqlite.state.local_migration import LEGACY_PREFIX
     with holder._read_ctx() as conn:
         policy = conn.execute('SELECT 1 FROM state_meta WHERE key=?', (POLICY_PREFIX + session_id,)).fetchone()
         legacy = conn.execute('SELECT 1 FROM state_meta WHERE key=?', (LEGACY_PREFIX + session_id,)).fetchone()
@@ -435,20 +435,20 @@ def binding_marks(holder, session_id, lineage_of=None):
 
 def lineage_owner(holder, session_id):
     """``local_lineage_owner`` in one read."""
-    from thor_state_local import local_lineage_owner
+    from persistence.sqlite.state.local import local_lineage_owner
     with holder._read_ctx() as conn:
         return local_lineage_owner(conn, session_id)
 
 
 def conversation_ids(holder, session_id):
     """``local_conversation_ids`` in one read."""
-    from thor_state_local import local_conversation_ids
+    from persistence.sqlite.state.local import local_conversation_ids
     with holder._read_ctx() as conn:
         return local_conversation_ids(conn, session_id)
 
 
 def validate_lineage(holder, receipt):
     """``validate_local_lineage`` of the passed receipt in one read."""
-    from thor_state_local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
     with holder._read_ctx() as conn:
         return validate_local_lineage(conn, receipt)

@@ -1,7 +1,7 @@
 """Optimistic preparation snapshots revalidated inside the receipt transaction."""
 import json
-from thor_state_local import POLICY_PREFIX
-from thor_state_local_lineage import validate_local_lineage
+from persistence.sqlite.state.local import POLICY_PREFIX
+from persistence.sqlite.state.local_lineage import validate_local_lineage
 from thor_state_mutation_guards import require_target_advanceable
 from thor_state_runtime import RuntimeStoreError
 
@@ -87,7 +87,7 @@ def workspace_in_transaction(db, conn, session_id, payload, prepared):
     """The policy (execution cwd + TERMINAL_CWD) and every row of the conversation move together:
     the sidebar groups by the row's cwd/git identity, which a move REPLACES (main's update_session_cwd
     with replace_git_meta), never merges."""
-    from thor_state_local import local_conversation_ids
+    from persistence.sqlite.state.local import local_conversation_ids
     snapshot, generation = _commit_policy(db, conn, session_id, prepared)
     cwd, git = prepared['policy']['cwd'], prepared['git']
     rows = list(dict.fromkeys([*local_conversation_ids(conn, session_id), snapshot['target']]))

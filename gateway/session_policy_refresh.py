@@ -140,7 +140,7 @@ def _prepare(authority, session_id, mcp_only=False, adopt_only=False):
     of a frozen Bot Chat alone, without the config-derived settings (a later open on the same attachment)."""
     from gateway.session_local import load_profile_config
     from gateway.session_policy import SURFACES, restore_policy
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from thor_state_mutation_prepared import policy_picks
     from tools.terminal_scope import build_profile_terminal_scope
     generation = authority.db.get_session(session_id)['runtime_generation']
@@ -265,7 +265,7 @@ def drop_session_terminal(authority, ref):
     isolation): the terminal tool reuses one by key whatever backend built it. A profile-shared one stays.
     Its recorded cwd (keyed by its route or task id) goes too: it wins over the new binding's directory."""
     from gateway.session_authorities import owner_scope
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from tools.terminal_tool import _qualify_task_key, clear_session_cwd
     from tools.terminal_tool_lifecycle import cleanup_vm
     ids = {ref.session_id, local_receipt(authority.db, ref.session_id)['entry']['session_id']}

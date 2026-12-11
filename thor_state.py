@@ -58,8 +58,8 @@ from thor_state_telegram import SessionTelegramTopicsMixin
 from thor_state_profile_repair import SessionProfileRepairMixin
 from thor_state_schema import SessionSchemaMixin
 from persistence.sqlite.state import holders as _state_holders
-import thor_state_lockguard as _lockguard
-from thor_state_lockowners import log_write_lock_holders
+from persistence.sqlite.state import lockguard as _lockguard
+from persistence.sqlite.state.lockowners import log_write_lock_holders
 from thor_state_write import WriterMutexTimeout, maintain_after_commit, write_site, writer_mutex_until
 from persistence.sqlite.state.dbfile import (
     _chmod_pinned_inode, _connect_tracked_db, _fd_is_truly_unlinked, _is_operator_store_link,
@@ -69,7 +69,7 @@ from persistence.sqlite.state.dbfile import (
     quarantine_invalid_state_db,
     RetiredGenerationCaptureError, capture_retired_wal_generation, refuse_deleted_wal_generation,
 )
-from thor_state_messages import SessionMessagesMixin
+from persistence.sqlite.state.messages import SessionMessagesMixin
 from thor_state_prune_rewrite import SessionPruneRewriteMixin
 from persistence.sqlite.state.api_content import SessionApiContentMixin
 from persistence.sqlite.state.coverage import SessionCoverageMixin
@@ -81,7 +81,7 @@ from thor_state_repair import _claim_repair_attempt, preflight_db_writability, r
 from thor_state_titles import SessionTitlesMixin
 from thor_state_prompt_refresh import SessionPromptRefreshMixin
 from thor_state_usage import SessionUsageMixin
-from thor_state_maintenance import SessionMaintenanceMixin
+from persistence.sqlite.state.maintenance import SessionMaintenanceMixin
 from persistence.sqlite.state.gateway import SessionGatewayMixin
 from persistence.sqlite.state.compression import SessionCompressionMixin
 from thor_state_search import SessionSearchMixin

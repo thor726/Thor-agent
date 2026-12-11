@@ -86,7 +86,7 @@ def reserve_admission_worker(authority, *, admission_id, process, principal_id, 
         owner, generation = admission['target_session_id'], admission['generation']
         if _session(conn, owner)['runtime_generation'] != generation:
             raise RuntimeStoreError('stale_generation')
-        from thor_state_local_lineage import local_physical_target
+        from persistence.sqlite.state.local_lineage import local_physical_target
         sid = local_physical_target(conn, owner)
         execution_id = 'admission-worker:' + admission_id
         if conn.execute('SELECT 1 FROM worker_executions WHERE execution_id=?', (execution_id,)).fetchone():

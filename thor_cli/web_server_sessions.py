@@ -169,7 +169,7 @@ def _mutate_offline_store(profile, actor, params):
                 if errors:
                     raise HTTPException(status_code=400, detail={'errors': errors})
                 from functools import partial
-                from thor_state_mutation_binding import import_history_control
+                from persistence.sqlite.state.mutation_binding import import_history_control
                 write_guard = partial(import_history_control, actor=actor,
                                       session_ids=tuple(item['session']['id'] for item in normalized))
             with db._read_ctx() as conn:

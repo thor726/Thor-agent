@@ -12,8 +12,8 @@ import pytest
 
 from gateway.session_contract import SessionActor
 from thor_state import SessionDB
-from thor_state_local_migration import validate_legacy_row
-from thor_state_mutation_binding import authorize_history, same_history_owner
+from persistence.sqlite.state.local_migration import validate_legacy_row
+from persistence.sqlite.state.mutation_binding import authorize_history, same_history_owner
 from thor_state_runtime import RuntimeStoreError
 
 

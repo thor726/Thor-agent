@@ -65,7 +65,7 @@ async def test_session_reasoning_mutation_is_the_next_turns_reasoning(tmp_path, 
         assert after['runtime_generation'] == before['runtime_generation'] + 1
         assert after['system_prompt'] == frozen_prompt
         # Durable: a restarted owner restores the new level from the receipt.
-        from thor_state_local import local_receipt
+        from persistence.sqlite.state.local import local_receipt
         assert json.loads(local_receipt(db, ref.session_id)['policy']['config_json'])['agent']['reasoning_effort'] == 'high'
         bad = await owner.dispatch(_mutation(db, ref, 'r2', 'reasoning', {'effort': 'hgih'}))
         assert bad['error']['data']['reason'] == 'invalid_params'
@@ -78,7 +78,7 @@ async def test_session_reasoning_mutation_is_the_next_turns_reasoning(tmp_path, 
 async def test_move_to_project_rehomes_the_policy_and_row_and_refuses_mid_turn(tmp_path, monkeypatch):
     from gateway.session_contract import Submission
     from gateway.session_policy import policy_for_source
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     import thor_state_runtime as rt
     started, release, seen = asyncio.Event(), asyncio.Event(), []
 

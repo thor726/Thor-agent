@@ -29,7 +29,7 @@ from persistence.sqlite.state.holders import canonical_sqlite_path, read_only_db
 from persistence.sqlite.state.common import (
     FTS_REBUILD_DEFERRAL_KEY, path_is_under, stat_db_file_identity as _stat_db_file_identity
 )
-from thor_state_lockguard import own_descriptors
+from persistence.sqlite.state.lockguard import own_descriptors
 
 # Log-record parity with the origin module (caplog tests pin "thor_state").
 logger = logging.getLogger("thor_state")

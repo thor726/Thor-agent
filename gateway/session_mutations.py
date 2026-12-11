@@ -51,7 +51,7 @@ def _authorize_control(authority, actor, ref, params, owner=None):
     if not has_mutation_receipt(authority.db, actor.subject, ref.session_id, params['request_id']):
         ref = owner or _owner_ref(authority, ref, params)
         if ref.session_id not in authority.sessions:
-            from thor_state_mutation_binding import authorize_history
+            from persistence.sqlite.state.mutation_binding import authorize_history
             with authority.db._read_ctx() as conn:
                 from gateway.session_local_migration import require_history_claim
                 require_history_claim(authority, conn, actor, ref.session_id)
@@ -94,7 +94,7 @@ def _owner_ref(authority, ref, params):
     if params.get('operation') not in _OWNER_AUTHORIZED:
         return ref
     from gateway.session_contract import SessionRef
-    from thor_state_local import local_lineage_owner
+    from persistence.sqlite.state.local import local_lineage_owner
     with authority.db._read_ctx() as conn:
         owner = local_lineage_owner(conn, ref.session_id)
     if owner == ref.session_id and params.get('operation') == 'delete':
@@ -172,7 +172,7 @@ async def _mutate_session(authority, actor, ref, params, *, commit_lock=None, ow
         return await apply_chat_pick(authority, ref, owner or ref, live, params, principal_id=actor.subject)
 
     def authorize_write(conn):
-        from thor_state_mutation_binding import authorize_history, import_history_control
+        from persistence.sqlite.state.mutation_binding import authorize_history, import_history_control
         if operation == 'import':
             import_history_control(conn, actor, imported_ids)
             return
@@ -287,7 +287,7 @@ async def write_mutation(authority, ref, params, editor_servers, *, principal_id
     if operation == 'delete':
         # After the synchronous projections (no yield before retirement), off the loop: the
         # retired-media owner check is a messages-table pass (exact retries repeat it too).
-        from thor_state_media import collect_retired_media
+        from persistence.sqlite.state.media import collect_retired_media
         await asyncio.to_thread(collect_retired_media, authority.db)
     return result
 
@@ -368,7 +368,7 @@ def _project_committed(authority, ref, operation, result):
         evict(authority.sessions[ref.session_id].route)
         # Publish the prepared entry, not just its target ID, so fresh-reset and
         # per-session counters match cold recovery in this process too.
-        from thor_state_local import local_receipt
+        from persistence.sqlite.state.local import local_receipt
         from gateway.session import SessionEntry
         store = authority.runner.session_store
         with store._lock:

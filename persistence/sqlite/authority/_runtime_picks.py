@@ -13,8 +13,8 @@ DEFERRED_PICK_PREFIX = 'gateway.deferred_pick.v1.'
 
 
 def local_snapshot(holder, conn, session_id):
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
     from ._runtime_guards import require_target_advanceable
     row = conn.execute('SELECT value FROM state_meta WHERE key=?', (POLICY_PREFIX + session_id,)).fetchone()
     if row is None:
@@ -37,7 +37,7 @@ def validate_prepared(holder, conn, session_id, prepared):
 
 def _commit_policy(holder, conn, session_id, prepared):
     """Write the prepared policy over the snapshot it was derived from and bump the generation."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     snapshot = validate_prepared(holder, conn, session_id, prepared)
     saved = snapshot['receipt']
     saved['policy'] = prepared['policy']
@@ -91,7 +91,7 @@ def workspace_in_transaction(holder, conn, session_id, payload, prepared):
     """The policy (execution cwd + TERMINAL_CWD) and every row of the conversation move together:
     the sidebar groups by the row's cwd/git identity, which a move REPLACES (main's update_session_cwd
     with replace_git_meta), never merges."""
-    from thor_state_local import local_conversation_ids
+    from persistence.sqlite.state.local import local_conversation_ids
     snapshot, generation = _commit_policy(holder, conn, session_id, prepared)
     cwd, git = prepared['policy']['cwd'], prepared['git']
     rows = list(dict.fromkeys([*local_conversation_ids(conn, session_id), snapshot['target']]))
@@ -129,7 +129,7 @@ def picks_on(conn, session_id, before=None):
     applies it under a receipt of its own, so it is no pick. A branch copied its parent's policy, picks
     included, under its own id: its local receipt's ``picks``; a branch stored before that field has its
     parent's as they stood at its branch."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     bound = '' if before is None else " AND json_extract(value, '$.result.revision')<?"
     picked = {row[0] for row in conn.execute(
         "SELECT DISTINCT json_extract(value, '$.result.operation') " + _RECEIPTS +

@@ -88,13 +88,13 @@ def _valid_compress_payload(payload):
 
 def apply_action(db, conn, session_id, operation, payload, *, prepared=None):
     if operation == 'compress':
-        from thor_state_mutation_compress import compress_in_transaction
+        from persistence.sqlite.state.mutation_compress import compress_in_transaction
         return compress_in_transaction(db, conn, session_id, payload, prepared)
     if operation in {'model', 'reasoning', 'workspace', 'editor_mcp', 'edit_policy'}:
         from thor_state_mutation_prepared import POLICY_HANDLERS
         return POLICY_HANDLERS[operation](db, conn, session_id, payload, prepared)
     if operation == 'branch':
-        from thor_state_mutation_branch import branch_in_transaction
+        from persistence.sqlite.state.mutation_branch import branch_in_transaction
         return branch_in_transaction(db, conn, session_id, payload, prepared)
     from thor_state_mutation_reset import reset_in_transaction
     handlers = {'delete': _delete, 'import': _import, 'rewind': _rewind, 'reset': reset_in_transaction}
@@ -128,7 +128,7 @@ def _delete(db, conn, session_id, payload):
 def _rewind(db, conn, session_id, payload):
     from thor_state_mutation_guards import require_idle
     from thor_state_mutation_transcript import rewind_in_transaction
-    from thor_state_local_lineage import local_physical_target
+    from persistence.sqlite.state.local_lineage import local_physical_target
     physical = local_physical_target(conn, session_id)
     require_idle(db, conn, list({session_id, physical}))
     # The client names the row: like a branch boundary it must be an active row of the physical
@@ -225,7 +225,7 @@ def _import(db, conn, session_id, payload):
     # controls: its import binding names the child's owner (written by import_history_control in this
     # transaction). Linking under any other row would graft the import onto a foreign chain,
     # which a later chain-aware delete of the import would then remove.
-    from thor_state_mutation_binding import bindings_agree, history_binding
+    from persistence.sqlite.state.mutation_binding import bindings_agree, history_binding
     # Rows imported now, not payload ids: a payload naming an existing foreign id skips that row.
     fresh = set(imported)
     foreign = [(sid, parent) for sid, parent in parents if parent not in fresh and (

@@ -3,8 +3,8 @@ import json
 
 
 def runtime_lineage(conn, session_id):
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import local_physical_target
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import local_physical_target
     from thor_state_sessions import _expand_compression_lineage_ids
     from persistence.sqlite.state.compression import _CHAIN_CAP
     from thor_state_runtime import RuntimeStoreError

@@ -63,13 +63,13 @@ def _stage(authority, connection, params):
 
 def _commit(authority, staged):
     from gateway.session_local_recovery import restore_local_session
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     commit_local_session(authority.db, epoch=authority.epoch, receipt=staged)
     return restore_local_session(authority, staged['session_id'])
 
 
 def _policy(authority, ref):
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     return local_receipt(authority.db, ref.session_id)['policy']
 
 
@@ -176,7 +176,7 @@ async def test_a_receipt_committed_before_this_change_still_takes_its_exact_retr
     """Receipts written before ``route_derived`` (and, for a same-name alias, before ``model_requested``
     was stamped for it), retried after the owner restarts on this code: the unchanged retry still
     returns the original session."""
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     home, authority, connection = owner
     params = _params(home, model=alias)
     ref = _create(authority, connection, params)

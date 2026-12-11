@@ -30,8 +30,8 @@ from persistence.core.conventions import UNTRUSTED_INSTANT, stored_instant
 from persistence.core.errors import AuthorityRefusal, RetiredSessionError
 from persistence.core.identity import SessionId
 from persistence.sqlite.state.common import _RESET_CHILD_SQL, _shape_preview, _sql_json_extract, _sql_preview_raw, _sql_session_last_active
-from thor_state_local import LOCAL_POLICY_GLOB_LITERAL, POLICY_PREFIX, local_policy_target_expr
-from thor_state_local_migration import LEGACY_PREFIX
+from persistence.sqlite.state.local import LOCAL_POLICY_GLOB_LITERAL, POLICY_PREFIX, local_policy_target_expr
+from persistence.sqlite.state.local_migration import LEGACY_PREFIX
 from thor_state_mutation_retirement import create_conflict
 from thor_state_runtime import RuntimeStoreError
 from thor_state_sessions_model_config import recent_model_config_key_ids

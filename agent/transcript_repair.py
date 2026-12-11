@@ -14,7 +14,7 @@ from agent.message_metadata import (
     copy_identity_fields, message_uid_or_none)
 from persistence.sqlite.state.common import _id_chunks, _placeholders
 from persistence.sqlite.state.identity import _fill_missing_tool_call_uids, _restore_row_identity
-from thor_state_messages import _MESSAGE_WRITE_COLUMNS, SessionMessagesMixin
+from persistence.sqlite.state.messages import _MESSAGE_WRITE_COLUMNS, SessionMessagesMixin
 
 
 # Durable payload columns a row-addressed rewrite may change: every INSERT column except row identity,

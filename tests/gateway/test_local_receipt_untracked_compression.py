@@ -73,7 +73,7 @@ def _unrecovered_owner(tmp_path, instance_id):
 
 
 def _receipt(db, sid):
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     return local_receipt(db, sid)
 
 
@@ -147,7 +147,7 @@ async def test_a_compacted_receipt_with_a_foreign_origin_stays_refused(tmp_path,
     """The catch-up runs only for a receipt that already matches this owner: one naming another
     profile in its origin is refused, unchanged, even with a well-formed compression child."""
     from gateway.session_local import create_local_session
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
 
     first, connection = await _owner(tmp_path, monkeypatch, 'first')
     ref = create_local_session(first, connection.actor, {'request_id': 'r', 'source': 'tui',
@@ -184,7 +184,7 @@ async def test_a_compacted_secondary_receipt_missing_its_origin_profile_restores
     from gateway.runtime_ownership import process_ownership
     from gateway.session_contract import SessionActor
     from gateway.session_local import create_local_session
-    from thor_state_local import POLICY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
     from tests.gateway.test_session_authorities_multiplex import _reserve_homes, _runner
 
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'cli': []}})
@@ -299,7 +299,7 @@ async def test_a_restore_on_the_owner_loop_hands_the_catch_up_to_a_worker(tmp_pa
     catch-up to a tracked worker and refuses this read; the worker's commit is published on the loop."""
     import asyncio
     import threading
-    import thor_state_local_lineage as lineage
+    from persistence.sqlite.state import local_lineage as lineage
     from gateway.session_local import create_local_session
     from gateway.session_local_recovery import restore_local_session
     from gateway.session_runtime_workers import mutation_tasks

@@ -12,7 +12,7 @@ from agent.message_content import flatten_message_text
 from agent.prompt_builder import STEER_DISPLAY_KIND, steer_marker_text
 from persistence.sqlite.state.common import _lineage_rows_sql, _placeholders
 from persistence.sqlite.state.compaction_display import display_copy_order_sql, not_a_later_tool_copy_sql
-from thor_state_messages import _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL
+from persistence.sqlite.state.messages import _DISPLAY_ACTIVE_CLAUSE, DISPLAY_VISIBLE_SQL
 from thor_state_tool_preview import build_tool_preview_select, fetch_rows_by_ids_with_preview
 
 

@@ -84,7 +84,7 @@ class HostedRoomAuthorityRPC:
         from gateway.session_local import stage_local_session
         from gateway.session_local_recovery import restore_local_session
         from gateway.session_runtime_workers import tracked_write
-        from thor_state_local import commit_local_session
+        from persistence.sqlite.state.local import commit_local_session
         from agent.skill_utils import parse_config_string_list
         private = {}
         config = _load_gateway_config()

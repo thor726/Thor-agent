@@ -11,7 +11,7 @@ import pytest
 
 from thor_state import SessionDB
 import thor_state_runtime as rt
-from thor_state_local import POLICY_PREFIX
+from persistence.sqlite.state.local import POLICY_PREFIX
 from tests.thor_state.test_target_advance_fence import _local_session, _mutate
 
 OPERATIONS = {

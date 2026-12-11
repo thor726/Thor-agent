@@ -82,9 +82,9 @@ def delete_targets(conn, session_id):
     from thor_state_sessions import _collect_delegate_child_ids
     import json
     from persistence.sqlite.state.compression import _CHAIN_CAP
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_lineage import validate_local_lineage
-    from thor_state_local import local_lineage_owner
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_lineage import validate_local_lineage
+    from persistence.sqlite.state.local import local_lineage_owner
     targets = {session_id}
     # A reset/compression segment of a local conversation is that conversation: the listing
     # shows one row for it, so its delete takes the creation id (policy, FIFO) and every segment.
@@ -108,7 +108,7 @@ def delete_targets(conn, session_id):
     # Delegates and continuations close over each other to a fixed point: a compressed
     # delegate's continuation (and its queued work) goes with it, or require_idle never sees it
     # and the delete orphans it.
-    from thor_state_mutation_binding import same_history_owner
+    from persistence.sqlite.state.mutation_binding import same_history_owner
     anchor = dict.fromkeys(targets, session_id)
     frontier = list(targets)
     for _ in range(_CHAIN_CAP):

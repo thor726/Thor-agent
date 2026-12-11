@@ -127,7 +127,7 @@ async def _initialize(authority, owner, tmp_path, db):
 async def _initialize_adoption(authority, owner, tmp_path, db):
     """Boot and hot-profile activation (``serve_profile_runtime`` -> ``_build_profile_authority``)
     recover through ``initialize_session_authority`` while the loop serves the other profiles."""
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from tests.gateway.test_local_receipt_untracked_compression import _compact_like_0_22_2
     ref = _local(authority, owner, tmp_path)
     _compact_like_0_22_2(db, ref.session_id, 'classic-child')
@@ -171,9 +171,9 @@ CASES = [
     ('create-title-hidden', 'gateway.session_local_title', 'title_new_session', _create_titled_hidden),
     ('native-register', 'gateway.session.SessionStore', 'get_or_create_session', _native_register),
     ('initialize-epoch', 'gateway.session_authority', 'begin_runtime_epoch', _initialize),
-    ('initialize-compression-adoption', 'thor_state_local_lineage', 'adopt_untracked_compression',
+    ('initialize-compression-adoption', 'persistence.sqlite.state.local_lineage', 'adopt_untracked_compression',
      _initialize_adoption),
-    ('first-read-compression-adoption', 'thor_state_local_lineage', 'adopt_untracked_compression',
+    ('first-read-compression-adoption', 'persistence.sqlite.state.local_lineage', 'adopt_untracked_compression',
      _first_read_adoption),
 ]
 

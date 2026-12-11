@@ -147,7 +147,7 @@ def close_discarded_turn(db, conn, row, notice=None, *, replace_after=None, disp
     the turn's error card from history (``agent.conversation_loop._failed_turn_display_metadata``)."""
     import time
     from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, PARTIAL_FAILED_TURN_NOTICE
-    from thor_state_local_lineage import local_physical_target
+    from persistence.sqlite.state.local_lineage import local_physical_target
     from thor_state_runtime import _canonical_chain
     target = _canonical_chain(conn, local_physical_target(conn, row['target_session_id']))[-1]
     tail = conn.execute("SELECT role, tool_calls, id, display_kind FROM messages WHERE session_id=? AND active=1 "

@@ -31,7 +31,7 @@ def bind_legacy_target(holder, conn, receipt, owner=None):
     if conn.execute('SELECT 1 FROM session_turn_leases WHERE conversation_id=? AND expires_at>?',
                     (root, time.time())).fetchone():
         raise AuthorityRefusal('runtime_coordination_required')
-    from thor_state_local_migration import LEGACY_PREFIX
+    from persistence.sqlite.state.local_migration import LEGACY_PREFIX
     key = LEGACY_PREFIX + target
     if conn.execute('SELECT 1 FROM state_meta WHERE key=?', (key,)).fetchone():
         raise AuthorityRefusal('storage_unavailable')

@@ -70,7 +70,7 @@ def _generation(store, sid):
 
 @pytest.mark.asyncio
 async def test_a_new_mcp_server_reaches_a_session_only_through_a_committed_generation(tmp_path, monkeypatch):
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     home = _home(monkeypatch)
     monkeypatch.setattr('gateway.session_policy.launch_key', lambda authority, policy: None)
     store, authority = await _owner_authority(home)
@@ -176,7 +176,7 @@ async def test_an_admission_queued_during_a_reload_commit_keeps_the_old_servers(
     """reload.mcp's session commit is fenced inside its write transaction: a turn queued after the refresh
     read the stored policy refuses it (``session: busy``), and that turn runs without the new server."""
     import thor_state_runtime as rt
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from tests.gateway.test_session_resume_config_refresh import admit_during_refresh, hold_refresh_commit
     home = _home(monkeypatch)
     monkeypatch.setattr('gateway.session_policy.launch_key', lambda authority, policy: None)
@@ -218,7 +218,7 @@ async def test_a_rotated_mcp_secret_commits_a_generation_with_the_new_value(tmp_
     compares the private values' fingerprints too: ``reload.mcp`` and a resume (also after an owner restart)
     commit it, and the next turn's worker gets the new token, which never reaches state.db."""
     from gateway.session_authority import initialize_session_authority
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     home = _home(monkeypatch)
     (home / 'config.yaml').write_text(ADDED)
     monkeypatch.setattr('gateway.session_policy.launch_key', lambda authority, policy: None)

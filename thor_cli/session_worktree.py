@@ -43,7 +43,7 @@ def _frozen_cwd(db, session_id) -> str:
     row's cwd is main's stamp, which for a classic ``-w`` session is the repo root, not the tree."""
     import sqlite3
 
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     from thor_state_runtime import RuntimeStoreError
     try:
         return str(local_receipt(db, session_id)["policy"].get("cwd") or "").strip()

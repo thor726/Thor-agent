@@ -168,7 +168,7 @@ async def test_an_orphan_end_leaves_an_unknown_turn_for_its_user(tmp_path, monke
 
 @pytest.mark.asyncio
 async def test_boot_restores_only_open_sessions_and_an_ended_one_on_first_touch(tmp_path, monkeypatch):
-    from thor_state_local import end_idle_local_session
+    from persistence.sqlite.state.local import end_idle_local_session
 
     first, _ = await _owner(tmp_path, monkeypatch)
     ended, live = _create(first, 'finished').session_id, _create(first, 'ongoing').session_id
@@ -185,7 +185,7 @@ async def test_boot_restores_only_open_sessions_and_an_ended_one_on_first_touch(
 @pytest.mark.parametrize('producer', ['delegation', 'process'])
 async def test_work_finishing_after_close_and_restart_is_noted_on_the_ended_session(tmp_path, monkeypatch, producer):
     """Boot leaves ended sessions unrestored, but not one whose background work has not reported yet."""
-    from thor_state_local import end_idle_local_session
+    from persistence.sqlite.state.local import end_idle_local_session
     from tests.gateway.test_completion_admission import pending
     from tests.gateway.test_session_end_delegations import _local
     from tests.gateway.test_unviewed_completion_notes import _delegation_note, _process_event, _restart, _target
@@ -421,7 +421,7 @@ async def test_a_session_the_tui_keeps_live_is_only_orphaned_when_its_connection
 @pytest.mark.asyncio
 async def test_a_watch_match_after_close_and_restart_is_noted_on_the_ended_session(tmp_path, monkeypatch):
     import queue
-    from thor_state_local import end_idle_local_session
+    from persistence.sqlite.state.local import end_idle_local_session
     from tests.gateway.test_session_end_delegations import _local
     from tests.gateway.test_unviewed_completion_notes import _delegation_note, _restart, _target
 

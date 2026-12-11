@@ -3,8 +3,8 @@ import json
 import uuid
 import time
 
-from thor_state_local import POLICY_PREFIX
-from thor_state_local_lineage import advance_local_target, validate_local_lineage
+from persistence.sqlite.state.local import POLICY_PREFIX
+from persistence.sqlite.state.local_lineage import advance_local_target, validate_local_lineage
 from thor_state_mutation_guards import require_target_advanceable
 from thor_state_runtime import RuntimeStoreError
 

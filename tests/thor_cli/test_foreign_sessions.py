@@ -300,7 +300,7 @@ def test_import_rejects_bad_input(tmp_path, gateway):
 def test_import_is_written_by_the_gateway_not_this_process(tmp_path, gateway, monkeypatch):
     """The gateway is the only state.db writer (#106742): the importer only sends ``session.mutate``."""
     from thor_state import SessionDB
-    from thor_state_mutation_binding import history_binding
+    from persistence.sqlite.state.mutation_binding import history_binding
 
     def refused(*_a, **_k):
         raise AssertionError("the importer wrote state.db itself")

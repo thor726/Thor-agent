@@ -107,7 +107,7 @@ class CompressionSnapshot:
     Wire handlers below select concrete projections, not caller-named methods.
     """
     from persistence.sqlite.state.compression import SessionCompressionMixin as _C
-    from thor_state_messages import SessionMessagesMixin as _M
+    from persistence.sqlite.state.messages import SessionMessagesMixin as _M
     from thor_state_sessions import SessionSessionsMixin as _S
 
     get_compression_chain = _C.get_compression_chain
@@ -195,7 +195,7 @@ def worker_history(db, conn, sid, payload):
     rows = conn.execute(f'SELECT {"session_id, compacted, display_order, " if display else ""}{db._CONVERSATION_ROW_COLUMNS} FROM messages '
                         f'WHERE session_id IN ({",".join("?" for _ in ids)}){active} ORDER BY id', ids).fetchall()
     if display:  # the owner's display reads' rule: a message whose newest copy was removed stays hidden
-        from thor_state_messages import SessionMessagesMixin
+        from persistence.sqlite.state.messages import SessionMessagesMixin
         rows = SessionMessagesMixin._with_removed_identities(view, rows, ids)
     if payload['include_compacted']:
         rows = db._dedupe_display_generations(rows, drop_removed=display)

@@ -219,8 +219,8 @@ def displaceable_bot_chat(authority, row, subject=None):
     minted, a messaging row, or a lineage whose compression tip (the row a delivery adopts) is
     unbound local history ``_kept_local_history`` does not keep for the delivering *subject*.
     Else None: a bound local chat and kept history are never moved."""
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_migration import LEGACY_PREFIX
+    from persistence.sqlite.state.local import POLICY_PREFIX
+    from persistence.sqlite.state.local_migration import LEGACY_PREFIX
 
     if str(row.get('chat_id') or '').startswith('local-'):
         return None  # every delivery asks: a bound local chat answers from its own row, with no read
@@ -252,7 +252,7 @@ def release_superseded_bot_chat(db, store, route, session_id):
     stop naming it and the next click or delivery mints a fresh Bot Chat (#143286). Every route
     transition calls this, and so does boot (an older build's transition)."""
     from gateway.session_route_recovery import _messaging_platform
-    from thor_state_local_migration import LEGACY_LOCAL_SOURCES
+    from persistence.sqlite.state.local_migration import LEGACY_LOCAL_SOURCES
     root = (db.get_compression_lineage(session_id) or [session_id])[0]
     row = db.get_session(root)
     if (row is None or row.get('title') != 'Bot Chat' or row.get('created_source') not in LEGACY_LOCAL_SOURCES
@@ -285,7 +285,7 @@ def _kept_local_history(db, row, subject=None):
     turn enters the chat."""
     from gateway.owner_identity import host_owner_subject, same_owner
     from gateway.session_identity import parse_authenticated_subject
-    from thor_state_local_migration import LEGACY_LOCAL_SOURCES, legacy_account_label, validate_legacy_row
+    from persistence.sqlite.state.local_migration import LEGACY_LOCAL_SOURCES, legacy_account_label, validate_legacy_row
     if row.get('source') not in LEGACY_LOCAL_SOURCES:
         return False
     user_id = row.get('user_id')
@@ -348,7 +348,7 @@ async def _create_bot_chat(authority, actor, *, displace=None):
     from gateway.session_local_recovery import restore_local_session
     from gateway.session_local_title import title_new_session
     from gateway.session_runtime_workers import tracked_write
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     lock = getattr(authority, '_titled_create_lock', None)
     if lock is None:
         lock = authority._titled_create_lock = asyncio.Lock()
@@ -755,7 +755,7 @@ async def recover_bot_deliveries(authority):
         target = authority.db.get_session(authority.db.get_compression_tip(row['id']))
         if target is None:
             return
-        from thor_state_local import POLICY_PREFIX
+        from persistence.sqlite.state.local import POLICY_PREFIX
         with authority.db._read_ctx() as conn:
             bound = conn.execute('SELECT 1 FROM state_meta WHERE key=?',
                 (POLICY_PREFIX + (target.get('chat_id') or target['id']),)).fetchone()

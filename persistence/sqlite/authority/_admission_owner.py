@@ -195,7 +195,7 @@ def close_discarded_turn(holder, conn, row, notice=None, *, replace_after=None, 
     the turn's error card from history (``agent.conversation_loop._failed_turn_display_metadata``)."""
     import time
     from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, PARTIAL_FAILED_TURN_NOTICE
-    from thor_state_local_lineage import local_physical_target
+    from persistence.sqlite.state.local_lineage import local_physical_target
 
     from ._admission_store import _canonical_chain
     _encode_display_metadata = holder._encode_display_metadata

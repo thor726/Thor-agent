@@ -19,7 +19,7 @@ class FakeDB:
 
 @pytest.fixture(autouse=True)
 def reset_lineage(monkeypatch):
-    monkeypatch.setattr('thor_state_local.local_receipt', lambda db, sid: {'lineage': [sid, 'fresh']})
+    monkeypatch.setattr('persistence.sqlite.state.local.local_receipt', lambda db, sid: {'lineage': [sid, 'fresh']})
 
 
 def test_the_reset_bot_chat_is_found():

@@ -232,7 +232,7 @@ CONFIG = ('platform_toolsets: {cli: []}\n'
 def _create(owner, connection, home, request_id):
     from gateway.session_local import create_local_session
     from gateway.session_policy import restore_policy
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     ref = create_local_session(owner, connection.actor, {'request_id': request_id, 'source': 'cli',
                                                          'cwd': str(home), 'toolsets': []})
     return ref, restore_policy(local_receipt(owner.db, ref.session_id)['policy'])
@@ -258,7 +258,7 @@ def _stage(owner, connection, cwd, request_id):
 def _commit(owner, staged):
     """The off-loop commit and publication every async create runs after staging."""
     from gateway.session_local_recovery import restore_local_session
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     commit_local_session(owner.db, epoch=owner.epoch, receipt=staged)
     return restore_local_session(owner, staged['session_id'])
 
@@ -272,7 +272,7 @@ async def test_the_prefill_file_is_read_by_the_off_loop_commit_not_while_staging
     from gateway.session_local_recovery import restore_local_session
     from gateway.session_runtime_workers import tracked_write
     from thor_cli import cli_config_load
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     home, owner, connection = await _prefill_owner(tmp_path, monkeypatch)
     readers, real = [], cli_config_load._load_prefill_messages
     monkeypatch.setattr(cli_config_load, '_load_prefill_messages',
@@ -293,7 +293,7 @@ def _seen(owner, monkeypatch, sid):
     """The prefill a managed worker and an in-process build of ``sid`` get (they must agree)."""
     from gateway.session_policy import restore_policy
     from gateway.session_worker_construct import construct_inputs
-    from thor_state_local import local_receipt
+    from persistence.sqlite.state.local import local_receipt
     policy = restore_policy(local_receipt(owner.db, sid)['policy'])
     worker = construct_inputs(owner, policy, sid)['prefill_messages'][0]['content']
     assert _in_process_prefill(owner, policy, monkeypatch, sid)[0]['content'] == worker

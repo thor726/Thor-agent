@@ -4,8 +4,8 @@ import binascii
 import hashlib
 import json
 
-from thor_state_local_migration import client_history_row, validate_legacy_row
-from thor_state_mutation_binding import authorize_history
+from persistence.sqlite.state.local_migration import client_history_row, validate_legacy_row
+from persistence.sqlite.state.mutation_binding import authorize_history
 from thor_state_runtime import RuntimeStoreError
 
 from gateway.owner_identity import same_owner

@@ -478,7 +478,7 @@ class SessionCompressionMixin:
         # A child on a real surface stamps the chain's unset ancestors, so compressing a conversation
         # whose root predates write-time stamping lists it again under its surface.
         stamp_compression_ancestors(conn, child_session_id)
-        from thor_state_local_lineage import advance_local_target
+        from persistence.sqlite.state.local_lineage import advance_local_target
         advance_local_target(conn, parent_session_id, child_session_id)
         if parent["archived"]:
             # A live continuation under an idle-sweep archive re-activates the chat; after the
