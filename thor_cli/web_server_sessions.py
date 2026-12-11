@@ -336,13 +336,6 @@ def _with_session_maintenance(profile, operation, *args):
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
-def _session_db_read_probe_statements() -> tuple:
-    """Probe the declared schema without reconciling it on a browsing request."""
-    from persistence.sqlite.state.schema import schema_read_probe_statements
-
-    return schema_read_probe_statements()
-
-
 def _open_session_db_at_path(db_path: Path, *, read_only: bool):
     """Browsing never initializes or repairs the owner's session store.
 
@@ -382,10 +375,14 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
         db = handles.enter_context(open_persistence_reader(db_path))
         try:
             db.ready()
-            conn = getattr(db.session_db, "_conn", None)
-            if conn is not None:
-                for statement in _session_db_read_probe_statements():
-                    conn.execute(statement).fetchone()
+            try:
+                db.maintenance.probe_declared_schema()
+            except Exception as exc:
+                # Preserve the browse error contract: the outer handler
+                # classifies the original sqlite error (drift vs corrupt).
+                if isinstance(exc.__cause__, sqlite3.Error):
+                    raise exc.__cause__ from exc
+                raise
             # The reader stays open while its handle lives; callers close the
             # handle (release_or_close/db.close), which closes the owned store.
             db._reader_handles = handles

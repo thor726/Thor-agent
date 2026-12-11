@@ -35,6 +35,7 @@ __all__ = [
     "PruneCriteria",
     "PruneReclaimEstimate",
     "PruneResult",
+    "SearchIndexLayout",
     "SessionExport",
     "SessionExportRow",
     "SessionLineageExport",
@@ -310,6 +311,17 @@ class ImportResult:
 
 
 @dataclass(frozen=True, slots=True)
+class SearchIndexLayout:
+    """The stored search-index layout: tables on an older definition only
+    ``optimize-storage`` replaces, whether the base index is a legacy inline
+    shape, and whether an interrupted rebuild left its markers behind."""
+
+    drift: tuple[str, ...]
+    legacy_inline: bool
+    rebuild_interrupted: bool
+
+
+@dataclass(frozen=True, slots=True)
 class TreeServeFacts:
     """What the store says about a retained worktree (thor_cli/worktree_ops.py:810-835): ``served`` when a session inside it is open or holds an active loop, heartbeat or goal; otherwise the local chat ids of its sessions, for the caller's cron check."""
 
@@ -415,4 +427,16 @@ class SessionMaintenance(Protocol):
 
     def tree_served_sessions(self, worktree_path: str) -> TreeServeFacts:
         """Whether a session inside the tree is open or has an active ``loop:``, ``heartbeat:`` or ``goal:`` state row (a row that is not JSON, or has no status, counts as active); when not served, the chat ids of the sessions inside it (thor_cli/worktree_ops.py:804-835)."""
+        ...
+
+    def search_index_layout(self) -> SearchIndexLayout:
+        """The stored search-index layout (the update notice's probe): drift
+        tables, the legacy-inline flag and an interrupted rebuild's markers,
+        read without creating or migrating anything."""
+        ...
+
+    def probe_declared_schema(self) -> None:
+        """Probe the declared schema without reconciling it: every declared
+        table/column is read once, so a store lagging the schema raises the
+        typed store error (chaining the original) instead of answering."""
         ...

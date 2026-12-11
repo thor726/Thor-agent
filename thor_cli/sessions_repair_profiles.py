@@ -81,36 +81,31 @@ class _Session:
         self._handles: dict[Path, Any] = {}
 
     def db(self, store: Store):
-        """The store's SessionDB. Read-only runs never create a file: a live profile that has no
-        ``state.db`` yet reads as empty; an apply run opens it for real when a move lands there."""
+        """The store's persistence handle. Read-only runs never create a file: a live profile
+        that has no ``state.db`` yet reads as empty; an apply run opens it for real when a
+        move lands there. Callers use the handle's public verbs."""
         path = store.db_path
         if path not in self._dbs:
-            if self.read_only:
-                if not path.exists():
-                    self._dbs[path] = _EMPTY_STORE
-                else:
-                    from persistence_assembly import open_persistence_reader
-                    handles = contextlib.ExitStack()
-                    handle = handles.enter_context(open_persistence_reader(path))
-                    handle.ready()
-                    self._handles[path] = handles
-                    # Callers use private SessionDB verbs: escape hatch (3a-4).
-                    self._dbs[path] = handle.session_db
+            if self.read_only and not path.exists():
+                self._dbs[path] = _EMPTY_STORE
             else:
-                from persistence.sqlite.state.registry import acquire
-                self._dbs[path] = acquire(path)
+                from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
+
+                handles = contextlib.ExitStack()
+                door = (open_persistence_reader(path) if self.read_only
+                        else open_persistence(profile_scope(home=path.parent), eager=True))
+                handle = handles.enter_context(door)
+                handle.ready()
+                self._handles[path] = handles
+                self._dbs[path] = handle
         return self._dbs[path]
 
     def close(self) -> None:
-        from persistence.sqlite.state.registry import release_or_close
         for path, db in self._dbs.items():
             if db is _EMPTY_STORE:
                 continue
             with contextlib.suppress(Exception):
-                if self.read_only:
-                    self._handles[path].close()
-                else:
-                    release_or_close(db)
+                self._handles[path].close()
         self._dbs.clear()
         self._handles.clear()
 

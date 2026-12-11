@@ -347,8 +347,8 @@ class TestWebServerEndpoints:
         from thor_cli import web_server
         from thor_cli.config import load_config, save_config
         from thor_constants import get_thor_home
+        from persistence.sqlite.state import schema as _schema_mod
         from persistence.sqlite.state.session_db import SessionDB
-
         db_path = get_thor_home() / "state.db"
         seed = SessionDB(db_path=db_path)
         try:
@@ -446,14 +446,14 @@ class TestWebServerEndpoints:
     def test_failed_schema_probes_never_escalate_reads(self, monkeypatch):
         from fastapi import HTTPException
         from thor_constants import get_thor_home
+        from persistence.sqlite.state import schema as _schema_mod
         from persistence.sqlite.state.session_db import SessionDB
-
         db_path = get_thor_home() / "state.db"
         seed = SessionDB(db_path=db_path)
         seed.create_session("unfixable", source="cli")
         seed.close()
         monkeypatch.setattr(
-            _web_server_sessions, "_session_db_read_probe_statements",
+            _schema_mod, "schema_read_probe_statements",
             lambda: ('SELECT "sessions"."not_a_real_column" FROM "sessions" LIMIT 0',))
         before = db_path.read_bytes()
         for _ in range(2):

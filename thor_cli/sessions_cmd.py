@@ -163,7 +163,9 @@ def _cmd_repair(args):
                     else open_persistence(profile_scope(home=db_path.parent), eager=True))
             with door as _repair_db:
                 _repair_db.ready()
-                n = _repair_db.session_db._conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+                from persistence.conversation.sessions import SessionCountQuery
+
+                n = _repair_db.sessions.count_sessions(SessionCountQuery(include_archived=True))
             print(f"✓ Repaired — {n} sessions recovered.")
         except Exception:
             print("✓ Repaired.")

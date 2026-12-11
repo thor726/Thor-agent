@@ -129,3 +129,12 @@ def test_export_import_foreign_and_probes(handle, tmp_path):
     assert "s1" in idle
     assert maint.auto_archive_lineage(SessionId("s1")) is True
     assert maint.list_idle_archive_candidates(-1) == ()
+
+
+def test_search_index_layout_and_declared_schema_probe(handle):
+    maint = handle.maintenance
+    layout = maint.search_index_layout()
+    assert layout.drift == ()
+    assert layout.legacy_inline is False
+    assert layout.rebuild_interrupted is False
+    assert maint.probe_declared_schema() is None

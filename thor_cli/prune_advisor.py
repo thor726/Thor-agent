@@ -17,7 +17,6 @@ import json
 import logging
 import os
 import shutil
-import sqlite3
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -167,28 +166,23 @@ def advise(home: Optional[Path] = None) -> Optional[Advice]:
     prunable = total = prunable_bytes = total_bytes = 0
     estimate_ok = True
     try:
+        from persistence.core.errors import PersistenceError
         from persistence_assembly import open_persistence_reader
         with open_persistence_reader(_home(home) / "state.db") as handle:
             handle.ready()
-            db = handle.session_db  # private prune SQL helpers: escape hatch (3a-4)
-            where, params = db._prune_where(retention, None, {}, whole_lineages=True)
-            prunable, total = tuple(db._read_one(
-                f"SELECT (SELECT COUNT(*) FROM sessions s WHERE {where}), (SELECT COUNT(*) FROM sessions)",
-                params) or (0, 0))
+            estimate = handle.maintenance.prune_reclaim_estimate(
+                retention, measure_total_bytes=False)
+            prunable, total = estimate.prunable, estimate.total
             if prunable:
-                # Weight by stored bytes, not message_count: old messages are far smaller than recent
-                # ones, and message_count skips the soft-archived rows a prune also deletes.
-                row_bytes = _row_bytes_sql(db)
-                prunable_bytes = (db._read_one(
-                    f"SELECT COALESCE(SUM({row_bytes}), 0) FROM messages m WHERE m.session_id IN "
-                    f"(SELECT s.id FROM sessions s WHERE {where})", params) or (0,))[0]
+                prunable_bytes = estimate.prunable_bytes
                 total_bytes = _cached_total_bytes(home, snap.db_bytes)
                 if total_bytes is None:
-                    total_bytes = (db._read_one(
-                        f"SELECT COALESCE(SUM({row_bytes}), 0) FROM messages m", []) or (0,))[0]
+                    measured = handle.maintenance.prune_reclaim_estimate(
+                        retention, measure_total_bytes=True)
+                    total_bytes = measured.total_bytes or 0
                     _store_estimate(home, total_bytes=total_bytes, total_at_db_bytes=snap.db_bytes)
                 total_bytes = max(total_bytes, prunable_bytes)  # a stale scaled total never under-counts
-    except (sqlite3.Error, OSError, RuntimeError, ValueError) as exc:  # a busy/damaged store: no estimate
+    except (PersistenceError, OSError, RuntimeError, ValueError) as exc:  # a busy/damaged store: no estimate
         logger.debug("auto-prune advice: reclaim estimate unavailable: %s", exc)
         estimate_ok = False
     reclaim = int(snap.db_bytes * prunable_bytes / total_bytes) if total_bytes else 0
@@ -254,14 +248,6 @@ def cached_advice(home: Optional[Path] = None) -> tuple[Optional[Advice], bool]:
                       True, bool(sessions.get("vacuum_after_prune", True))), stale
     except (KeyError, TypeError, ValueError):
         return None, True
-
-
-def _row_bytes_sql(db) -> str:
-    """Stored size of one ``messages`` row: the byte length of every text/blob column (read from
-    the live schema, so a column added later is counted without touching this)."""
-    cols = [r[1] for r in db._read_all("PRAGMA table_info(messages)", [])
-            if str(r[2]).upper() in {"TEXT", "BLOB", ""}]
-    return " + ".join(f'COALESCE(LENGTH(CAST(m."{c}" AS BLOB)), 0)' for c in cols) or "0"
 
 
 def _gb(n: int) -> str:

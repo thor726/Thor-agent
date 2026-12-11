@@ -108,9 +108,11 @@ class TestSidebarFailedLoad:
         _seed_session(home, "worker-chat")
         from thor_cli import web_server_sessions as sessions_mod
 
+        from persistence.sqlite.state import schema as _schema_mod
+
         monkeypatch.setattr(
-            sessions_mod,
-            "_session_db_read_probe_statements",
+            _schema_mod,
+            "schema_read_probe_statements",
             lambda: ('SELECT "sessions"."not_a_real_column" FROM "sessions" LIMIT 0',),
         )
         from persistence.sqlite.state import session_db as thor_state

@@ -17,8 +17,8 @@ from persistence.core.errors import ExportTooLarge
 from persistence.core.identity import SessionId
 from persistence.housekeeping.maintenance import (
     SESSION_PROJECTION_FIELDS, ForeignImportResult, ForeignOrigin, ForeignTurn, ImportResult,
-    PruneCandidate, PruneCriteria, PruneReclaimEstimate, PruneResult, SessionExport, SessionExportRow,
-    SessionLineageExport, TreeServeFacts,
+    PruneCandidate, PruneCriteria, PruneReclaimEstimate, PruneResult, SearchIndexLayout, SessionExport,
+    SessionExportRow, SessionLineageExport, TreeServeFacts,
 )
 
 from .._errors import translated
@@ -292,3 +292,30 @@ class SQLiteSessionMaintenance:
             finally:
                 conn.create_function("thor_inside_tree", 1, None)
         return TreeServeFacts(served=False, chat_ids=frozenset(chats))
+
+    def search_index_layout(self) -> SearchIndexLayout:
+        db = self._db
+        with translated(), db._read_ctx() as conn:
+            from persistence.sqlite.state.fts import fts_layout_drift
+
+            drift = tuple(fts_layout_drift(conn))
+            legacy_inline = bool(db._db_has_legacy_inline_fts(conn))
+            interrupted = bool(
+                conn.execute(
+                    "SELECT 1 FROM state_meta WHERE key = 'fts_rebuild_high_water' LIMIT 1"
+                ).fetchone()
+                or conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                    "AND name LIKE 'fts\\_v22\\_trash\\_%' ESCAPE '\\' LIMIT 1"
+                ).fetchone()
+            )
+        return SearchIndexLayout(drift=drift, legacy_inline=legacy_inline,
+                                 rebuild_interrupted=interrupted)
+
+    def probe_declared_schema(self) -> None:
+        db = self._db
+        with translated(), db._read_ctx() as conn:
+            from persistence.sqlite.state.schema import schema_read_probe_statements
+
+            for statement in schema_read_probe_statements():
+                conn.execute(statement).fetchone()
