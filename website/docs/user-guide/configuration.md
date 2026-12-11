@@ -3260,6 +3260,19 @@ approvals:
 
 Patterns are case-insensitive fnmatch globs and must be quoted in YAML (a bare leading `*` is a parse error). See [Security — User-Defined Deny Rules](./security.md#user-defined-deny-rules-approvalsdeny) for details.
 
+### Unattended remote-write guard
+
+In unattended contexts — cron jobs, messaging platforms (Telegram, WhatsApp, Discord, Line, webhooks), and the API server — nobody is present to answer an approval prompt, so commands that write to a remote repository are refused unless permanently approved:
+
+- `gh pr merge`, `gh release create` / `delete` / `edit`, `gh api` writes (POST/PUT/PATCH/DELETE, GraphQL mutations)
+- `git push` to `main` / `master`, `git push --all` / `--mirror` / `--branches`
+
+The refusal names the platform and tells the agent not to retry the operation by another route — leave the merge or push for the user. A command the detector cannot read through is treated as a write (fail-closed). Feature-branch pushes, reads (`gh pr view`, `gh release list`, `gh api` GETs), and local-only operations such as `git stash push` are unaffected.
+
+Attended turns — the interactive CLI/TUI/Desktop and your own `thor chat -q` — run the same commands as before. When contexts stack (for example a `-q` run launched by a cron turn), the first denial wins: a later unattended context is never waived by an earlier approval.
+
+Each context resolves from its own `approvals.<context>_mode`; `/yolo` (and `mode: off`) never applies to unattended turns — YOLO is admin-only and private-chat-only, never an automation shortcut. Deny rules from `approvals.deny` still apply under YOLO.
+
 ### Custom smart-approval policy
 
 `approvals.smart_policy` lets you append your own rules to the smart-approval reviewer's instructions. When set, the text is added to the guardian LLM's system prompt (the trusted channel — never alongside the untrusted command text), so you can tighten or relax its judgment for your environment without editing code:
