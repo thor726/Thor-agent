@@ -48,8 +48,8 @@ _KNOWN_PROVIDERS = ("sqlite",)
 # floors (search, claims, fences, admissions, receipts, physical admin)
 # are not declared until the repository/admin slices implement them.
 _CAPABILITIES = PersistenceCapabilities(
-    full_text_search=False,
-    substring_search=False,
+    full_text_search=True,
+    substring_search=True,
     transactional_claims=False,
     cross_process=True,
     remote=False,
@@ -62,7 +62,7 @@ _CAPABILITIES = PersistenceCapabilities(
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"aio", "executor", "ready", "session_db", "sessions", "state_meta"})
+_DECLARED = frozenset({"aio", "executor", "ready", "search", "session_db", "sessions", "state_meta"})
 
 
 def transcript_write_patience_s() -> float:
@@ -174,6 +174,13 @@ class _ThorStore:
         from persistence.sqlite.housekeeping.state_meta import SQLiteStateMetaRepository
 
         return SQLiteStateMetaRepository(self._require_db)
+
+    @property
+    def search(self) -> Any:
+        """The typed ``SessionSearch`` over the bound store (sync 3a-4)."""
+        from persistence.sqlite.conversation.search import SQLiteSessionSearch
+
+        return SQLiteSessionSearch(self._require_db)
 
     @property
     def aio(self) -> AwaitableStore:
