@@ -45,7 +45,7 @@ _KNOWN_PROVIDERS = ("sqlite",)
 
 # Declared honestly for the registry/SessionDB backend: cross-process WAL
 # store whose committed writes survive close/reopen. The typed-contract
-# floors (search, claims, fences, admissions, receipts, physical admin)
+# floors (claims, fences, admissions, physical admin)
 # are not declared until the repository/admin slices implement them.
 _CAPABILITIES = PersistenceCapabilities(
     full_text_search=True,
@@ -56,13 +56,13 @@ _CAPABILITIES = PersistenceCapabilities(
     reopen_durability=True,
     authority_fences=False,
     durable_admissions=False,
-    receipted_writes=False,
+    receipted_writes=True,
     physical_admin=False,
 )
 
 # Handle attributes that bind the store (everything else public forwards to
 # the bound store's dict-shape surface during the migration window).
-_DECLARED = frozenset({"aio", "executor", "lineage", "maintenance", "messages", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
+_DECLARED = frozenset({"aio", "executor", "lineage", "maintenance", "messages", "worker_executions", "ready", "search", "session_db", "sessions", "profile_identity", "state_meta", "usage", "usage_analytics"})
 
 
 def transcript_write_patience_s() -> float:
@@ -223,6 +223,12 @@ class _ThorStore:
         from persistence.sqlite.housekeeping.maintenance import SQLiteSessionMaintenance
 
         return SQLiteSessionMaintenance(self._require_db)
+
+    @property
+    def worker_executions(self) -> Any:
+        from persistence.sqlite.workers.executions import SQLiteWorkerExecutionRepository
+
+        return SQLiteWorkerExecutionRepository(self._require_db)
 
     @property
     def aio(self) -> AwaitableStore:
