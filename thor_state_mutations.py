@@ -179,7 +179,7 @@ def _summarized_by_compaction(conn, physical, message_id):
     if not (row['active'] == 1 or row['compacted'] == 1):
         return False
     from thor_state_sessions import _expand_compression_lineage_ids
-    from thor_state_compression import _CHAIN_CAP
+    from persistence.sqlite.state.compression import _CHAIN_CAP
     lineage, frontier = {physical}, [physical]
     for _ in range(_CHAIN_CAP):
         frontier = [sid for sid in _expand_compression_lineage_ids(conn, frontier) if sid not in lineage]

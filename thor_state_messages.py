@@ -22,8 +22,8 @@ from thor_cli.timefmt import coerce_epoch
 from persistence.sqlite.state.common import (
     _COMPRESSION_LOCK_ROW_SQL, _ENDED_ROW_SQL, _RESET_END_REASONS, _RESET_END_REASONS_SQL, _ended_by_compression,
     _MERGE_DISPLAY_META, _json_or, _legacy_reset_child_sql, _placeholders, _sql_json_extract)
-from thor_state_compaction_display import display_copy_order_sql, later_tool_copy_ids, not_a_later_tool_copy_sql
-from thor_state_detached_results import SessionDetachedResultsMixin
+from persistence.sqlite.state.compaction_display import display_copy_order_sql, later_tool_copy_ids, not_a_later_tool_copy_sql
+from persistence.sqlite.state.detached_results import SessionDetachedResultsMixin
 from thor_state_todo import SessionTodoResultMixin
 from thor_state_stored_reads import SessionStoredReadsMixin
 from persistence.sqlite.state.identity import (

@@ -174,7 +174,7 @@ def _lockless_gateway_holder(path: Path, budget: "_Budget | None" = None) -> str
     budget, and enumerating every process's command line on a loaded macOS runner can eat the
     whole budget. On expiry raise :class:`BrowseBudgetExceeded` (fail closed with the repair
     503) instead of running the DDL after the deadline."""
-    from thor_state_holders import (
+    from persistence.sqlite.state.holders import (
         _HolderScanTimeout,
         _looks_like_thor,
         _read_proc_argv,
@@ -392,7 +392,7 @@ def _verify_clean_before_lock(path: Path, too_slow):
     the scan vouches for. Raises :class:`CorruptStoreError` for a damaged store (latched, so polls do
     not rescan it) and ``too_slow()`` when the scan cannot finish in its budget (remembered for the
     same signature, so a polling sidebar does not rescan a multi-GB file every few seconds)."""
-    from thor_state_health import STORAGE_CORRUPT, mark_storage_corrupt, storage_corrupt_reason, storage_state
+    from persistence.sqlite.state.health import STORAGE_CORRUPT, mark_storage_corrupt, storage_corrupt_reason, storage_state
     if storage_state(path) == STORAGE_CORRUPT:
         raise CorruptStoreError(storage_corrupt_reason(path) or 'latched corrupt')
     key = str(path.resolve())

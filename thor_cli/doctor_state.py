@@ -11,7 +11,7 @@ from thor_cli.doctor_report import (
     warn_on_error,
 )
 from thor_cli.sizefmt import format_bytes as _human_bytes
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 
 
 def _doctor_memory_config(thor_home: Path | None = None) -> dict:
@@ -411,7 +411,7 @@ def _state_db_stats(issues: list, state_db_path: Path) -> None:
     """Health/stats snapshot: strictly read-only (mode=ro) so it is safe against a live DB held by
     the gateway; any failure degrades to one info line rather than failing doctor."""
     with warn_on_error("state.db stats unavailable ({e})", "", report=lambda t, _d: check_info(t)):
-        from thor_state_dbfile import collect_state_db_stats, count_db_holders
+        from persistence.sqlite.state.dbfile import collect_state_db_stats, count_db_holders
         rows = _render_state_db_stats(collect_state_db_stats(state_db_path), holders=count_db_holders(state_db_path),
                                       host_note=host_gateway_note())
         for _kind, _text, _detail in rows:
@@ -468,8 +468,8 @@ def _retired_wal_holders(f: Finding, state_db_path: Path, _DHH: str) -> bool:
     refused while they live, and the current inode has no holders, so the plain holder count says
     "0 holding the DB open" beside a green state.db line — the opposite of the truth."""
     from thor_constants import profile_cli_selector
-    from thor_state_dbfile import iter_deleted_sqlite_sidecar_holders
-    from thor_state_holders import describe_holder_pid
+    from persistence.sqlite.state.dbfile import iter_deleted_sqlite_sidecar_holders
+    from persistence.sqlite.state.holders import describe_holder_pid
     pids = list(dict.fromkeys(pid for pid, _ in iter_deleted_sqlite_sidecar_holders(state_db_path)))
     if not pids:
         return False

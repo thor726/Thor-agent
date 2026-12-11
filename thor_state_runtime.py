@@ -634,7 +634,7 @@ _IMPORT_KEY = 'gateway.prompt_admissions_import.v1'
 
 def _canonical_chain(conn, session_id):
     # Same selector as SessionDB.get_compression_chain, on OUR transaction connection.
-    from thor_state_compression import _CHAIN_STEP_SQL
+    from persistence.sqlite.state.compression import _CHAIN_STEP_SQL
     _session(conn, session_id)
     chain = [session_id]
     for _ in range(100):
@@ -914,7 +914,7 @@ def _worker_append(db, conn, session_id, payload):
 
 def _worker_turn(db, conn, session_id, payload, operation):
     import time
-    from thor_state_compression import _claim_lease_row
+    from persistence.sqlite.state.compression import _claim_lease_row
     from thor_state import _compression_lock_holder_process_is_dead
     allowed = {'holder'} if operation == 'turn.release' else {'holder', 'ttl_seconds'}
     if set(payload) != allowed:
@@ -977,7 +977,7 @@ def _worker_usage(db, conn, session_id, payload, *, auxiliary=False):
         # The managed worker's platform is the policy label (gui), not the in-process
         # agent surface (desktop). Stamp the same created_surface the insert uses.
         from gateway.session_policy import created_surface
-        from thor_state_compression import _UNSET_CREATED_SQL, stamp_compression_ancestors
+        from persistence.sqlite.state.compression import _UNSET_CREATED_SQL, stamp_compression_ancestors
         surfaced = created_surface(source)
         if surfaced:
             conn.execute(

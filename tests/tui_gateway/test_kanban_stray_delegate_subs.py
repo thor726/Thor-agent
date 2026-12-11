@@ -12,7 +12,7 @@ from thor_cli import kanban_db as kb
 from thor_cli import kanban_db_connect as kbc
 from thor_cli import kanban_db_notify as kbn
 from thor_state import SessionDB
-from thor_state_delegate_children import delegate_descendant_ids
+from persistence.sqlite.state.delegate_children import delegate_descendant_ids
 from tui_gateway import server
 
 

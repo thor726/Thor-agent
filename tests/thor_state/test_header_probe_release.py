@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_dbfile as dbfile
+from persistence.sqlite.state import dbfile
 import thor_state_registry as registry
 
 

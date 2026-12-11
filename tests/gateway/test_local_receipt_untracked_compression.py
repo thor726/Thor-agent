@@ -233,7 +233,7 @@ async def test_a_compression_chain_longer_than_one_walk_is_adopted_whole(tmp_pat
     single walk is still complete and valid, so it is adopted to its real tip instead of being refused
     (and rolled back) on every restore."""
     from gateway.session_local import create_local_session
-    from thor_state_compression import _CHAIN_CAP
+    from persistence.sqlite.state.compression import _CHAIN_CAP
 
     first, connection = await _owner(tmp_path, monkeypatch, 'first')
     ref = create_local_session(first, connection.actor, {'request_id': 'r', 'source': 'tui',
@@ -264,7 +264,7 @@ async def test_a_chain_that_loops_back_past_one_walk_is_not_adopted(tmp_path, mo
     """Cycle detection holds across batches: a chain longer than one walk whose last step leads back
     into the receipt's lineage is never adopted, and the receipt stays as stored."""
     from gateway.session_local import create_local_session
-    from thor_state_compression import _CHAIN_CAP
+    from persistence.sqlite.state.compression import _CHAIN_CAP
 
     first, connection = await _owner(tmp_path, monkeypatch, 'first')
     ref = create_local_session(first, connection.actor, {'request_id': 'r', 'source': 'tui',

@@ -6,7 +6,7 @@ def runtime_lineage(conn, session_id):
     from thor_state_local import POLICY_PREFIX
     from thor_state_local_lineage import local_physical_target
     from thor_state_sessions import _expand_compression_lineage_ids
-    from thor_state_compression import _CHAIN_CAP
+    from persistence.sqlite.state.compression import _CHAIN_CAP
     from thor_state_runtime import RuntimeStoreError
     targets = {session_id, local_physical_target(conn, session_id)}
     row = conn.execute('SELECT chat_id FROM sessions WHERE id=?', (session_id,)).fetchone()

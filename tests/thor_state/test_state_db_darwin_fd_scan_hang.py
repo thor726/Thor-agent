@@ -21,8 +21,8 @@ import struct
 import threading
 import time
 
-import thor_state_dbfile as dbfile
-from thor_state_dbfile import (
+from persistence.sqlite.state import dbfile
+from persistence.sqlite.state.dbfile import (
     _DARWIN_FD_INO_OFFSET,
     _DARWIN_FD_PATH_OFFSET,
     _DARWIN_FD_DEV_OFFSET,

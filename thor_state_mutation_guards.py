@@ -81,7 +81,7 @@ def _continuation_edges(conn, sid):
 def delete_targets(conn, session_id):
     from thor_state_sessions import _collect_delegate_child_ids
     import json
-    from thor_state_compression import _CHAIN_CAP
+    from persistence.sqlite.state.compression import _CHAIN_CAP
     from thor_state_local import POLICY_PREFIX
     from thor_state_local_lineage import validate_local_lineage
     from thor_state_local import local_lineage_owner

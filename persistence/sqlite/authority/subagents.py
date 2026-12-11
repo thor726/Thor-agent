@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any, Callable, Literal, Optional, TypeVar, cast
 
 from thor_cli.sqlite_safe_read import connect_tracked
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 from persistence.core.identity import DelegationId, JsonValue, SessionId
 from persistence.authority.subagents import (
     AUTO_RESUME_CANCELLED, AUTO_RESUME_MAX_ATTEMPTS, GATEWAY_SHUTDOWN, SUBAGENT_EXPIRED_RETENTION_SECONDS, AutoRefusal,
@@ -30,7 +30,7 @@ from persistence.authority.subagents import (
 )
 
 from .._errors import translated
-from thor_state_compression import _CHAIN_STEP_SQL, _walk_compression_chain
+from persistence.sqlite.state.compression import _CHAIN_STEP_SQL, _walk_compression_chain
 
 __all__ = ["KEEP_WAITING_UNITS_SQL", "SubagentLedgerVerbs", "recover_subagents"]
 

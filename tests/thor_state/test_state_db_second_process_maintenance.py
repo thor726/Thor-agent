@@ -64,7 +64,7 @@ def test_holder_scan_sees_through_a_symlinked_home(tmp_path):
     /proc leg already compares inodes; the textual psutil leg (macOS) is the one this pins."""
     import sqlite3
 
-    from thor_state_holders import foreign_state_db_holders
+    from persistence.sqlite.state.holders import foreign_state_db_holders
 
     real = tmp_path / "real-home"
     real.mkdir()

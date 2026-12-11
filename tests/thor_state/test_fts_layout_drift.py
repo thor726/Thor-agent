@@ -103,7 +103,7 @@ def test_realign_does_not_stamp_current_while_the_trigram_is_stale(v1_trigram_db
 
 def test_doctor_offers_optimize_storage_for_a_stale_trigram(v1_trigram_db, monkeypatch):
     from thor_cli import doctor_state
-    from thor_state_dbfile import collect_state_db_stats
+    from persistence.sqlite.state.dbfile import collect_state_db_stats
 
     stats = collect_state_db_stats(v1_trigram_db)
     monkeypatch.setattr(doctor_state, "STATE_DB_SIZE_WARN_BYTES", 0)
@@ -113,7 +113,7 @@ def test_doctor_offers_optimize_storage_for_a_stale_trigram(v1_trigram_db, monke
 
 def test_fresh_store_is_stamped_on_creation_and_doctor_stays_quiet(tmp_path, monkeypatch):
     from thor_cli import doctor_state
-    from thor_state_dbfile import collect_state_db_stats
+    from persistence.sqlite.state.dbfile import collect_state_db_stats
 
     db_path = tmp_path / "state.db"
     db = SessionDB(db_path=db_path)
@@ -175,7 +175,7 @@ def test_notice_for_a_legacy_inline_store_keeps_the_reclaim_estimate(tmp_path, m
 def test_a_base_index_the_next_open_realigns_is_not_offered_as_opt_in_work(tmp_path, monkeypatch):
     """A raw-``messages`` base index with a current trigram is realigned automatically on the next read-write
     open, so the update notice (read-only, before that open) must not send the user to optimize-storage."""
-    import thor_state_fts
+    from persistence.sqlite.state import fts as thor_state_fts
 
     db_path = tmp_path / "state.db"
     db = SessionDB(db_path=db_path)
@@ -204,7 +204,7 @@ def test_a_layout_change_the_code_has_not_shipped_yet_is_reported_as_drift(tmp_p
     db.close()
     assert _stamp(db_path) == str(thor_state_common.FTS_STORAGE_VERSION)
 
-    import thor_state_fts
+    from persistence.sqlite.state import fts as thor_state_fts
     bumped = thor_state_common.FTS_SQL.replace(
         "content_rowid='id'\n);", "content_rowid='id',\n    tokenize='porter unicode61'\n);", 1)
     assert bumped != thor_state_common.FTS_SQL
@@ -223,7 +223,7 @@ def test_a_layout_change_the_code_has_not_shipped_yet_is_reported_as_drift(tmp_p
 
 def test_the_layout_registry_ends_with_the_shipping_ddl():
     """A change to the FTS DDL must append its stored form, keeping the previous one recognisable as old."""
-    import thor_state_fts
+    from persistence.sqlite.state import fts as thor_state_fts
     from persistence.sqlite.state.common import FTS_SQL, FTS_TRIGRAM_SQL, LEGACY_FTS_SQL, LEGACY_FTS_TRIGRAM_SQL
 
     layouts = thor_state_fts.FTS_VTABLE_LAYOUTS
@@ -482,7 +482,7 @@ def test_optimize_storage_on_a_newer_layout_finishes_its_work_without_restamping
 def test_doctor_offers_the_resume_after_backfill_before_teardown(tmp_path, monkeypatch):
     """optimize-storage interrupted after backfill but before trash teardown: doctor agrees with the update notice."""
     from thor_cli import doctor_state
-    from thor_state_dbfile import collect_state_db_stats
+    from persistence.sqlite.state.dbfile import collect_state_db_stats
 
     db_path = tmp_path / "state.db"
     db = SessionDB(db_path=db_path)

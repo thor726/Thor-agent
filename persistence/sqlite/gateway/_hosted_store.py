@@ -17,7 +17,7 @@ from persistence.core.errors import PermanentStoreError, StoreContention
 from persistence.gateway.hosted_rooms import HostedPlacement
 from gateway.hosted_rooms import _JOURNAL_MODE_LOCK_RETRIES
 from thor_cli.sqlite_util import open_db
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 
 from ..authority.admissions import _BoundStore
 

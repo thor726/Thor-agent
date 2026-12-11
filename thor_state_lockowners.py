@@ -103,7 +103,7 @@ def state_db_write_lock_holders(db_path) -> list[str]:
         except OSError:
             return []
         held.extend(entry for entry in parse_proc_locks(text, inodes) if entry not in held)
-    from thor_state_holders import describe_holder_pid
+    from persistence.sqlite.state.holders import describe_holder_pid
 
     lines = []
     for pid, kind, sidecar in held:

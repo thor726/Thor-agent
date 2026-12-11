@@ -103,7 +103,7 @@ def _thor_home_points_at_production(value: str) -> bool:
         # ``%LOCALAPPDATA%\thor``, and a dev shell exporting that path used to be honored as
         # "custom", pinning import-time paths (``tui_gateway.server._thor_home``) to the live
         # install so the state.db guard tripped on every store-touching test (#112692).
-        from thor_state_guard import _real_platform_state_root
+        from persistence.sqlite.state.guard import _real_platform_state_root
 
         resolved = Path(value).expanduser().resolve()
         real_root = _real_platform_state_root() or (Path.home() / ".thor").resolve()
@@ -142,7 +142,7 @@ if _THOR_EXPORTED_TMP:
             del os.environ[_key]
     del os.environ[SCRATCH_DIR_MARKER_ENV]
 
-from thor_state_guard import _real_platform_state_root
+from persistence.sqlite.state.guard import _real_platform_state_root
 
 _real_test_root = _real_platform_state_root() or (Path.home() / ".thor").resolve()
 _guarded_tmp_roots = [_real_test_root]
@@ -551,7 +551,7 @@ def _close_leaked_session_dbs():
     if wait is not None:
         wait()
     try:
-        from thor_state_guard import _test_instance_registry as registry
+        from persistence.sqlite.state.guard import _test_instance_registry as registry
     except Exception:
         return
     if not registry:

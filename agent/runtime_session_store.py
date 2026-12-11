@@ -380,7 +380,7 @@ class RuntimeSessionStore(RuntimeSessionCompressionMixin, RuntimeSessionLifecycl
             on_contended=None):
         # Reuse only the local polling orchestrator, not the SQLite mixin surface. Same signature
         # as the owner's (``on_contended``: a busy-database notice; the RPC try never raises it).
-        from thor_state_compression import SessionCompressionMixin
+        from persistence.sqlite.state.compression import SessionCompressionMixin
         return SessionCompressionMixin.acquire_session_turn_lease(self, session_id, holder,
             ttl_seconds=ttl_seconds, wait_seconds=wait_seconds,
             poll_interval_seconds=poll_interval_seconds, on_wait=on_wait,

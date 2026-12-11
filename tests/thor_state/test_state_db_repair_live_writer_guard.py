@@ -30,7 +30,7 @@ import pytest
 
 import thor_state
 import thor_state_repair
-import thor_state_holders
+from persistence.sqlite.state import holders as thor_state_holders
 from thor_state import SessionDB
 from thor_state_repair import repair_state_db_schema
 
@@ -275,7 +275,7 @@ def test_uninspectable_watched_identity_blocks_alias_before_sqlite(
         # swallow the error and report the database missing).
         frame = sys._getframe(1)
         if (str(path) == str(db) and not args and not kwargs
-                and frame.f_globals.get("__name__") == "thor_state_holders"):
+                and frame.f_globals.get("__name__") == "persistence.sqlite.state.holders"):
             raise PermissionError(errno.EACCES, "watched identity denied", path)
         if path == "/proc/4242/fd/7":
             return real_stat(db)

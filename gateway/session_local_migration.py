@@ -86,7 +86,7 @@ def legacy_launch_params(row):
     params = {key: row[key] for key in ('cwd', 'model') if row.get(key)}
     from thor_state_sessions import _parse_model_config
     saved = _parse_model_config(row.get('model_config'))
-    from thor_state_gateway import SessionGatewayMixin
+    from persistence.sqlite.state.gateway import SessionGatewayMixin
     route = SessionGatewayMixin.session_gateway_runtime(row)
     route = {key: value.strip() for key, value in route.items() if isinstance(value, str) and value.strip()}
     billing_base_url = row.get('billing_base_url')

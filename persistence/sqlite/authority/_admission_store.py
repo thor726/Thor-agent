@@ -392,7 +392,7 @@ def recover_session_inputs(holder, *, epoch: int) -> int:
 
 def _canonical_chain(conn, session_id):
     # Same selector as the store's get_compression_chain, on OUR transaction connection.
-    from thor_state_compression import _CHAIN_STEP_SQL
+    from persistence.sqlite.state.compression import _CHAIN_STEP_SQL
     _session(conn, session_id)
     chain = [session_id]
     for _ in range(100):

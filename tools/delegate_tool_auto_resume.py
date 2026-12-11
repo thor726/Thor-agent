@@ -224,7 +224,7 @@ def _owes_any() -> bool:
     """With auto_resume off: does this profile's store hold a record still owed its one report? One read-only query
     per tick, so an idle disabled tick never writes (or creates) state.db."""
     from thor_cli.sqlite_safe_read import connect_tracked
-    from thor_state_holders import read_only_db_uri
+    from persistence.sqlite.state.holders import read_only_db_uri
     db = _db()
     if not db.exists():
         return False
@@ -276,7 +276,7 @@ def _unit_row(unit_id: Any) -> Optional[dict[str, Any]]:
 # ── verdicts ───────────────────────────────────────────────────────────────
 def _lineage(conn, parent_sid: str) -> Optional[dict[str, Any]]:
     """The live tip of the parent's compression lineage as its session row, or None, read on *conn*."""
-    from thor_state_compression import _CHAIN_STEP_SQL, _walk_compression_chain
+    from persistence.sqlite.state.compression import _CHAIN_STEP_SQL, _walk_compression_chain
 
     def step(current):
         row = conn.execute(_CHAIN_STEP_SQL, (current,)).fetchone()

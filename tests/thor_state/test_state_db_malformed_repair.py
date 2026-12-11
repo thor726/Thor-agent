@@ -510,7 +510,7 @@ def _release_header_probe_fds() -> None:
     """Close this process's cached header-probe fds (no SQLite connection is live, so no lock is at risk)."""
     import os
 
-    import thor_state_dbfile
+    from persistence.sqlite.state import dbfile as thor_state_dbfile
     with thor_state_dbfile._HEADER_PROBE_LOCK:
         for fd, _dev, _ino in thor_state_dbfile._HEADER_PROBE_FDS.values():
             os.close(fd)

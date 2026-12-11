@@ -161,7 +161,7 @@ class TestConnectionLifecycle:
         import subprocess
         import sys
 
-        from thor_state_dbfile import iter_deleted_sqlite_sidecar_holders
+        from persistence.sqlite.state.dbfile import iter_deleted_sqlite_sidecar_holders
 
         db_path = tmp_path / "state.db"
         first = SessionDB(db_path=db_path)
@@ -3305,7 +3305,7 @@ class TestCompressionChainProjection:
         ``_COMPRESSION_LINEAGE_CTE``. Resuming a reset fork of a compression-ended parent must
         re-key only the fork: the CTE has to stop at the reset child exactly like
         ``get_compression_lineage`` does, or the real lineage's ancestors land on the fork's peer."""
-        import thor_state_gateway as gateway_mod
+        from persistence.sqlite.state import gateway as gateway_mod
 
         t0 = time.time() - 3600
         db.create_session("root", "cli")

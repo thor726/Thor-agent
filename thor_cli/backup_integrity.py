@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 
 from thor_cli.backup_restore import _is_store_file
 from thor_cli.backup_sqlite import _close_quietly

@@ -180,7 +180,7 @@ class ResponseStore:
         if not pending or not state_db.is_file():
             return
         from thor_cli.sqlite_safe_read import connect_tracked
-        from thor_state_holders import read_only_db_uri
+        from persistence.sqlite.state.holders import read_only_db_uri
         from thor_state_terminal import ADMISSION_PREFIX
         terminal = []
         ids = list(pending)

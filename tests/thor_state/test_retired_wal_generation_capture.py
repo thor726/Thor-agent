@@ -20,7 +20,7 @@ import pytest
 
 import thor_state
 from thor_state import DeletedWalGenerationError, SessionDB
-from thor_state_dbfile import (
+from persistence.sqlite.state.dbfile import (
     RETIRED_GENERATION_MANIFEST, RetiredGenerationCaptureError, capture_retired_wal_generation,
 )
 from tests.thor_state._wal_generation_harness import (

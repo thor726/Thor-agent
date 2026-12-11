@@ -29,7 +29,7 @@ from pathlib import Path
 import pytest
 
 import thor_state
-import thor_state_guard
+from persistence.sqlite.state import guard as thor_state_guard
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 

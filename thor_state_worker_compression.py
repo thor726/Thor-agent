@@ -9,7 +9,7 @@ import math
 import time
 
 from thor_state_runtime import RuntimeStoreError, _text
-from thor_state_compression import _claim_lease_row
+from persistence.sqlite.state.compression import _claim_lease_row
 
 
 def _fields(payload, required, optional=()):
@@ -106,7 +106,7 @@ class CompressionSnapshot:
     Only read primitives are provided; this object cannot start/commit a write.
     Wire handlers below select concrete projections, not caller-named methods.
     """
-    from thor_state_compression import SessionCompressionMixin as _C
+    from persistence.sqlite.state.compression import SessionCompressionMixin as _C
     from thor_state_messages import SessionMessagesMixin as _M
     from thor_state_sessions import SessionSessionsMixin as _S
 

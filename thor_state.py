@@ -35,9 +35,9 @@ from persistence.sqlite.state.common import (
     escape_like as _escape_like, _placeholders,
     stat_db_file_identity as _stat_db_file_identity,
 )
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 from thor_state_pidns import holder_pid_checkable
-from thor_state_health import (
+from persistence.sqlite.state.health import (
     STORAGE_CORRUPT, mark_storage_corrupt, note_storage_error, storage_corrupt_reason, storage_state,
 )
 from persistence.sqlite.state.errors import (
@@ -46,22 +46,22 @@ from persistence.sqlite.state.errors import (
     StateDbReplacedError, _is_no_more_rows, classify_persistence_error, is_malformed_db_error,
     is_malformed_schema_error, is_sqlite_lock_error,
 )
-from thor_state_guard import (
+from persistence.sqlite.state.guard import (
     _STATE_DB_GUARD_BYPASS_ENV, _in_test_context, _is_production_state_db, _real_platform_state_root,
     _register_test_instance, _set_last_init_error, get_last_init_error,
 )
 from thor_state_readpool import _READ_POOL_MAX, _proc_fd_targets, _read_budget_for, note_read_pool_exhausted
 from thor_state_sessions import SessionSessionsMixin
-from thor_state_fts import SessionFtsSetupMixin
+from persistence.sqlite.state.fts import SessionFtsSetupMixin
 from thor_state_portability import SessionPortabilityMixin
 from thor_state_telegram import SessionTelegramTopicsMixin
 from thor_state_profile_repair import SessionProfileRepairMixin
 from thor_state_schema import SessionSchemaMixin
-import thor_state_holders as _state_holders
+from persistence.sqlite.state import holders as _state_holders
 import thor_state_lockguard as _lockguard
 from thor_state_lockowners import log_write_lock_holders
 from thor_state_write import WriterMutexTimeout, maintain_after_commit, write_site, writer_mutex_until
-from thor_state_dbfile import (
+from persistence.sqlite.state.dbfile import (
     _chmod_pinned_inode, _connect_tracked_db, _fd_is_truly_unlinked, _is_operator_store_link,
     _prepare_connection_retirement,
     _read_sqlite_application_id, _stat_sqlite_sidecar_identity,
@@ -71,8 +71,8 @@ from thor_state_dbfile import (
 )
 from thor_state_messages import SessionMessagesMixin
 from thor_state_prune_rewrite import SessionPruneRewriteMixin
-from thor_state_api_content import SessionApiContentMixin
-from thor_state_coverage import SessionCoverageMixin
+from persistence.sqlite.state.api_content import SessionApiContentMixin
+from persistence.sqlite.state.coverage import SessionCoverageMixin
 from thor_state_rewind import SessionRewindMixin
 from thor_state_wal import (
     _WAL_INCOMPAT_MARKERS, _on_disk_journal_mode, apply_database_pragmas, apply_wal_with_fallback,
@@ -82,8 +82,8 @@ from thor_state_titles import SessionTitlesMixin
 from thor_state_prompt_refresh import SessionPromptRefreshMixin
 from thor_state_usage import SessionUsageMixin
 from thor_state_maintenance import SessionMaintenanceMixin
-from thor_state_gateway import SessionGatewayMixin
-from thor_state_compression import SessionCompressionMixin
+from persistence.sqlite.state.gateway import SessionGatewayMixin
+from persistence.sqlite.state.compression import SessionCompressionMixin
 from thor_state_search import SessionSearchMixin
 
 try:  # Hard dependency, but tolerate scaffold-phase imports before pip install.

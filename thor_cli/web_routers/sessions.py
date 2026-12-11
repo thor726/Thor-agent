@@ -29,7 +29,7 @@ from thor_cli.web_routers._common import (
 )
 from thor_state import is_malformed_db_error
 from persistence.sqlite.state.errors import SessionActiveWriteGuardError, StateDbReplacedError, is_transient_sqlite_error
-from thor_state_health import STORAGE_CORRUPT, note_storage_error, storage_state
+from persistence.sqlite.state.health import STORAGE_CORRUPT, note_storage_error, storage_state
 
 list_router = APIRouter()
 search_router = APIRouter()

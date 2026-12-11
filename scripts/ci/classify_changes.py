@@ -479,9 +479,9 @@ _E2E_LANES: dict[str, tuple[str, ...]] = {
         "thor_cli/_update_",
         "thor_cli/old_updater",
         # The downgrade refusal (thor_cli/update_downgrade_guard.py) reads state.db through it.
-        "thor_state_holders.py",
+        "persistence.sqlite.state.holders.py",
         # The search-index notice (thor_cli/update_cmd_maint.py) reads the stored FTS layout through it.
-        "thor_state_fts.py",
+        "persistence.sqlite.state.fts.py",
         "thor_cli/_old_updater",
         "thor_cli/post_update",
         "thor_cli/config_migrations",

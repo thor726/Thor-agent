@@ -12,7 +12,7 @@ import itertools
 
 
 def validate_local_lineage(conn, receipt):
-    from thor_state_compression import _CHAIN_STEP_SQL
+    from persistence.sqlite.state.compression import _CHAIN_STEP_SQL
     from persistence.sqlite.state.keys import local_identity
     if ('legacy_session_id' not in receipt and
             receipt['session_id'] != local_identity(receipt['profile_id'], receipt['principal_id'], receipt['request_id'])):
@@ -106,7 +106,7 @@ def _untracked_steps(conn, tip, lineage):
     chain: walk on from the last step until a walk finds nothing more. Each batch only adds ids never
     seen, so the walk ends; a step back into the lineage or an earlier batch is a cycle.
     """
-    from thor_state_compression import _CHAIN_STEP_SQL, _walk_compression_chain
+    from persistence.sqlite.state.compression import _CHAIN_STEP_SQL, _walk_compression_chain
     steps, seen, current = [], {*lineage, tip}, tip
     while True:
         batch = _walk_compression_chain(current, lambda sid: conn.execute(_CHAIN_STEP_SQL, (sid,)).fetchone())[1:]

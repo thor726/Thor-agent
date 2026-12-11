@@ -699,7 +699,7 @@ def _sessions_optimize(_engine: ThorConsoleEngine, args: list[str]) -> None:
     # accept would make this command refuse forever whenever a gateway is running.
     ns = _parse("sessions optimize", args, (("--force",), dict(action="store_true")))
     with _session_db(read_only=False) as db:
-        from thor_state_holders import held_store_refusal
+        from persistence.sqlite.state.holders import held_store_refusal
         refusal = None if ns.force else held_store_refusal(
             db.db_path, command="optimize", force_hint="`sessions optimize --force`")
         if refusal:

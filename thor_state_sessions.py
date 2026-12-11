@@ -23,7 +23,7 @@ from persistence.sqlite.state.common import (
     escape_like as _escape_like, _SQL_IN_CHUNK, _id_chunks, _placeholders as _session_ids_placeholders,
     _source_match_clause, emit_session_deleted, launch_stub_filter_sql,
 )
-from thor_state_compression import _CHAIN_CAP, _UNSET_CREATED_SQL
+from persistence.sqlite.state.compression import _CHAIN_CAP, _UNSET_CREATED_SQL
 
 # caplog tests pin the "thor_state" logger name.
 logger = logging.getLogger("thor_state")

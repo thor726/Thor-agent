@@ -18,7 +18,7 @@ from typing import Dict, List, Optional, Sequence
 
 
 from thor_constants import get_thor_home
-from thor_state_legacy_refusal import LEGACY_REFUSAL_REPAIR_DONE, advance_legacy_refusal_repair
+from persistence.sqlite.state.legacy_refusal import LEGACY_REFUSAL_REPAIR_DONE, advance_legacy_refusal_repair
 from thor_startup_watchdog import report_startup_progress
 from utils import safe_json_loads
 from persistence.sqlite.state.common import (
@@ -29,9 +29,9 @@ from persistence.sqlite.state.common import (
     _non_continuation_child_sql, _sql_json_extract, fts_rebuild_admission,
     fts_trigram_session_sql,
 )
-from thor_state_fts import (_drop_orphan_fts_shadow_tables, base_index_recognised, base_source_view_is_stale,
+from persistence.sqlite.state.fts import (_drop_orphan_fts_shadow_tables, base_index_recognised, base_source_view_is_stale,
                               drop_retired_cjk_index, fts_layout_current)
-from thor_state_holders import _read_proc_argv
+from persistence.sqlite.state.holders import _read_proc_argv
 from thor_state_search import _delete_meta, _meta_row
 from persistence.sqlite.state.errors import is_sqlite_lock_error
 from thor_state_titles import next_title_in_lineage

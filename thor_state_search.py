@@ -23,7 +23,7 @@ from persistence.sqlite.state.common import (
     MAX_FTS5_QUERY_CHARS, SCHEMA_VERSION,
     escape_like as _escape_like, fts_rebuild_admission, fts_trigram_session_sql, routed_sessions_setting,
 )
-from thor_state_fts import fts_layout_current, fts_layout_drift
+from persistence.sqlite.state.fts import fts_layout_current, fts_layout_drift
 
 # Pre-split logger identity so log filtering/capture is unchanged.
 logger = logging.getLogger("thor_state")

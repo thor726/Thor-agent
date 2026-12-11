@@ -16,14 +16,14 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_dbfile
+from persistence.sqlite.state import dbfile as thor_state_dbfile
 import thor_state_readpool
 import thor_state_wal
 from thor_state import (
     DeletedWalGenerationError, SessionDB, StateDbReplacedError, _close_time_checkpoint_configurable,
     classify_persistence_error, refuse_deleted_wal_generation,
 )
-from thor_state_dbfile import _pread_db_header, iter_deleted_sqlite_sidecar_holders
+from persistence.sqlite.state.dbfile import _pread_db_header, iter_deleted_sqlite_sidecar_holders
 from tests.thor_state._wal_generation_harness import (
     gateway_writer, integrity_ok_path, lose_sidecars, make_db, message_count, pin_wal, require_wal,
     write_second_generation,

@@ -19,7 +19,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import thor_state_guard
+from persistence.sqlite.state import guard as thor_state_guard
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -27,7 +27,7 @@ _CHILD_PROBE = r"""
 import json, os, sys
 sys.path.insert(0, {repo!r})
 import thor_state as hs
-import thor_state_guard
+from persistence.sqlite.state import guard as thor_state_guard
 fired = False
 try:
     hs._ensure_test_isolation(hs._real_platform_state_root() / "state.db")

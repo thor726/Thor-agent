@@ -24,7 +24,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from thor_constants import get_thor_home
 from thor_startup_watchdog import report_startup_progress
 from persistence.sqlite.state.errors import is_disk_full_error
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 from persistence.sqlite.state.common import (
     _acquire_db_flock, _clear_lock_holder_record, _describe_lock_holder, _read_lock_holder_record,
     is_advisory_lock_contention,
@@ -800,7 +800,7 @@ def _retired_cjk_snapshot_health(db_path: Path, conn: sqlite3.Connection) -> Opt
     """``_db_opens_cleanly`` for a store that still holds the retired CJK index, judged on a disposable copy
     with the index retired. A copy that cannot be made or does not fit the temporary volume yields
     ``HealthCheckUnavailable``; a source SQLite cannot read is still reported as damage."""
-    from thor_state_fts import drop_retired_cjk_index
+    from persistence.sqlite.state.fts import drop_retired_cjk_index
 
     try:
         with tempfile.TemporaryDirectory(prefix="thor-cjk-probe-") as tmp:
@@ -847,7 +847,7 @@ def _db_opens_cleanly(db_path: Path) -> Optional[str]:
     See #50502.
     """
     from thor_state import SessionDB
-    from thor_state_fts import drop_retired_cjk_index, retired_cjk_index_present
+    from persistence.sqlite.state.fts import drop_retired_cjk_index, retired_cjk_index_present
     # ── Strategy 0.5: rebuild stale B-tree indexes (#63386) ── PRAGMA integrity_check can report "wrong #
     # of entries in index" when a B-tree index (e.g. idx_sessions_handoff_state) falls out of sync with its
     # base table. REINDEX rewrites the index b-tree from the canonical table rows using the existing index
@@ -922,7 +922,7 @@ def _live_writer_holds_db(db_path: Path) -> bool:
     WAL sidecar open, a deleted WAL generation, or an unknown/uninspectable holder fails CLOSED. The SQLite
     probe (``locking_mode=EXCLUSIVE`` + ``BEGIN IMMEDIATE``) is only an additional positive signal — it cannot
     see a ``journal_mode=DELETE`` reader and cannot run on a malformed file, which is why the scan comes first."""
-    import thor_state_holders as _state_holders
+    from persistence.sqlite.state import holders as _state_holders
     return _state_holders.live_writer_holds_db(db_path, connect_repair_durable=_connect_repair_durable)
 
 

@@ -34,7 +34,7 @@ def test_doctor_write_probe_never_touches_a_store_a_live_writer_holds(monkeypatc
     """The write probe runs against a read-only snapshot when a gateway holds state.db, in place otherwise."""
     import sqlite3
 
-    import thor_state_holders
+    from persistence.sqlite.state import holders as thor_state_holders
     import thor_state_repair
     from thor_cli import doctor_state
 

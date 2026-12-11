@@ -18,7 +18,7 @@ from thor_constants import (
     LOCAL_RUNTIME_ROOT_DIRS, _get_platform_default_thor_home, get_default_thor_root, get_thor_home,
     display_thor_home,
 )
-from thor_state_dbfile import RETIRED_GENERATION_DIR_SUFFIX
+from persistence.sqlite.state.dbfile import RETIRED_GENERATION_DIR_SUFFIX
 from thor_cli.sqlite_safe_read import has_live_connection, read_header_bytes_preopen
 
 from agent.provider_media import GENERATED_SUBDIR

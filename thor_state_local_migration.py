@@ -112,7 +112,7 @@ def bind_legacy_target(db, conn, receipt):
     imported = conn.execute('SELECT value FROM state_meta WHERE key=?', (BINDING_PREFIX + target,)).fetchone()
     if imported and not binding_names(imported[0], receipt['principal_id']):
         raise RuntimeStoreError('permission_denied')
-    from thor_state_compression import _CHAIN_STEP_SQL
+    from persistence.sqlite.state.compression import _CHAIN_STEP_SQL
     if conn.execute(_CHAIN_STEP_SQL, (target,)).fetchone() is not None:
         raise RuntimeStoreError('admission_conflict')
     from thor_state_mutation_guards import require_idle

@@ -22,11 +22,11 @@ import time
 import pytest
 
 import thor_state
-import thor_state_holders
+from persistence.sqlite.state import holders as thor_state_holders
 import thor_state_schema
 from thor_state import SessionDB
 from persistence.sqlite.state.common import FTS_REBUILD_DEFERRAL_KEY, FTS_STALE_KEY, LEGACY_FTS_SQL, LEGACY_FTS_TRIGRAM_SQL, SCHEMA_SQL, _FTS_TRIGGERS
-from thor_state_dbfile import _concrete_state_db_holder_pids, _is_inactive_orphan_desktop_holder
+from persistence.sqlite.state.dbfile import _concrete_state_db_holder_pids, _is_inactive_orphan_desktop_holder
 
 
 @pytest.fixture
@@ -764,7 +764,7 @@ class TestRuntimeFtsRebuild:
         monkeypatch.setattr(thor_state_schema.time, "time", lambda: clock[0])
 
         from thor_cli.doctor_state import _render_state_db_stats
-        from thor_state_dbfile import collect_state_db_stats
+        from persistence.sqlite.state.dbfile import collect_state_db_stats
 
         def doctor_blob():
             return " ".join(" ".join(row) for row in _render_state_db_stats(collect_state_db_stats(db_path))).lower()

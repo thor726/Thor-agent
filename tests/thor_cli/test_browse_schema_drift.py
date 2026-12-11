@@ -616,7 +616,7 @@ def test_slow_holder_scan_gives_up_inside_the_browse_budget(tmp_path, monkeypatc
 
     import psutil
 
-    import thor_state_holders as holders
+    from persistence.sqlite.state import holders
     from thor_state_reconcile import (
         BROWSE_RECONCILE_BUDGET_S,
         DeclarativeDriftError,
@@ -652,7 +652,7 @@ def test_holder_scan_aborts_at_its_deadline(monkeypatch):
 
     import psutil
 
-    import thor_state_holders as holders
+    from persistence.sqlite.state import holders
 
     def slow_processes(*args, **kwargs):
         for i in range(10):

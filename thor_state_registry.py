@@ -119,7 +119,7 @@ def _close_quietly(db: SessionDB, debug_message: str) -> None:
     try:
         db.close()
     except Exception as exc:
-        from thor_state_dbfile import RetiredGenerationCaptureError
+        from persistence.sqlite.state.dbfile import RetiredGenerationCaptureError
         if isinstance(exc, RetiredGenerationCaptureError):
             logger.error("SessionDB for %s did not settle at close: %s", _db_path_of(db), exc)
         else:
@@ -203,7 +203,7 @@ def acquire(db_path: Optional[Path] = None) -> SessionDB:
 
     raw_path = Path(db_path) if db_path is not None else Path(_default_db_path())
     if os.name != "nt":
-        from thor_state_dbfile import refuse_planted_state_db_link
+        from persistence.sqlite.state.dbfile import refuse_planted_state_db_link
 
         refuse_planted_state_db_link(raw_path)
     try:
@@ -405,7 +405,7 @@ def _release_header_probes_under(root: Path) -> None:
     spelling (a hard link too) until the close. An untracked ``sqlite3.connect`` that opens between
     the scan and the close is not covered."""
     from thor_cli.sqlite_safe_read import LiveConnectionError, offline_file_access
-    from thor_state_dbfile import (
+    from persistence.sqlite.state.dbfile import (
         close_header_probe_if_unchanged, header_probes_under, inodes_with_other_descriptors,
     )
 

@@ -11,7 +11,7 @@ from persistence.conversation.messages import ConversationMessage, NewMessage, R
 from persistence.conversation.sessions import SessionRecord
 from persistence.core.errors import CompressionPublishRefused, Conflict
 from persistence.core.identity import MessageId, SessionId
-from thor_state_delegate_children import delegate_descendant_ids
+from persistence.sqlite.state.delegate_children import delegate_descendant_ids
 
 from .._errors import refusals
 from .messages import _message_dict, _stamp

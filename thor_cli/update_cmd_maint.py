@@ -143,7 +143,7 @@ def _print_fts_optimize_available_notice() -> None:
         handle.ready()
         db = handle.session_db  # private FTS probes: escape hatch (3a-4)
         # read_only opens skip schema init; probe the stored layout directly.
-        from thor_state_fts import fts_layout_drift
+        from persistence.sqlite.state.fts import fts_layout_drift
         drift = fts_layout_drift(db._conn)
         legacy_inline = db._db_has_legacy_inline_fts(db._conn)
         # Interrupted optimize-storage: v23 table shape but backfill markers / trash
