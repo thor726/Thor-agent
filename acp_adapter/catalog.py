@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from thor_state import SessionDB
+from persistence_assembly import open_persistence_reader
 from acp_adapter.session import (
     _normalize_cwd_for_compare, _parse_model_config, _session_info, _updated_at_sort_key,
 )
@@ -15,8 +15,10 @@ def read_catalog_rows(path):
     from thor_cli.gateway_session_store import SurfaceLabelReader
     # The owner stores an editor thread as ``local`` with ``created_source='acp'``; the surface
     # reader matches both labels in SQL, before the LIMIT.
-    with SessionDB(db_path=path, read_only=True) as db:
-        rows = SurfaceLabelReader(db).list_sessions_rich(source="acp", limit=1000)
+    with open_persistence_reader(path) as db:
+        db.ready()
+        # SurfaceLabelReader reads private SQL helpers: escape hatch (3a-4 removes it).
+        rows = SurfaceLabelReader(db.session_db).list_sessions_rich(source="acp", limit=1000)
         return {str(row["id"]): dict(row) for row in rows}
 
 
@@ -45,8 +47,9 @@ def read_local_owners(path):
     path = Path(path)
     if not path.exists():
         return {}
-    with SessionDB(db_path=path, read_only=True) as db:
-        return _local_owners(db)
+    with open_persistence_reader(path) as db:
+        db.ready()
+        return _local_owners(db.session_db)
 
 
 def logical_session_id(path, session_id):
@@ -56,10 +59,11 @@ def logical_session_id(path, session_id):
     path = Path(path)
     if not path.exists():
         return session_id
-    with SessionDB(db_path=path, read_only=True) as db:
+    with open_persistence_reader(path) as db:
+        db.ready()
         lineage = db.get_compression_lineage(session_id)
         root = lineage[0] if lineage else session_id
-        return _local_owners(db).get(root, root)
+        return _local_owners(db.session_db).get(root, root)
 
 
 def catalog_sessions(path, cwd=None):

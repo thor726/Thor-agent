@@ -549,15 +549,16 @@ def _configure_ui_meta(profile_dir, params, applied) -> None:
 def _profile_group_selection_context(profile_dir, target_model):
     """The largest measured context among this profile's affected group members."""
     from agent.usage_anchor import USAGE_ANCHOR_MODEL_CONFIG_KEY, persisted_anchor_tokens
+    from persistence_assembly import open_persistence_reader
     from thor_cli.model_selection_guards import SelectionContext
-    from thor_state import SessionDB
 
     path = profile_dir / "state.db"
     if not path.is_file():
         return None
 
     largest = None
-    with SessionDB(path, read_only=True) as db:
+    with open_persistence_reader(path) as db:
+        db.ready()
         sessions = db.list_sessions_rich(source="bot_room", limit=-1, include_hidden=True, compact_rows=True)
         for session in sessions:
             current_model = session["model"]
