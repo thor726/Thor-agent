@@ -260,6 +260,16 @@ def write_home(thor_home: Path, config: dict[str, Any], env: dict[str, str],
                auth: dict[str, Any] | None = None) -> Path:
     thor_home.mkdir(parents=True, exist_ok=True)
     (thor_home / "config.yaml").write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    # Seed the OpenRouter model-metadata disk cache (fresh, non-empty) so
+    # context-length resolution serves from disk instead of fetching
+    # openrouter.ai/api/v1/models live and tripping the egress trap — the
+    # same seed tests/e2e/core/providers/_catalog_helpers.py writes.
+    cache_dir = thor_home / "cache"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    (cache_dir / "openrouter_model_metadata.json").write_text(
+        json.dumps({"seed": {"context_length": 128000, "max_completion_tokens": 4096,
+                             "name": "seed", "pricing": {}}}),
+        encoding="utf-8")
     (thor_home / ".env").write_text("".join(f"{k}={v}\n" for k, v in env.items()), encoding="utf-8")
     if auth is not None:
         (thor_home / "auth.json").write_text(json.dumps(auth), encoding="utf-8")

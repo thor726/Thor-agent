@@ -103,13 +103,14 @@ def test_untrusted_server_refuses_destructive_tool_before_the_rpc(untrusted: dic
     assert "error" in rw and untrusted["canary"] not in json.dumps(rw), rw
 
 
-def test_untrusted_server_runs_read_only_tool_without_approval(untrusted: dict[str, Any],
-                                                                request: pytest.FixtureRequest) -> None:
-    received = calls_received(untrusted["log"], "ro_probe")
+def test_untrusted_server_gates_read_only_tool_too(untrusted: dict[str, Any]) -> None:
+    """Upstream v1.0.0 trust rule: a readOnlyHint claim by an untrusted server
+    is ignored, so even the read-only tool is refused before the RPC in an
+    unattended turn (the hint only skips approval on a trusted server)."""
+    assert not calls_received(untrusted["log"], "ro_probe"), (
+        "a readOnlyHint=true tool on an untrusted server reached the server without approval")
     ro = payload(untrusted["results"][0])
-    with known_gate(KNOWN, request.node.name, raises=KnownSymptom):
-        symptom(received and f"RO:{untrusted['canary']}:r" in json.dumps(ro),
-                f"readOnlyHint=true tool was gated on an untrusted server: server got {received}, model got {ro}")
+    assert "error" in ro and untrusted["canary"] not in json.dumps(ro), ro
 
 
 def test_default_trust_server_runs_destructive_tool(tmp_path: Path) -> None:

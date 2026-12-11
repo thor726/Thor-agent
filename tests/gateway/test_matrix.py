@@ -1800,7 +1800,6 @@ class TestMatrixReactions:
         assert content["m.relates_to"]["rel_type"] == "m.annotation"
         assert content["m.relates_to"]["key"] == "\U0001f44d"
 
-
     @pytest.mark.asyncio
     async def test_on_processing_complete_sends_check(self):
         from gateway.platforms.event import MessageEvent, MessageType, ProcessingOutcome
@@ -1823,13 +1822,14 @@ class TestMatrixReactions:
         await self.adapter.on_processing_complete(event, ProcessingOutcome.SUCCESS)
         self.adapter._redact_reaction.assert_not_awaited()
         self.adapter._send_reaction.assert_called_once_with("!room:ex", "$msg1", "\u2705")
-        await asyncio.sleep(0.03)
+        for _ in range(500):  # poll; a fixed sleep flakes on a loaded runner
+            if self.adapter._redact_reaction.await_count: break
+            await asyncio.sleep(0.01)
         self.adapter._redact_reaction.assert_awaited_once_with(
             "!room:ex",
             "$eyes_reaction_123",
             "processing complete",
         )
-
 
     @pytest.mark.asyncio
     async def test_approval_reaction_cleanup_is_delayed(self):
@@ -1846,7 +1846,9 @@ class TestMatrixReactions:
         await self.adapter._redact_bot_approval_reactions("!room:ex", prompt)
 
         self.adapter._redact_reaction.assert_not_awaited()
-        await asyncio.sleep(0.03)
+        for _ in range(500):
+            if self.adapter._redact_reaction.await_count >= 2: break
+            await asyncio.sleep(0.01)
         self.adapter._redact_reaction.assert_any_await(
             "!room:ex",
             "$allow_reaction",
@@ -1858,7 +1860,6 @@ class TestMatrixReactions:
             "approval resolved",
         )
 
-
 # ---------------------------------------------------------------------------
 # Read receipts
 # ---------------------------------------------------------------------------
@@ -1866,7 +1867,6 @@ class TestMatrixReactions:
 class TestMatrixReadReceipts:
     def setup_method(self):
         self.adapter = _make_adapter()
-
 
     @pytest.mark.asyncio
     async def test_send_read_receipt(self):
