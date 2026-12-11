@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional, Protocol, runtime_checkable
 
+from ..conversation.sessions import SessionRecord
 from ..core.identity import JsonValue, SessionId
 from .admissions import AdmissionGate
 from .vocabulary import CRON_REQUEST_PREFIX, OwnerRule
@@ -339,6 +340,13 @@ class SessionBindingRepository(Protocol):
 
     def legacy_adoption_scan(self, owner: OwnerRule) -> LegacyAdoptionScan:
         """The adoption candidates and the ids already bound, in one read: the rows of a legacy local source, and every routeless row whose label ``not_client_labels(owner)`` does not refuse, by start time then id; the caller walks each candidate's tip and judges it itself."""
+        ...
+
+    def legacy_adoption_candidates(self, *, subject: str) -> tuple[SessionRecord, ...]:
+        """The unadopted pre-gateway local chats ``thor sessions adopt`` offers:
+        one compression tip each, oldest first, judged for the adopting
+        ``subject`` by the same eligibility the owner applies on resume. A row
+        already bound is not offered again."""
         ...
 
     def history_binding(self, session_id: SessionId) -> Optional[str]:

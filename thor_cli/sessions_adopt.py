@@ -20,52 +20,22 @@ _PROGRESS_EVERY = 25
 def adoptable_sessions(path) -> list[dict]:
     """This store's unadopted pre-gateway local chats: one compression tip each, oldest first.
 
-    The same eligibility the owner applies on resume (``validate_legacy_row``), read-only, so the
+    The same eligibility the owner applies on resume, read-only, so the
     count a dry run reports is what an adoption run attempts. A row the owner already bound is not
     offered again, which makes a second run a no-op."""
     from contextlib import ExitStack
 
     from gateway.owner_identity import host_owner_subject
     from persistence_assembly import open_persistence_reader
-    from persistence.sqlite.state.local import POLICY_PREFIX
-    from persistence.sqlite.state.local_migration import LEGACY_LOCAL_SOURCES, LEGACY_PREFIX, not_client_labels, validate_legacy_row
-    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     handles = ExitStack()
     handle = handles.enter_context(open_persistence_reader(path))
     handle.ready()
-    db = handle.session_db  # private read context: escape hatch (3a-4)
     try:
-        # Local surfaces' labels, or any label a client app chose (not a platform, automation or
-        # foreign writer): validate_legacy_row judges each row; the filter keeps cron/subagent bulk out.
-        local = tuple(sorted(LEGACY_LOCAL_SOURCES))
-        refused = tuple(sorted(not_client_labels()))
-        with db._read_ctx() as conn:
-            ids = [row[0] for row in conn.execute(
-                f"SELECT id FROM sessions WHERE source IN ({','.join('?' * len(local))})"
-                f" OR (source NOT IN ({','.join('?' * len(refused))}) AND ifnull(session_key,'')=''"
-                " AND ifnull(chat_id,'')='' AND ifnull(origin_json,'')='') ORDER BY started_at, id",
-                local + refused)]
-            bound = {row[0] for row in conn.execute(
-                'SELECT key FROM state_meta WHERE key LIKE ? OR key LIKE ?', (POLICY_PREFIX + '%', LEGACY_PREFIX + '%'))}
-        found, seen = [], set()
-        for sid in ids:
-            tip_id = db.get_compression_tip(sid) or sid
-            if tip_id in seen:
-                continue
-            seen.add(tip_id)
-            tip = db.get_session(tip_id)
-            key = tip and (tip.get('chat_id') or tip_id)
-            if tip is None or POLICY_PREFIX + key in bound or LEGACY_PREFIX + key in bound:
-                continue
-            try:
-                # The host runs this command: judge each row for the owner the adoption resumes as, so a
-                # chat a phone app stored under the dashboard login (``basic:admin``) is offered too.
-                validate_legacy_row(db, tip, subject=host_owner_subject())
-            except RuntimeStoreError:
-                continue
-            found.append(tip)
-        return found
+        # The host runs this command: judge each row for the owner the adoption resumes as, so a
+        # chat a phone app stored under the dashboard login (``basic:admin``) is offered too.
+        candidates = handle.bindings.legacy_adoption_candidates(subject=host_owner_subject())
+        return [candidate.as_session_row() for candidate in candidates]
     finally:
         handles.close()
 

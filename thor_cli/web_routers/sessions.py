@@ -794,8 +794,10 @@ def _timeline_session_id(db, session_id: str, owner: str) -> str:
     # Durable jump addresses are exact ids, never title/prefix guesses. A NULL
     # legacy owner belongs to this profile's store, just like /messages pages.
     def owned(sid):
-        row = getattr(db, "session_db", db)._read_one("SELECT profile_name FROM sessions WHERE id = ?", (sid,))
-        return row is not None and row["profile_name"] in (None, owner)
+        from persistence_assembly import repository_for
+
+        record = repository_for(db, "sessions").get(sid)
+        return record is not None and record.profile_name in (None, owner)
 
     if not owned(session_id):
         raise HTTPException(status_code=404, detail=_NOT_FOUND)
@@ -815,14 +817,20 @@ async def get_session_timeline(
     ``next_cursor`` is a stable logical first-row id; pass it as ``after_row_id``.
     Entry ``row_id`` addresses the current representative for /messages/around.
     """
-    from persistence.sqlite.state.timeline import get_session_timeline as read_timeline
-
     owner = _serving_profile(profile)
 
     def _read(db):
+        from persistence_assembly import repository_for
+
         sid = _timeline_session_id(db, session_id, owner)
+        timeline = repository_for(db, "messages").read_session_timeline(
+            sid, limit=limit, after_row_id=after_row_id)
         return {"session_id": sid, "profile": owner,
-                **read_timeline(getattr(db, "session_db", db), sid, limit=limit, after_row_id=after_row_id)}
+                "entries": [{"row_id": int(e.row_id), "preview": e.preview, "timestamp": e.timestamp}
+                            for e in timeline.entries],
+                "pagination": {"limit": timeline.limit, "after_row_id": timeline.after_row_id,
+                               "returned": timeline.returned, "total": timeline.total,
+                               "has_more": timeline.has_more, "next_cursor": timeline.next_cursor}}
 
     return await asyncio.to_thread(_with_db, profile, _read, read_only=True)
 
@@ -833,16 +841,21 @@ async def get_session_messages_around(
     limit: int = Query(120, ge=1, le=120),
 ):
     """Bounded display page starting at a timeline prompt; no intervening payloads."""
-    from persistence.sqlite.state.timeline import get_session_messages_around as read_around
-
     owner = _serving_profile(profile)
 
     def _read(db):
+        from persistence_assembly import repository_for
+
         sid = _timeline_session_id(db, session_id, owner)
-        page = read_around(getattr(db, "session_db", db), sid, row_id, limit=limit)
+        page = repository_for(db, "messages").read_prompt_page(sid, row_id, limit=limit)
         if page is None:
             raise HTTPException(status_code=404, detail="Prompt not found")
-        return {"session_id": sid, "profile": owner, **page}
+        return {"session_id": sid, "profile": owner,
+                "messages": [row.as_wire_row() for row in page.messages],
+                "pagination": {"row_id": int(page.row_id), "limit": page.limit,
+                               "returned": page.returned, "order": "oldest",
+                               "offset": page.offset, "total": page.total,
+                               "has_older": page.has_older, "has_newer": page.has_newer}}
 
     result = await asyncio.to_thread(_with_db, profile, _read, read_only=True)
     result["messages"] = await asyncio.to_thread(

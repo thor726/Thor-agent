@@ -216,15 +216,16 @@ def _session_left_live_context(db, session_id: str) -> bool:
 def _get_message_storage_state(db, message_id) -> Optional[dict[str, Any]]:
     """Owning session and visibility flags for *message_id* (None if missing/error)."""
     def _lookup():
-        # A persistence handle forwards public verbs only; the raw store is the
-        # documented escape hatch until repository slice 3a-4. Injected raw
-        # SessionDBs (and test fakes) have no ``session_db`` and pass through.
-        raw = getattr(db, "session_db", db)
-        with raw._lock:
-            return raw._conn.execute(
-                "SELECT session_id, active, compacted FROM messages WHERE id = ?", (message_id,)).fetchone()
-    row = message_id and _quiet(_lookup, None, "message storage-state lookup failed for %s", message_id)
-    return dict(row) if row else None
+        from persistence_assembly import repository_for
+
+        state = repository_for(db, "messages").message_storage_state(message_id)
+        if state is None:
+            return None
+        active, compacted = {
+            "active": (1, 0), "compaction_archived": (0, 1), "rewound": (0, 0),
+        }[state.visibility.value]
+        return {"session_id": str(state.session_id), "active": active, "compacted": compacted}
+    return message_id and _quiet(_lookup, None, "message storage-state lookup failed for %s", message_id) or None
 
 
 def _is_compacted_state(state: Optional[dict[str, Any]]) -> bool:

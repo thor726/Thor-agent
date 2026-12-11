@@ -90,3 +90,9 @@ def test_bind_api_and_declared(handle):
     assert repo.api_binding(SessionId("missing")) is None
     with pytest.raises(AuthorityRefusal):
         repo.receipt(SessionId("missing"))
+
+
+def test_legacy_adoption_candidates(handle):
+    handle.sessions.create(NewSession(session_id=SessionId("legacy-cli-1"), source="cli"))
+    candidates = handle.bindings.legacy_adoption_candidates(subject="uid:1000")
+    assert [str(c.session_id) for c in candidates] == ["legacy-cli-1"]

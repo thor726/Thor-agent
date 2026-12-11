@@ -178,4 +178,41 @@ class SQLiteSessionBindingRepository:
         with refused():
             return [SessionId(sid) for sid in _local.local_receipt_ids(self._store.holder())]
 
+    def legacy_adoption_candidates(self, *, subject: str):
+        db = self._store.holder()
+        with refused():
+            from persistence.sqlite.state.local import POLICY_PREFIX
+            from persistence.sqlite.state.local_migration import (
+                LEGACY_LOCAL_SOURCES, LEGACY_PREFIX, not_client_labels, validate_legacy_row,
+            )
+            from persistence.sqlite.state.runtime import RuntimeStoreError
 
+            from ..conversation.sessions import session_record
+
+            local = tuple(sorted(LEGACY_LOCAL_SOURCES))
+            refused_labels = tuple(sorted(not_client_labels()))
+            with db._read_ctx() as conn:
+                ids = [row[0] for row in conn.execute(
+                    f"SELECT id FROM sessions WHERE source IN ({','.join('?' * len(local))})"
+                    f" OR (source NOT IN ({','.join('?' * len(refused_labels))}) AND ifnull(session_key,'')=''"
+                    " AND ifnull(chat_id,'')='' AND ifnull(origin_json,'')='') ORDER BY started_at, id",
+                    local + refused_labels)]
+                bound = {row[0] for row in conn.execute(
+                    'SELECT key FROM state_meta WHERE key LIKE ? OR key LIKE ?',
+                    (POLICY_PREFIX + '%', LEGACY_PREFIX + '%'))}
+            found, seen = [], set()
+            for sid in ids:
+                tip_id = db.get_compression_tip(sid) or sid
+                if tip_id in seen:
+                    continue
+                seen.add(tip_id)
+                tip = db.get_session(tip_id)
+                key = tip and (tip.get('chat_id') or tip_id)
+                if tip is None or POLICY_PREFIX + key in bound or LEGACY_PREFIX + key in bound:
+                    continue
+                try:
+                    validate_legacy_row(db, tip, subject=subject)
+                except RuntimeStoreError:
+                    continue
+                found.append(session_record(tip))
+            return tuple(found)
