@@ -17,6 +17,15 @@ against the upstream audit clone).
 - `core/keys.py` — profile encoded in an `agent:<ns>:...` session key.
 - `authority/vocabulary.py` — admission/authority constants (`OwnerRule`,
   `LEGACY_*`, …).
+- Core contract leaves (sync 3a-1): `core/admin.py` (physical-admin doors),
+  `core/artifacts.py`, `core/canonical.py`, `core/capabilities.py`,
+  `core/context.py` (`ProfileScope`), `core/fences.py`, `core/health.py`,
+  `core/io_guard.py` (+ empty allowlist). These depend on neither the
+  assembly nor the repository protocols and have **no live caller yet** —
+  the assembly slice (3a-2, over `thor_state_registry`) wires them to a
+  store. `core/backend.py` + `core/aio.py` are NOT ported yet: both name
+  the repository protocols, so they land with the assembly/repository
+  slices, not as dead facade.
 - Top-level helpers: `process_identity.py`, `session_rescue.py`,
   `storage_limits.py`, `session_keys.py` (repo root, same as upstream).
 - Checkpoints moved to `agent/checkpoints/` with `tools/checkpoint_*`

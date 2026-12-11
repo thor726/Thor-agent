@@ -4,8 +4,9 @@ Upstream Hermes keeps the full store behind this package (``persistence`` +
 ``persistence_assembly``: conversation store, authority/subagents, gateway
 hosted rooms, workers, admin/recovery). Thor still runs its live state
 through the ``thor_state_*`` split modules, so this package currently holds
-only the small, backend-neutral contract leaves that are safe to port
-standalone (see ``persistence/core`` and ``persistence/authority``).
+only the backend-neutral contract leaves that are safe to port
+standalone (see ``persistence/core`` and ``persistence/authority``);
+they gain live callers with the assembly slice (sync 3a-2).
 
 The full ``persistence/sqlite/*`` move is a recorded divergence: Thor's
 ``thor_state_*.py`` files already are the equivalent split, and moving them
