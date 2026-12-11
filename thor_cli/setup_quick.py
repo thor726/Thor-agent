@@ -70,21 +70,6 @@ def _imported_model_label(config: dict) -> str:
     return f"{provider_label(provider)} · {name.strip()}"
 
 
-def _keep_imported_model(config: dict, imported_from: str) -> bool:
-    """After an import that brought a model, ask whether to keep it (the default) or switch to
-    ThorHub / a direct provider; True keeps it."""
-    from thor_cli.setup import _info, print_header, prompt_choice
-    label = _imported_model_label(config) if imported_from else ""
-    if not label:
-        return False
-    print_header("Model & Provider", gap=True)
-    _info(f"Settings were imported from {imported_from}.")
-    return prompt_choice(f"Keep your imported model ({label}) or switch to ThorHub / a direct provider?", [
-        f"Keep {label}",
-        "Switch to ThorHub / a direct provider (choose it yourself in thor setup)",
-    ], 0, description=f"  Settings were imported from {imported_from}.") == 0
-
-
 def _quick_setup_thorhub(config: dict) -> None:
     """Quick Setup's ThorHub step: panduan ThorHub / provider langsung.
 
@@ -100,47 +85,98 @@ def _quick_setup_thorhub(config: dict) -> None:
           "    - tambah ThorHub sebagai custom provider",
           "      (base URL https://llm.thormarket.site/v1) dengan key kamu, lalu",
           "      ganti model dengan `/model thorhub`.",
-          "  Cek saldo: /skill saldo — beli / top-up: /skill beli.", None)
+          "  Top-up: https://llm.thormarket.site/beli/topup", None)
     # The wizard's later save_config(config) must not clobber an earlier save.
     _reload_config_into(config)
 
 
-def _run_first_time_quick_setup(config: dict, thor_home, is_existing: bool, imported_from: str = ""):
-    """Streamlined first-time setup via ThorHub guidance: model, terminal & messaging;
-    everything else gets defaults. A model brought by an agent import (*imported_from* names the
-    agents) is offered first and kept by default, which skips the ThorHub step."""
-    from thor_cli.setup import (
-        _apply_default_agent_settings, _info, print_info, _print_setup_summary, print_success,
-        prompt_choice, save_config, setup_gateway, setup_terminal_backend
-    )
-    # Step 1: the imported model, or ThorHub.
-    if not _keep_imported_model(config, imported_from):
+# "How do you want to power Thor?": (key, label), in menu order. ``imported`` is offered only
+# when an agent import brought a usable model (``first_run_power_rows``). No free-start and no
+# portal sign-in: ThorHub has no free tier and buyers configure their own provider/key.
+_POWER_ROWS: tuple[tuple[str, str], ...] = (
+    ("imported", "Keep my imported model ({label})"),
+    ("thorhub", "ThorHub key — buy a token key, then pick a live ThorHub model"),
+    ("own", "Use my own provider / API key (choose it yourself)"),
+)
+
+
+def first_run_power_rows(config: dict, imported_from: str = "") -> list[tuple[str, str]]:
+    """The power choices a first run can offer here: a model an agent import brought (with
+    working credentials), then ThorHub or the user's own provider."""
+    imported = _imported_model_label(config) if imported_from else ""
+    return [(key, label.format(label=imported)) for key, label in _POWER_ROWS
+            if key != "imported" or imported]
+
+
+def _thorhub_power(config: dict) -> None:
+    """ThorHub power row: run the real ThorHub flow (key prompt, live model list, verify,
+    pick, persist); on cancel/failure fall back to the printed guidance."""
+    from thor_cli.setup import print_error
+    if not _run_thorhub_flow(
+            config, context="quick setup", cancel_exc=(KeyboardInterrupt, EOFError, SystemExit),
+            cancel_lines=(None, "  ThorHub setup cancelled — no model was changed.",
+                          "  Run `thor setup` when you are ready.", None),
+            print_error=print_error):
         _quick_setup_thorhub(config)
 
-    # Step 2: Terminal Backend; Step 3: defaults for everything else.
-    setup_terminal_backend(config)
-    _apply_default_agent_settings(config)
-    save_config(config)
 
-    # Step 4: Offer messaging gateway setup
+def _own_provider(config: dict) -> None:
+    from thor_cli.setup import setup_model_provider
+    setup_model_provider(config)
+
+
+_POWER_FLOWS = {
+    "imported": lambda config: None,
+    "thorhub": _thorhub_power,
+    "own": _own_provider,
+}
+
+_PRIMER_ROWS = (
+    ("thor model", "switch model or provider (ThorHub, your own key, local models)"),
+    ("thor setup gateway", "chat from Telegram, Discord, WhatsApp, Line…"),
+    ("thor gateway install", "start the gateway at login (only if you want it)"),
+    ("thor tools", "turn tools on or off"),
+    ("thor desktop", "open the desktop app"),
+    ("thor setup", "the full wizard, any time"),
+)
+
+
+def _print_first_run_primer(config: dict) -> None:
+    """The end of a first run: which model Thor will use, then one line per place to go next."""
+    from thor_cli.auth import AuthError, resolve_provider
+    from thor_cli.setup import _info, print_success, print_warning
+
+    model = config.get("model")
+    configured = (model.get("default") if isinstance(model, dict) else model) or ""
     print()
-    gateway_choice = prompt_choice("Connect a messaging platform? (Telegram, Discord, etc.)", [
-        "Set up messaging now (recommended)", "Skip — set up later with 'thor setup gateway'",
-    ], 0)
-    if gateway_choice == 0:
-        setup_gateway(config)
-        save_config(config)
-    else:
-        # Messaging is optional; service persistence still requires explicit consent.
-        from thor_cli.gateway_setup_service import ensure_gateway_service
-        ensure_gateway_service(context="setup", interactive=True, config=config)
+    try:
+        resolve_provider()
+        print_success(f"Thor is ready. Model: {configured}" if configured else "Thor is ready.")
+    except AuthError:
+        print_warning("No model is set up yet, so Thor cannot chat. Pick one with: thor model")
     print()
-    print_success("Setup complete! You're ready to go.")
-    _info(None, "  Configure all settings:    thor setup")
-    if gateway_choice != 0:
-        print_info("  Connect Telegram/Discord:  thor setup gateway")
+    _info("  When you want more:")
+    width = max(len(cmd) for cmd, _ in _PRIMER_ROWS) + 4
+    for cmd, what in _PRIMER_ROWS:
+        _info(f"    {cmd.ljust(width)}{what}")
     _print_macos_fda_tip()
     print()
+    _info("  Start chatting:  thor")
+    print()
+
+
+def _run_first_time_quick_setup(config: dict, thor_home, is_existing: bool, imported_from: str = "",
+                                power: str = "thorhub"):
+    """First run after one answer to "How do you want to power Thor?" (*power*, a
+    ``_POWER_ROWS`` key): set up that model, give everything else its recommended default
+    (terminal runs locally, no messaging, no service — start-at-login stays an explicit
+    opt-in), then print where to go next."""
+    from thor_cli.setup import _apply_default_agent_settings, _print_setup_summary, save_config
+
+    _POWER_FLOWS[power](config)
+    _apply_default_agent_settings(config)
+    save_config(config)
+    _print_first_run_primer(config)
     _print_setup_summary(config, thor_home)
 
 

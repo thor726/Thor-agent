@@ -183,7 +183,7 @@ class TestFreshInstall:
             from thor_cli import setup as setup_mod
 
             section_indexes = []
-            m["first"].side_effect = lambda *_args: section_indexes.append(
+            m["first"].side_effect = lambda *_args, **_kw: section_indexes.append(
                 setup_mod._SETUP_NAVIGATION.get().section_index
             )
             run_setup_wizard(args)
@@ -198,7 +198,7 @@ class TestFreshInstall:
         with ExitStack() as stack:
             m = _enter_fresh_install_patches(
                 stack,
-                prompt=("thor_cli.setup.prompt_choice", {"return_value": 2}),
+                prompt=("thor_cli.setup.prompt_choice", {"return_value": 3}),
                 blank="thor_cli.setup_quick._run_blank_slate_setup",
             )
             from thor_cli import setup as setup_mod
@@ -211,6 +211,52 @@ class TestFreshInstall:
 
         m["blank"].assert_called_once()
         assert section_indexes == [0]
+
+
+class TestFirstTimePowerQuestion:
+    """First-time setup asks ONE question — how Thor is powered (ThorHub key or own
+    provider; Full/Blank Slate stay) — adapted from upstream without free-start/Nous."""
+
+    def test_own_provider_row_dispatches_power(self, fresh_install):
+        args = _make_setup_args()
+        with ExitStack() as stack:
+            m = _enter_fresh_install_patches(
+                stack,
+                prompt=("thor_cli.setup.prompt_choice", {"return_value": 1}),
+                first="thor_cli.setup_quick._run_first_time_quick_setup",
+            )
+            from thor_cli.setup import run_setup_wizard
+            run_setup_wizard(args)
+        m["prompt"].assert_called_once()
+        labels = m["prompt"].call_args[0][1]
+        assert any("ThorHub" in label for label in labels)
+        assert any("own" in label.lower() for label in labels)
+        assert m["first"].call_args.kwargs.get("power") == "own"
+
+    def test_thorhub_power_runs_flow_without_terminal_or_gateway_prompts(self, monkeypatch):
+        from thor_cli import setup_quick
+        calls = []
+        monkeypatch.setattr(setup_quick, "_run_thorhub_flow",
+                            lambda config, **kw: calls.append("thorhub") or True)
+        monkeypatch.setattr(setup_quick, "_print_macos_fda_tip", lambda: None)
+        for name in ("_apply_default_agent_settings", "save_config", "_print_setup_summary",
+                     "print_success", "print_info", "_info"):
+            monkeypatch.setattr(f"thor_cli.setup.{name}", lambda *a, **k: None)
+        for name in ("setup_terminal_backend", "setup_gateway", "prompt_choice"):
+            monkeypatch.setattr(f"thor_cli.setup.{name}",
+                                lambda *a, **k: calls.append(name))
+        setup_quick._run_first_time_quick_setup({}, "/tmp/home", False, "", power="thorhub")
+        assert calls == ["thorhub"]
+
+    def test_thorhub_guidance_names_no_nonexistent_skill(self, monkeypatch):
+        from thor_cli import setup_quick
+        lines = []
+        monkeypatch.setattr("thor_cli.setup._info",
+                            lambda *a: lines.extend(str(x) for x in a if x))
+        monkeypatch.setattr("thor_cli.setup.print_header", lambda *a, **k: None)
+        monkeypatch.setattr(setup_quick, "_reload_config_into", lambda config: None)
+        setup_quick._quick_setup_thorhub({})
+        assert not any("/skill" in line for line in lines)
 
 
 class TestArgparse:
