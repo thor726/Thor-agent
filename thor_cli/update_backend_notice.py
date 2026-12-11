@@ -71,23 +71,30 @@ def plan_command(home: Path) -> str:
     return f"{thor_command(str(home), powershell=os.name == 'nt')} {PLAN_ARGS}"
 
 
+def backends_serving_home(items, home: Path) -> list:
+    """The *items* (``collect_backends``) that are an old backend of *home*: none Desktop owns, no stopped
+    unit a migration retired, and each judged by :func:`_serves_this_home` (a stopped systemd unit by the
+    environment systemd would give it). Only reads."""
+    from thor_cli.backend_migration_marker import backend_retired_by_migration
+    from thor_cli.gateway_migrate_backends_host import SystemHost
+    host = SystemHost(home)
+    # A unit a migration stopped but could not make `disabled` (a `static` one) is not a backend left over.
+    retired = backend_retired_by_migration(home)
+    return [item for item in items
+            if item.supervisor not in _DESKTOP_OWNED and (item.running or not retired)
+            and _serves_this_home(item, home, host)]
+
+
 def old_backend_notice(home: Path | None = None) -> str | None:
     """The paragraph, or None when no old backend serves *home* (the active home by default) or a plugin
     runs its profile elsewhere."""
-    from thor_cli.backend_migration_marker import backend_retired_by_migration
     from thor_cli.gateway_migrate_backends import collect_backends
-    from thor_cli.gateway_migrate_backends_host import SystemHost
     from thor_cli.profiles_run_elsewhere import run_elsewhere_for_home
     from thor_constants import get_thor_home
     home = Path(home) if home is not None else get_thor_home()
     if run_elsewhere_for_home(home) is not None:
         return None  # a plugin runs this profile elsewhere: a backend of its home is not one to move
-    host = SystemHost(home)
-    # A unit a migration stopped but could not make `disabled` (a `static` one) is not a backend left over.
-    retired = backend_retired_by_migration(home)
-    found = [item for item in collect_backends()
-             if item.supervisor not in _DESKTOP_OWNED and (item.running or not retired)
-             and _serves_this_home(item, home, host)]
+    found = backends_serving_home(collect_backends(), home)
     if not found:
         return None
     what = "; ".join(_describe(item) for item in found)

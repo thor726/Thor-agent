@@ -75,6 +75,16 @@ class RunElsewhere:
                 "longer installed or no longer loads, deleting {self.path} lets Thor run the profile "
                 "on this host again; do not delete it while the plugin still runs the profile.")
 
+    def keys_note(self) -> str:
+        """One line for the commands that list keys (``thor status``, ``thor config``): values
+        in this home's ``.env`` are not read on this host, so they show as not set."""
+        if self.folder_error is not None:
+            return (f"Thor cannot read {self.path.parent}, so it reads no profile's .env keys on this "
+                    "host: they show as not set here.")
+        owner = f"the '{self.plugin}' plugin runs" if self.plugin is not None else "a plugin runs"
+        return (f"Profile '{self.profile}' runs elsewhere ({owner} its backend): Thor does not read "
+                "its .env keys on this host, so they show as not set here.")
+
     def backend_note(self) -> str:
         """One line for the lists of ``thor serve`` / ``thor dashboard`` backends (the backend
         migration's report): a backend of this home is not one to move."""
@@ -197,3 +207,11 @@ def run_elsewhere_refusal(home: str | Path | None = None) -> str | None:
         home = get_thor_home()
     entry = run_elsewhere_for_home(home)
     return None if entry is None else entry.message()
+
+
+def keys_note_for_this_home() -> str | None:
+    """:meth:`RunElsewhere.keys_note` for this process's home, or None when it runs here."""
+    from thor_constants import get_thor_home
+    home = get_thor_home()
+    entry = run_elsewhere_for_home(home)
+    return None if entry is None else entry.keys_note()

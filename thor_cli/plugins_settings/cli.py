@@ -282,7 +282,7 @@ def cmd_config(name: str) -> None:
     console = pc._console()
     match = pc._find_plugin_entry(name)
     if match is None:
-        pc._fail(console, f"[red]Plugin '{name}' not found.[/red]\n[dim]List installed plugins:[/dim] hermes plugins list")
+        pc._fail(console, f"[red]Plugin '{name}' not found.[/red]\n[dim]List installed plugins:[/dim] thor plugins list")
     pname, _version, _desc, _source, dir_path, key = match
     plugin_dir = Path(str(dir_path)) if dir_path else None
     manifest = pc._read_manifest(plugin_dir) if plugin_dir else {}
