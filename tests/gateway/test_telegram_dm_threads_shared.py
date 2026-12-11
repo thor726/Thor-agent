@@ -12,7 +12,7 @@ from tests.gateway.test_base_topic_sessions import DummyTelegramAdapter
 
 
 def _store(tmp_path, monkeypatch, extra):
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
     config = GatewayConfig(platforms={Platform.TELEGRAM: PlatformConfig(enabled=True, token="t", extra=extra)})
     return SessionStore(sessions_dir=tmp_path, config=config)

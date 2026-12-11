@@ -12,8 +12,8 @@ import time
 import weakref
 from typing import Any, Dict, List, Optional, Tuple
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _TOKEN_COUNTERS = ("input_tokens", "output_tokens", "cache_read_tokens", "cache_write_tokens", "reasoning_tokens")
 

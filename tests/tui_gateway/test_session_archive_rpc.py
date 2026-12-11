@@ -16,7 +16,7 @@ import pytest
 
 import tui_gateway.server as srv
 import tui_gateway.methods_session
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

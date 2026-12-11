@@ -43,7 +43,7 @@ def _writes_state_meta(prefix, threads):
 
 
 def _record(monkeypatch, prefix):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     threads = []
     wrap = _writes_state_meta(prefix, threads)
     real = SessionDB._execute_write

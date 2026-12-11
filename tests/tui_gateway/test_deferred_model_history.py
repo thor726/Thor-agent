@@ -5,7 +5,7 @@ import threading
 import pytest
 
 from agent.replay_cleanup import canonicalize_replay_history
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import server
 
 

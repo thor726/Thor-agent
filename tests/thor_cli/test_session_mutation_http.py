@@ -10,7 +10,7 @@ import uvicorn
 from fastapi import FastAPI, WebSocket
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_controls import AuthorityConnection
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
@@ -20,7 +20,7 @@ async def test_http_and_ws_clients_compete_for_one_revision(tmp_path, monkeypatc
     from thor_cli import web_server as web
     monkeypatch.setattr(web, '_SESSION_TOKEN', 'fixture-token')
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
-    monkeypatch.setattr('thor_state._default_db_path', lambda: tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: tmp_path / 'state.db')
     app = FastAPI()
     app.state.auth_required = False
     app.include_router(manage_router)
@@ -87,7 +87,7 @@ async def test_http_import_and_delete_keep_atomic_receipts(tmp_path, monkeypatch
     from thor_cli.web_routers.sessions import manage_router
     from thor_cli import web_server as web
     monkeypatch.setattr(web, '_SESSION_TOKEN', 'fixture-token')
-    monkeypatch.setattr('thor_state._default_db_path', lambda: tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: tmp_path / 'state.db')
     app = FastAPI()
     app.state.auth_required = False
     app.include_router(manage_router)
@@ -127,7 +127,7 @@ async def test_delete_reports_already_absent_only_for_rows_that_are_gone(tmp_pat
     from thor_cli import web_server as web
     import thor_cli.web_server_sessions as web_sessions
     monkeypatch.setattr(web, '_SESSION_TOKEN', 'fixture-token')
-    monkeypatch.setattr('thor_state._default_db_path', lambda: tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: tmp_path / 'state.db')
     app = FastAPI()
     app.state.auth_required = False
     app.include_router(manage_router)

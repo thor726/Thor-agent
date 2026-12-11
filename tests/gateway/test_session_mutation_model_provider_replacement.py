@@ -35,7 +35,7 @@ async def pick(tmp_path, monkeypatch, before, after, provider, *, request=None, 
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, bind_launch_key, restore_policy
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     monkeypatch.setenv('THOR_HOME', str(thor_home or tmp_path))
     (tmp_path / 'config.yaml').write_text(json.dumps(before))
     private = {}

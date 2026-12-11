@@ -15,7 +15,7 @@ async def reset_lineage(tmp_path, monkeypatch):
     from gateway.session_contract import SessionActor
     from gateway.session_local import create_local_session
     from gateway.session_mutations import mutate_session
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'cli': []}})

@@ -18,7 +18,7 @@ async def test_worker_register_requires_the_owners_launched_worker(tmp_path, mon
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionActor, SessionRef
     from gateway.session_worker import worker_request
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import RuntimeStoreError, begin_runtime_epoch
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))

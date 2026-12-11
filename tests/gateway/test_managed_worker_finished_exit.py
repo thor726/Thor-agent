@@ -40,7 +40,7 @@ def test_finished_worker_keeps_its_result_on_slow_or_nonzero_exit(tmp_path, monk
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import Submission
     from gateway.session_policy import build_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))

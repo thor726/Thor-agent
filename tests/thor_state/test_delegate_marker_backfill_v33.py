@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import SCHEMA_VERSION
 
 

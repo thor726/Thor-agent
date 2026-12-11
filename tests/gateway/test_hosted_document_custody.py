@@ -3,7 +3,7 @@ keeps the bytes a live hosted row still needs, and the row's own terminal releas
 import json
 
 from gateway.session_ingress_media import capture_native_media, release_admission_media
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
 
 

@@ -107,7 +107,7 @@ def make_async_session_db(sync_mock=None):
     """Wrap a sync mock SessionDB in AsyncSessionDB so gateway code that awaits
     the facade works in tests. Returns (facade, sync_mock); configure return
     values and assert calls on sync_mock."""
-    from thor_state import AsyncSessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB
     sync_mock = sync_mock if sync_mock is not None else MagicMock()
     return AsyncSessionDB(sync_mock), sync_mock
 
@@ -694,7 +694,7 @@ def owner(tmp_path):
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore
     from gateway.session_authority import SessionAuthority
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     db = SessionDB(tmp_path / 'state.db')

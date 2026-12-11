@@ -80,7 +80,7 @@ def test_stale_served_turn_never_recreates_archived_profile(two_homes):
     shutil.rmtree(alpha)
     ss.set_multiplex_active(True)
     with gw_run._profile_runtime_scope(alpha):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         with pytest.raises(FileNotFoundError):
             SessionDB()
     assert not alpha.exists()

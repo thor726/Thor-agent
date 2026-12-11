@@ -10,7 +10,7 @@ from contextlib import closing
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state import runtime as rt
 from tests.thor_state.test_target_advance_fence import _local_session, _mutate
 

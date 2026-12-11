@@ -18,9 +18,9 @@ from pathlib import Path
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import wal as thor_state_wal
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def pin_wal(monkeypatch) -> None:
@@ -124,7 +124,7 @@ _GATEWAY_CHILD = textwrap.dedent(
     if thor_state_wal.is_sqlite_wal_reset_vulnerable():
         thor_state_wal.is_sqlite_wal_reset_vulnerable = lambda version_info=None: False
     thor_state_wal.resolve_journal_mode = lambda: "wal"
-    from thor_state import DeletedWalGenerationError, SessionDB
+    from persistence.sqlite.state.session_db import DeletedWalGenerationError, SessionDB
 
     def emit(**e):
         sys.stdout.write(json.dumps(e) + "\\n"); sys.stdout.flush()

@@ -378,7 +378,7 @@ def _report_structural_damage(f: Finding, should_fix: bool, state_db_path: Path,
 
 def _classify_unreadable_state_db(f: Finding, should_fix: bool, state_db_path: Path, _DHH: str, exc: Exception) -> None:
     """Structural damage first; only then schema repair. Avoids SessionDB auto-repair side effects."""
-    from thor_state import is_malformed_db_error
+    from persistence.sqlite.state.session_db import is_malformed_db_error
     if _report_structural_damage(f, should_fix, state_db_path, _DHH, exc):
         return
     if not is_malformed_db_error(exc):

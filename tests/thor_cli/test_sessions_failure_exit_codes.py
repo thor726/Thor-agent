@@ -20,7 +20,7 @@ def _run_cli(monkeypatch, argv_tail):
 
 
 def _old_ended_session(db_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     with SessionDB(db_path=db_path) as db:
         db.create_session("s-old", "cli")
@@ -51,7 +51,7 @@ def _legacy_inline_fts_store(db_path):
 
 
 def _vacuum_fails(monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     def vacuum(self):
         raise sqlite3.OperationalError("database is locked")
@@ -59,7 +59,7 @@ def _vacuum_fails(monkeypatch):
 
 
 def _store(monkeypatch, tmp_path, build):
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_constants import get_thor_home
 
     db_path = get_thor_home() / "state.db"

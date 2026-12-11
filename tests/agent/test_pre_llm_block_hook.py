@@ -11,7 +11,7 @@ import pytest
 
 from agent import shell_hooks
 from agent.turn_context import PRE_LLM_BLOCK_EXIT_REASON, PRE_LLM_BLOCK_WITHHELD_PROMPT
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 BLOCK_MSG = "Blocked by policy: prompt contains a customer ID."
 SECRET = "CUSTOMER-ID-4242"

@@ -11,7 +11,7 @@ claim one — and never to anything that itself reads as a subject.
 import pytest
 
 from gateway.session_contract import SessionActor
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.mutation_binding import _login_label, authorize_history
 
 LOGIN = 'auth:v1:["basic","","e2e"]'

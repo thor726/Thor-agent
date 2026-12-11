@@ -1,6 +1,6 @@
 """Session export timing evidence."""
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_export_session_includes_text_free_timing_evidence(tmp_path):

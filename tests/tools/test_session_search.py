@@ -14,7 +14,7 @@ from datetime import datetime, timezone, UTC
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tools.session_search_tool import (
     _format_timestamp,
     _is_compacted_message,
@@ -118,7 +118,7 @@ class TestBrowseShape:
                 self.released += 1
 
         db = _DB()
-        monkeypatch.setattr("thor_state.SessionDB", lambda **kwargs: db)
+        monkeypatch.setattr("persistence.sqlite.state.session_db.SessionDB", lambda **kwargs: db)
 
         result = json.loads(session_search())
 

@@ -18,8 +18,8 @@ from pathlib import Path
 
 import pytest
 
-import thor_state
-from thor_state import DeletedWalGenerationError, SessionDB
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import DeletedWalGenerationError, SessionDB
 from persistence.sqlite.state.dbfile import (
     RETIRED_GENERATION_MANIFEST, RetiredGenerationCaptureError, capture_retired_wal_generation,
 )

@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 
 from thor_cli.web_routers.sessions import manage_router
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 AUTH = {'Authorization': 'Bearer legacy-token'}
 # Verbatim from v0.22.2: notifications.ts ``readableError`` and gateway-rpc.ts ``isOutOfSyncRpcParams``.
@@ -24,7 +24,7 @@ _OUT_OF_SYNC_RE = re.compile(r'out of sync \(different versions\)', re.IGNORECAS
 def _app(tmp_path, monkeypatch):
     from thor_cli import web_server
     monkeypatch.setattr(web_server, '_SESSION_TOKEN', 'legacy-token')
-    monkeypatch.setattr('thor_state._default_db_path', lambda: tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: tmp_path / 'state.db')
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     app = FastAPI()
     app.include_router(manage_router)

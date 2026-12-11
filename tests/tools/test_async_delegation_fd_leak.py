@@ -142,7 +142,7 @@ def test_post_open_hardening_failure_closes_connection(monkeypatch, tmp_path):
     connection must be closed, not leaked with its db/-wal/-shm descriptors."""
     import errno
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     _point_ledger(monkeypatch, tmp_path)
     opened, closed = [], []

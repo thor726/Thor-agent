@@ -240,7 +240,7 @@ class SQLiteSessionMaintenance:
             raise ValueError("max_messages must be non-negative")
         if max_messages == 0:
             return 0
-        from thor_state import SessionExportTooLargeError
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError
         try:
             with translated():
                 return int(self._db.assert_export_safe(session_id, max_messages))

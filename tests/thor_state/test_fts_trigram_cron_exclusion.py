@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import FTS_TRIGRAM_SQL, SCHEMA_VERSION
 
 # The trigram cron-exclusion rebuild is the v30 data migration: a store one version behind IT, not one

@@ -12,8 +12,8 @@ import sqlite3
 
 import pytest
 
-import thor_state
-from thor_state import SessionDB
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

@@ -278,7 +278,7 @@ def test_live_write_waits_while_held_back_files_still_fail_to_drain(flush_dir, m
 def test_a_poisoned_spool_row_does_not_stop_later_live_rows(flush_dir, tmp_path, make_store, boot_db):
     """A spooled field sqlite cannot bind used to fail on every replay. With live writes waiting
     behind the spool, the session then stopped persisting for good, across restarts too."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     try:

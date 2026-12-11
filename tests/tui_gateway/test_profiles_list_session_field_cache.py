@@ -13,7 +13,7 @@ import time
 import pytest
 
 import tui_gateway.server as srv
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import profile_roster_cache as cache
 
 @pytest.fixture(autouse=True)

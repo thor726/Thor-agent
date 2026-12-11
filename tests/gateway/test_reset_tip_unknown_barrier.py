@@ -13,7 +13,7 @@ import pytest
 from gateway.config import Platform
 from gateway.session import SessionEntry
 from gateway.session_authority import SessionAuthority
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state import runtime as rt
 from tests.gateway.restart_test_helpers import make_restart_runner, make_restart_source
 from tests.gateway.test_unknown_resolution_physical_worker import _local_reset

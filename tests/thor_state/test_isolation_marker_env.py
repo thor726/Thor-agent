@@ -26,7 +26,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 _CHILD_PROBE = r"""
 import json, os, sys
 sys.path.insert(0, {repo!r})
-import thor_state as hs
+from persistence.sqlite.state import session_db as hs
 from persistence.sqlite.state import guard as thor_state_guard
 fired = False
 try:

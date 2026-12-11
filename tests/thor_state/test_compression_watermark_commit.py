@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionCompressionInProgressError, SessionDB
+from persistence.sqlite.state.session_db import SessionCompressionInProgressError, SessionDB
 
 
 @pytest.fixture

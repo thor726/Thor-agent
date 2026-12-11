@@ -17,7 +17,7 @@ _VALID_BOT_TOKEN = "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ_1234"
 def client(monkeypatch, _isolate_thor_home):
     from starlette.testclient import TestClient
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     import thor_constants
     from thor_constants import get_thor_home
     from thor_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN

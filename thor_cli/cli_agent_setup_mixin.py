@@ -798,7 +798,7 @@ class CLIAgentSetupMixin:
         if not self._session_db:
             return None
         from cli import logger
-        from thor_state import SessionResumeTooLargeError
+        from persistence.sqlite.state.session_db import SessionResumeTooLargeError
         try:
             safety_check = getattr(self._session_db, "assert_resume_safe", None)
             if not callable(safety_check):

@@ -21,7 +21,7 @@ import io
 from pathlib import Path
 
 from thor_constants import get_thor_home
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 
 from agent.agent_init_compression_notice import (

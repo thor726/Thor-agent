@@ -915,7 +915,7 @@ def _worker_append(db, conn, session_id, payload):
 def _worker_turn(db, conn, session_id, payload, operation):
     import time
     from persistence.sqlite.state.compression import _claim_lease_row
-    from thor_state import _compression_lock_holder_process_is_dead
+    from persistence.sqlite.state.session_db import _compression_lock_holder_process_is_dead
     allowed = {'holder'} if operation == 'turn.release' else {'holder', 'ttl_seconds'}
     if set(payload) != allowed:
         raise RuntimeStoreError('invalid_params')

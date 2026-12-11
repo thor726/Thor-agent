@@ -1,7 +1,7 @@
 """Bot receipts recover only their exact committed admission result."""
 from types import SimpleNamespace
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (
     admit_session_input, begin_runtime_epoch, claim_session_input,
     recover_session_inputs,

@@ -80,7 +80,7 @@ def live_home(monkeypatch):
                 except Exception:
                     pass
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from tui_gateway import server
 
     # The launch DB handle and the module-level home snapshot are import-time
@@ -115,7 +115,7 @@ def _seed_session_row(
     extra_config: dict | None = None,
 ) -> str:
     """Write a REAL session row + one message into the profile's state.db."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=home / "state.db")
     sid = uuid.uuid4().hex[:12]

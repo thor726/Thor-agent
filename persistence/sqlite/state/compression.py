@@ -16,8 +16,8 @@ from persistence.sqlite.state.common import (
     _RESET_CHILD_SQL, _non_continuation_child_sql, _sql_json_extract, _sql_session_last_active,
     is_automatic_end_reason)
 
-# Log-record parity with the origin module (caplog tests pin "thor_state").
-logger = logging.getLogger("thor_state")
+# Log-record parity with the origin module (caplog tests pin "persistence.sqlite.state.session_db").
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _COOLDOWN_ROW_SQL = (
     "SELECT compression_failure_cooldown_until, compression_failure_error FROM sessions WHERE id = ?"
@@ -654,7 +654,7 @@ class SessionCompressionMixin:
         """Try to atomically acquire the compression lock for ``session_id``. ``False``: another holder owns
         a live lock and the caller MUST NOT compress (its rotation would split the lineage). Expired
         locks and structured holders whose local ``pid=`` is dead are reclaimed transparently."""
-        from thor_state import _compression_lock_holder_process_is_dead
+        from persistence.sqlite.state.session_db import _compression_lock_holder_process_is_dead
         if not session_id:
             return False
         now = time.time()
@@ -724,7 +724,7 @@ class SessionCompressionMixin:
         """Atomically acquire the cross-process turn lease for a conversation (keyed by the
         lineage root). The walk, the INSERT, and reclaim of expired or dead-local-PID leases
         share one write transaction."""
-        from thor_state import _compression_lock_holder_process_is_dead
+        from persistence.sqlite.state.session_db import _compression_lock_holder_process_is_dead
         if not session_id or not holder:
             return False
         now = time.time()
@@ -755,7 +755,7 @@ class SessionCompressionMixin:
         retried at once with a longer write patience, and ``on_contended()`` is called instead,
         since the busy writer may be the holder's last flush. ``should_abort()`` True (e.g.
         ``/stop``) returns False at once."""
-        from thor_state import classify_persistence_error
+        from persistence.sqlite.state.session_db import classify_persistence_error
         deadline = time.monotonic() + max(0.0, float(wait_seconds))
         patience = acquire_patience_s
         wait_started = None

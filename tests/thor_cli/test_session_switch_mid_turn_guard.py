@@ -30,7 +30,7 @@ class _Agent:
 @pytest.fixture
 def cli(tmp_path, monkeypatch):
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     obj = object.__new__(ThorCLI)

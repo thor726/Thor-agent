@@ -22,7 +22,7 @@ from agent.context_compressor import (
 )
 from agent import skill_commands
 from tools import skills_tool
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 SKILL_BODY = (
     "Kick off a task in a fresh isolated git worktree instead of the current checkout. "

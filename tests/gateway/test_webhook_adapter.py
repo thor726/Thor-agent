@@ -1012,7 +1012,7 @@ class TestCrossPlatformDeliveryMirror:
 
     @staticmethod
     def _seed_dm(home, sid, chat):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         db = SessionDB(db_path=home / "state.db")
         db.create_session(sid, source="telegram")
         db._conn.execute("UPDATE sessions SET session_key=?, chat_id=?, user_id=? WHERE id=?",
@@ -1022,7 +1022,7 @@ class TestCrossPlatformDeliveryMirror:
 
     @staticmethod
     def _transcript(home, sid):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         db = SessionDB(db_path=home / "state.db")
         rows = db._conn.execute("SELECT role, content FROM messages WHERE session_id=? ORDER BY id", (sid,)).fetchall()
         db.close()
@@ -1031,7 +1031,7 @@ class TestCrossPlatformDeliveryMirror:
     @pytest.fixture
     def homes(self, tmp_path, monkeypatch):
         from pathlib import Path
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
         from thor_cli.profiles import get_profile_dir
         default_home = tmp_path / ".thor"
         default_home.mkdir()

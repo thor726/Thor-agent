@@ -16,7 +16,7 @@ import pytest
 from fastapi import HTTPException
 
 from thor_cli.web_server_sessions import _open_session_db_at_path
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import SCHEMA_VERSION
 
 _ADDED_TABLES = ("runtime_epoch", "session_admissions", "worker_executions", "worker_receipts")
@@ -179,7 +179,7 @@ def own_store_client(monkeypatch, _isolate_thor_home):
         from starlette.testclient import TestClient
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_cli.web_routers import profiles as profiles_routes
     from thor_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
     from thor_constants import get_thor_home

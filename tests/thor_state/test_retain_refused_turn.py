@@ -8,7 +8,7 @@ leaves the model read, but the user's own message stays VISIBLE in the display p
 ``content_refused``, so a close+reopen still shows "you asked X → refused". This pins both halves.
 """
 from agent.turn_failure_copy import CONTENT_REFUSED_DISPLAY_KIND, CONTENT_REFUSED_METADATA_KEY
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.rewind import retain_refused_turn_for_display
 
 _NOTICE = "This message was refused by the model's safety filter — try a different query."

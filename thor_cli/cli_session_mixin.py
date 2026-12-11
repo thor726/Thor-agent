@@ -114,7 +114,7 @@ def _reset_model_to_config_default(cli, silent: bool) -> None:
 def _apply_new_session_title(cli, title: str) -> Optional[str]:
     """Sanitize + persist a /new title; returns the stored title or None (untitled)."""
     from cli import _cprint
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     try:
         sanitized = SessionDB.sanitize_title(title)
     except ValueError as e:
@@ -245,7 +245,7 @@ class CLISessionMixin:
 
     def _restore_session_yolo(self, session_meta: dict, *, quiet: bool = False) -> None:
         """Re-arm the session row's persisted /yolo on every resume path (``tools.approval_yolo``)."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from tools.approval_yolo import restore_session_yolo
         if restore_session_yolo(self.session_id or "default", SessionDB.session_yolo_enabled(session_meta)):
             _dim_notice(self, t("cli.session.yolo_restored"), quiet)
@@ -733,7 +733,7 @@ class CLISessionMixin:
         _db = getattr(self, "_session_db", None)
         _sid = getattr(self, "session_id", None)
         if _db and _sid:
-            from thor_state import SessionExportTooLargeError
+            from persistence.sqlite.state.session_db import SessionExportTooLargeError
             try:
                 session_data = load_save_snapshot(_db, _sid, fmt)
             except SessionExportTooLargeError as e:

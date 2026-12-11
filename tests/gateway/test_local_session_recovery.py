@@ -79,7 +79,7 @@ def test_messaging_session_history_follows_the_compression_tip(tmp_path, monkeyp
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionRef
     from gateway.session_local_recovery import local_history
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     with SessionDB(db_path=tmp_path / 'state.db') as db:

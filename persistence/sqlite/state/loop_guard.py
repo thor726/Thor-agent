@@ -46,10 +46,11 @@ def _caller(stack):
     """The innermost frame outside the store and this guard: the code that made the call."""
     from thor_cli._startup_fast import project_root_str
     here = os.path.normcase(project_root_str())
+    store = os.path.join(here, 'persistence', 'sqlite', 'state')
     for frame in reversed(stack):
         name = os.path.basename(frame.filename)
-        if os.path.normcase(os.path.realpath(os.path.dirname(frame.filename))) == here and (
-                name.startswith('thor_state') or name == 'contextlib.py'):
+        folder = os.path.normcase(os.path.realpath(os.path.dirname(frame.filename)))
+        if folder == store or (folder == here and name.startswith('thor_state')):
             continue
         if name == 'contextlib.py':
             continue
@@ -85,7 +86,7 @@ def install(mode):
     if mode not in _MODES:
         logger.warning('%s=%r is not one of %s; guard not installed', CONFIG_KEY, mode, '/'.join(_MODES))
         return _state['mode']
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     if not getattr(SessionDB, '_loop_guard_installed', False):
         read, write = SessionDB._read_ctx, SessionDB._execute_write
 
@@ -105,7 +106,7 @@ def install(mode):
 
 def uninstall():
     """Restore the unwrapped methods (tests)."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     if getattr(SessionDB, '_loop_guard_installed', False):
         SessionDB._read_ctx = SessionDB._read_ctx.__wrapped__
         SessionDB._execute_write = SessionDB._execute_write.__wrapped__

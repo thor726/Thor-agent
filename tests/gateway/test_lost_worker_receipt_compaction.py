@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import psutil
 
 from thor_cli.process_identity import worker_birth
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (
     admit_session_input, begin_runtime_epoch, claim_session_input, mutate_worker_execution,
     recover_session_inputs, register_worker_execution,

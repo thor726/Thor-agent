@@ -69,7 +69,7 @@ def _bootstrap(monkeypatch, tmp_path, db):
     # REAL SessionDB behind the async facade the gateway holds — the
     # production re-baseline does ``await self._session_db.get_session(...)``,
     # so it must be the AsyncSessionDB wrapper, not the raw sync DB.
-    from thor_state import AsyncSessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB
 
     runner._session_db = AsyncSessionDB(db)
     runner._recover_telegram_topic_thread_id = lambda _source: None
@@ -164,7 +164,7 @@ async def test_first_turn_session_meta_is_captured_by_rebaseline(
     session_meta append, leaving the snapshot one short; the cross-process
     guard then rebuilds the cached agent on turn 2 (prompt-cache churn).
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "sessions.db")
     db.create_session(SESSION_ID, source="telegram")

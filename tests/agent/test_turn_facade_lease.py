@@ -183,7 +183,7 @@ def test_lock_tolerance_never_outlives_the_committed_row_expiry(tmp_path, monkey
     row's committed expiry (a renewal that waited for the lock), and a renewal blocked near expiry
     gives up and stops the turn BEFORE the row becomes reclaimable, never after a successor could
     take it. Control: the lock clearing lets the delayed renewal succeed with no interrupt."""
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from persistence.sqlite.state import compression as thor_state_compression
     from agent import turn_facade_lease
 

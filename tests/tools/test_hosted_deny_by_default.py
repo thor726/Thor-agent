@@ -259,7 +259,7 @@ def test_the_memory_store_itself_never_touches_the_host_file_in_a_hosted_scope()
 
 def test_session_search_reads_no_host_history():
     from thor_constants import get_thor_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tools.registry import registry
     db = SessionDB(get_thor_home() / "state.db")
     db.create_session("private-host-history", source="cli")

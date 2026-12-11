@@ -42,7 +42,7 @@ cached entry's snapshot session_id..." / ``_stale_dead_sid_reuse``).
 
 import threading
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _make_runner_with_db(tmp_path):

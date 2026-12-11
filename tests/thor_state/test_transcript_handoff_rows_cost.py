@@ -4,7 +4,7 @@ about every row before its window. It finds what the one join it replaced found.
 import json
 
 from agent.context_compressor import SUMMARY_PREFIX
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 # The join the lookup replaced: each shown row, and every earlier row of the lineage with its message_uid,
 # that can hold a handoff.

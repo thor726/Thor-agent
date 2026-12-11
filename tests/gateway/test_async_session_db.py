@@ -11,8 +11,8 @@ import threading
 
 import pytest
 
-import thor_state
-from thor_state import AsyncSessionDB
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import AsyncSessionDB
 
 
 class _SpyDB:

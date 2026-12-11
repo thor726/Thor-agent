@@ -6,9 +6,9 @@ Automation gates on the exit status; printing the reason and exiting 0 read as "
 import argparse
 from pathlib import Path
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from thor_cli import sessions_cmd
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_check_only_exit_status_tracks_probe_verdict(tmp_path, monkeypatch):

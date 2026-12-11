@@ -385,7 +385,7 @@ def apply_telegram_topic_migration(holder) -> None:
             legacy_columns = columns.replace("profile_name, ", "", 1)
             live = " WHERE EXISTS (SELECT 1 FROM sessions s WHERE s.id = session_id)" if "session_id" in columns else ""
             conn.execute(f"DROP TABLE IF EXISTS {table}_new")
-            from thor_state import SessionDB
+            from persistence.sqlite.state.session_db import SessionDB
             SessionDB._rebuild_table(
                 conn.cursor(), table, f"{table}_legacy", f"CREATE TABLE {table} ({ddl})",
                 f"INSERT INTO {table} ({columns}) SELECT 'default', {legacy_columns} FROM {table}_legacy{live}",

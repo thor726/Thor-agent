@@ -10,7 +10,7 @@ healthy handle. ``normal`` is the control.
 import sqlite3
 import threading
 import pytest
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.mark.requires_wal  # the sticky flag exists only for a recorded WAL/SHM generation; DELETE mode has none

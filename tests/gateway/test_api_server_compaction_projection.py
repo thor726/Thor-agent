@@ -19,7 +19,7 @@ from gateway.platforms.api_server import (
     APIServerAdapter,
     _is_compressed_summary_message,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 STANDALONE_SUMMARY = (

@@ -11,7 +11,7 @@ import logging
 import pytest
 
 from persistence.sqlite.state import readpool as thor_state_readpool
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture()
@@ -32,7 +32,7 @@ def test_pool_exhaustion_warns_once_per_window_with_a_count(db, monkeypatch, cap
     clock = [1000.0]
     monkeypatch.setattr(thor_state_readpool.time, "monotonic", lambda: clock[0], raising=False)
     getattr(thor_state_readpool, "_pool_exhaustion_warned_at", {}).clear()
-    with caplog.at_level(logging.WARNING, logger="thor_state"):
+    with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
         for _ in range(5):
             assert db._get_read_conn() is None
             assert db.get_session("s") is not None  # still served, from the locked writer
@@ -53,7 +53,7 @@ def test_pool_exhaustion_count_is_per_database(tmp_path, monkeypatch, caplog):
     try:
         for handle in (a, b):
             _exhaust(monkeypatch, handle)
-        with caplog.at_level(logging.WARNING, logger="thor_state"):
+        with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
             a._get_read_conn()
             b._get_read_conn()
             a._get_read_conn()

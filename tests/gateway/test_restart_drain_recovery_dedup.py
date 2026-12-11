@@ -21,7 +21,7 @@ from __future__ import annotations
 
 import types
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 def _make_db(tmp_path) -> SessionDB:
     return SessionDB(db_path=tmp_path / "state.db")

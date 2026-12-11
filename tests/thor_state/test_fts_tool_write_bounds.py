@@ -2,7 +2,7 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import (
     FTS_TOOL_CONTENT_PREFIX_CHARS,
     LEGACY_FTS_SQL,

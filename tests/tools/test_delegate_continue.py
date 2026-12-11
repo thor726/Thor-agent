@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 import thor_yaml as yaml
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.waiting import wait_until
 from tools.process_registry import process_registry
 

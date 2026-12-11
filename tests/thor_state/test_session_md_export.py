@@ -1,7 +1,7 @@
 import time
 
-import thor_state
-from thor_state import SessionDB
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_export_candidates_via_prune_filters_ended_old_sessions(tmp_path, monkeypatch):

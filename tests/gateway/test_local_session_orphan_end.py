@@ -267,7 +267,7 @@ def test_the_startup_idle_probe_does_not_nest_its_read_context(tmp_path, monkeyp
     """
     from contextlib import contextmanager
     from gateway.session_viewer_close import _idle_s
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / 'state.db')
     db.create_session(session_id='s1', source='cli', model='m')

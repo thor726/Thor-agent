@@ -10,7 +10,7 @@ import json
 import pytest
 
 from thor_cli.cli_model_switch_mixin import stored_session_route
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway.server import _stored_session_runtime_overrides
 
 NOUS_ROUTE = {"base_url": "https://inference-api.thor-agent.local/v1", "api_mode": "chat_completions"}

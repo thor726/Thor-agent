@@ -4,10 +4,10 @@ from starlette.testclient import TestClient
 
 
 def test_archived_profiles_pages_do_not_lose_rows_to_non_archived_pins(_isolate_thor_home, monkeypatch):
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_constants import get_thor_home
     from thor_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", get_thor_home() / "state.db")
     client = TestClient(app)

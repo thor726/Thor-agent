@@ -11,7 +11,7 @@ from fastapi import FastAPI
 from gateway.runtime_ownership import ProfileOwnership
 from thor_cli.gateway_runtime import GatewayDiscovery
 from thor_cli.web_routers.sessions import manage_router
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch
 
 AUTH = {'Authorization': 'Bearer standalone-token'}
@@ -20,7 +20,7 @@ AUTH = {'Authorization': 'Bearer standalone-token'}
 def _standalone_app(tmp_path, monkeypatch):
     from thor_cli import web_server
     monkeypatch.setattr(web_server, '_SESSION_TOKEN', 'standalone-token')
-    monkeypatch.setattr('thor_state._default_db_path', lambda: tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: tmp_path / 'state.db')
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     app = FastAPI()
     app.include_router(manage_router)

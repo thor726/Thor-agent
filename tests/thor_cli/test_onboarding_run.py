@@ -10,7 +10,7 @@ import pytest
 
 from thor_cli import onboarding_run, profiles
 from thor_cli.config import read_user_config_raw
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

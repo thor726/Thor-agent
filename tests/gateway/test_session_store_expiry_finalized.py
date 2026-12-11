@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

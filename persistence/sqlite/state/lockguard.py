@@ -32,7 +32,7 @@ import sys
 import threading
 from typing import Dict, Optional, Set, Tuple
 
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 # SQLite's unix VFS lock geometry (os_unix.c): the SHARED range on the main file and the
 # deadman-switch byte of the -shm file.

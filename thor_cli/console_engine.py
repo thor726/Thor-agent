@@ -647,7 +647,7 @@ def _config_migrate(_engine: ThorConsoleEngine, args: list[str]) -> None:
 
 def _guard_exports(db, session_ids: list[str]) -> None:
     """Per-session export budget: only an individual runaway transcript trips it; 0 disables."""
-    from thor_state import SessionExportTooLargeError
+    from persistence.sqlite.state.session_db import SessionExportTooLargeError
     try:
         db.assert_exports_safe(session_ids)
     except SessionExportTooLargeError as exc:
@@ -712,7 +712,7 @@ def _sessions_repair(_engine: ThorConsoleEngine, args: list[str]) -> int | None:
     ns = _parse(
         "sessions repair", args, (("--check-only",), dict(action="store_true")),
         (("--no-backup",), dict(action="store_true")))
-    from thor_state import DEFAULT_DB_PATH
+    from persistence.sqlite.state.session_db import DEFAULT_DB_PATH
     from persistence.sqlite.state.repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
     db_path = DEFAULT_DB_PATH
     if not db_path.exists():

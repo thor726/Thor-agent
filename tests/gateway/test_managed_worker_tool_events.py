@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 from agent.managed_worker import encode_frame, read_frame, tool_frame
 from gateway.session_authority import LiveSession, SessionAuthority
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
 

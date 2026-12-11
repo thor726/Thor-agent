@@ -96,7 +96,7 @@ async def test_user_stop_is_not_relabelled_when_shutdown_starts_during_settlemen
     from gateway.session_contract import SessionRef
     from gateway.session_results import admission_result
     from gateway.session_settlement_recovery import commit_and_publish
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
     runner = SimpleNamespace(_draining=False, _running=True, _restart_requested=False)
@@ -180,7 +180,7 @@ def test_managed_worker_turn_settles_with_the_cause_of_the_stop_that_reached_it(
     from gateway.session_contract import SessionActor, SessionRef, Submission
     from gateway.session_policy import build_policy
     from gateway.session_settlement_recovery import commit_and_publish
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
     from tests.gateway.restart_test_helpers import make_restart_runner
     from tests.waiting import async_wait_until
@@ -335,7 +335,7 @@ def _settle_on_real_store(tmp_path, cause, principal='person', payload=None):
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionRef
     from gateway.session_settlement_recovery import commit_and_publish
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
     runner = SimpleNamespace(_draining=False, _running=True, _restart_requested=True)
@@ -411,7 +411,7 @@ def _core_closed_turn(tmp_path, monkeypatch, *, principal='person', earlier_fail
     from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, FAILED_TURN_NOTICE
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionRef
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
     from run_agent import AIAgent
 
@@ -480,7 +480,7 @@ def test_shutdown_stop_before_the_managed_worker_spawned_carries_its_cause(tmp_p
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionActor, SessionRef, Submission
     from gateway.session_policy import build_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
     from tests.gateway.restart_test_helpers import make_restart_runner
     from tests.waiting import async_wait_until
@@ -544,7 +544,7 @@ def test_a_stop_during_context_reference_expansion_never_spawns_the_worker(tmp_p
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionActor, SessionRef, Submission
     from gateway.session_policy import build_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
     from tests.gateway.restart_test_helpers import make_restart_runner
 

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 
 from agent.context_compressor import ContextCompressor
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 
 

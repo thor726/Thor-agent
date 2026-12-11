@@ -17,9 +17,9 @@ from unittest.mock import ANY, patch
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import wal as thor_state_wal
-from thor_state import DeletedWalGenerationError, SessionDB
+from persistence.sqlite.state.session_db import DeletedWalGenerationError, SessionDB
 
 
 @pytest.fixture

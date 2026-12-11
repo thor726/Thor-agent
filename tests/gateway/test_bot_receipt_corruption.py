@@ -7,7 +7,7 @@ import pytest
 
 from gateway.session_bot import _migrate, recover_bot_deliveries
 from gateway.session_results import retain_result
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (
     admit_session_input,
     begin_runtime_epoch,

@@ -20,7 +20,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from agent.context_compressor import _DB_PERSISTED_MARKER as _DB_PERSISTED_MARKER_KEY
 from run_agent import AIAgent
 

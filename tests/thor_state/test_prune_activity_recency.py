@@ -2,7 +2,7 @@ import time
 from contextlib import closing
 import pytest
 from thor_cli.sessions_cmd import _note_pinned_skipped
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_prune_sessions_respects_touch_session_activity(tmp_path):

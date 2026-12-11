@@ -27,7 +27,7 @@ from agent.conversation_compression import (
     compress_context,
     compression_attempt_stalled,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _build_agent(tmp_path: Path, session_id: str = "STALL_INTERRUPT_96775"):

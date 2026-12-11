@@ -40,16 +40,16 @@ from pathlib import Path
 import pytest
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_STATE_PY = _REPO_ROOT / "thor_state.py"
+_STATE_PY = _REPO_ROOT / "persistence/sqlite/state/session_db.py"
 
 # SessionDB's own class body lives in thor_state.py; the rest of its
 # methods come from these mixins (see module docstring). Each entry is
 # (source file, class name to scan in that file).
 _ALL_STATE_SOURCES: list[tuple[Path, str]] = [
     (_STATE_PY, "SessionDB"),
-    (_REPO_ROOT / "persistence.sqlite.state.search.py", "SessionSearchMixin"),
-    (_REPO_ROOT / "persistence.sqlite.state.schema.py", "SessionSchemaMixin"),
-    (_REPO_ROOT / "persistence.sqlite.state.portability.py", "SessionPortabilityMixin"),
+    (_REPO_ROOT / "persistence/sqlite/state/search.py", "SessionSearchMixin"),
+    (_REPO_ROOT / "persistence/sqlite/state/schema.py", "SessionSchemaMixin"),
+    (_REPO_ROOT / "persistence/sqlite/state/portability.py", "SessionPortabilityMixin"),
 ]
 
 _WRITE_RE = re.compile(

@@ -88,7 +88,7 @@ def test_a_forwarded_subject_matching_the_row_owner_takes_the_mutation(tmp_path)
     """The reviewer-repro shape: a stored ``desktop`` row owned by a dashboard account is
     deletable by a forwarded actor acting as that account, and refused for any other."""
     from gateway.session_contract import SessionActor
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.mutation_binding import authorize_history
 
     db = SessionDB(db_path=tmp_path / "state.db")

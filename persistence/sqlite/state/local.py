@@ -262,7 +262,7 @@ def _title_follows_head(conn, owner, head):
     """The conversation's name (a Bot Chat's registry title included) moves to its head, over a
     title of lower provenance there (a generated one); a name of equal rank the head carries stays
     (``SessionDB._title_rank``: a pre-provenance title ranks as the user's)."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     row = conn.execute('SELECT title, title_source, hidden FROM sessions WHERE id=?', (owner,)).fetchone()
     if head == owner or row is None or not row[0]:
         return

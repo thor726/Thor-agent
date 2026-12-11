@@ -1191,8 +1191,8 @@ def test_create_tui_subscription_binds_to_live_session_after_compaction_fork(mon
     """#110068: the inherited THOR_SESSION_KEY can name a session already superseded
     by a compaction fork. Auto-subscribe must bind to the live continuation tip resolved
     from the session store, not the stale key the process was launched with."""
-    import thor_state
-    from thor_state import SessionDB
+    from persistence.sqlite.state import session_db as thor_state
+    from persistence.sqlite.state.session_db import SessionDB
     from tools import kanban_tools as kt
 
     stale, live = "20260912_231110_stale", "20260913_000649_live"
@@ -1228,7 +1228,7 @@ def test_live_tui_session_key_uses_profile_store(monkeypatch, tmp_path):
     """A named-profile session's lineage lives in profiles/<x>/state.db, not the default
     store: resolution must open THAT store."""
     from thor_cli import profiles as profiles_mod
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tools import kanban_tools as kt
 
     stale, live = "stale-teamx", "live-teamx"

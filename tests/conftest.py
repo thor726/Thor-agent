@@ -372,7 +372,7 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
 
     # 3b. thor_state computes ``DEFAULT_DB_PATH = get_thor_home() / "state.db"``
     #     at import time. When the module is first imported at collection (any
-    #     test file with a top-level ``from thor_state import ...``) that
+    #     test file with a top-level ``from persistence.sqlite.state.session_db import ...``) that
     #     happens BEFORE this fixture ever runs, so every argless
     #     ``SessionDB()`` in every test opens the developer's REAL state.db —
     #     reading real sessions into assertions and writing test rows into the
@@ -398,7 +398,7 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     if tools_config_mod is not None and hasattr(tools_config_mod, "_gateway_plugin_toolsets"):
         monkeypatch.setattr(tools_config_mod, "_gateway_plugin_toolsets", None)
 
-    thor_state_mod = sys.modules.get("thor_state")
+    thor_state_mod = sys.modules.get("persistence.sqlite.state.session_db")
     if thor_state_mod is not None and hasattr(thor_state_mod, "DEFAULT_DB_PATH"):
         monkeypatch.setattr(
             thor_state_mod, "DEFAULT_DB_PATH", fake_thor_home / "state.db"
@@ -745,13 +745,13 @@ def scratch_prune_spawns(monkeypatch):
 #     installs where THOR_HOME is not ~/.thor) into the guard's
 #     deny-list, mirroring the kanban deny-list capture above.
 # The guard itself is env-activated (PYTEST_CURRENT_TEST / PYTEST_VERSION),
-# so subprocess children that import thor_state directly are covered even
+# so subprocess children that from persistence.sqlite.state import session_db as thor_state directly are covered even
 # without this fixture.
 
 
 @pytest.fixture(autouse=True)
 def _state_db_write_guard(request, monkeypatch):
-    _hs = sys.modules.get("thor_state")
+    _hs = sys.modules.get("persistence.sqlite.state.session_db")
     if _hs is None or not hasattr(_hs, "_STATE_DB_GUARD_BYPASS"):
         yield
         return

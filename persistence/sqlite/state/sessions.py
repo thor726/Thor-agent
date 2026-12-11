@@ -25,8 +25,8 @@ from persistence.sqlite.state.common import (
 )
 from persistence.sqlite.state.compression import _CHAIN_CAP, _UNSET_CREATED_SQL
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 
 def workspace_key(row: dict[str, Any]) -> Optional[str]:
@@ -1501,7 +1501,7 @@ class SessionSessionsMixin:
         it — or raise SessionExportTooLargeError (the LIMITed subquery
         stops once the bound is exceeded). ``None`` resolves ``sessions.max_export_messages``; 0 disables
         the guard."""
-        from thor_state import SessionExportTooLargeError, resolved_max_export_messages
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError, resolved_max_export_messages
         if max_messages is None:
             max_messages = resolved_max_export_messages()
         if max_messages < 0:
@@ -1519,7 +1519,7 @@ class SessionSessionsMixin:
 
     def assert_exports_safe(self, session_ids, max_messages: Optional[int] = None) -> None:
         """assert_export_safe for each id with the limit resolved once; 0 disables (no queries)."""
-        from thor_state import resolved_max_export_messages
+        from persistence.sqlite.state.session_db import resolved_max_export_messages
         if max_messages is None:
             max_messages = resolved_max_export_messages()
         if max_messages == 0:

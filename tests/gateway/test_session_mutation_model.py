@@ -319,7 +319,7 @@ async def test_provider_change_drops_the_launch_key_and_keeps_config_secrets(tmp
     from types import SimpleNamespace
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import bind_launch_key, build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_cli import model_switch
     monkeypatch.setattr(model_switch, 'switch_model', lambda **k: model_switch.ModelSwitchResult(
         success=True, new_model='b', target_provider='anthropic', provider_changed=True,
@@ -348,7 +348,7 @@ async def test_model_pick_reads_current_provider_config_when_legacy_policy_lacks
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_cli import model_switch
 
     (tmp_path / 'config.yaml').write_text(
@@ -398,7 +398,7 @@ async def test_model_pick_freezes_legacy_custom_provider_for_the_next_runtime(tm
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_cli import model_switch
 
     (tmp_path / 'config.yaml').write_text(
@@ -443,7 +443,7 @@ async def test_picked_legacy_custom_provider_survives_a_profile_reorder_on_cold_
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import RuntimeStoreError
     from thor_cli import model_switch
 
@@ -493,7 +493,7 @@ async def test_probe_rename_keep_url_key(tmp_path, monkeypatch):
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import RuntimeStoreError
     from thor_cli import model_switch
 
@@ -537,7 +537,7 @@ async def test_model_pick_resolves_the_profiles_current_entry_over_a_frozen_one(
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_cli import model_switch
 
     (tmp_path / 'config.yaml').write_text(
@@ -590,7 +590,7 @@ async def test_committed_model_selection_is_the_next_resolved_runtime(tmp_path, 
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import bind_launch_key, build_policy, restore_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_cli import model_switch
     old_url, new_url = 'http://127.0.0.1:9/v1', 'http://127.0.0.2:9/v1'
     with SessionDB(tmp_path / 'state.db') as db:

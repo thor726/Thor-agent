@@ -56,7 +56,7 @@ def test_native_delete_exact_retry_survives_owner_restart(tmp_path):
 def test_route_retirement_rolls_back_with_receipt_and_rejects_stale_mirror(tmp_path):
     from gateway.config import GatewayConfig, Platform
     from gateway.session import SessionStore, SessionSource
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state import runtime as rt
     with SessionDB(db_path=tmp_path / 'state.db') as db:
         store = SessionStore(tmp_path / 'sessions', GatewayConfig())

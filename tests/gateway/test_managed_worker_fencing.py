@@ -9,7 +9,7 @@ import psutil
 import pytest
 
 from thor_cli.process_identity import worker_birth
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
 

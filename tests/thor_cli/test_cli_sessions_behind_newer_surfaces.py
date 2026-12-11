@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from thor_cli.gateway_session_store import SurfaceLabelReader
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _populate(db: SessionDB, rows: list[tuple[str, str, str, float]]) -> None:

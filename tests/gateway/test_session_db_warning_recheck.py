@@ -7,7 +7,7 @@ import threading
 import pytest
 
 import gateway.run as gateway_run
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import registry as thor_state_registry
 from gateway.run import _SESSION_DB_UNPINNED
 from gateway.session_db_recovery import RecoverableHandleCache

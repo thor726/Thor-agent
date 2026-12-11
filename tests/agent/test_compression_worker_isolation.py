@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _build_agent_with_db(db: SessionDB, session_id: str, **compressor_kwargs):

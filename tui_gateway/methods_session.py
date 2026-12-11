@@ -846,7 +846,7 @@ def _resume_guard(ctx: _Resume) -> dict | None:
     from thor_cli.kanban_resume_guard import kanban_resume_refusal
     if (kanban_refusal := kanban_resume_refusal(ctx.db, ctx.target)) is not None:
         return _err(ctx.rid, 4132, kanban_refusal)
-    from thor_state import SessionResumeTooLargeError, resolved_max_resume_messages
+    from persistence.sqlite.state.session_db import SessionResumeTooLargeError, resolved_max_resume_messages
     tip_only = ctx.lazy or ctx.omit_messages or (ctx.defer_history and not ctx.eager_build)
     try:
         if callable(safety_check := getattr(ctx.db, "assert_resume_safe", None)):
@@ -1062,7 +1062,7 @@ def _(rid, params: dict) -> dict:
             live = _find_live_session_by_key(ctx.target, ctx.profile_home)
         if live is not None:
             return _resume_reuse_live(ctx, *live)
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from tools.approval_yolo import restore_session_yolo  # a fresh backend starts with an empty set
         restore_session_yolo(ctx.target, SessionDB.session_yolo_enabled(ctx.found))
         if ctx.lazy:
@@ -2103,7 +2103,7 @@ def _(rid, params: dict, session: dict) -> dict:
     if _session_uses_compute_host(session):
         return _save_via_compute_host(rid, params)
     from thor_cli.session_export import load_save_snapshot, render_session_for_save
-    from thor_state import SessionExportTooLargeError
+    from persistence.sqlite.state.session_db import SessionExportTooLargeError
     # As CLI/messaging /save json, under the SESSION's profile config + home (runs unscoped); a failed read falls back.
     try:
         with _session_profile_runtime_scope(session, hydrate_secrets=False), _session_db(session) as db:

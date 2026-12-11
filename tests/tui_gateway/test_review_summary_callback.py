@@ -35,7 +35,7 @@ def server():
             ),
             "thor_cli.env_loader": MagicMock(),
             "thor_cli.banner": MagicMock(),
-            "thor_state": MagicMock(),
+            "persistence.sqlite.state.session_db": MagicMock(),
         },
     ):
         import importlib

@@ -93,7 +93,7 @@ async def test_every_bundled_sign_in_acts_as_the_owner_and_keeps_durable_receipt
         assert auth(ws)[0] is None
         result = factory(authority, object(), ws._thor_auth_identity).actor
         # HTTP mutation must use precisely the WS ownership/retry key.
-        monkeypatch.setattr('thor_state._default_db_path', lambda: authority.db.db_path)
+        monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: authority.db.db_path)
         assert _session_mutation_context(request, None)[1].subject == result.subject
         return result
 

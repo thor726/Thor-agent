@@ -13,7 +13,7 @@ import sqlite3
 
 from thor_cli.doctor_report import Finding
 from thor_cli.doctor_state import _state_db_health
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.repair import integrity_damage_is_structural, state_db_has_structural_damage
 
 

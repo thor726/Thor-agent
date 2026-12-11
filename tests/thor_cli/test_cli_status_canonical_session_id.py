@@ -14,7 +14,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from thor_cli.cli_session_mixin import CLISessionMixin
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.keys import local_identity
 
 

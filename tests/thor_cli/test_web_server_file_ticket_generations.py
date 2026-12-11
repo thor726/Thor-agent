@@ -84,7 +84,7 @@ def _ticket(client, route, query):
 def _session_owned_file(home, profile, content):
     """Write the file outside the session owner's home: binding only the file's path
     would miss the owner's deletion."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     (home / "clip.mp4").write_bytes(content)
     db = SessionDB(db_path=profile / "state.db")

@@ -66,7 +66,7 @@ async def save_session(connection, ref, params):
 
     def write():
         from thor_cli.session_export import load_save_snapshot, render_session_for_save
-        from thor_state import SessionExportTooLargeError
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError
         try:
             data = load_save_snapshot(authority.db, target, 'json')
         except SessionExportTooLargeError as exc:
@@ -103,7 +103,7 @@ async def export_session(connection, ref, params):
 
     def render():
         from thor_cli.session_export import load_save_snapshot, render_session_for_save
-        from thor_state import SessionExportTooLargeError
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError
         try:
             data = load_save_snapshot(authority.db, target, fmt)
         except SessionExportTooLargeError as exc:

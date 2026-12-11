@@ -9,7 +9,7 @@ restart == never drained. Rows are deactivated, never deleted, the same marking 
 
 import types
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import server
 
 

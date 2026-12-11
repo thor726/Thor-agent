@@ -44,7 +44,7 @@ import logging
 import time
 from typing import Any, Optional
 
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 LEGACY_REFUSAL_REPAIR_DONE = "legacy_refusal_repair"
 _SCAN_CURSOR = "legacy_refusal_repair_session_cursor"

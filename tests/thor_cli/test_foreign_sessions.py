@@ -121,7 +121,7 @@ def gateway(tmp_path, monkeypatch):
     from gateway.session_authority import SessionAuthority
     from gateway.session_contract import SessionActor, SessionRef
     from gateway.session_mutations import mutate_session
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     db = SessionDB(db_path=tmp_path / "state.db")
@@ -299,7 +299,7 @@ def test_import_rejects_bad_input(tmp_path, gateway):
 
 def test_import_is_written_by_the_gateway_not_this_process(tmp_path, gateway, monkeypatch):
     """The gateway is the only state.db writer (#106742): the importer only sends ``session.mutate``."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.mutation_binding import history_binding
 
     def refused(*_a, **_k):

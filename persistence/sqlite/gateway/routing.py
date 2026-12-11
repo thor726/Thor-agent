@@ -35,7 +35,7 @@ from ._routes import (
 
 __all__ = ["SQLiteRoutingRepository"]
 
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 # How many routes one save statement carries. Binding the whole index as a single ``:wanted`` parameter
 # makes ``json_each`` materialise all of it at once; 5,000 routes a statement keeps the statement count
@@ -477,7 +477,7 @@ class SQLiteRoutingRepository:
 
     @staticmethod
     def _recovered(row: sqlite3.Row) -> RecoveredPeerSession:
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         data = SessionDB._session_row_dict(row)
         return RecoveredPeerSession(session=session_record(data), has_messages=bool(data["_has_messages"]))
 

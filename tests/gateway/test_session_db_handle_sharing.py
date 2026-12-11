@@ -36,7 +36,7 @@ def _live_count(path) -> int:
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     """A gateway home under tmp_path, with path resolution going through it."""
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     root = tmp_path / "thor"
     root.mkdir(parents=True)

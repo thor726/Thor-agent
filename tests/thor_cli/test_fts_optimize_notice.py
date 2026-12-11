@@ -10,7 +10,7 @@ def test_update_notice_offers_v1_trigram_tool_calls_rebuild(tmp_path, monkeypatc
     """A deployed v1 trigram projection still receives the opt-in notice."""
     from thor_cli import update_cmd
     import thor_constants
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     db_path = tmp_path / "state.db"
     db_path.touch()

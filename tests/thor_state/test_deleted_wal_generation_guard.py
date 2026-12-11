@@ -19,7 +19,7 @@ import pytest
 from persistence.sqlite.state import dbfile as thor_state_dbfile
 from persistence.sqlite.state import readpool as thor_state_readpool
 from persistence.sqlite.state import wal as thor_state_wal
-from thor_state import (
+from persistence.sqlite.state.session_db import (
     DeletedWalGenerationError, SessionDB, StateDbReplacedError, _close_time_checkpoint_configurable,
     classify_persistence_error, refuse_deleted_wal_generation,
 )

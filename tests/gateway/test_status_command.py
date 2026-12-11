@@ -1,4 +1,4 @@
-from thor_state import AsyncSessionDB, SessionDB
+from persistence.sqlite.state.session_db import AsyncSessionDB, SessionDB
 """Tests for gateway /status behavior and token persistence."""
 
 from datetime import datetime

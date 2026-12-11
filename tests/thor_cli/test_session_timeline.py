@@ -6,7 +6,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture
@@ -15,7 +15,7 @@ def timeline_store(tmp_path, monkeypatch):
     home = tmp_path / ".thor"
     home.mkdir()
     monkeypatch.setenv("THOR_HOME", str(home))
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", home / "state.db")
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", home / "state.db")
     db = SessionDB(db_path=home / "state.db")
     db.create_session(session_id="timeline-root", source="desktop")
     from thor_cli.web_routers.sessions import manage_router

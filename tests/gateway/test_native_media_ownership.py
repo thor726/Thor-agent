@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from gateway.session_ingress_media import _media_root, capture_native_media, release_admission_media
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
 
 PNG = b'\x89PNG\r\n\x1a\n' + b'\x00' * 8

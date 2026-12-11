@@ -153,7 +153,7 @@ FIRST_PARTY_ROOTS = frozenset(
         "gateway",
         "thor_cli",
         "thor_constants",
-        "thor_state",
+        "persistence.sqlite.state.session_db",
         "installation",
         "plugins",
         "pm",

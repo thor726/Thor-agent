@@ -24,7 +24,7 @@ from thor_constants import get_thor_home, reset_thor_home_override, set_thor_hom
 @pytest.fixture
 def multiplex_homes(tmp_path, monkeypatch):
     """A launch home plus a named ``work`` profile, as in test_multiplex_session_db_profile_scope."""
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     root = tmp_path / "thor"
     profile = root / "profiles" / "work"

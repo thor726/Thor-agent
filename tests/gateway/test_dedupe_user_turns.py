@@ -6,7 +6,7 @@ Telegram message must not stack duplicate user turns in the transcript.
 The dedupe guard checks has_platform_message_id before persisting.
 """
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 class TestHasPlatformMessageId:

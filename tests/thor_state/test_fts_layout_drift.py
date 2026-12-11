@@ -17,7 +17,7 @@ import sqlite3
 import pytest
 
 from persistence.sqlite.state import common as thor_state_common
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _require_trigram(db: SessionDB) -> None:
@@ -421,7 +421,7 @@ def test_the_base_realign_without_the_trigram_tokenizer_keeps_the_store_open_and
         return real_connect(*args, **kwargs)
 
     with monkeypatch.context() as m:
-        m.setattr("thor_state.sqlite3.connect", connect)
+        m.setattr("persistence.sqlite.state.session_db.sqlite3.connect", connect)
         db = SessionDB(db_path=db_path)
         try:
             assert [row["id"] for row in db.search_messages("deployment")] == [last_id]

@@ -6,7 +6,7 @@ from threading import Barrier
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.local import POLICY_PREFIX, _cached_local_lineage_index
 
 

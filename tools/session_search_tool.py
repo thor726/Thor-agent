@@ -774,7 +774,7 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
 
     from persistence_assembly import open_persistence_reader
     from thor_constants import get_thor_home
-    from thor_state import format_session_db_unavailable
+    from persistence.sqlite.state.session_db import format_session_db_unavailable
     from persistence.sqlite.state.registry import release_or_close
     owned_dbs: list[Any] = []
     handles = ExitStack()
@@ -833,7 +833,7 @@ def session_search(query: str = "", role_filter: str | None = None, limit: int |
 def check_session_search_requirements() -> bool:
     """Requires the SQLite state database."""
     try:
-        from thor_state import _default_db_path
+        from persistence.sqlite.state.session_db import _default_db_path
         return _default_db_path().parent.exists()
     except ImportError:
         return False

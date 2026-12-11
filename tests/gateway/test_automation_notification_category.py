@@ -16,7 +16,7 @@ async def _authority(tmp_path, monkeypatch):
     monkeypatch.setattr(SessionAuthority, '_schedule', lambda self, ref: None)
     monkeypatch.setattr('gateway.session_bot._watch_reply', lambda *args: None)
     runner = GatewayRunner(GatewayConfig(sessions_dir=tmp_path / 'sessions'))
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(tmp_path / 'state.db')
     runner.session_store._db = db
     runner._session_db = db

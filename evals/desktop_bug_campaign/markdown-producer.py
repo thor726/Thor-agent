@@ -18,7 +18,7 @@ with tempfile.TemporaryDirectory(prefix="markdown-producer-") as temporary:
     os.environ.update(HOME=str(home), THOR_HOME=str(home / ".thor"))
     from cron.jobs import create_job, save_job_output
     from gateway.wake import persist_delegation_delivery
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tools.cronjob_tools import _manual_run_completion
     from tools.process_registry_notifications import format_process_notification
 

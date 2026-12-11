@@ -125,7 +125,7 @@ class TestFinalizeSessionPersistE2E:
         never written to the DB) must be flushed to state.db when the WS
         disconnect tears the session down."""
         monkeypatch.setenv("THOR_HOME", str(tmp_path / ".thor"))
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         import tui_gateway.server as srv
 
         db = SessionDB(db_path=tmp_path / "state.db")
@@ -158,7 +158,7 @@ class TestFinalizeSessionPersistE2E:
         """A resumed session torn down before any new turn (its transcript is
         already durable in the DB) must NOT re-append duplicate rows."""
         monkeypatch.setenv("THOR_HOME", str(tmp_path / ".thor"))
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         import tui_gateway.server as srv
 
         db = SessionDB(db_path=tmp_path / "state.db")

@@ -136,7 +136,7 @@ def open_state_db(path: Path, db_label: str) -> sqlite3.Connection:
     (#123265) and keeps the file and its sidecars owner-only (0600, as ``thor_state.SessionDB`` does)."""
     from thor_cli.sqlite_util import open_db
     from thor_constants import mkdir_under_thor_home
-    from thor_state import _secure_state_db_files
+    from persistence.sqlite.state.session_db import _secure_state_db_files
 
     mkdir_under_thor_home(path.parent)
     _secure_state_db_files(path, create_main=True)

@@ -18,7 +18,7 @@ from agent.context_compressor import (
     SUMMARY_PREFIX,
     _SUMMARY_END_MARKER,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 HANDOFF_CONTENT = (
     f"{SUMMARY_PREFIX}\n{HISTORICAL_TASK_HEADING}\n"

@@ -38,7 +38,7 @@ for dp, dns, fns in os.walk(TREE):
 results["pyc_files"] = pyc_n; results["pyc_bytes"] = pyc_bytes
 
 # 1. import-time probes: fresh interpreter, measure wall + module count + RSS
-IMPORT_TARGETS = ["run_agent", "cli", "thor_cli.main", "gateway.run", "tools.registry", "thor_state", "tui_gateway.server", "thor_cli.web_server", "model_tools", "agent.prompt_builder"]
+IMPORT_TARGETS = ["run_agent", "cli", "thor_cli.main", "gateway.run", "tools.registry", "persistence.sqlite.state.session_db", "tui_gateway.server", "thor_cli.web_server", "model_tools", "agent.prompt_builder"]
 probe = r'''
 import sys, time, os, resource, json
 t0=time.perf_counter()
@@ -105,7 +105,7 @@ except Exception as e:
         out["prompt_builder_err"]=repr(e)[:120]+" cands="+",".join(cands)[:120]
     except Exception as e2: out["prompt_builder_err"]=repr(e2)[:160]
 try:
-    import thor_state, tempfile, uuid
+    from persistence.sqlite.state import session_db as thor_state, tempfile, uuid
     from pathlib import Path
     db=thor_state.SessionDB(Path(tempfile.mkdtemp())/"s.db") if hasattr(thor_state,"SessionDB") else None
     if db:

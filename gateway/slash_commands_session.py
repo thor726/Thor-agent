@@ -352,7 +352,7 @@ class GatewaySessionCommandsMixin:
 
     async def _reset_titled_header(self, header: str, session_id: str, title_arg: str) -> str:
         """``/new <title>``: titled header on success, else the header plus a rejection note."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         note = ""
         try:
             sanitized = SessionDB.sanitize_title(title_arg)
@@ -1043,7 +1043,7 @@ class GatewaySessionCommandsMixin:
         # Never trust path separators from chat input; the filename is only echoed to the platform.
         filename = parts[1] if len(parts) > 1 else default_save_filename(session_id, fmt)
         filename = os.path.basename(filename) or default_save_filename(session_id, fmt)
-        from thor_state import SessionExportTooLargeError
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError
         try:
             # One off-loop hop for the cap check + read; the helper is shared with the CLI and TUI /save.
             export_data = await asyncio.to_thread(load_save_snapshot, self._session_db._db, session_id, fmt)
@@ -1104,7 +1104,7 @@ class GatewaySessionCommandsMixin:
                 return t("gateway.title.current_with_title", session_id=session_id, title=title)
             return t("gateway.title.current_no_title", session_id=session_id)
         try:
-            from thor_state import SessionDB
+            from persistence.sqlite.state.session_db import SessionDB
             sanitized = SessionDB.sanitize_title(title_arg)
         except ValueError as e:
             return t("gateway.shared.warn_passthrough", error=e)

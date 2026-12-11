@@ -22,7 +22,7 @@ async def door(tmp_path, monkeypatch):
     from gateway.session_authority import initialize_session_authority
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setattr(run, '_load_gateway_config', lambda: {'platform_toolsets': {'cli': []}})
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     store = SessionStore(tmp_path / 'sessions', GatewayConfig())
     store._db = SessionDB(db_path=tmp_path / 'state.db')
     runner = SimpleNamespace(session_store=store, _session_db=store._db, adapters={}, _draining=False,

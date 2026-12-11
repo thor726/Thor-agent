@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.tui_gateway.test_tui_gateway_server import _write_profile_cfg
 from tui_gateway import server
 

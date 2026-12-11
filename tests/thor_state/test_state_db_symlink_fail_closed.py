@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionDB, _secure_state_db_files
+from persistence.sqlite.state.session_db import SessionDB, _secure_state_db_files
 
 pytestmark = pytest.mark.platforms("posix")  # POSIX symlinks and permission bits
 

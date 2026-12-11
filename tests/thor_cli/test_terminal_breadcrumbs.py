@@ -125,7 +125,7 @@ def test_corrupt_breadcrumb_returns_none(thor_home, monkeypatch, no_terminal_env
 # ------------------------------------------------------------- resolution
 
 def _make_session(home: Path, session_id: str):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=home / "state.db")
     db.create_session(session_id, "cli")
@@ -149,7 +149,7 @@ def test_resolve_projects_through_compression_chain(thor_home, monkeypatch, no_t
     _make_session(thor_home, "20260815_100000_parent")
     tb.write_breadcrumb("20260815_100000_parent")
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setattr(
         SessionDB,

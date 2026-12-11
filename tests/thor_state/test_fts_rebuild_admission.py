@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 
 from persistence.sqlite.state import common as thor_state_common
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import FTS_STALE_KEY, _FTS_TRIGGERS
 
 pytestmark = pytest.mark.skipif(
@@ -328,7 +328,7 @@ class TestOrphanedHolderStalenessBreak:
     @pytest.mark.live_system_guard_bypass
     def test_repair_lock_breaks_orphaned_holder(self, tmp_path, monkeypatch):
         """_cross_process_repair_lock shares the same staleness break."""
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
 
         monkeypatch.setattr(thor_state, "_REPAIR_LOCK_TIMEOUT_SECONDS", 0.5)
         db_path = tmp_path / "state.db"
@@ -447,7 +447,7 @@ class TestNonContentionErrnoFailsFast:
             raise OSError(errno.ENOTSUP, "no locks on this fs")
 
         monkeypatch.setattr(fcntl, "flock", _flock)
-        with caplog.at_level(logging.INFO, logger="thor_state"):
+        with caplog.at_level(logging.INFO, logger="persistence.sqlite.state.session_db"):
             with thor_state_common.fts_rebuild_admission(
                 tmp_path / "state.db"
             ) as admitted:
@@ -462,7 +462,7 @@ class TestNonContentionErrnoFailsFast:
         """Sibling site: the state.db repair lock shares the errno filter."""
         import fcntl
 
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
         from persistence.sqlite.state import repair as thor_state_repair
 
         monkeypatch.setattr(thor_state, "_REPAIR_LOCK_TIMEOUT_SECONDS", 30.0)

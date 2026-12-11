@@ -1,6 +1,6 @@
 """A retired physical ID cannot be assigned to a different imported transcript."""
 import pytest
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state import runtime as rt
 
 

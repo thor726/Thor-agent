@@ -67,7 +67,7 @@ async def _frozen_local_launch_policy(tmp_path, monkeypatch):
     from gateway.session_authority import initialize_session_authority
     from gateway.session_controls import AuthorityConnection
     from gateway.session_local import create_local_session
-    from thor_state import AsyncSessionDB, SessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB, SessionDB
     monkeypatch.setattr(run, "_thor_home", tmp_path)
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
     (tmp_path / "config.yaml").write_text(json.dumps({

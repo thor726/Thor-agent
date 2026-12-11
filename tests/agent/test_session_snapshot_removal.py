@@ -7,7 +7,7 @@ import pytest
 
 from agent.agent_init import _init_session_state
 from agent.session_persistence import SessionPersistenceMixin
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.mark.parametrize("legacy_enabled", [False, True])

@@ -22,10 +22,10 @@ from pathlib import Path
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import repair as thor_state_repair
 from persistence.sqlite.state import wal as thor_state_wal
-from thor_state import SessionDB, is_malformed_db_error
+from persistence.sqlite.state.session_db import SessionDB, is_malformed_db_error
 from persistence.sqlite.state.repair import repair_state_db_schema
 
 
@@ -712,7 +712,7 @@ def test_repair_restores_configured_wal_after_surgery(
     assert _mode_of(db_path) == "delete"
     _corrupt_duplicate_fts(db_path)
 
-    with caplog.at_level(logging.WARNING, logger="thor_state"):
+    with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
         report = repair_state_db_schema(db_path)
 
     assert report["repaired"] is True
@@ -768,7 +768,7 @@ def test_repair_reports_mode_change_when_probe_succeeded(
         patch.object(
             thor_state_repair, "_probe_journal_mode_for_repair", return_value="delete"
         ),
-        caplog.at_level(logging.WARNING, logger="thor_state"),
+        caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"),
     ):
         report = repair_state_db_schema(db_path)
 
@@ -801,7 +801,7 @@ def test_repair_restore_failure_is_nonfatal(
 
     with (
         patch.object(thor_state_wal, "apply_wal_with_fallback", _refused),
-        caplog.at_level(logging.WARNING, logger="thor_state"),
+        caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"),
     ):
         report = repair_state_db_schema(db_path)
 

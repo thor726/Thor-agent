@@ -100,7 +100,7 @@ class _SourceTask:
         from gateway import hosted_room_driver as tasks
         from gateway.hosted_rooms import create_room, local_authority_gateway_id
         from gateway.hosted_room_attachments import HostedRoomAttachmentStore
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from persistence.sqlite.state.runtime import begin_runtime_epoch
         import gateway.run
         monkeypatch.setenv('THOR_HOME', str(tmp_path))

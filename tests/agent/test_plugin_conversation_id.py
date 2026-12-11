@@ -9,7 +9,7 @@ import pytest
 
 from agent.prompt_cache_scope import conversation_id
 from agent.runtime_session_store import RuntimeSessionStore
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
 from run_agent import AIAgent
 

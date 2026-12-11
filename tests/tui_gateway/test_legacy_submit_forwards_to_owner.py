@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (
     admit_session_input, begin_runtime_epoch, claim_session_input, list_session_admissions,
     recover_session_inputs, settle_session_input,

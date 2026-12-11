@@ -11,8 +11,8 @@ from typing import Any, Dict, List, Optional
 from persistence.sqlite.state.common import _sql_preview_raw, _sql_session_last_active
 from persistence.sqlite.state.errors import StateDbReplacedError
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 
 def _normalize_telegram_topic_profile_name(profile_name: Optional[str] = None) -> str:

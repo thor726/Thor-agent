@@ -42,7 +42,7 @@ import threading
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _live_count(path) -> int:
@@ -194,7 +194,7 @@ def test_read_open_failure_backs_off_but_recovers(db):
     """
     import time as _time
 
-    from thor_state import _READ_OPEN_RETRY_SECONDS
+    from persistence.sqlite.state.session_db import _READ_OPEN_RETRY_SECONDS
 
     baseline = db._get_read_conn()
     assert baseline is not None, "baseline read open should succeed"
@@ -240,7 +240,7 @@ def test_peak_live_connections_bounded_under_simultaneous_burst(db):
     of them have checked out, so the count below IS the simultaneous peak
     rather than a sample of it.
     """
-    from thor_state import _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import _READ_POOL_MAX
 
     n = 64
     assert n > _READ_POOL_MAX, "burst must exceed the ceiling to test anything"
@@ -292,7 +292,7 @@ def test_exhausted_permits_fall_back_to_the_writer_connection(db):
     connection. Blocking instead would convert descriptor exhaustion into a
     stall -- the same outage with a different stack trace.
     """
-    from thor_state import _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import _READ_POOL_MAX
 
     held = [db._checkout_read_conn() for _ in range(_READ_POOL_MAX)]
     assert all(c is not None for c in held), "the first _READ_POOL_MAX must succeed"
@@ -321,8 +321,8 @@ def test_permits_are_not_stranded_by_a_failed_open(db, monkeypatch):
     """
     import sqlite3 as _sqlite3
 
-    import thor_state as _hs
-    from thor_state import _READ_POOL_MAX
+    from persistence.sqlite.state import session_db as _hs
+    from persistence.sqlite.state.session_db import _READ_POOL_MAX
 
     def boom(*a, **kw):
         raise _sqlite3.OperationalError("simulated open failure")
@@ -348,7 +348,7 @@ def test_permits_are_not_stranded_by_a_failed_open(db, monkeypatch):
 @pytest.mark.requires_wal
 def test_close_returns_every_permit(db):
     """close() must release the permits its drained connections held."""
-    from thor_state import _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import _READ_POOL_MAX
 
     held = [db._checkout_read_conn() for _ in range(_READ_POOL_MAX)]
     for c in held:
@@ -380,7 +380,7 @@ def test_close_returns_every_permit(db):
 @pytest.mark.requires_wal
 def test_peak_is_bounded_across_two_SessionDBs_on_one_path(db):
     """Two handles on one file must share one read-connection ceiling."""
-    from thor_state import SessionDB, _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import SessionDB, _READ_POOL_MAX
 
     second = SessionDB(db_path=db.db_path)
     try:
@@ -437,7 +437,7 @@ def test_idle_permits_are_reclaimed_from_a_peer_instance(db):
     SessionDB, a second profile's store -- to the locked writer connection for
     the life of the process. Trading one bug for a quieter one.
     """
-    from thor_state import SessionDB, _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import SessionDB, _READ_POOL_MAX
 
     # Warm every permit into db's IDLE pool.
     held = [db._checkout_read_conn() for _ in range(_READ_POOL_MAX)]
@@ -477,7 +477,7 @@ def test_idle_permits_are_reclaimed_from_a_peer_instance(db):
 @pytest.mark.requires_wal
 def test_peak_is_bounded_across_many_database_files(tmp_path):
     """Read connections must be capped for the PROCESS, not just per file."""
-    from thor_state import SessionDB, _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import SessionDB, _READ_POOL_MAX
     from persistence.sqlite.state.readpool import _READ_POOL_PROCESS_MAX
 
     n_files = (_READ_POOL_PROCESS_MAX // _READ_POOL_MAX) + 2
@@ -527,7 +527,7 @@ def test_peak_is_bounded_across_many_database_files(tmp_path):
 @pytest.mark.requires_wal
 def test_idle_connections_are_reclaimed_across_database_files(tmp_path):
     """A quiet profile's idle connections must not starve the busy one."""
-    from thor_state import SessionDB, _READ_POOL_MAX
+    from persistence.sqlite.state.session_db import SessionDB, _READ_POOL_MAX
     from persistence.sqlite.state.readpool import _READ_POOL_PROCESS_MAX
 
     quiet = []
@@ -622,7 +622,7 @@ def test_duplicate_handles_on_one_path_are_reported(db, caplog):
     import logging
     import re
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.readpool import _HANDLES_PER_PATH_WARN
 
     def open_extra_handle():
@@ -633,7 +633,7 @@ def test_duplicate_handles_on_one_path_are_reported(db, caplog):
 
     extra = []
     try:
-        with caplog.at_level(logging.WARNING, logger="thor_state"):
+        with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
             # A read-only attach is outside the count (#110934); it must be outside the list too.
             extra.append(open_read_only_attach())
             for _ in range(_HANDLES_PER_PATH_WARN + 1):
@@ -663,12 +663,12 @@ def test_read_only_handles_do_not_count_toward_the_duplicate_writer_warning(db, 
     and CLI lookups, so any number of them must stay silent (#100896)."""
     import logging
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.readpool import _HANDLES_PER_PATH_WARN
 
     extra = []
     try:
-        with caplog.at_level(logging.WARNING, logger="thor_state"):
+        with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
             for _ in range(_HANDLES_PER_PATH_WARN + 2):
                 extra.append(SessionDB(db_path=db.db_path, read_only=True))
         assert not any(
@@ -703,7 +703,7 @@ def test_handle_diagnostics_unavailable_does_not_block_database(tmp_path, monkey
     """An audit hook denying frame access must not deny session storage."""
     from types import SimpleNamespace
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     def deny_frame_access(depth):
         raise PermissionError("frame access denied")
@@ -731,7 +731,7 @@ def test_closed_handles_do_not_count_toward_duplicate_writer_warning(db, caplog)
         handle.close()
 
     caplog.clear()
-    with caplog.at_level(logging.WARNING, logger="thor_state"):
+    with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
         survivor = SessionDB(db_path=db.db_path)
     try:
         assert not any(

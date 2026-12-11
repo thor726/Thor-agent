@@ -1,6 +1,6 @@
 """Read-only ACP picker understands canonical column-backed cwd."""
 from acp_adapter.catalog import catalog_sessions
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_catalog_prefers_canonical_cwd_without_rewriting_storage(tmp_path):

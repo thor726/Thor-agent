@@ -122,7 +122,7 @@ def _default_profile_state(home):
 
 def _legacy_row(home):
     """A pre-authority CLI row the gateway has not imported yet, as the old in-process CLI wrote it."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(home / "state.db")
     try:
         db.create_session("legacy-cli", source="cli", model="fixture")

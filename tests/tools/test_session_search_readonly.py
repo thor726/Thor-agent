@@ -8,7 +8,7 @@ import sqlite3
 
 def test_search_does_not_create_current_storage_for_empty_or_foreign_reads(tmp_path, monkeypatch):
     from thor_constants import reset_thor_home_override, set_thor_home_override
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     import tools.session_search_tool
     from tools.registry import registry
 
@@ -44,7 +44,7 @@ def test_search_does_not_create_current_storage_for_empty_or_foreign_reads(tmp_p
 
 def test_search_reads_live_storage_without_a_write_commit(tmp_path, monkeypatch):
     from thor_constants import reset_thor_home_override, set_thor_home_override
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     import tools.session_search_tool
     from tools.registry import registry
 

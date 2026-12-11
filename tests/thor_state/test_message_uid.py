@@ -16,7 +16,7 @@ import re
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 UID_RE = re.compile(r"^[0-9a-f]{32}$")
 

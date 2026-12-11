@@ -198,7 +198,7 @@ async def _local(tmp_path, monkeypatch):
     from gateway.session_authority import SessionAuthority, initialize_session_authority
     from gateway.session_contract import SessionActor
     from gateway.session_local import create_local_session
-    from thor_state import AsyncSessionDB, SessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB, SessionDB
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setattr(SessionAuthority, '_schedule', lambda self, ref: None)  # admitted rows stay queued

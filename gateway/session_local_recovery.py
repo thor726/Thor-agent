@@ -277,7 +277,7 @@ def display_rows(db, target):
     REST transcript show it: every live row, and the newest compaction-archived rows that fit what the
     live rows leave of ``RESUME_HISTORY_BYTES`` (``truncated`` when older ones were left out). A lineage
     over the resume cap shows only the live rows."""
-    from thor_state import SessionResumeTooLargeError
+    from persistence.sqlite.state.session_db import SessionResumeTooLargeError
     live_rows = db.get_messages_as_conversation(target, include_row_ids=True)
     live = {row['_row_id'] for row in live_rows}
     try:

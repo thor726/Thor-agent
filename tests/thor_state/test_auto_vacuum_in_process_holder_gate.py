@@ -22,7 +22,7 @@ from persistence.sqlite.state import registry
 
 
 def _seed(path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=path)
     db.create_session("old", "cli")
@@ -47,7 +47,7 @@ def _make_prunable(db, session_id):
 
 def test_auto_vacuum_skips_while_a_live_sibling_holds_the_same_store(tmp_path):
     """Invariant: a genuinely LIVE sibling SessionDB for this path defers the VACUUM."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db_path = tmp_path / "state.db"
     _seed(db_path)

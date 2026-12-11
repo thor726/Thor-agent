@@ -6,7 +6,7 @@ import pytest
 from gateway.session_authority import SessionAuthority
 from gateway.session_contract import SessionActor, SessionRef
 from gateway.session_mutations import mutate_session
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 _CAPS = frozenset({'session:read', 'session:control', 'session:create'})

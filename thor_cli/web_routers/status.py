@@ -79,7 +79,7 @@ def _safe_call(mod, fn_name: str, default):
 def _count_status_active_sessions() -> int:
     """Best-effort status garnish. Opens read-only (via the shared stale-schema heal) so
     /api/status never routinely writes to state.db while another Thor process uses it."""
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
     # The heal helper bootstraps a missing store; this garnish must not — on a fresh install
     # /api/status polls would otherwise create state.db before the user's first session.
     if not Path(_default_db_path()).exists():
@@ -507,7 +507,7 @@ def _status_local_reads() -> dict[str, Any]:
 
 def _fts_rebuild_status() -> Optional[dict[str, Any]]:
     """Deferred FTS rebuild progress of this home's state.db (read-only open), or None."""
-    from thor_state import SessionDB as _SDB
+    from persistence.sqlite.state.session_db import SessionDB as _SDB
     from thor_constants import get_thor_home as _ghh
     _db_path = _ghh() / "state.db"
     if not _db_path.exists():

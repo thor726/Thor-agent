@@ -10,7 +10,7 @@ from unittest.mock import MagicMock
 import pytest
 from prompt_toolkit.utils import get_cwidth
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.thor_cli.test_cli_init import _make_cli
 
 

@@ -32,7 +32,7 @@ def _header_mode(path):
 
 
 def test_session_db_on_network_fs_starts_in_delete(network_home):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     with SessionDB(network_home / "state.db") as db:
         db.create_session("s", source="test")
         assert db._wal_active is False

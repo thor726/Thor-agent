@@ -26,7 +26,7 @@ from tools.delegate_tool import (
     _resolve_child_credential_pool,
 )
 from tools.delegate_tool_config import _load_config, _resolve_delegation_credentials
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _make_mock_parent(depth=0):

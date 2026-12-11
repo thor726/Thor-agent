@@ -24,7 +24,7 @@ import pytest
 
 import gateway.mirror as mirror_mod
 from gateway.mirror import _find_session_id, mirror_to_session
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 CHAT = "-1001"  # the reported shape: a Telegram forum group
 

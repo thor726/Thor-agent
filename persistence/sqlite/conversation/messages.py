@@ -35,7 +35,7 @@ from persistence.conversation.messages import (
 from persistence.core.conventions import RowVisibility
 from persistence.core.errors import CooldownRestoreRefused, PersistenceError, RewindRefused, SessionRowMissing
 from persistence.core.identity import JsonValue, MessageId, SessionId
-from thor_state import SessionResumeTooLargeError
+from persistence.sqlite.state.session_db import SessionResumeTooLargeError
 from persistence.sqlite.state.errors import classify_persistence_error
 from persistence.sqlite.state.identity import _restore_row_identity
 from persistence.sqlite.state.messages import _parse_tool_calls

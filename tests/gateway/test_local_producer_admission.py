@@ -43,7 +43,7 @@ class _Gateway:
                 'api_key': 'loopback-only'}}))
         monkeypatch.setattr(Path, 'home', lambda: tmp_path)
         monkeypatch.setenv('THOR_HOME', str(root))
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
         monkeypatch.setattr(thor_state, 'DEFAULT_DB_PATH', thor_state._IMPORT_DEFAULT_DB_PATH)
         self.turns, self.gate = [], None
         self.runner, self.connections = None, []
@@ -216,7 +216,7 @@ async def messaging(tmp_path, monkeypatch):
     from gateway.platforms.event import MessageEvent
     from gateway.session_authority import SessionAuthority, initialize_session_authority
     from gateway.session_ingress_context import native_callback, register_transport_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from plugins.platforms.discord.adapter import DiscordAdapter
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setenv('DISCORD_ALLOWED_USERS', '42')

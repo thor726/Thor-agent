@@ -12,7 +12,7 @@ import pytest
 
 
 from gateway.owner_identity import host_owner_subject, same_owner
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 MEMBERS = [{'member_id': 'one', 'profile': 'default', 'handle': 'one'},

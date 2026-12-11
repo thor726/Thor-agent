@@ -123,7 +123,7 @@ async def test_the_frame_carries_the_field_and_the_gateway_logs_it(tmp_path, cap
     """What a report can quote: the JSON-RPC ``error.data`` and one gateway log line."""
     from gateway.session_authority import SessionAuthority
     from gateway.session_controls import AuthorityConnection
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     detail = "unknown or invalid toolset name: 'gone_plugin'"
@@ -156,7 +156,7 @@ async def test_a_bare_refusal_does_not_warn(tmp_path, caplog):
     """A retrying client must not be able to flood the log: only a named refusal is a warning."""
     from gateway.session_authority import SessionAuthority
     from gateway.session_controls import AuthorityConnection
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     db = SessionDB(db_path=tmp_path / 'state.db')

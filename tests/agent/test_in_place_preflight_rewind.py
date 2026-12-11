@@ -29,7 +29,7 @@ def _reply(content, prompt_tokens):
 
 @pytest.fixture
 def session(tmp_path, monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from run_agent import AIAgent
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")

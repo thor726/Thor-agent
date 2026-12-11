@@ -11,8 +11,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import thor_state
-from thor_state import SessionDB
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import FTS_STORAGE_VERSION, SCHEMA_VERSION
 from thor_cli import session_recovery
 from thor_cli.session_recovery import (

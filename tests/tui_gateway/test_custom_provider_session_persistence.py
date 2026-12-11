@@ -28,7 +28,7 @@ import types
 from unittest.mock import MagicMock, patch
 
 import thor_cli.runtime_provider as rp
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 MIMO_URL = "https://token-plan-cn.xiaomimimo.com/v1"
 MIMO_KEY = "sk-mimo-entry-key"

@@ -60,7 +60,7 @@ def test_open_is_lazy_and_capabilities_health_create_nothing(home):
 
 def test_dict_shape_matches_direct_session_db(home):
     from persistence_assembly import open_persistence
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     with open_persistence(_scope(home), eager=True) as handle:
         handle.create_session("s1", "cli")
@@ -221,6 +221,6 @@ def test_live_stores_and_close_under(home):
 
 def test_transcript_write_patience_matches_session_db():
     from persistence_assembly import transcript_write_patience_s
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     assert transcript_write_patience_s() == SessionDB._TRANSCRIPT_WRITE_PATIENCE_S

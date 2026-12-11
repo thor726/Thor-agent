@@ -157,7 +157,7 @@ async def _restart(tmp_path, monkeypatch, old):
     from gateway.config import GatewayConfig
     from gateway.run import GatewayRunner
     from gateway.session_authority import initialize_session_authority
-    from thor_state import AsyncSessionDB, SessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB, SessionDB
     path = old.db.db_path
     old.db.close()
     runner = GatewayRunner(GatewayConfig(sessions_dir=tmp_path / 'sessions'))

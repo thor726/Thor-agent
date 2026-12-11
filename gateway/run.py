@@ -3427,7 +3427,7 @@ class GatewayRunner(
         after recording that recoverable state so ``__init__`` can record ``_session_db_init_error`` for the
         #88235 broadcast.
         """
-        from thor_state import AsyncSessionDB, _default_db_path
+        from persistence.sqlite.state.session_db import AsyncSessionDB, _default_db_path
         from persistence.sqlite.state.registry import acquire
         from gateway.session_db_recovery import RecoverableHandleCache
         path = Path(_default_db_path())

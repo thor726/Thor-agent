@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from persistence.sqlite.state import repair
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.fts import drop_retired_cjk_index
 from tests.thor_state import test_fts_cjk_index_retirement as retirement
 from tests.thor_state.test_fts_cjk_index_retirement import (
@@ -127,7 +127,7 @@ def test_a_full_temporary_volume_is_neither_healthy_nor_damage(cjk_db, monkeypat
     """The probe judges a copy of the store; a copy that does not fit says nothing either way about the store."""
     import argparse
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_cli import sessions_cmd
 
     before = _store_snapshot(cjk_db)

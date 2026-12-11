@@ -1,7 +1,7 @@
 """Schema creation, column reconciliation, and FTS DDL management for SessionDB.
 
 Plain mixin for ``thor_state.SessionDB`` (no ``__init__``/state of its own).
-Must never import thor_state (cycle); shared constants live in thor_state_common.
+Must never from persistence.sqlite.state import session_db as thor_state (cycle); shared constants live in thor_state_common.
 """
 
 import contextlib
@@ -37,7 +37,7 @@ from persistence.sqlite.state.errors import is_sqlite_lock_error
 from persistence.sqlite.state.titles import next_title_in_lineage
 
 # Pre-split logger identity so log filtering/capture is unchanged.
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _FTS_HOLDER_ESCALATE_ATTEMPTS = 3
 _FTS_HOLDER_ESCALATE_SECONDS = 60.0

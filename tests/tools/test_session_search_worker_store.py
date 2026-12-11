@@ -11,7 +11,7 @@ import json
 import pytest
 
 from agent.runtime_session_store import RuntimeSessionStore
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tools.session_search_tool import session_search
 
 

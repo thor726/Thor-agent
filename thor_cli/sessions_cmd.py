@@ -124,7 +124,7 @@ def _write_output(output, text, summary) -> None:
 # -- handlers that must run BEFORE SessionDB() is opened ----------------------
 
 def _cmd_repair(args):
-    from thor_state import DEFAULT_DB_PATH as db_path
+    from persistence.sqlite.state.session_db import DEFAULT_DB_PATH as db_path
     from persistence.sqlite.state.repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
     if not db_path.exists():
         print(f"No session database at {db_path} (nothing to repair).")
@@ -404,7 +404,7 @@ def _cmd_export(db, args):
         """The transfer projection holds every stored row in memory: the console export's per-session
         ``sessions.max_export_messages`` guard (0 disables) runs before any is loaded. ``None`` = the
         sessions a bare export loads."""
-        from thor_state import SessionExportTooLargeError, resolved_max_export_messages
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError, resolved_max_export_messages
         if shown:
             return False
         limit = resolved_max_export_messages()

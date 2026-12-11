@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from tui_gateway import server
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 class _ImmediateThread:

@@ -41,7 +41,7 @@ from persistence.sqlite.state.common import path_is_under as _path_is_under
 from persistence.sqlite.state.common import stat_db_file_identity as _stat_db_file_identity
 
 if TYPE_CHECKING:  # pragma: no cover - import cycle guard, typed only
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
 logger = logging.getLogger(__name__)
 
@@ -101,7 +101,7 @@ _path_lifecycle_locks: dict[Path, threading.Lock] = {}
 
 def _open_session_db(path: Path) -> SessionDB:
     """Construct the SessionDB for *path* (call-time import avoids cycles; tests patch this)."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     return SessionDB(db_path=path)
 
@@ -199,7 +199,7 @@ def acquire(db_path: Optional[Path] = None) -> SessionDB:
     but stays alive for its holders, and a fresh one is opened in its place. Raises
     whatever ``SessionDB.__init__`` raises; on a replacement-open failure the registry
     holds NO entry for the path."""
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     raw_path = Path(db_path) if db_path is not None else Path(_default_db_path())
     if os.name != "nt":

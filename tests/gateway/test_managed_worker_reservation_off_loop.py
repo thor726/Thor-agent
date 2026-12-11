@@ -43,7 +43,7 @@ def test_reservation_and_loss_writes_never_block_the_loop(tmp_path, monkeypatch,
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import Submission
     from gateway.session_policy import build_policy
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))

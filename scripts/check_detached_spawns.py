@@ -53,7 +53,7 @@ MARKER = "detached-spawn: ok"
 # The helper itself: the one place a detached spawn is the point.
 HELPER_FILES = {"thor_cli/process_identity.py"}
 SCAN_TREES = ("agent", "cron", "gateway", "thor_cli", "plugins", "tools", "tui_gateway", "acp_adapter", "pm", "utils")
-SCAN_ROOT_FILES = ("cli.py", "run_agent.py", "thor_state.py", "thor_constants.py")
+SCAN_ROOT_FILES = ("cli.py", "run_agent.py", "persistence/sqlite/state/session_db.py", "thor_constants.py")
 SKIP_PARTS = {"tests", "__pycache__", "evals", "node_modules"}
 _DETACH_OS_ATTRS = {"setsid", "setpgid", "setpgrp"}
 # Helpers that return detaching Popen kwargs (``start_new_session=True`` on POSIX).

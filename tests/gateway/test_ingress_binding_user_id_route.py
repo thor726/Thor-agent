@@ -45,7 +45,7 @@ def _reserve_homes(tmp_path, monkeypatch, names=("guest",)):
     root.mkdir(mode=0o700)
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("THOR_HOME", str(root))
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(
         thor_state, "DEFAULT_DB_PATH", thor_state._IMPORT_DEFAULT_DB_PATH)
     homes = [("default", root)]

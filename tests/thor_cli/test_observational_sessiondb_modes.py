@@ -10,7 +10,7 @@ from thor_cli import sessions_cmd
 
 def test_sessions_observational_commands_on_missing_store_stay_empty(monkeypatch, tmp_path, capsys):
     """Fresh profile: list/stats/pinned report empty without creating a writable store."""
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     db_path = tmp_path / "state.db"
     monkeypatch.setattr(thor_state, "_default_db_path", lambda: db_path)

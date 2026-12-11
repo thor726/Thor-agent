@@ -266,7 +266,7 @@ class TurnExplainersMixin:
             }
             if persistence_cause in ("corrupt", "fts_index"):
                 from thor_constants import get_default_thor_root
-                from thor_state import _default_db_path
+                from persistence.sqlite.state.session_db import _default_db_path
 
                 fill["db_path"] = str(db_path or _default_db_path())
                 fill["backups_dir"] = str(get_default_thor_root() / "backups")

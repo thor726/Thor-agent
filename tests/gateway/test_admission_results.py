@@ -1,7 +1,7 @@
 """Structured results are claim-owned and visible only after settlement."""
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (
     RuntimeStoreError, admit_session_input, begin_runtime_epoch,
     claim_session_input, recover_session_inputs,

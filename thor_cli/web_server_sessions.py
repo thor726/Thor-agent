@@ -88,7 +88,7 @@ def _session_mutation_context(request, profile):
     from gateway.session_contract import SessionActor
     from thor_cli.web_server import _has_valid_session_token
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     native = getattr(request.state, 'native_http_principal', None)
     session = getattr(request.state, 'session', None)
@@ -217,7 +217,7 @@ async def _mutate_via_gateway_owner(profile, actor, params):
     from thor_cli.gateway_runtime import discover_gateway_endpoint
     from thor_cli.gateway_runtime_discovery import DiscoveryError
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     home = Path(_cron_profile_home(profile)[1]) if profile else Path(_default_db_path()).parent
     # Discovery is read-only and never starts a gateway.
@@ -323,7 +323,7 @@ def _with_session_maintenance(profile, operation, *args):
     from fastapi import HTTPException
     from gateway.runtime_ownership import OwnershipConflict, exclusive_maintenance
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     home = Path(_cron_profile_home(profile)[1]) if profile else Path(_default_db_path()).parent
     try:
@@ -429,7 +429,7 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
 def _session_db_path_for_profile(profile: Optional[str]) -> Path:
     """state.db path for ``profile`` (None/empty = this process's own)."""
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     if profile:
         _name, home = _cron_profile_home(profile)

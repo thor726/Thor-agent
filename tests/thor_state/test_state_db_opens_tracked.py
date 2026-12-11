@@ -148,7 +148,7 @@ def test_restore_destination_connection_is_tracked(state_db, tracked, tmp_path):
 def test_set_journal_mode_switch_connection_is_tracked(state_db, tracked, monkeypatch):
     import argparse
     from thor_cli.sessions_cmd_journal_mode import cmd_set_journal_mode
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", state_db)
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", state_db)
     args = argparse.Namespace(sessions_action="set-journal-mode", mode="delete", db=None, force=True)
     assert cmd_set_journal_mode(args) == 0
     assert _key(state_db) in tracked

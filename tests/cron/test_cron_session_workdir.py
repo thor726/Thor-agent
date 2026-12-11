@@ -12,7 +12,7 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from cron.scheduler import run_job
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 _RUNTIME = {
     "api_key": "test-key",

@@ -8,7 +8,7 @@ nothing. An id a housekeeping sweep retired restores once its fence ages out, as
 import pytest
 
 from persistence.sqlite.state import runtime as rt
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.mutation_retirement import prune_retired_tombstones
 
 

@@ -89,7 +89,7 @@ async def test_a_session_compacted_by_0_22_2_resumes_on_its_compressed_tip(tmp_p
     await connection.close()
     first.db.close()
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     classic = SessionDB(db_path=db_path)
     _compact_like_0_22_2(classic, ref.session_id, 'classic-child-1')
     _compact_like_0_22_2(classic, 'classic-child-1', 'classic-child-2')
@@ -126,7 +126,7 @@ async def test_a_child_without_the_receipts_route_is_not_adopted(tmp_path, monke
     await connection.close()
     first.db.close()
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     classic = SessionDB(db_path=db_path)
     _compact_like_0_22_2(classic, ref.session_id, 'unrouted-child', route_columns=False)
     classic.close()
@@ -156,7 +156,7 @@ async def test_a_compacted_receipt_with_a_foreign_origin_stays_refused(tmp_path,
     await connection.close()
     first.db.close()
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     classic = SessionDB(db_path=db_path)
     _compact_like_0_22_2(classic, ref.session_id, 'classic-child')
     receipt = _receipt(classic, ref.session_id)
@@ -242,7 +242,7 @@ async def test_a_compression_chain_longer_than_one_walk_is_adopted_whole(tmp_pat
     await connection.close()
     first.db.close()
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     classic = SessionDB(db_path=db_path)
     children = [f'classic-child-{n}' for n in range(_CHAIN_CAP + 1)]
     _compact_chain_like_0_22_2(classic, ref.session_id, children)
@@ -274,7 +274,7 @@ async def test_a_chain_that_loops_back_past_one_walk_is_not_adopted(tmp_path, mo
     await connection.close()
     first.db.close()
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     classic = SessionDB(db_path=db_path)
     children = [f'classic-child-{n}' for n in range(_CHAIN_CAP + 1)]
     _compact_chain_like_0_22_2(classic, ref.session_id, children)

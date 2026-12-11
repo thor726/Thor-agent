@@ -12,7 +12,7 @@ import pytest
 
 from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.platforms.event import MessageEvent
-from thor_state import AsyncSessionDB
+from persistence.sqlite.state.session_db import AsyncSessionDB
 from gateway.session import (
     SessionContext,
     SessionEntry,

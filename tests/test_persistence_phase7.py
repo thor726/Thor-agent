@@ -65,7 +65,7 @@ def test_holder_process_is_dead():
 
 
 def test_thor_state_dead_holder_alias():
-    from thor_state import _compression_lock_holder_process_is_dead
+    from persistence.sqlite.state.session_db import _compression_lock_holder_process_is_dead
 
     assert _compression_lock_holder_process_is_dead("garbage") is False
     assert _compression_lock_holder_process_is_dead(f"pid={os.getpid()}") is False

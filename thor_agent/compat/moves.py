@@ -5,6 +5,7 @@ value changes. Plain dicts and no imports, because a process from an older relea
 """
 
 MOVES: dict[str, str] = {
+    "thor_state": "persistence.sqlite.state.session_db",
     "thor_state_write": "persistence.sqlite.state.write",
     "thor_state_worker_lifecycle": "persistence.sqlite.state.worker_lifecycle",
     "thor_state_worker_context": "persistence.sqlite.state.worker_context",

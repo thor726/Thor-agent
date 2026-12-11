@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB, StateDbCorruptError
+from persistence.sqlite.state.session_db import SessionDB, StateDbCorruptError
 from persistence.sqlite.state.errors import classify_persistence_error
 from persistence.sqlite.state.health import (
     is_structural_corruption_error,
@@ -175,7 +175,7 @@ def client(monkeypatch, _isolate_thor_home):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_cli.web_routers import profiles as profiles_routes
     from thor_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
     from thor_constants import get_thor_home

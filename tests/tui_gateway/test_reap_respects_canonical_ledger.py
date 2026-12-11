@@ -9,7 +9,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 from tui_gateway.server import _teardown_session
 

@@ -72,7 +72,7 @@ def resolve_latest_session(authority, actor, family, workspace=None):
 
 
 def validate_title(title):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     try:
         cleaned = SessionDB.sanitize_title(title) if isinstance(title, str) else None
     except ValueError:

@@ -13,7 +13,7 @@ def test_load_transcript_returns_db_messages_when_no_jsonl(tmp_path, monkeypatch
     at thor_state import time, before pytest's THOR_HOME monkeypatch
     fires — the autouse fixture's THOR_HOME override doesn't help here.)
     """
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
 
     config = GatewayConfig()

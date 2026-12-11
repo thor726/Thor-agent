@@ -157,7 +157,7 @@ async def test_close_pending_across_a_restart_still_decides(tmp_path, monkeypatc
     from gateway.session_authority import initialize_session_authority
     from gateway.session_local_recovery import recover_local_sessions
     from gateway.session_viewer_close import _PendingClose, _store_and_settle
-    from thor_state import AsyncSessionDB, SessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB, SessionDB
     runner, authority, ref, _actor = await _local(tmp_path, monkeypatch)
     target = _target(runner, authority, ref)
     evt = _process_event(authority, ref, target, 'proc_pending_close')

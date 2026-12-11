@@ -182,7 +182,7 @@ def _runner_authority(tmp_path, monkeypatch):
     from types import SimpleNamespace
     from gateway.run import GatewayRunner
     from gateway.session_authority import LiveSession, SessionAuthority
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     db = SessionDB(db_path=tmp_path / 'state.db')
     db.create_session('s', source='gui')

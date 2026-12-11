@@ -1,7 +1,7 @@
 """Lineage worker exclusion is one indexed probe, also on a state.db created before the index."""
 import sqlite3
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_lineage_worker_probe_is_indexed_on_new_and_upgraded_stores(tmp_path):

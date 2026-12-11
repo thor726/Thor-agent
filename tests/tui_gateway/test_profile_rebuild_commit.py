@@ -48,7 +48,7 @@ def test_tools_configure_uses_live_session_profile(tmp_path, monkeypatch, explic
 @pytest.mark.parametrize("has_agent_db", [True, False])
 def test_rebuild_preparation_failure_keeps_reachable_owner(tmp_path, monkeypatch, path, has_agent_db):
     from tui_gateway import server
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_constants import get_thor_home
 
     home = tmp_path / ".thor"

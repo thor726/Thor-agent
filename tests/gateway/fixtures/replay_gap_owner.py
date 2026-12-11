@@ -25,7 +25,7 @@ class Owner:
         from gateway.session_authority import LiveSession, SessionAuthority
         from gateway.session_contract import SessionRef
         from gateway.session_controls import AuthorityConnection
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from persistence.sqlite.state.runtime import begin_runtime_epoch
         self.loop, self.events, self.running = asyncio.get_running_loop(), asyncio.Queue(), threading.Event()
         self.pause, self.gaps, self.turns, self.ref = pause, [], [], SessionRef("owned", "s")

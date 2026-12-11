@@ -7,7 +7,7 @@ again). A pending receipt whose session row is gone with no deletion marker is s
 import asyncio
 from types import SimpleNamespace
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch
 from tools.bot_live_delivery import _locked, _read, _write
 

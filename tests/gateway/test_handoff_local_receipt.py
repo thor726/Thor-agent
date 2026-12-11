@@ -40,7 +40,7 @@ async def _handoff(runner, authority, sid, source):
     """The handoff watcher's repoint (``GatewayStartupMixin._handoff_repoint``) on the real store."""
     from gateway.run_startup import GatewayStartupMixin
     from gateway.session import AsyncSessionStore
-    from thor_state import AsyncSessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB
     route = runner.session_store._generate_session_key(source)
     gateway = SimpleNamespace(_session_db=AsyncSessionDB(authority.db), session_authority=authority,
                               async_session_store=AsyncSessionStore(runner.session_store))
@@ -337,7 +337,7 @@ def _resume_gateway(runner, authority):
     """The platform's ``/resume`` handler (``GatewayRunner._handle_resume_command``) on the real store,
     run by an admin (``--all`` widens it to every titled conversation)."""
     from gateway.run import GatewayRunner
-    from thor_state import AsyncSessionDB
+    from persistence.sqlite.state.session_db import AsyncSessionDB
     gateway = object.__new__(GatewayRunner)
     gateway.adapters, gateway.config, gateway._voice_mode, gateway._running_agents = {}, runner.config, {}, {}
     gateway._session_db, gateway.session_store = AsyncSessionDB(authority.db), runner.session_store
@@ -458,7 +458,7 @@ async def test_a_moved_conversation_mounted_by_startup_recovery_stays_writable_o
     from tests.gateway.test_command_bypass_active_session import _StubAdapter
     monkeypatch.setenv('TELEGRAM_ALLOWED_USERS', '42')
     monkeypatch.setattr('gateway.run._thor_home', tmp_path)
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', tmp_path / 'state.db')
 
     def boot():
         runner = GatewayRunner(GatewayConfig(multiplex_profiles=False, sessions_dir=tmp_path / 'sessions'))
@@ -576,7 +576,7 @@ def _serve(tmp_path, monkeypatch):
     """A multiplexed gateway's homes: the default profile and a named ``bot`` profile, each with its
     own ``state.db``; ``bot`` delivers to a Telegram home channel."""
     from pathlib import Path
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     root = tmp_path / '.thor'
     bot = root / 'profiles' / 'bot'
     bot.mkdir(parents=True, mode=0o700)

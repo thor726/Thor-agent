@@ -1,7 +1,7 @@
 """Full-text / trigram / CJK message search and FTS maintenance for SessionDB.
 
 Plain mixin for ``thor_state.SessionDB`` (no ``__init__``/state of its own).
-Must never import thor_state (cycle); shared constants live in thor_state_common.
+Must never from persistence.sqlite.state import session_db as thor_state (cycle); shared constants live in thor_state_common.
 """
 
 import contextlib
@@ -26,7 +26,7 @@ from persistence.sqlite.state.common import (
 from persistence.sqlite.state.fts import fts_layout_current, fts_layout_drift
 
 # Pre-split logger identity so log filtering/capture is unchanged.
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 
 @dataclass

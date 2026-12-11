@@ -18,8 +18,8 @@ from typing import Any, Dict, Optional
 from thor_cli.sqlite_runtime import is_sqlite_wal_reset_vulnerable as _is_sqlite_wal_reset_vulnerable
 from persistence.sqlite.state.errors import is_sqlite_lock_error
 
-# Log-record parity with the origin module (caplog tests pin "thor_state").
-logger = logging.getLogger("thor_state")
+# Log-record parity with the origin module (caplog tests pin "persistence.sqlite.state.session_db").
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 
 # WAL needs mmap shared memory + fcntl byte-range locks. Network filesystems (NFS, SMB/CIFS, some FUSE, WSL1) raise

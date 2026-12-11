@@ -19,7 +19,7 @@ from unittest.mock import MagicMock, patch
 from agent import compression_facade
 from agent import conversation_compression
 from agent.conversation_compression import CompressionCommitFence
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _build_agent(db: SessionDB, session_id: str):

@@ -14,7 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from thor_state import SessionDB, StateDbCorruptError
+from persistence.sqlite.state.session_db import SessionDB, StateDbCorruptError
 from persistence.sqlite.state.wal import _on_disk_journal_mode
 
 
@@ -41,7 +41,7 @@ class TestFailClosedAfterNotADb:
         try:
             db.create_session(session_id="s1", source="cli", model="test")
             reopen = MagicMock()
-            monkeypatch.setattr("thor_state._connect_tracked_db", reopen)
+            monkeypatch.setattr("persistence.sqlite.state.session_db._connect_tracked_db", reopen)
             db._conn = _NotADbOnce(real_conn)
             with pytest.raises(sqlite3.DatabaseError, match="not a database") as excinfo:
                 db.create_session(session_id="s2", source="cli", model="test")

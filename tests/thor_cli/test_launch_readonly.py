@@ -17,7 +17,7 @@ def test_resume_and_exit_read_without_writing(tmp_path, populated):
     env.update(HOME=str(tmp_path), USERPROFILE=str(tmp_path), THOR_HOME=str(home), PYTHONPATH=str(repo))
     code = '''
 from pathlib import Path
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.main import _resolve_last_session, _resolve_session_by_name_or_id
 from thor_cli.main_tui_launch import _print_tui_exit_summary
 import os

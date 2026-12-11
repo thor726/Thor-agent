@@ -12,7 +12,7 @@ instead of writing a duplicate.
 import types
 
 from agent.turn_context import _stage_turn_user_message
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 from tui_gateway import server
 

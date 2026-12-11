@@ -12,7 +12,7 @@ from unittest.mock import Mock
 import pytest
 
 from agent.prompt_refresh import stamp_prompt_epoch
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.tools import test_delegate_transcript_readiness as transcript_readiness
 from tools.delegate_tool import _build_child_agent
 from tools.process_registry_notifications import format_process_notification

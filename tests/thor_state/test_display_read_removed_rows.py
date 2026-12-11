@@ -4,7 +4,7 @@ those rows, and repeated in-place compaction leaves one removed copy of the carr
 (review of #140971). Real SessionDB, real ``archive_and_compact``."""
 import sqlite3
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 BIG = 'x' * 100_000
 

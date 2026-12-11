@@ -1,6 +1,6 @@
 """Deletion cannot erase an admitted input or an adopted worker."""
 import pytest
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state import runtime as rt
 
 

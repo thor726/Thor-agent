@@ -580,7 +580,7 @@ class TestDeleteProfile:
         enters the routing index, resolves a profile whose directory is gone, and logs
         ``Profile '<name>' does not exist`` on every subsequent event.
         """
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         import time
 
         tmp_path = profile_env
@@ -631,7 +631,7 @@ class TestDeleteProfile:
         would be undone by its next save. When it cannot be reached the delete is NOT a clean
         success: the identity settlement is reported as pending, with the retry named.
         """
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from thor_cli.profiles import ProfileIdentitySettlementPending
 
         tmp_path = profile_env
@@ -1222,7 +1222,7 @@ class TestRenameProfile:
         """No live gateway → the CLI performs the durable rekey itself so a renamed profile's session
         keys / profile_name / routing rows follow the new name (else inbound events on the old name's
         chats resolve to a nonexistent profile and flood errors.log)."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         tmp_path = profile_env
         create_profile("oldname", no_alias=True)
         old_dir = tmp_path / ".thor" / "profiles" / "oldname"
@@ -1283,7 +1283,7 @@ class TestRenameProfile:
         migrate-identity <old> <new>` rekeys the durable rows once no gateway holds the store, and
         is idempotent (a second run has nothing left to rekey but still succeeds)."""
         from thor_cli.profile_cmd import cmd_profile
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from argparse import Namespace
         tmp_path = profile_env
         create_profile("oldname", no_alias=True)

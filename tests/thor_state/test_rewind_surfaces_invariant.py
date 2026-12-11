@@ -12,7 +12,7 @@ import pytest
 
 from gateway.config import GatewayConfig
 from gateway.session import SessionStore
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.rewind import RewindTargetUnavailableError
 
 SURFACES = ("cli", "gateway", "tui")

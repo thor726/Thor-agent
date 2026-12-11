@@ -11,7 +11,7 @@ import sqlite3
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import repair as thor_state_repair
 from persistence.sqlite.state.repair import repair_state_db_schema
 

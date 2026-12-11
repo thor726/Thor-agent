@@ -1,7 +1,7 @@
 """Session listing/rich rows, export, and import (portability) for SessionDB.
 
 Plain mixin for ``thor_state.SessionDB`` (no ``__init__``/state of its own).
-Must never import thor_state (cycle); shared constants live in thor_state_common.
+Must never from persistence.sqlite.state import session_db as thor_state (cycle); shared constants live in thor_state_common.
 """
 
 import logging
@@ -26,7 +26,7 @@ from persistence.sqlite.state.messages import _parse_tool_calls, _tool_calls_cou
 import itertools
 
 # Pre-split logger identity so log filtering/capture is unchanged.
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _IMPORT_SESSION_TEXT_FIELDS = (
     "source", "user_id", "model", "system_prompt", "end_reason", "cwd", "git_branch", "git_repo_root",

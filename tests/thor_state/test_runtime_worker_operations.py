@@ -1,7 +1,7 @@
 """Worker receipts cover the real transcript serializer, not a text-only substitute."""
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import RuntimeStoreError, begin_runtime_epoch, register_worker_execution
 from agent.message_metadata import CANONICAL_ROW, DB_ROW_SNAPSHOT
 

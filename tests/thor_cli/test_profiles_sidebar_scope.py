@@ -51,7 +51,7 @@ def client(monkeypatch, profiles_on_disk):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_cli.web_server import _SESSION_HEADER_NAME, _SESSION_TOKEN, app
     from thor_constants import get_thor_home
 
@@ -71,7 +71,7 @@ def _seed_session(home, session_id, *, source, cwd=None, tokens=None, cost=None,
     """
     import sqlite3
 
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=home / "state.db")
     try:
@@ -304,7 +304,7 @@ class TestSidebarShowSubagents:
 
     @staticmethod
     def _seed_subagent(home, parent_id, child_id):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         _seed_session(home, parent_id, source="desktop")
         db = SessionDB(db_path=home / "state.db")

@@ -74,8 +74,8 @@ def test_sessions_db_open_failure_points_to_repair(monkeypatch, capsys):
         def __init__(self, *a, **k):
             raise RuntimeError("database disk image is malformed")
 
-    monkeypatch.setattr("thor_state.SessionDB", _Boom)
-    import thor_state
+    monkeypatch.setattr("persistence.sqlite.state.session_db.SessionDB", _Boom)
+    from persistence.sqlite.state import session_db as thor_state
     # `list` is read-only: a missing store prints "empty" instead; make the file exist so the
     # open failure is the real corrupt-database case this copy is for.
     db_path = thor_state._default_db_path()

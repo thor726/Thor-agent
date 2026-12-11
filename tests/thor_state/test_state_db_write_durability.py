@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import repair_state_db_schema
+from persistence.sqlite.state.session_db import repair_state_db_schema
 from persistence.sqlite.state.repair import _connect_repair_durable
 
 

@@ -189,7 +189,7 @@ def test_show_status_reports_gateway_session_last_activity(monkeypatch, capsys, 
     from thor_cli import status as status_mod
     import thor_cli.auth as auth_mod
     import thor_cli.gateway as gateway_mod
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     import time
 
     monkeypatch.setenv("THOR_HOME", str(tmp_path))

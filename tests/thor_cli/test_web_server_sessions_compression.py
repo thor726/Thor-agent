@@ -19,7 +19,7 @@ class _SessionsCompressionEndpoints:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
         from thor_constants import get_thor_home
         from thor_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
@@ -38,7 +38,7 @@ class TestSessionStatsCompressionChildren(_SessionsCompressionEndpoints):
         """Stats counts every physical row while the paired list collapses each
         chain to one row — total/active_store/archived were inflated by the
         hidden chain links and never matched the listed rows."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB()
         try:
@@ -85,7 +85,7 @@ class TestDeleteSessionCompressionChain(_SessionsCompressionEndpoints):
         from gateway.session_authority import LiveSession, SessionAuthority
         from thor_cli.web_server import app
         from thor_constants import get_thor_home
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from persistence.sqlite.state.runtime import begin_runtime_epoch
 
         db = SessionDB()
@@ -124,7 +124,7 @@ class TestBulkDeleteCompressionChain(_SessionsCompressionEndpoints):
         chain — otherwise the root resurfaces as the previous link on the next
         reload and the user sees the delete "not work". ``deleted`` counts
         selected rows, and other lineages / standalone rows survive untouched."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB()
         try:

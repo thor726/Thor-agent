@@ -21,7 +21,7 @@ import threading
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ class TestAppendAfterClose:
         db.close()
         assert db._conn is None
 
-        with caplog.at_level(logging.WARNING, logger="thor_state"):
+        with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
             msg_id = db.append_message(
                 "s1", "assistant", content="flushed after teardown"
             )

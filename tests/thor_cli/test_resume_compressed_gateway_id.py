@@ -63,7 +63,7 @@ def _gateway_store(loop, authority, tmp_path):
     from thor_cli.gateway_client import GatewayClientError
     from thor_cli.gateway_connection import GatewayConnection, SessionState
     from thor_cli.gateway_session_store import GatewaySessionStore
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     states = {}
     connection = types.SimpleNamespace(final=False, launch_api_key=None, launch_api_key_typed=False,
                                        state=lambda sid: states.setdefault(sid, SessionState(sid)))

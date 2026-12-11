@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 STRANDED_ID = "20260823_043331_c93770"
 

@@ -24,7 +24,7 @@ def isolated_kanban_home(monkeypatch):
     os.makedirs(os.path.join(test_home, "profiles", "default"), exist_ok=True)
     monkeypatch.setenv("THOR_HOME", test_home)
     for mod in list(sys.modules.keys()):
-        if mod.startswith("thor_cli") or mod.startswith("thor_state") or mod == "thor_constants":
+        if mod.startswith("thor_cli") or mod.startswith("persistence.sqlite.state.session_db") or mod == "thor_constants":
             del sys.modules[mod]
     yield test_home
 

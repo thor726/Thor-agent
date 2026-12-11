@@ -9,7 +9,7 @@ from agent.prompt_cache_clock import (
     CacheEvent, cache_window, event_from_json, event_to_json, record_attempt_sent, record_cache_response, stored_cache_window,
 )
 from agent.usage_pricing import normalize_usage
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 _OR = ("openrouter", "https://openrouter.ai/api/v1", "anthropic/claude-sonnet-4.6")
 

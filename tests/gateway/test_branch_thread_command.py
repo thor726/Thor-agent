@@ -11,7 +11,7 @@ import pytest
 from gateway.config import GatewayConfig, Platform
 from gateway.platforms.event import MessageEvent
 from gateway.session import SessionSource, SessionStore
-from thor_state import AsyncSessionDB
+from persistence.sqlite.state.session_db import AsyncSessionDB
 
 
 class _ThreadAdapter:
@@ -27,7 +27,7 @@ class _ThreadAdapter:
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
     return SessionStore(sessions_dir=tmp_path, config=GatewayConfig())

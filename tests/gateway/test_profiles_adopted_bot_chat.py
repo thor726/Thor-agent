@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from gateway.session_contract import SessionActor
 from gateway.session_group_controls import _profiles
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.local_migration import bind_legacy_target
 
 

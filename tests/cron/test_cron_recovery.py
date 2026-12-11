@@ -8,7 +8,7 @@ from gateway import run, session_cron
 from gateway.session import SessionStore
 from gateway.session_authority import SessionAuthority
 from gateway.config import GatewayConfig
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch, claim_session_input, settle_session_input
 
 

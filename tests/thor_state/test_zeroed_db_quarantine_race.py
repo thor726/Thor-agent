@@ -10,7 +10,7 @@ import os
 import threading
 from pathlib import Path
 
-import thor_state as hs
+from persistence.sqlite.state import session_db as hs
 from persistence.sqlite.state import repair as thor_state_repair
 
 

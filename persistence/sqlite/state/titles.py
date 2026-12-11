@@ -23,8 +23,8 @@ def bot_chat_title_released(archived: Any, auto_archived: Any, tip_end_reason: O
     "absent" never meets a name it cannot take."""
     return bool(archived) and not auto_archived and (tip_end_reason or "") not in _RECOVERABLE_END_REASONS
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 # ASCII controls (keeping \t \n \r for the whitespace collapse), then zero-width,
 # bidi override, object-replacement and interlinear-annotation code points.
@@ -62,7 +62,7 @@ class SessionTitlesMixin:
     def sanitize_title(title: Optional[str]) -> Optional[str]:
         """Strip control/zero-width/bidi chars (and lone surrogates sqlite3 cannot bind),
         collapse whitespace, normalize empty to None. ValueError past MAX_TITLE_LENGTH."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         if not title:
             return None
         cleaned = _TITLE_INVISIBLE_RE.sub('', _TITLE_CONTROL_RE.sub('', _sanitize_surrogates(title)))

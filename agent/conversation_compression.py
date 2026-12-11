@@ -1381,7 +1381,7 @@ def _lock_api_is_absent_on_session_db(lock_db: Any) -> bool:
     Only the exact old ``thor_state.SessionDB`` class (hot-reload skew) may fail open; proxies, lookalikes,
     non-callables and descriptor failures fail closed."""
     try:
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         missing = object()
         return (
             type(lock_db) is SessionDB

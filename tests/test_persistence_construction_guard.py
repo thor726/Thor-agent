@@ -6,7 +6,7 @@ constructing ``SessionDB`` directly.
 Exceptions, each with its reason:
 - ``persistence_assembly.py`` — the door itself; its reader backend constructs
   the owned read-only ``SessionDB`` behind the handle.
-- ``thor_state_registry.py`` — the shared-store factory the door binds through
+- ``persistence/sqlite/state/registry.py`` — the shared-store factory the door binds through
   (one registry reference per handle).
 - ``thor_cli/session_recovery.py`` — builds a fresh destination database at an
   arbitrary output path for offline recovery; that file is not a profile
@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWLIST = {
     "persistence_assembly.py",
-    "persistence.sqlite.state.registry.py",
+    "persistence/sqlite/state/registry.py",
     "thor_cli/session_recovery.py",
 }
 SKIP_DIRS = {"tests", "evals", ".git", "__pycache__", "node_modules"}

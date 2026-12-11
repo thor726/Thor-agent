@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from persistence.sqlite.state import common as thor_state_common
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 _HOLD_ADMISSION_SCRIPT = """

@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import SCHEMA_VERSION
 from thor_cli import sessions_cmd
 from thor_cli.web_server_sessions import _open_session_db_at_path
@@ -34,7 +34,7 @@ def _legacy_store(tmp_path, monkeypatch):
             conn.execute(f'DROP TABLE {table}')
         conn.commit()
         assert conn.execute('SELECT version FROM schema_version').fetchone()[0] == SCHEMA_VERSION
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', path)
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', path)
     monkeypatch.setattr(sessions_cmd, 'get_thor_home', lambda: tmp_path)
     return path
 
@@ -82,7 +82,7 @@ def test_canonical_store_is_unchanged(tmp_path, monkeypatch, with_history):
         if with_history:
             db.create_session('normal', source='cli')
             db.append_message('normal', role='user', content='normal')
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', path)
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', path)
     before = path.read_bytes()
     assert sessions_cmd._cmd_repair(SimpleNamespace(check_only=False)) in (None, 0)
     assert path.read_bytes() == before
@@ -130,7 +130,7 @@ def test_repair_restores_missing_indexed_column(tmp_path, monkeypatch):
     with SessionDB(db_path=path) as db:
         db.create_session('retained', source='cli')
         db.append_message('retained', role='user', content='history survives')
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', path)
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', path)
     with closing(sqlite3.connect(path)) as conn:
         conn.execute('DROP INDEX idx_async_delegations_delivery')
         conn.execute('ALTER TABLE async_delegations DROP COLUMN completed_at')

@@ -27,7 +27,7 @@ from thor_cli.web_models import (
 from thor_cli.web_routers._common import (
     CORRUPT_STORE_DETAIL, corrupt_store_as_status, log as _log, destructive_profile, http_failure,
 )
-from thor_state import is_malformed_db_error
+from persistence.sqlite.state.session_db import is_malformed_db_error
 from persistence.sqlite.state.errors import SessionActiveWriteGuardError, StateDbReplacedError, is_transient_sqlite_error
 from persistence.sqlite.state.health import STORAGE_CORRUPT, note_storage_error, storage_state
 
@@ -855,7 +855,7 @@ async def delete_session_endpoint(session_id: str, request: Request, profile: Op
                                   request_id: Optional[str] = None, expected_revision: Optional[int] = None,
                                   expected_generation: Optional[int] = None):
     from thor_cli.web_server_sessions import _mutate_session_request
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     try:
         result = await _mutate_session_request(request, profile, session_id,
             request_id=request_id, expected_revision=expected_revision,
@@ -888,7 +888,7 @@ def _owner_db_for(request: Request, profile: Optional[str]):
     if runner is None:
         return None
     from gateway.session_authorities import authority_for_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
     home = Path(_cron_profile_home(profile)[1]) if profile else Path(_default_db_path()).parent
     authority = authority_for_home(runner, home)
     return getattr(authority, "db", None)

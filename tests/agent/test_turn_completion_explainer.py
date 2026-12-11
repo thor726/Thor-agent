@@ -272,7 +272,7 @@ def test_explanation_cause_ignored_for_other_reasons():
 def test_classify_persistence_error_categories():
     import sqlite3
 
-    from thor_state import classify_persistence_error
+    from persistence.sqlite.state.session_db import classify_persistence_error
 
     assert classify_persistence_error(
         sqlite3.OperationalError("database is locked")
@@ -297,7 +297,7 @@ def test_classify_persistence_error_corruption_beats_disk_bucket():
     comment thread, v0.20.0 malformed-DB incident)."""
     import sqlite3
 
-    from thor_state import classify_persistence_error
+    from persistence.sqlite.state.session_db import classify_persistence_error
 
     assert classify_persistence_error(
         sqlite3.DatabaseError("database disk image is malformed")
@@ -320,7 +320,7 @@ def test_classify_persistence_error_reuses_disk_full_markers():
     must classify as 'disk' — the two classifiers can never drift apart."""
     import errno
 
-    from thor_state import classify_persistence_error
+    from persistence.sqlite.state.session_db import classify_persistence_error
 
     assert classify_persistence_error("ENOSPC writing state.db") == "disk"
     assert classify_persistence_error(
@@ -336,9 +336,9 @@ def test_classify_persistence_error_compression_busy_is_distinct():
     storage damage — but its message contains neither 'locked' nor 'busy',
     so it must classify by exception type (and by phrase for RPC-wrapped
     strings). This is the exact failure mode of issue #81227."""
-    from thor_state import SessionCompressionInProgressError
+    from persistence.sqlite.state.session_db import SessionCompressionInProgressError
     from persistence.sqlite.state.errors import CompressionSessionBusyError
-    from thor_state import classify_persistence_error
+    from persistence.sqlite.state.session_db import classify_persistence_error
 
     assert classify_persistence_error(
         SessionCompressionInProgressError(
@@ -358,7 +358,7 @@ def test_classify_persistence_error_compression_busy_is_distinct():
 
 
 def test_classify_persistence_error_turn_lease_lost_is_distinct():
-    from thor_state import classify_persistence_error
+    from persistence.sqlite.state.session_db import classify_persistence_error
     from persistence.sqlite.state.errors import SessionTurnLeaseLostError
 
     assert classify_persistence_error(
@@ -374,7 +374,7 @@ def test_classify_persistence_error_turn_lease_lost_is_distinct():
 def test_persistence_error_causes_tuple_matches_classifier():
     """PERSISTENCE_ERROR_CAUSES must cover every value the classifier can
     return (consumers like cron suppression iterate it)."""
-    from thor_state import classify_persistence_error
+    from persistence.sqlite.state.session_db import classify_persistence_error
     from persistence.sqlite.state.errors import PERSISTENCE_ERROR_CAUSES
 
     probes = (
@@ -399,7 +399,7 @@ def test_classify_persistence_error_fts_provenance_order():
     "provably FTS-only" (#97794 review)."""
     import sqlite3
 
-    from thor_state import SessionDB, classify_persistence_error
+    from persistence.sqlite.state.session_db import SessionDB, classify_persistence_error
     from persistence.sqlite.state.errors import SQLITE_CORRUPT_VTAB, is_fts_scoped_corruption_error
 
     def _err(text, code=None, cls=sqlite3.DatabaseError):
@@ -532,6 +532,6 @@ def test_run_conversation_partial_stream_recovery_surfaces_explanation():
 
 def test_classify_persistence_error_quarantined_handle_is_corrupt() -> None:
     """A quarantined SessionDB raises the typed error; it stays in the corrupt bucket."""
-    from thor_state import StateDbCorruptError, classify_persistence_error
+    from persistence.sqlite.state.session_db import StateDbCorruptError, classify_persistence_error
 
     assert classify_persistence_error(StateDbCorruptError("quarantined")) == "corrupt"

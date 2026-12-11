@@ -9,6 +9,7 @@ the test, so a new one is a reviewed decision, not a silent regression.
 import asyncio
 import os
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -37,7 +38,7 @@ KEPT_ON_LOOP = {
 # turn). Their direct reads (the innermost caller of the store) must never be on the loop again.
 MOVED_OFF_LOOP = {('gateway/session_cron.py', 'operation'), ('gateway/session_cron.py', '_read_admission'),
                   ('gateway/session_authority.py', '_claim_next'), ('gateway/session_results.py', 'admission_result')}
-HOT_READS = {('persistence.sqlite.state.runtime.py', 'get_session_admission'), ('persistence.sqlite.state.runtime.py', 'list_session_admissions'),
+HOT_READS = {('persistence/sqlite/state/runtime.py', 'get_session_admission'), ('persistence/sqlite/state/runtime.py', 'list_session_admissions'),
              ('gateway/session_results.py', 'admission_result')}
 
 
@@ -52,13 +53,13 @@ def recording():
 
 
 def _site(record):
-    root = os.path.dirname(os.path.abspath(guard.__file__)) + os.sep
+    root = str(Path(guard.__file__).resolve().parents[3]) + os.sep
     path = record['site'].rsplit(':', 1)[0]
     return path.removeprefix(root), record['function']
 
 
 def test_guard_is_inert_until_installed(tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     guard.uninstall()
     assert not getattr(SessionDB, '_loop_guard_installed', False)
     db = SessionDB(tmp_path / 'state.db')
@@ -73,7 +74,7 @@ def test_guard_is_inert_until_installed(tmp_path):
 
 
 def test_raise_mode_refuses_on_the_loop_thread_and_allows_workers(tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(tmp_path / 'state.db')
     guard.install('raise')
 
@@ -102,7 +103,7 @@ def test_gateway_startup_installs_the_guard_from_config_yaml(tmp_path, monkeypat
     loop = asyncio.new_event_loop()
     try:
         start_loop_liveness_guards(owner, loop)
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         assert SessionDB._loop_guard_installed and guard._state['mode'] == 'warn'
         guard.uninstall()
         (tmp_path / 'config.yaml').write_text('gateway: {}\n', encoding='utf-8')
@@ -130,7 +131,7 @@ async def test_cron_run_and_inbound_turn_touch_sessiondb_on_the_loop_only_where_
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setenv('TELEGRAM_ALLOWED_USERS', '42')
     monkeypatch.setattr('gateway.run._thor_home', tmp_path)
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', tmp_path / 'state.db')
     monkeypatch.setattr(run, '_load_gateway_config', lambda *a: {'model': {}, 'platform_toolsets': {'cli': []}})
     monkeypatch.setattr(jobs, 'get_job', lambda jid: {'id': jid, 'prompt': 'p', 'model': 'm', 'name': 'job'})
     release = threading.Event()

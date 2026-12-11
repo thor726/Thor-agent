@@ -23,13 +23,13 @@ IMAGE_CONTENT = [
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     home = tmp_path / ".thor"
     home.mkdir(parents=True)
     monkeypatch.setenv("THOR_HOME", str(home))
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", home / "state.db")
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", home / "state.db")
 
     db = SessionDB(home / "state.db")
     try:

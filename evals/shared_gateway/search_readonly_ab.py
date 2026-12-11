@@ -15,7 +15,7 @@ def child(repo, case, account):
     os.environ['HOME'] = str(account)
     os.environ['THOR_HOME'] = str(home)
     sys.path.insert(0, str(repo))
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     import tools.session_search_tool as search
     from tools.registry import registry
 

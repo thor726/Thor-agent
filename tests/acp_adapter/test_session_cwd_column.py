@@ -13,7 +13,7 @@ import json
 from types import SimpleNamespace
 
 from acp_adapter.session import SessionManager
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _manager(db):

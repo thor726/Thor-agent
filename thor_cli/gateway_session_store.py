@@ -117,7 +117,7 @@ class GatewaySessionStore:
             raise AttributeError(name)
         if name in _READS:
             if name in {"sanitize_title", "session_yolo_enabled"}:
-                from thor_state import SessionDB
+                from persistence.sqlite.state.session_db import SessionDB
                 return getattr(SessionDB, name)
             db = self._db()
             if db is None:

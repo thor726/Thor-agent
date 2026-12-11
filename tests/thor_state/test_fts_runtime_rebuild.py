@@ -21,10 +21,10 @@ import time
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import holders as thor_state_holders
 from persistence.sqlite.state import schema as thor_state_schema
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import FTS_REBUILD_DEFERRAL_KEY, FTS_STALE_KEY, LEGACY_FTS_SQL, LEGACY_FTS_TRIGRAM_SQL, SCHEMA_SQL, _FTS_TRIGGERS
 from persistence.sqlite.state.dbfile import _concrete_state_db_holder_pids, _is_inactive_orphan_desktop_holder
 
@@ -348,7 +348,7 @@ class TestRuntimeFtsRebuild:
         # Structural corruption quarantines the handle: the typed error wraps
         # the original (cause preserved, SQLite result code copied) and the
         # sticky flag is set, so later writes fail fast.
-        from thor_state import StateDbCorruptError
+        from persistence.sqlite.state.session_db import StateDbCorruptError
 
         assert isinstance(caught.value, StateDbCorruptError)
         assert caught.value.__cause__ is structural
@@ -945,7 +945,7 @@ class TestPhysicalCorruptionAcceptance:
         db = SessionDB(db_path=db_path)
         try:
             caplog.clear()
-            with caplog.at_level("WARNING", logger="thor_state"):
+            with caplog.at_level("WARNING", logger="persistence.sqlite.state.session_db"):
                 with pytest.raises(sqlite3.DatabaseError) as caught:
                     db.append_message("s1", "user", "post-corruption write")
             # The genuine structural error propagated, not an FTS retry result.
@@ -964,14 +964,14 @@ class TestPhysicalCorruptionAcceptance:
             # Structural damage quarantines the handle: typed error, sticky
             # flag, later writes fail fast, and close() must not checkpoint
             # the WAL over a damaged page image (the #90950 page-1 clobber).
-            from thor_state import StateDbCorruptError
+            from persistence.sqlite.state.session_db import StateDbCorruptError
 
             assert isinstance(caught.value, StateDbCorruptError)
             assert db._db_corrupt is True
             with pytest.raises(StateDbCorruptError):
                 db.append_message("s1", "user", "second write after corruption")
             caplog.clear()
-            with caplog.at_level("WARNING", logger="thor_state"):
+            with caplog.at_level("WARNING", logger="persistence.sqlite.state.session_db"):
                 db.close()
             assert "Skipping the close-time WAL checkpoint" in caplog.text
         finally:

@@ -15,7 +15,7 @@ import io
 import time
 import types
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import entry, server
 from thor_cli import model_switch_providers
 

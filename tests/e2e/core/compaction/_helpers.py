@@ -545,7 +545,7 @@ class Scenario:
 
     # agent side ---------------------------------------------------------------------------------
     def build_agent(self) -> Any:
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from run_agent import AIAgent
 
         if self.db is None:

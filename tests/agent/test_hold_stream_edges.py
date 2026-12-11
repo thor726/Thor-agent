@@ -104,7 +104,7 @@ def _assistant_commentary(request: dict) -> list:
 def test_held_commentary_stays_out_of_history_but_in_the_model_context():
     from gateway.session_controls import display_projection
     from thor_cli import plugins
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     home = Path(os.environ["THOR_HOME"])
     with FakeLLMServer(redactor_turn() + [Text("ok")]) as server:

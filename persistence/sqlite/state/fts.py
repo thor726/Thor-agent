@@ -10,8 +10,8 @@ from typing import Sequence
 from persistence.sqlite.state.common import FTS_SQL, FTS_STALE_KEY, FTS_TRIGRAM_SQL, _FTS_TRIGGERS
 from persistence.sqlite.state.errors import is_fts_scoped_corruption_error, is_sqlite_lock_error
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _FTS_DDL_TABLES = ("messages_fts", "messages_fts_trigram")
 

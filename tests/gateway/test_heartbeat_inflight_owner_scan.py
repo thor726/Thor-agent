@@ -8,7 +8,7 @@ from gateway.config import Platform
 from gateway.session import SessionSource
 from gateway.session_authority import SessionAuthority
 from thor_cli.heartbeat import HeartbeatState, save_heartbeat
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch
 
 

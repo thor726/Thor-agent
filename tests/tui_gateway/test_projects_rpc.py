@@ -554,7 +554,7 @@ def _create_project(home: Path, name: str, folder: Path, *, use: bool = False) -
 
 def _create_session(home: Path, session_id: str, cwd: Path) -> None:
     """Seed one message-bearing session in ``home``'s state.db."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=home / "state.db")
     try:
@@ -571,7 +571,7 @@ def _serving_launch_profile(launch_home: Path):
     Both the ambient override AND ``server._thor_home`` point at it: once the process
     multiplexes, a launch-profile RPC binds the server's own launch home (#118538), so an
     override alone no longer stands in for "this backend was launched here"."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     token = set_thor_home_override(launch_home)
     prev_db, prev_error, prev_home = server._db, server._db_error, server._thor_home
@@ -762,7 +762,7 @@ def test_projects_without_a_profile_stay_on_the_launch_home(monkeypatch, tmp_pat
 def test_projects_tree_leaves_messaging_sessions_to_their_own_section(monkeypatch, tmp_path):
     """Telegram/Slack rows have their own Messaging section; with no workspace cwd they
     used to land in Home as well, listing the same conversation twice."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     launch_home = _profile_dir(tmp_path, "launch")
     _bind_profiles(monkeypatch, tmp_path, {"default": launch_home})

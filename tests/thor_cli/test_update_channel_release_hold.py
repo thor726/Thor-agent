@@ -16,7 +16,7 @@ from persistence.sqlite.state import runtime as rt
 from thor_cli import main, source_releases, update_cmd
 from thor_cli.subcommands.update import build_update_parser
 from thor_cli.update_channel import set_install_channel
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 pytestmark = pytest.mark.real_release_channels
 
@@ -42,7 +42,7 @@ def source(tmp_path, monkeypatch):
     git(origin, "config", "user.name", "Channel Fixture")
     git(origin, "config", "user.email", "fixture@example.invalid")
     git(origin, "config", "commit.gpgsign", "false")
-    (origin / "persistence.sqlite.state.common.py").write_text(_PRE_RUNTIME)
+    (origin / "thor_state_common.py").write_text(_PRE_RUNTIME)
     git(origin, "add", ".")
     git(origin, "commit", "-m", "before the cutover")
     git(origin, "checkout", "-q", "-b", "release")
@@ -51,7 +51,7 @@ def source(tmp_path, monkeypatch):
     git(origin, "commit", "-m", "stable release cut beside main")
     release = git(origin, "rev-parse", "HEAD")
     git(origin, "checkout", "-q", "main")
-    (origin / "persistence.sqlite.state.common.py").write_text(_RUNTIME)
+    (origin / "thor_state_common.py").write_text(_RUNTIME)
     git(origin, "commit", "-am", "gateway runtime")
     installed = git(origin, "rev-parse", "HEAD")
     git(tmp_path, "clone", "-q", str(origin), str(checkout))

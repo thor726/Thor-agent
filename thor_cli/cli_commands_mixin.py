@@ -185,7 +185,7 @@ def _without_session_meta(messages) -> list:
 
 
 def _db_unavailable_line() -> str:
-    from thor_state import format_session_db_unavailable
+    from persistence.sqlite.state.session_db import format_session_db_unavailable
     return f"  {format_session_db_unavailable(details=True)}"
 
 

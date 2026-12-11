@@ -8,7 +8,7 @@ import pytest
 
 @pytest.fixture()
 def roster(monkeypatch, tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tools import delegate_tool_registry as reg
     from tui_gateway import server
 

@@ -590,7 +590,7 @@ class GatewayNotificationsMixin(GatewayUpdateNotificationsMixin, GatewayNotifica
                 logger.info("state.db recovered before the home-channel warning went out; not broadcasting")
                 return
         from thor_constants import get_default_thor_root, profile_cli_selector
-        from thor_state import _default_db_path, classify_persistence_error
+        from persistence.sqlite.state.session_db import _default_db_path, classify_persistence_error
         cause = classify_persistence_error(error)
         # Copy-pasteable, so name the real store and pin the profile: a bare `thor` follows
         # active_profile, which may be a different database (#105887).

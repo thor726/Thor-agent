@@ -136,7 +136,7 @@ added = subprocess.run(["git", "-C", str(root), "diff", "--name-only", "--diff-f
                         *[f"{t}/*.py" for t in tops]], capture_output=True, text=True).stdout.split()
 added = [a[:-3].replace("/", ".") for a in added if "/tests/" not in a and not a.endswith("__init__.py")][:3]
 bad = []
-for name in tops + ["thor_cli.main", "run_agent", "thor_state"] + added:
+for name in tops + ["thor_cli.main", "run_agent", "persistence.sqlite.state.session_db"] + added:
     try:
         mod = importlib.import_module(name)
     except BaseException as exc:

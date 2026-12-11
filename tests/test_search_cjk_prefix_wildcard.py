@@ -12,7 +12,7 @@ Runs against a real SessionDB in a temp THOR_HOME, on the trigram and LIKE
 routes.
 """
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 TWO_CHAR = "秃发"          # 2 CJK chars — below the trigram threshold, LIKE route
 FOUR_CHAR = "秃发应对"      # 4 CJK chars — trigram-eligible

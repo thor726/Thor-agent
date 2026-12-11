@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 @pytest.mark.parametrize("serving_profile", ["work", None])
 def test_message_pages_identify_the_serving_profile(tmp_path, monkeypatch, serving_profile):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     default_home = tmp_path / ".thor"
@@ -16,7 +16,7 @@ def test_message_pages_identify_the_serving_profile(tmp_path, monkeypatch, servi
     work_home.mkdir(parents=True)
     monkeypatch.setenv("THOR_HOME", str(work_home))
     # conftest redirects this legacy override independently of THOR_HOME.
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", work_home / "state.db")
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", work_home / "state.db")
 
     for home, count in ((default_home, 1), (work_home, 199)):
         db = SessionDB(db_path=home / "state.db")
@@ -53,13 +53,13 @@ def test_message_pages_type_untyped_failed_turn_rows(tmp_path, monkeypatch):
     """Desktop cold-loads and pages through REST, not ``session.resume``: a failed-turn boundary
     written before the closers typed it must reach it as ``failed_turn``, not model text."""
     from agent.turn_failure_copy import FAILED_TURN_DISPLAY_KIND, FAILED_TURN_NOTICE, PARTIAL_FAILED_TURN_NOTICE
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     home = tmp_path / ".thor"
     home.mkdir()
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("THOR_HOME", str(home))
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", home / "state.db")
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", home / "state.db")
     db = SessionDB(db_path=home / "state.db")
     try:
         db.create_session(session_id="s", source="desktop")

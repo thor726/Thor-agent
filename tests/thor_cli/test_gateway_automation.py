@@ -25,7 +25,7 @@ class _Conn:
 def cli(tmp_path, monkeypatch):
     from thor_cli import goals
     from thor_cli.gateway_session_store import GatewaySessionStore
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(db_path=tmp_path / 'owner.db')
     monkeypatch.setattr(goals, '_get_session_db', lambda: db)  # the "gateway's" store
     conn = _Conn()

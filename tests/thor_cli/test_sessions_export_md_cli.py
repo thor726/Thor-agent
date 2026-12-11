@@ -1,6 +1,6 @@
 import sys
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_sessions_export_md_writes_single_session(monkeypatch, tmp_path, capsys):

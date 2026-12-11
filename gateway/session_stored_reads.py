@@ -194,7 +194,7 @@ def _scope(db, target, lineage):
     guard); False, only *target*, paged on its display index; None, only *target*, whose display index
     lacks a slot (a legacy segment, or a rewrite since the last backfill cleared one), so a page would skip
     that row: ``_whole_lineage`` backfills it, a write, outside any snapshot."""
-    from thor_state import SessionResumeTooLargeError
+    from persistence.sqlite.state.session_db import SessionResumeTooLargeError
     if len(lineage) > 1:
         try:
             db.assert_resume_safe(target)

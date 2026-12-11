@@ -10,7 +10,7 @@ import pytest
 from agent.prompt_builder import SKILLS_GUIDANCE
 from thor_cli import sessions_cmd
 from thor_cli.sessions_cmd import _cmd_repair_prompts
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 HEALTHY = (
     "You are Thor.\n"

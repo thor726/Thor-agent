@@ -7,7 +7,7 @@ from fastapi import FastAPI
 
 from gateway.session_authority import SessionAuthority
 from thor_cli.web_routers.sessions import manage_router
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
@@ -15,7 +15,7 @@ from persistence.sqlite.state.runtime import begin_runtime_epoch
 async def test_snapshot_reports_real_counters_and_absent_import_anchor(tmp_path, monkeypatch):
     from thor_cli import web_server
     monkeypatch.setattr(web_server, '_SESSION_TOKEN', 'snapshot-token')
-    monkeypatch.setattr('thor_state._default_db_path', lambda: tmp_path / 'state.db')
+    monkeypatch.setattr('persistence.sqlite.state.session_db._default_db_path', lambda: tmp_path / 'state.db')
     app = FastAPI()
     app.include_router(manage_router)
     with SessionDB(db_path=tmp_path / 'state.db') as db:

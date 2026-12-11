@@ -28,10 +28,10 @@ from pathlib import Path
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import repair as thor_state_repair
 from persistence.sqlite.state import holders as thor_state_holders
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.repair import repair_state_db_schema
 
 

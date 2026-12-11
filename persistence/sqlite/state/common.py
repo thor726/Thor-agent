@@ -1294,7 +1294,7 @@ END;
 # claims progress under SQLite transaction authority).  Mirrors `thor_state_repair._cross_process_repair_lock`:
 # portable (msvcrt/flock), bounded wait, FAIL CLOSED; orphaned-fd holders (see `_acquire_db_flock`) are broken
 # only when provably dead, indeterminate liveness defers.  `<db>.fts_rebuild.lock` is distinct from
-# `<db>.repair.lock` (offline schema surgery, minutes in VACUUM).  Lives here: mixins cannot import thor_state.
+# `<db>.repair.lock` (offline schema surgery, minutes in VACUUM).  Lives here: mixins cannot from persistence.sqlite.state import session_db as thor_state.
 
 # ── Cross-process full-FTS-rebuild admission (single authority) ────────────── Several independent Thor
 # processes routinely share one state.db (gateway service, the Desktop app's `thor serve` backend,
@@ -1314,11 +1314,11 @@ END;
 # `_acquire_db_flock` therefore records the holder's pid + start time under the lock and, when the recorded
 # holder is provably dead, breaks the orphaned lock by unlinking and retaking it on a fresh inode;
 # indeterminate liveness still defers. It lives here (not thor_state) because the search/schema mixins
-# cannot import thor_state (cycle). The lock file is `<db>.fts_rebuild.lock`, distinct from
+# cannot from persistence.sqlite.state import session_db as thor_state (cycle). The lock file is `<db>.fts_rebuild.lock`, distinct from
 # `<db>.repair.lock`: schema surgery runs on an EXCLUSIVE offline connection and can legitimately take
 # minutes in VACUUM, while runtime rebuilds run on live connections. The timeout is sized for a full
 # 'rebuild' of both indexes on a large DB.
-logger = logging.getLogger("thor_state")
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _FTS_REBUILD_LOCK_TIMEOUT_SECONDS = 120.0
 _FTS_REBUILD_LOCK_POLL_SECONDS = 0.1

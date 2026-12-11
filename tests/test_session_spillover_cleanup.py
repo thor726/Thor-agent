@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tools.tool_result_storage import (
     _build_persisted_message,
     cleanup_spillover_cache,

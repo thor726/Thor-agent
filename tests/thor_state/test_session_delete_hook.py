@@ -8,7 +8,7 @@ import pytest
 
 from persistence.sqlite.state import runtime as rt
 from thor_cli.plugins import get_plugin_manager
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture()

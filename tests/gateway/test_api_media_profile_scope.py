@@ -34,7 +34,7 @@ async def test_restart_recovery_keeps_every_profiles_held_images_and_collects_ea
     from gateway.session_api_turn import recover_api_turns
     from gateway.session_authorities import SessionAuthorities
     from gateway.session_authority import SessionAuthority
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input, settle_session_input
 
     launch = tmp_path / '.thor'

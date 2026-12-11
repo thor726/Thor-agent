@@ -35,7 +35,7 @@ from agent.conversation_compression import (
     _pruned_skill_reload_notice,
     _strip_stale_todo_snapshot,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tools.todo_tool import TODO_INJECTION_HEADER
 
 

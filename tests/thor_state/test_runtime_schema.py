@@ -3,7 +3,7 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import SCHEMA_VERSION
 from persistence.sqlite.state import runtime as rt
 

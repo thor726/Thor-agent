@@ -7,7 +7,7 @@ def worker(tmp_path):
     """A registered compute worker execution on session ``owned``: ``(db, RuntimeSessionStore)``."""
     # Imported here, not at module level: this conftest loads for every thor_state test file.
     from agent.runtime_session_store import RuntimeSessionStore
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
 
     db = SessionDB(tmp_path / 'state.db')

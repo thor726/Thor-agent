@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.gateway.test_session_hygiene import _make_cooldown_runner
 
 

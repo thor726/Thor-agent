@@ -119,7 +119,7 @@ class TestShutdownTranscriptSurvivesResumeE2E:
         # Isolated state.db.
         monkeypatch.setenv("THOR_HOME", str(tmp_path / ".thor"))
 
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from run_agent import AIAgent
 
         db = SessionDB(db_path=tmp_path / "state.db")

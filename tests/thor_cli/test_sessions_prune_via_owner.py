@@ -19,7 +19,7 @@ from persistence.sqlite.state import runtime as rt
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_controls import AuthorityConnection
 from thor_cli import sessions_cmd
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.thor_state.test_target_advance_fence import _local_session, _mutate
 
 pytestmark = pytest.mark.platforms("posix")  # the holder scan the old path refused on is POSIX-only
@@ -70,7 +70,7 @@ def owned_store(monkeypatch, tmp_path):
 def test_prune_under_the_live_owner_is_applied_by_the_owner_not_refused(owned_store, monkeypatch, capsys):
     from thor_cli import gateway_client
     from thor_cli import gateway_runtime
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_cli.gateway_client import rpc_error
     store = owned_store
     holder = subprocess.Popen([sys.executable, '-c', _HOLDER, str(store.path)],

@@ -65,7 +65,7 @@ async def test_cron_refusal_is_in_the_reopened_transcript(owner, monkeypatch, tm
     """Settlement commits the refusal as a failed-turn boundary carrying its error card, in the same
     write: a reopened chat redraws the card from history, not from the admission result."""
     from gateway.session_results import finish_result
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     row, response, outcome, captured = await _typed_turn_in_cron_session(owner, monkeypatch)
     settled, _response = finish_result(owner.db, epoch=owner.epoch, row=row, response=response,

@@ -24,7 +24,7 @@ from gateway.session import (
 
 @pytest.fixture()
 def _isolated_db(tmp_path, monkeypatch):
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
     monkeypatch.setenv("THOR_HOME", str(tmp_path))

@@ -13,10 +13,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Iterator, Optional
 
 if TYPE_CHECKING:  # pragma: no cover
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 # Ceiling on read-only connections ALIVE at once against one database FILE (idle
 # pooled + checked out, over every SessionDB on that file). One constant for both

@@ -11,7 +11,7 @@ temp THOR_HOME — two profile databases, no mocks — and shows:
 
 from __future__ import annotations
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _profile_db(home, name: str) -> SessionDB:

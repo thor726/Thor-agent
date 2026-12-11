@@ -14,7 +14,7 @@ mints the continuation) and asserts one turn's rows stay in ONE session.
 from types import SimpleNamespace
 
 from agent.turn_context import _stage_turn_user_message
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 from tui_gateway import server
 

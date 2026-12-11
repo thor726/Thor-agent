@@ -17,7 +17,7 @@ import time
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture()
@@ -458,7 +458,7 @@ class TestWriterFailure:
 
         db._coalesce_token_deltas = broken
         try:
-            with caplog.at_level("WARNING", logger="thor_state"):
+            with caplog.at_level("WARNING", logger="persistence.sqlite.state.session_db"):
                 db.queue_token_counts("s-co", input_tokens=3, api_call_count=1)
                 db.queue_token_counts("s-co", input_tokens=4, api_call_count=1)
                 assert db.flush_token_counts()

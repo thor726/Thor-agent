@@ -3,7 +3,7 @@ durable ledger: an ``unknown`` admission is never replayed, queued input runs in
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (
     admit_session_input, begin_runtime_epoch, claim_session_input, list_session_admissions,
     recover_session_inputs, resolve_unknown_session_input,

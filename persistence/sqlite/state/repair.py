@@ -30,8 +30,8 @@ from persistence.sqlite.state.common import (
     is_advisory_lock_contention,
 )
 
-# Log-record parity with the origin module (caplog tests pin "thor_state").
-logger = logging.getLogger("thor_state")
+# Log-record parity with the origin module (caplog tests pin "persistence.sqlite.state.session_db").
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _REPAIR_LOCK_POLL_SECONDS = 0.1
 # Snapshot copies are data transfer, not locking: bounded separately at 10 MiB/s (historical two-minute floor).
@@ -97,7 +97,7 @@ def _read_offline(db_path: Path, what: str, reader) -> Optional[str]:
 def _claim_repair_attempt(db_path: Path) -> bool:
     """Claim the one-shot per-process repair attempt for *db_path*: True for the first caller, False
     afterwards (bounds the repair/reopen loop and stops concurrent callers racing surgery on one file)."""
-    from thor_state import _repair_attempt_lock, _repair_attempted_paths
+    from persistence.sqlite.state.session_db import _repair_attempt_lock, _repair_attempted_paths
     with _repair_attempt_lock:
         if str(db_path) in _repair_attempted_paths:
             return False
@@ -124,7 +124,7 @@ def _msvcrt_lock(handle, flag_name: str) -> None:
 
 def _try_lock_nonblocking(handle) -> None:
     """Take the advisory lock on *handle* without waiting (raises on contention)."""
-    from thor_state import _IS_WINDOWS
+    from persistence.sqlite.state.session_db import _IS_WINDOWS
     if _IS_WINDOWS:
         _msvcrt_lock(handle, "LK_NBLCK")
     else:
@@ -134,7 +134,7 @@ def _try_lock_nonblocking(handle) -> None:
 
 def _release_lock_handle(handle, *, clear_record: bool = False) -> None:
     """Drop the advisory lock on *handle* (best effort) and close it."""
-    from thor_state import _IS_WINDOWS
+    from persistence.sqlite.state.session_db import _IS_WINDOWS
     with contextlib.closing(handle), contextlib.suppress(OSError):  # best-effort release; always close
         if _IS_WINDOWS:
             _msvcrt_lock(handle, "LK_UNLCK")
@@ -178,7 +178,7 @@ def _cross_process_repair_lock(db_path: Path):
     a large DB, and an unbounded wait would hang the caller's open with no traceback (the failure shape of
     #36644).
     """
-    from thor_state import _IS_WINDOWS, _REPAIR_LOCK_TIMEOUT_SECONDS
+    from persistence.sqlite.state.session_db import _IS_WINDOWS, _REPAIR_LOCK_TIMEOUT_SECONDS
     lock_path, handle = _open_lock_file(
         db_path, ".repair.lock", "repair", "skipping schema surgery rather than running it without cross-process authority.")
     if handle is None:
@@ -294,7 +294,7 @@ def _backup_free_space_error(db_path: Path) -> Optional[str]:
 def _repair_snapshot_timeout_seconds(source_path: Path) -> float:
     """Bound one SQLite snapshot by source size incl. sidecars (a WAL can hold committed rows not yet in the
     main file), so a healthy large-database copy is not cut off by the repair-lock timeout."""
-    from thor_state import _REPAIR_LOCK_TIMEOUT_SECONDS
+    from persistence.sqlite.state.session_db import _REPAIR_LOCK_TIMEOUT_SECONDS
     source_bytes = 0
     for candidate in (source_path, *_sidecars(source_path)):
         with contextlib.suppress(FileNotFoundError):  # a sidecar may vanish mid-walk
@@ -846,7 +846,7 @@ def _db_opens_cleanly(db_path: Path) -> Optional[str]:
 
     See #50502.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.fts import drop_retired_cjk_index, retired_cjk_index_present
     # ── Strategy 0.5: rebuild stale B-tree indexes (#63386) ── PRAGMA integrity_check can report "wrong #
     # of entries in index" when a B-tree index (e.g. idx_sessions_handoff_state) falls out of sync with its
@@ -1137,7 +1137,7 @@ def _repair_state_db_schema_locked(
 
 def _unlink_db_triple(path: Path) -> Optional[str]:
     """Remove *path* and every SQLite sidecar; return any cleanup failure."""
-    from thor_state import _IS_WINDOWS
+    from persistence.sqlite.state.session_db import _IS_WINDOWS
     failures: list[str] = []
     for victim in (path, *_sidecars(path)):
         for attempt in range(10):

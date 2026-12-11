@@ -15,7 +15,7 @@ from gateway import run_idle_exit
 from gateway.config import Platform
 from gateway.runtime_bootstrap import TicketStore
 from gateway.session_authorities import SessionAuthorities
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, cancel_session_input
 
 

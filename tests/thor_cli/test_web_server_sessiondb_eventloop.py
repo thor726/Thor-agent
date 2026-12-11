@@ -123,7 +123,7 @@ def test_session_rename_runs_writer_open_and_update_off_event_loop(monkeypatch, 
     import gateway.session_mutations as _mutations
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionActor
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     def _open_db(*_args, **_kwargs):

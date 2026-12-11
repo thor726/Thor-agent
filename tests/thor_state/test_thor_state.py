@@ -13,12 +13,12 @@ from unittest import mock
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import wal as thor_state_wal
 from persistence.sqlite.state import common as thor_state_common
 from persistence.sqlite.state import schema as thor_state_schema
 from agent.session_activity import ActivityProvenance, build_activity_snapshot
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.common import FTS_SQL, FTS_STORAGE_VERSION, SCHEMA_SQL, SCHEMA_VERSION
 
 
@@ -650,7 +650,7 @@ class TestSessionLifecycle:
             kwargs["factory"] = _NoTrigramConnection
             return real_connect(*args, **kwargs)
 
-        monkeypatch.setattr("thor_state.sqlite3.connect", connect_without_trigram)
+        monkeypatch.setattr("persistence.sqlite.state.session_db.sqlite3.connect", connect_without_trigram)
         db = SessionDB(db_path=db_path)
         try:
             db.create_session(session_id="s1", source="cli")
@@ -1022,7 +1022,7 @@ class TestFTS5Search:
 
     def test_sanitize_fts5_query_strips_dangerous_chars(self):
         """Unit test for _sanitize_fts5_query static method."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         s = SessionDB._sanitize_fts5_query
         assert s('hello world') == 'hello world'
         assert '+' not in s('C++')
@@ -1074,7 +1074,7 @@ class TestCJKSearchFallback:
     """
 
     def test_cjk_detection_covers_all_ranges(self):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         f = SessionDB._contains_cjk
         # Chinese (CJK Unified Ideographs)
         assert f("记忆断裂") is True
@@ -2187,7 +2187,7 @@ class TestReconcileColumnsErrorHandling:
                     "duplicate column name: last_read_at"
                 ),
             )
-            with caplog.at_level(logging.WARNING, logger="thor_state"):
+            with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
                 stale._reconcile_columns(cursor)
         finally:
             conn.close()
@@ -2210,7 +2210,7 @@ class TestReconcileColumnsErrorHandling:
                     "Cannot add a NOT NULL column with default value NULL"
                 ),
             )
-            with caplog.at_level(logging.WARNING, logger="thor_state"):
+            with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
                 stale._reconcile_columns(cursor)
         finally:
             conn.close()
@@ -2295,7 +2295,7 @@ class TestFtsRebuildLoopWithoutTrigram:
             conn.set_trace_callback(statements.append)
             return conn
 
-        monkeypatch.setattr("thor_state.sqlite3.connect", connect)
+        monkeypatch.setattr("persistence.sqlite.state.session_db.sqlite3.connect", connect)
 
     @staticmethod
     def _rebuilds(statements):
@@ -5212,7 +5212,7 @@ def test_peer_fallback_never_adopts_a_sibling_profiles_row(tmp_path, monkeypatch
     before the per-profile partition — must lose to the older own row, and
     with no own row recovery must return nothing rather than the sibling's.
     """
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     root = tmp_path / "thor"
     root.mkdir()
@@ -5249,7 +5249,7 @@ def test_peer_fallback_reset_boundary_is_profile_fenced(tmp_path, monkeypatch):
     newer session_reset row used to suppress THIS profile's recoverable session.
     The profile's own reset must still fence.
     """
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     root = tmp_path / "thor"
     root.mkdir()
@@ -6020,7 +6020,7 @@ class TestApplyDatabasePragmas:
 
     def test_honors_wal_autocheckpoint_from_config(self, tmp_path, monkeypatch):
         import sqlite3
-        from thor_state import apply_database_pragmas
+        from persistence.sqlite.state.session_db import apply_database_pragmas
 
         conn = sqlite3.connect(str(tmp_path / "pragmas.db"))
         try:
@@ -6033,7 +6033,7 @@ class TestApplyDatabasePragmas:
 
     def test_honors_journal_size_limit_from_config(self, tmp_path, monkeypatch):
         import sqlite3
-        from thor_state import apply_database_pragmas
+        from persistence.sqlite.state.session_db import apply_database_pragmas
 
         conn = sqlite3.connect(str(tmp_path / "pragmas.db"))
         try:
@@ -6050,7 +6050,7 @@ class TestApplyDatabasePragmas:
 
     def test_noop_when_database_section_missing(self, tmp_path, monkeypatch):
         import sqlite3
-        from thor_state import apply_database_pragmas
+        from persistence.sqlite.state.session_db import apply_database_pragmas
 
         conn = sqlite3.connect(str(tmp_path / "pragmas.db"))
         try:
@@ -6065,7 +6065,7 @@ class TestApplyDatabasePragmas:
         """journal_mode is owned by apply_wal_with_fallback — a database:
         journal_mode entry must NOT cause a second, unguarded mode switch."""
         import sqlite3
-        from thor_state import apply_database_pragmas
+        from persistence.sqlite.state.session_db import apply_database_pragmas
 
         conn = sqlite3.connect(str(tmp_path / "pragmas.db"))
         try:
@@ -6078,7 +6078,7 @@ class TestApplyDatabasePragmas:
 
     def test_ignores_non_integer_values(self, tmp_path, monkeypatch):
         import sqlite3
-        from thor_state import apply_database_pragmas
+        from persistence.sqlite.state.session_db import apply_database_pragmas
 
         conn = sqlite3.connect(str(tmp_path / "pragmas.db"))
         try:
@@ -6095,7 +6095,7 @@ class TestApplyDatabasePragmas:
     def test_ignores_non_integer_performance_values(self, tmp_path, monkeypatch):
         """Garbage cache_size/mmap_size/temp_store values must be rejected."""
         import sqlite3
-        from thor_state import apply_database_pragmas
+        from persistence.sqlite.state.session_db import apply_database_pragmas
 
         conn = sqlite3.connect(str(tmp_path / "pragmas.db"))
         try:
@@ -6211,7 +6211,7 @@ class TestFtsRebuildFinishWithoutTrigram:
             return real_connect(*args, **kwargs)
 
         monkeypatch.setattr(
-            "thor_state.sqlite3.connect", connect_without_trigram
+            "persistence.sqlite.state.session_db.sqlite3.connect", connect_without_trigram
         )
         db = SessionDB(db_path=db_path)
         try:
@@ -6259,7 +6259,7 @@ class TestFtsRebuildFinishWithoutTrigram:
             return real_connect(*args, **kwargs)
 
         monkeypatch.setattr(
-            "thor_state.sqlite3.connect", connect_without_trigram
+            "persistence.sqlite.state.session_db.sqlite3.connect", connect_without_trigram
         )
         db = SessionDB(db_path=db_path)
         try:
@@ -6341,7 +6341,7 @@ class TestPerformancePragmasEndToEnd:
     def test_configured_pragmas_reach_all_connection_types(
         self, tmp_path, monkeypatch
     ):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         home = self._fresh_home(
             tmp_path,
@@ -6372,7 +6372,7 @@ class TestPerformancePragmasEndToEnd:
 
     def test_defaults_unchanged_without_config(self, tmp_path, monkeypatch):
         """No database: keys in config.yaml → SQLite defaults untouched."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         defaults = self._sqlite_defaults(tmp_path)
         home = self._fresh_home(tmp_path, monkeypatch, config_text=None)

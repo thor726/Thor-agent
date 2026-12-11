@@ -106,7 +106,7 @@ def db_connect(thor_home: Path) -> sqlite3.Connection:
 
 def views(thor_home: Path, sid: str) -> tuple[list[dict], list[dict]]:
     """(model_history, display_history) exactly as a resuming surface loads them."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=thor_home / "state.db")
     try:
@@ -583,7 +583,7 @@ class InProcessSession:
     def __init__(self, base_url: str, thor_home: Path, sid: str, *, platform: str = "cli") -> None:
         from thor_cli.config import load_config
         from thor_cli.tools_config import _get_platform_tools
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from run_agent import AIAgent
 
         self.db = SessionDB(db_path=thor_home / "state.db")

@@ -21,7 +21,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from thor_state import SessionDB, StateDbCorruptError
+from persistence.sqlite.state.session_db import SessionDB, StateDbCorruptError
 from persistence.sqlite.state.health import mark_storage_corrupt, reset_storage_state
 from run_agent import AIAgent
 

@@ -34,7 +34,7 @@ from pathlib import Path
 import pytest
 
 from persistence.sqlite.state import repair as thor_state_repair
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.backup import (
     _safe_copy_db,
     create_quick_snapshot,

@@ -18,9 +18,9 @@ from unittest.mock import patch
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from persistence.sqlite.state import wal as thor_state_wal
-from thor_state import SessionDB, get_last_init_error
+from persistence.sqlite.state.session_db import SessionDB, get_last_init_error
 from persistence.sqlite.state.wal import WalUnsupportedError, apply_wal_with_fallback
 
 
@@ -115,7 +115,7 @@ class TestApplyWalWithFallback:
     def test_falls_back_to_delete_on_locking_protocol(self, tmp_path, caplog):
         """NFS-style ``locking protocol`` error → DELETE mode + one ERROR."""
         conn, _ = _open_blocking(tmp_path / "nfs.db", isolation_level=None)
-        with caplog.at_level("ERROR", logger="thor_state"):
+        with caplog.at_level("ERROR", logger="persistence.sqlite.state.session_db"):
             mode = apply_wal_with_fallback(conn, db_label="test.db")
 
         assert mode == "delete"
@@ -156,7 +156,7 @@ class TestApplyWalWithFallback:
         conn = sqlite3.connect(
             str(tmp_path / "macnfs.db"), factory=factory, isolation_level=None
         )
-        with caplog.at_level("ERROR", logger="thor_state"):
+        with caplog.at_level("ERROR", logger="persistence.sqlite.state.session_db"):
             mode = apply_wal_with_fallback(conn, db_label="kanban.db")
 
         assert mode == "delete", "must report the true mode, not a false 'wal'"
@@ -208,7 +208,7 @@ class TestApplyWalWithFallback:
         conn, attempts = _open_blocking(
             tmp_path / "zfs.db", reason="disk I/O error", isolation_level=None
         )
-        with caplog.at_level("ERROR", logger="thor_state"):
+        with caplog.at_level("ERROR", logger="persistence.sqlite.state.session_db"):
             mode = apply_wal_with_fallback(conn, db_label="zfs.db")
         assert mode == "delete"
         assert attempts[0] >= 3, "must retry before concluding EIO is persistent"
@@ -333,7 +333,7 @@ class TestApplyWalWithFallback:
         on every kb.connect() call; without dedup, errors.log fills with
         hundreds of identical errors per hour.
         """
-        with caplog.at_level("ERROR", logger="thor_state"):
+        with caplog.at_level("ERROR", logger="persistence.sqlite.state.session_db"):
             # Three separate connections to "the same DB" via the same label
             for i in range(3):
                 conn, _ = _open_blocking(tmp_path / f"dup-{i}.db", isolation_level=None)
@@ -383,7 +383,7 @@ class TestApplyWalWithFallback:
             factory=_DeletePragmaFailsConnection,
             isolation_level=None,
         )
-        with caplog.at_level("WARNING", logger="thor_state"):
+        with caplog.at_level("WARNING", logger="persistence.sqlite.state.session_db"):
             mode = apply_wal_with_fallback(conn, db_label="apfs-test.db")
 
         assert mode == "delete"
@@ -427,7 +427,7 @@ class TestApplyWalWithFallback:
             isolation_level=None,
         )
         conn.execute("PRAGMA journal_mode=MEMORY")
-        with caplog.at_level("WARNING", logger="thor_state"):
+        with caplog.at_level("WARNING", logger="persistence.sqlite.state.session_db"):
             mode = apply_wal_with_fallback(conn, db_label="readback.db")
 
         assert mode == "memory"
@@ -454,7 +454,7 @@ class TestApplyWalWithFallback:
                     raise sqlite3.OperationalError("disk I/O error")
                 return super().execute(sql, *args, **kwargs)
 
-        with caplog.at_level("WARNING", logger="thor_state"):
+        with caplog.at_level("WARNING", logger="persistence.sqlite.state.session_db"):
             for i in range(3):
                 conn = sqlite3.connect(
                     str(tmp_path / f"apfs-dup-{i}.db"),
@@ -476,7 +476,7 @@ class TestApplyWalWithFallback:
 
     def test_error_fires_independently_per_db_label(self, tmp_path, caplog):
         """Different db_labels each get their own one error (not globally dedup'd)."""
-        with caplog.at_level("ERROR", logger="thor_state"):
+        with caplog.at_level("ERROR", logger="persistence.sqlite.state.session_db"):
             conn1, _ = _open_blocking(tmp_path / "a.db", isolation_level=None)
             apply_wal_with_fallback(conn1, db_label="state.db")
             conn1.close()
@@ -575,7 +575,7 @@ class TestGetLastInitError:
             kwargs.pop("factory", None)
             return real_connect(str(target), factory=_ForeignKeysFailConnection, **kwargs)
 
-        with patch("thor_state.sqlite3.connect", side_effect=gated_connect):
+        with patch("persistence.sqlite.state.session_db.sqlite3.connect", side_effect=gated_connect):
             with pytest.raises(sqlite3.OperationalError):
                 SessionDB(db_path=target)
 
@@ -603,7 +603,7 @@ class TestSessionDbUsesWalFallback:
             kwargs.pop("factory", None)
             return real_connect(str(target), factory=factory, **kwargs)
 
-        with patch("thor_state.sqlite3.connect", side_effect=gated_connect):
+        with patch("persistence.sqlite.state.session_db.sqlite3.connect", side_effect=gated_connect):
             db = SessionDB(db_path=target)
 
         try:
@@ -635,8 +635,8 @@ class TestSessionDbUsesWalFallback:
             kwargs.pop("factory", None)
             return real_connect(str(target), factory=factory, **kwargs)
 
-        with patch("thor_state.sqlite3.connect", side_effect=gated_connect):
-            with caplog.at_level("ERROR", logger="thor_state"):
+        with patch("persistence.sqlite.state.session_db.sqlite3.connect", side_effect=gated_connect):
+            with caplog.at_level("ERROR", logger="persistence.sqlite.state.session_db"):
                 db = SessionDB(db_path=target)
 
         try:

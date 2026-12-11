@@ -2,7 +2,7 @@
 import sqlite3
 
 from acp_adapter.session import SessionManager
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_empty_catalog_does_not_initialize_storage(tmp_path, monkeypatch):

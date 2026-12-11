@@ -3,7 +3,7 @@ read paints that tool result once, as the archived full original, while the mode
 no stored row changes (#132939, #135655)."""
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.timeline import get_session_messages_around
 
 FULL = "FULL " * 1000

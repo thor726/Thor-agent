@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import time
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway.session_reaper import _ORPHAN_SWEEP_SOURCES
 
 # One of the four orphan ids from the report.

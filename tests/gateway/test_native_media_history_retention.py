@@ -7,7 +7,7 @@ import time
 import pytest
 
 from gateway.session_ingress_media import _media_root, capture_native_media, release_admission_media
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input, settle_session_input
 
 

@@ -21,7 +21,7 @@ def _build_runtime(tmp_path, monkeypatch):
     monkeypatch.setenv('THOR_HOME', str(root))
     # The autouse isolation fixture pins thor_state.DEFAULT_DB_PATH to its own fake home once
     # thor_state is imported; per-home stores must follow the scoped THOR_HOME here.
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, 'DEFAULT_DB_PATH', thor_state._IMPORT_DEFAULT_DB_PATH)
     secondary = root / 'profiles' / 'secondary'
     secondary.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -39,7 +39,7 @@ async def _served_authority(tmp_path, monkeypatch, instance_id, db=None):
     """Launch home plus one served secondary sharing the runner's store, as a multiplex gateway
     builds them; returns (served authority, its state db, the secondary home path)."""
     from gateway.session_authority import initialize_session_authority
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     runner, registry, root, secondary = _build_runtime(tmp_path, monkeypatch)
     launch = await initialize_session_authority(runner, profile_id=str(root), instance_id=instance_id)
     registry.add(root, launch, name='default')

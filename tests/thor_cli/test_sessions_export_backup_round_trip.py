@@ -10,7 +10,7 @@ import sys
 import pytest
 
 import thor_cli.main as main_mod
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 SID = "20260929_120000_abcdef"
 

@@ -21,7 +21,7 @@ def client(monkeypatch, _isolate_thor_home):
     except ImportError:
         pytest.skip("fastapi/starlette not installed")
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_constants import get_thor_home
     from thor_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 
@@ -34,7 +34,7 @@ def client(monkeypatch, _isolate_thor_home):
 
 def _seed(db_path, rows):
     """Insert bare session rows the way a pre-ownership install left them."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=db_path)
     try:

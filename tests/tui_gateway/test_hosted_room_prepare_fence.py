@@ -7,7 +7,7 @@ import pytest
 
 from gateway import hosted_room_driver as driver, hosted_rooms
 from gateway.session_hosted_service import CanonicalHostedRoomService
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import begin_runtime_epoch
 from tests.tui_gateway.test_hosted_room_peer_recovery import _peer_service
 from tests.tui_gateway.test_hosted_room_service import _FakePeerClient, _FakeRPC

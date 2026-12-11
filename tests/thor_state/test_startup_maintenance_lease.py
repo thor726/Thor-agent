@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 
 import thor_startup_watchdog as sw
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_maintenance_steps_renew_the_armed_watchdog_lease(tmp_path, monkeypatch):

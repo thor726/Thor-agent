@@ -73,7 +73,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 from thor_constants import get_thor_home
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.active_sessions import try_acquire_active_session
 
 sid, advertise, token = sys.argv[1], sys.argv[2], sys.argv[3]

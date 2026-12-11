@@ -58,7 +58,7 @@ def test_purge_identity_refuses_a_same_name_profile_created_after_the_delete(pro
     import json
 
     from thor_cli.profiles import create_profile
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     create_profile("gone", no_alias=True)
     scope = str(profile_env / ".thor" / "sessions")

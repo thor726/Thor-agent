@@ -25,8 +25,8 @@ from types import SimpleNamespace
 
 import pytest
 
-import thor_state
-from thor_state import SessionDB
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture
@@ -96,7 +96,7 @@ def test_open_profile_session_db_does_not_fallback_on_open_failure(homes, monkey
     def boom_db(**_kwargs):
         raise Boom("profile store unavailable")
 
-    monkeypatch.setattr("thor_state.SessionDB", boom_db)
+    monkeypatch.setattr("persistence.sqlite.state.session_db.SessionDB", boom_db)
     with pytest.raises(RuntimeError, match="profile session store unavailable") as ei:
         server._open_profile_session_db(str(profile))
     assert isinstance(ei.value.__cause__, Boom)

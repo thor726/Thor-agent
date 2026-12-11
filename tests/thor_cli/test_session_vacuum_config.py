@@ -39,7 +39,7 @@ def test_negative_retention_days_in_config_deletes_nothing(monkeypatch, tmp_path
     import cli
     import thor_cli.config
     import thor_constants
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     session_db = SessionDB(db_path=tmp_path / "state.db")
     try:

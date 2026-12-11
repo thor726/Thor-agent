@@ -19,7 +19,7 @@ import io
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli import model_switch_providers
 
 

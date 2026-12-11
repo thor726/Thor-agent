@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 def test_persist_branch_copies_the_parent_system_prompt(tmp_path, monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tui_gateway import server
 
     home = tmp_path / ".thor"

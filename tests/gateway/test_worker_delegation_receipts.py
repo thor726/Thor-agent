@@ -9,7 +9,7 @@ import pytest
 
 from thor_cli.process_identity import worker_birth
 from agent.runtime_session_store import RuntimeSessionStore
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from persistence.sqlite.state.runtime import (RuntimeStoreError, begin_runtime_epoch, register_worker_execution,
                                   adopt_worker_execution, mutate_worker_execution)
 from tools.async_delegation import _initialize_schema

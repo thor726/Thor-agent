@@ -13,8 +13,8 @@ from persistence.sqlite.state.common import (
 )
 from thor_startup_watchdog import report_startup_progress
 
-# caplog tests pin the "thor_state" logger name.
-logger = logging.getLogger("thor_state")
+# caplog tests pin the "persistence.sqlite.state.session_db" logger name.
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 _LAST_ACTIVE_SQL = _sql_session_last_active("s")
 _TOKENS_SQL = "(COALESCE(s.input_tokens, 0) + COALESCE(s.output_tokens, 0))"
@@ -243,7 +243,7 @@ class SessionMaintenanceMixin:
     def _write_guards_reject(self, conn, sid: str, **kwargs) -> bool:
         """True when a live turn lease / compression lock protects ``sid``; expired or
         dead-holder guards are reclaimed and fenced as a side effect."""
-        from thor_state import SessionCompressionInProgressError
+        from persistence.sqlite.state.session_db import SessionCompressionInProgressError
         from persistence.sqlite.state.errors import SessionTurnLeaseLostError
         try:
             self._check_transcript_write_guards(

@@ -53,7 +53,7 @@ def store_factory(tmp_path, monkeypatch):
     def _raise():
         raise RuntimeError("SQLite disabled in test")
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     monkeypatch.setattr(thor_state, "SessionDB", _raise)
 

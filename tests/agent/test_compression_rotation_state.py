@@ -32,7 +32,7 @@ from agent.conversation_compression import (
     _is_real_user_message,
 )
 from agent.message_metadata import DB_ROW_SNAPSHOT
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 import itertools
 
 

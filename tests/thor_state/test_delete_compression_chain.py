@@ -20,7 +20,7 @@ of them, but not all"). Invariants this module locks in:
    every other lineage and standalone row survives untouched.
 """
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _make_chain(db, root="root", mid="mid", tip="tip"):

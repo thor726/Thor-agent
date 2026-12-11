@@ -15,7 +15,7 @@ identity-less: nothing is inferred and nothing is stamped.
 from __future__ import annotations
 
 from gateway.owner_identity import host_owner_subject
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import server
 from tui_gateway.transport import bind_transport, reset_transport
 

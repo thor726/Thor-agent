@@ -17,8 +17,8 @@ from persistence.sqlite.state.common import (
     _sql_session_last_active)
 from persistence.sqlite.state.local import API_BINDING_PREFIX, POLICY_PREFIX, _receipt
 
-# Log-record parity with the origin module (caplog tests pin "thor_state").
-logger = logging.getLogger("thor_state")
+# Log-record parity with the origin module (caplog tests pin "persistence.sqlite.state.session_db").
+logger = logging.getLogger("persistence.sqlite.state.session_db")
 
 # Recursive CTE naming a session plus its compression ancestors (rows a
 # resume must keep on one routing peer); branch/delegate/tool/reset rows stop it
@@ -261,7 +261,7 @@ class SessionGatewayMixin:
 
         Fails closed: anything whose parent, age, argv, or network connections
         cannot be proved safe remains a repair-blocking holder."""
-        from thor_state import psutil
+        from persistence.sqlite.state.session_db import psutil
         from persistence.sqlite.state.dbfile import _concrete_state_db_holder_pids, _is_inactive_orphan_desktop_holder
         if not sys.platform.startswith("linux") or psutil is None:
             return []
@@ -937,7 +937,7 @@ class SessionGatewayMixin:
         still restore the provider that served them; a bare ``custom`` billing class falls back
         to its ``billing_base_url`` endpoint for the readers' bare-custom heal (#136323).
         Empty dict on parse failure — resume uses ambient config."""
-        from thor_state import _BARE_BILLING_PROVIDERS
+        from persistence.sqlite.state.session_db import _BARE_BILLING_PROVIDERS
         raw = (session_meta or {}).get("model_config")
         if isinstance(raw, str):
             try:

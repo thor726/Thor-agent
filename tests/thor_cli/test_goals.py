@@ -263,7 +263,7 @@ class TestSessionDbCacheAfterProfileDelete:
     def test_delete_then_recreate_gets_a_live_store(self, thor_home):
         import shutil
 
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
         from persistence.sqlite.state import registry
         from thor_constants import reset_thor_home_override, set_thor_home_override
         from thor_cli.goals import GoalState, _get_session_db, load_goal, save_goal

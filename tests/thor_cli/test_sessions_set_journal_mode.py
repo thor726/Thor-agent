@@ -31,7 +31,7 @@ def _args(mode, db=None, force=True):
 def test_set_journal_mode_converts_wal_store_offline(tmp_path, monkeypatch, capsys):
     db = tmp_path / "state.db"
     _wal_store(db)
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", db)
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", db)
 
     assert cmd_sessions(_args("delete")) == 0
 
@@ -50,7 +50,7 @@ def test_set_journal_mode_refuses_while_another_process_holds_the_store(
 ):
     db = tmp_path / "state.db"
     _wal_store(db)
-    monkeypatch.setattr("thor_state.DEFAULT_DB_PATH", db)
+    monkeypatch.setattr("persistence.sqlite.state.session_db.DEFAULT_DB_PATH", db)
     holder = subprocess.Popen(
         [
             sys.executable, "-c",

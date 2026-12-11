@@ -13,7 +13,7 @@ from gateway import hosted_room_driver as driver
 from gateway import hosted_rooms as rooms
 from persistence.sqlite.state import wal as thor_state_wal
 from gateway.hosted_room_policy_checkpoint import HostedRoomPolicyCheckpoint
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 USER = {"kind": "user", "id": "desktop-user", "display_name": "User"}
 GATEWAY_A = {"kind": "gateway", "id": "gateway-a"}

@@ -25,7 +25,7 @@ async def held(tmp_path, monkeypatch):
     from thor_cli import gateway_runtime
     from thor_cli.active_sessions import release_active_session, try_acquire_active_session
     from thor_cli.gateway_client import rpc_error
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tools import bot_live_delivery, bot_mode_dm
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))

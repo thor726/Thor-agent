@@ -35,7 +35,7 @@ def make_scenario(provider, tmp_path, monkeypatch):
         # state.db live-system guard treats $HOME/.thor as production.
         thor_home = tmp_path / name
         monkeypatch.setenv("THOR_HOME", str(thor_home))
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
 
         monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", thor_home / "state.db")
         slow = mode == "slow"

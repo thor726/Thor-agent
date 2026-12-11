@@ -283,7 +283,7 @@ async def test_slash_resume_in_a_typed_key_cli_switches_to_a_keyless_session_on_
     the session keeps its own frozen route."""
     from unittest.mock import patch
     from cli import ThorCLI
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     owners = await _Owners().start(tmp_path, monkeypatch)
     conn = GatewayConnection(connect=owners.dial)
     try:

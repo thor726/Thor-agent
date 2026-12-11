@@ -13,7 +13,7 @@ export consumers (trace upload, context guard) read the transcript as-is.
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 import itertools
 
 

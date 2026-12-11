@@ -200,7 +200,7 @@ def test_three_turn_tool_conversation(case: LiveCase, live_home: Path, monkeypat
     assert runtime.get("api_key") == secret, f"{case.id}: resolver did not pick the {case.key_env} credential"
 
     from thor_constants import parse_reasoning_effort
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from run_agent import AIAgent
 
     db = SessionDB(live_home / "state.db")
