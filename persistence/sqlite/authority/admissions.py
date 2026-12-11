@@ -42,8 +42,17 @@ __all__ = ["SQLiteAdmissionRepository"]
 class _BoundStore:
     """The bound ``SessionDB`` as the holder the transaction bodies take (Thor adaptation, sync 3a-4)."""
 
-    def __init__(self, db) -> None:
+    def __init__(self, db, *, store_path=None) -> None:
         self._db = db
+        self.store_path = store_path
+        self.read_only = bool(getattr(db, "_read_only", False))
+
+    @property
+    def scope(self):
+        from types import SimpleNamespace
+        from pathlib import Path
+
+        return SimpleNamespace(profile_dir=Path(self.store_path).parent if self.store_path else None)
 
     def holder(self):
         return self._db

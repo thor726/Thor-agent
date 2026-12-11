@@ -20,6 +20,7 @@ from typing import Any, Generator, Optional
 from persistence.authority.vocabulary import ADMITTED_REQUEST_CONFLICT, STEERING, admission_fingerprint, retry_input
 from persistence.core.canonical import canonical_json
 from persistence.core.errors import AuthorityRefusal, FenceStale, ProofRejected, StaleFenceKind, UnknownExecution
+from thor_state_runtime import RuntimeStoreError
 from thor_state_terminal import compact_result
 
 from thor_state_terminal import (
@@ -75,6 +76,8 @@ def refused(holder: Optional[Any] = None, session_id: Optional[str] = None) -> G
     try:
         with refusals(holder, session_id):
             yield
+    except RuntimeStoreError as exc:
+        raise _typed(AuthorityRefusal(exc.reason, field=exc.field, detail=exc.detail)) from exc
     except AuthorityRefusal as exc:
         if type(exc) is not AuthorityRefusal:
             raise
