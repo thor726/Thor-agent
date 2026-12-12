@@ -23,6 +23,7 @@ import { usePortalShell } from '@/store/shell-variant'
 import { ChatView } from '../chat'
 import { ChatSidebar } from '../chat/sidebar'
 import { PortalSidebar } from '../chat/sidebar/portal/portal-sidebar'
+import { SplashLayer } from '../discovery/splash-layer'
 import { TerminalPaneChrome } from '../right-sidebar/terminal/chrome'
 import { contributedRoutes, NEW_CHAT_ROUTE, ROUTES_AREA, sessionRoute } from '../routes'
 import { backupSettingsHrefForLegacy } from '../settings/backup-palette'
@@ -196,7 +197,7 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
     </div>
   )
 
-  return (
+  const routes = (
     <Routes>
       <Route element={chatView} index />
       <Route element={chatView} path=":sessionId" />
@@ -232,5 +233,15 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
       <Route element={<MoveToCloudRedirect />} path="move-to-cloud" />
       <Route element={<Navigate replace to={NEW_CHAT_ROUTE} />} path="*" />
     </Routes>
+  )
+
+  // The redesign's splashes cover the workspace pane while the nav stays live; classic renders
+  // the routes exactly as before.
+  return portal ? (
+    <div className="relative flex h-full min-h-0 flex-col">
+      <SplashLayer>{routes}</SplashLayer>
+    </div>
+  ) : (
+    routes
   )
 })

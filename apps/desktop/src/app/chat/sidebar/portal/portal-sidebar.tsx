@@ -88,6 +88,7 @@ import { filterPortalSessions, sortPortalSessions } from './portal-session-filte
 import { PortalSidebarHead, PortalSidebarSearchField, usePortalSidebarSearch } from './portal-sidebar-head'
 import { PortalSidebarLiveRegion } from './portal-sidebar-live-region'
 import { PortalSubagentPopoverHost } from './portal-subagent-popover'
+import { UsageStatsCard } from './usage-stats-card'
 import { useSyncPortalBackendProjects } from './use-sync-portal-backend-projects'
 
 /** The owner pair an agent card filters its machine's sessions by: connection and served profile. */
@@ -738,9 +739,7 @@ export function PortalSidebar(props: ComponentProps<typeof ChatSidebar>) {
               const resolvedMap = resolvedProjectsByAgent.get(agentKey(agent))
               const backendOwnerMap = backendOwnersByAgent.get(agentKey(agent))
 
-              const allAgentSessionsById = new Map(
-                sessions.filter(row => !row.provisional).map(row => [row.id, row])
-              )
+              const allAgentSessionsById = new Map(sessions.filter(row => !row.provisional).map(row => [row.id, row]))
 
               const loadedByProject = new Map<string, typeof ordered>()
               const looseSessions: typeof ordered = []
@@ -945,6 +944,7 @@ export function PortalSidebar(props: ComponentProps<typeof ChatSidebar>) {
           </p>
         )}
         {botModeLoaded ? <BotModeGroupChats query={query}>{sections}</BotModeGroupChats> : sections()}
+        <UsageStatsCard />
         <PortalSidebarListStates
           empty={!searching && settled}
           error={Boolean(error)}

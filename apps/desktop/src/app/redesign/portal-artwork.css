@@ -1,0 +1,124 @@
+/* Thor's portal artwork: no imported brand art. The default is NO_ARTWORK (the plain canvas
+   ground); a picked artwork paints a quiet Thor-toned gradient wash behind the shell instead of
+   a picture, so "Make it yours" choices are real without shipping another product's artwork.
+   artwork.ts names the pick on <html data-artwork-dark/-light>; everything here is keyed on
+   those, and every block is gated on the portal shell so classic never sees it. */
+
+:root[data-shell='portal'] {
+  --artwork-image: linear-gradient(transparent);
+  --artwork-paint:
+    var(--artwork-image),
+    linear-gradient(var(--portal-surface-canvas), var(--portal-surface-canvas));
+  --artwork-blend: normal, normal;
+  --artwork-veil: var(--portal-surface-stage-veil-conversation);
+  --artwork-panel-noise: linear-gradient(transparent);
+  --artwork-stage-noise: linear-gradient(transparent);
+}
+
+/* The hammer pick: a warm gold wash from the top corner, Thor's own accent. */
+:root[data-shell='portal']:is([data-artwork-dark='hammer'], [data-artwork-light='hammer']) {
+  --artwork-image: radial-gradient(
+    60rem 40rem at 85% -10%,
+    color-mix(in srgb, var(--portal-surface-brand) 22%, transparent),
+    transparent 70%
+  );
+}
+
+/* The remaining picks are tonal washes in the shell's own tint, each from a different corner so
+   the choice reads on the canvas without a picture. */
+:root[data-shell='portal']:is([data-artwork-dark='ascend'], [data-artwork-light='ascend']) {
+  --artwork-image: radial-gradient(
+    60rem 40rem at 50% -20%,
+    color-mix(in srgb, var(--portal-surface-tint) 55%, transparent),
+    transparent 70%
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='cathedral'] {
+  --artwork-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--portal-surface-tint) 40%, transparent),
+    transparent 55%
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='forest'] {
+  --artwork-image: radial-gradient(
+    55rem 38rem at 0% 110%,
+    color-mix(in srgb, var(--portal-surface-tint) 50%, transparent),
+    transparent 70%
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='angel'] {
+  --artwork-image: radial-gradient(
+    55rem 38rem at 100% 0%,
+    color-mix(in srgb, var(--portal-surface-tint) 45%, transparent),
+    transparent 70%
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='sword'] {
+  --artwork-image: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--portal-surface-tint) 45%, transparent),
+    transparent 60%
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='throne'] {
+  --artwork-image: radial-gradient(
+    65rem 42rem at 50% 115%,
+    color-mix(in srgb, var(--portal-surface-brand) 16%, transparent),
+    transparent 70%
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='lattice'] {
+  --artwork-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--portal-surface-tint) 18%, transparent) 0 1px,
+    transparent 1px 14px
+  );
+}
+
+:root[data-shell='portal'][data-artwork-dark='karborn'] {
+  --artwork-image: linear-gradient(
+    0deg,
+    color-mix(in srgb, var(--portal-surface-tint) 42%, transparent),
+    transparent 55%
+  );
+}
+
+:root[data-shell='portal']:is([data-artwork-dark='vanilla'], [data-artwork-light='vanilla']) {
+  --artwork-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--portal-surface-tint) 22%, transparent),
+    transparent 50%
+  );
+}
+
+/* "Make it yours" cards preview the same wash each pick paints. */
+:root[data-shell='portal'] .discovery-artwork {
+  --discovery-artwork-image: linear-gradient(
+    160deg,
+    color-mix(in srgb, var(--portal-surface-tint) 60%, transparent),
+    transparent 75%
+  );
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='hammer'] {
+  --discovery-artwork-image: radial-gradient(
+    9rem 7rem at 85% 0%,
+    color-mix(in srgb, var(--portal-surface-brand) 45%, transparent),
+    transparent 75%
+  );
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='lattice'] {
+  --discovery-artwork-image: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--portal-surface-tint) 35%, transparent) 0 1px,
+    transparent 1px 10px
+  );
+}

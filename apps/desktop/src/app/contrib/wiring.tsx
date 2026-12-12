@@ -105,6 +105,8 @@ import { useComposerActions } from '../chat/hooks/use-composer-actions'
 import { openNewSessionTab as openNewSessionTabAction } from '../chat/new-session-tab'
 import { CommandPalette } from '../command-palette'
 import { triggerAndRefreshCronJobs } from '../cron/cron-actions'
+import { NewVersionNotice } from '../discovery/new-version-notice'
+import { NotificationBell } from '../discovery/notification-tray'
 import { useGatewayBoot } from '../gateway/hooks/use-gateway-boot'
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
 import { useThorConfigRecord } from '../hooks/use-config-record'
@@ -114,6 +116,7 @@ import { ModelPickerOverlay } from '../model-picker-overlay'
 import { ModelVisibilityOverlay } from '../model-visibility-overlay'
 import { mainChatOccupied, openSession, openSessionFromPicker } from '../open-session'
 import { PetGenerateOverlay } from '../pet-generate/pet-generate-overlay'
+import { PortalUpdateRow } from '../redesign/portal-update-row'
 import { FileActionDialogs } from '../right-sidebar/file-actions'
 import { RemoteFolderPicker } from '../right-sidebar/files/remote-picker'
 import { resetProjectTreeState } from '../right-sidebar/files/use-project-tree'
@@ -327,7 +330,19 @@ function useGlobalNavNode(actions: WiringActions, agentsOpen: boolean, chatOpen:
   return useMemo(
     () => (
       <SimplifiedNavigationSurface
-        footer={<PortalStatusBarSource actions={actions} agentsOpen={agentsOpen} chatOpen={chatOpen} commandCenterOpen={commandCenterOpen} />}
+        footer={
+          <>
+            <NotificationBell />
+            <NewVersionNotice />
+            <PortalUpdateRow />
+            <PortalStatusBarSource
+              actions={actions}
+              agentsOpen={agentsOpen}
+              chatOpen={chatOpen}
+              commandCenterOpen={commandCenterOpen}
+            />
+          </>
+        }
         onNavigate={item => actions.onNavigate(item)}
       />
     ),

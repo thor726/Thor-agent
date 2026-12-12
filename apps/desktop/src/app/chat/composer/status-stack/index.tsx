@@ -33,9 +33,9 @@ import {
 import { $interfaceMode, shownInMode, type Tiered } from '@/store/interface-mode'
 import { $previewStatusBySession, dismissPreviewArtifact } from '@/store/preview-status'
 import { $sessionControlBySession, refreshSessionControl } from '@/store/session-control'
-import { $sharedMetricsConsent, sharedMetricsOfferPending } from '@/store/shared-metrics'
 import { $threadScrolledUpBySession } from '@/store/thread-scroll'
 import { $retainedTodosBySession } from '@/store/todos'
+import { $classicSharedMetricsOffer } from '@/store/usage-stats-offer'
 import { openSessionInNewWindow } from '@/store/windows'
 
 import { PreviewStatusRow } from './preview-row'
@@ -136,8 +136,7 @@ export function ComposerStatusStack({ onSubmit, queue, sessionId }: ComposerStat
   )
 
   const billing = useStore($billingBlock)
-  const sharedMetricsConsent = useStore($sharedMetricsConsent)
-  const sharedMetricsOffer = sharedMetricsOfferPending(sharedMetricsConsent)
+  const sharedMetricsOffer = useStore($classicSharedMetricsOffer)
 
   const isStructuredSupported = controlEntry?.capability === 'supported'
 
