@@ -4291,6 +4291,10 @@ export interface Translations extends NoticeTranslations {
     }
   }
 
+  pageDescriptions: {
+    library: string
+  }
+
   errors: {
     genericFailure: string
     boundaryTitle: string

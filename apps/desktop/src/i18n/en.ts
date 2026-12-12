@@ -4928,6 +4928,10 @@ export const en: Translations = {
     }
   },
 
+  pageDescriptions: {
+    library: 'Images, files and links your agents made or saved, all in one place.'
+  },
+
   errors: {
     genericFailure: 'Something went wrong',
     boundaryTitle: 'Something broke in the interface',
