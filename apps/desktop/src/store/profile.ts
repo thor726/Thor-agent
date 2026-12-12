@@ -37,6 +37,8 @@ import { reloadOpenStarmapGraph, resetStarmapGraph } from '@/store/starmap'
 import { getProfiles, setApiRequestProfile, STARTUP_REQUEST_TIMEOUT_MS, thorApi } from '@/thor'
 import type { ProfileInfo } from '@/types/thor'
 
+import { $sessionListSpansProfiles } from './shell-policy'
+
 // Canonical key for a profile: trimmed, empty → "default". Used everywhere we
 // compare a session's owning profile against the live gateway's profile.
 export function normalizeProfileKey(name: string | null | undefined): string {
@@ -1007,6 +1009,11 @@ persistStore($showAllProfiles, (value, options) => persistBoolean(SHOW_ALL_PROFI
 // in sync.
 export const $profileScope = computed([$showAllProfiles, $activeGatewayProfile], (showAll, gateway) =>
   showAll ? ALL_PROFILES : normalizeProfileKey(gateway)
+)
+
+// Browsing every agent must not change the owner of project or settings operations.
+export const $sessionListProfileScope = computed([$profileScope, $sessionListSpansProfiles], (scope, spans) =>
+  spans ? ALL_PROFILES : scope
 )
 
 // Switch the active context to `name`: leave "All profiles" mode, point new

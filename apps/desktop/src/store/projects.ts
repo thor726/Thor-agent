@@ -123,6 +123,9 @@ export function enterProject(id: string): void {
 // one. Empty for the path-less Home bucket. (The sidebar's `projectTreeCwd` is
 // the same rule over the same tree — this is the store-side copy so the store
 // doesn't reach into the sidebar's React module.)
+/** Sessions per project page when the gateway supports cursor-paged project trees. */
+export const PROJECT_SESSIONS_PAGE_SIZE = 25
+
 export const projectRootCwd = (project: SidebarProjectTree | undefined): string =>
   (project?.path || project?.repos.find(repo => repo.path)?.path || '').trim()
 

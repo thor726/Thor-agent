@@ -1,5 +1,6 @@
 export interface SessionMutationSnapshot {
   session_id: string
+  project_id?: string | null
   exists: boolean
   runtime_revision: number
   runtime_generation: number | null
@@ -9,6 +10,12 @@ export interface SessionMutationIdentity {
   request_id: string
   expected_revision: number
   expected_generation?: number
+}
+
+/** True when the backend definitively rejected a session mutation (nothing was written). Any other
+ *  failure, such as a timeout or a lost reply, may have come after the write committed. */
+export function isDefinitiveSessionMutationRejection(error: unknown): boolean {
+  return /revision_conflict|stale_generation|permission_denied|profile_mismatch|invalid_params|invalid_project|admission_conflict|session_busy|retained_receipts|runtime_coordination_required|unknown_execution|not_found|mutation_identity_required/.test(String(error))
 }
 
 /** Keep an ambiguous write's identity until the same intent is acknowledged.

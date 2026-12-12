@@ -949,6 +949,10 @@ async def rename_session_endpoint(session_id: str, body: SessionRename, request:
     from thor_cli.web_server_sessions import _mutate_session_request
     payload = {key: getattr(body, key) for key in ('title', 'archived', 'hidden', 'pinned', 'unread')
                if getattr(body, key) is not None}
+    if 'project_membership' in body.model_fields_set:
+        if body.project_membership is None:
+            raise HTTPException(status_code=400, detail='invalid_params')
+        payload['project_membership'] = body.project_membership.model_dump(exclude_none=True)
     return await _mutate_session_request(request, body.profile, session_id,
         request_id=body.request_id, expected_revision=body.expected_revision,
         expected_generation=body.expected_generation, operation='sidebar', payload=payload)

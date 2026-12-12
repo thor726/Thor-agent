@@ -38,6 +38,7 @@ import { HapticsProvider } from './components/haptics-provider'
 import { RootTooltipProvider } from './components/ui/tooltip'
 import { ProfileI18nProvider as I18nProvider } from './i18n/profile-provider'
 import { installClipboardShim } from './lib/clipboard'
+import { installPortalBootAttributes } from './lib/portal-boot'
 import { queryClient } from './lib/query-client'
 import { installRendererAnimationPauseState } from './lib/renderer-loop-pause'
 import { installSelectionCopyColorGuard } from './lib/selection-copy-colors'
@@ -60,6 +61,11 @@ startUiPreferencesSync(window.thorDesktop?.uiPreferences)
 // set it before the first render and keep it in step with runtime toggles. Classic
 // (the released shell while the kill switch is off) leaves no attribute.
 installShellAttribute()
+// The redesign's boot installers (accent, density, artwork, scale, sheets, browser chrome)
+// follow the RESOLVED shell: classic (the released shell while the kill switch is off, a stored
+// rollback, or `?shell=classic`) skips them on every launch, so a broken redesign installer can
+// never crash a classic boot. A session switched to the redesign installs them then, at most once.
+installPortalBootAttributes()
 
 // The perf probe ships in dev, and in a production build ONLY when explicitly
 // opted in (VITE_PERF_PROBE=1) — this lets the perf harness measure a real,

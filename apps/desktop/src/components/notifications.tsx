@@ -19,6 +19,7 @@ import {
   dismissNotification,
   type NotificationKind
 } from '@/store/notifications'
+import { usePortalShell } from '@/store/shell-variant'
 
 type ToneVariant = 'default' | 'destructive' | 'warning' | 'success'
 
@@ -40,7 +41,9 @@ const tone: Record<NotificationKind, { icon: IconComponent; iconClass: string; v
   success: { icon: CheckCircle2, iconClass: 'text-primary', variant: 'success' }
 }
 
-const STACK_SURFACE = 'pointer-events-auto border border-(--stroke-nous) bg-popover/95 shadow-nous backdrop-blur-md'
+// `thor-toast-surface` is a hook for the redesign's floating language (portal-floating.css).
+const STACK_SURFACE =
+  'thor-toast-surface pointer-events-auto border border-(--stroke-nous) bg-popover/95 shadow-nous backdrop-blur-md'
 
 function partitionNotifications(notifications: AppNotification[]) {
   const defaultStack: AppNotification[] = []
@@ -58,6 +61,7 @@ function partitionNotifications(notifications: AppNotification[]) {
 }
 
 export function NotificationStack() {
+  const redesign = usePortalShell()
   const notifications = useStore($notifications)
   const { bottomRightStack, defaultStack } = partitionNotifications(notifications)
   const { t } = useI18n()
@@ -89,6 +93,12 @@ export function NotificationStack() {
       triggerHaptic('warning')
     }
   }, [notifications])
+
+  // The redesign has one place for every kind (portal-shell.css): the stage's end corner, clear of
+  // page headers and resting above a docked composer.
+  if (redesign) {
+    return <BottomRightStack anchored copy={copy} notifications={notifications} />
+  }
 
   return (
     <>
@@ -137,7 +147,7 @@ function TopCenterStack({
     >
       <NotificationDeck expanded={expanded} notifications={notifications} />
       {older.length > 0 && (
-        <div className="pointer-events-auto flex min-h-8 items-center justify-between px-3 text-xs">
+        <div className="thor-toast-controls pointer-events-auto flex min-h-8 items-center justify-between px-3 text-xs">
           <Button className="-ml-2" onClick={onToggleExpanded} size="xs" type="button" variant="text">
             {expanded ? copy.hide : copy.show} {copy.more(older.length)}
           </Button>
@@ -167,9 +177,12 @@ function TopCenterStack({
 
 // Ambient confirmations use the same bounded depth, rising from the corner.
 function BottomRightStack({
+  anchored = false,
   copy,
   notifications
 }: {
+  /** Placed by the redesign's stylesheet (`thor-toast-region`) instead of the corner utilities. */
+  anchored?: boolean
   copy: ReturnType<typeof useI18n>['t']['notifications']
   notifications: AppNotification[]
 }) {
@@ -187,13 +200,14 @@ function BottomRightStack({
       aria-label={copy.region}
       className={cn(
         REGION_BASE,
-        'right-4 bottom-4 w-[min(24rem,calc(100%-2rem))] flex-col-reverse p-1',
+        anchored ? 'thor-toast-region' : 'right-4 bottom-4',
+        'w-[min(24rem,calc(100%-2rem))] flex-col-reverse p-1',
         expanded && 'max-h-[70vh] overflow-y-auto overscroll-contain'
       )}
       role="region"
     >
       {older.length > 0 && (
-        <div className="pointer-events-auto flex items-center justify-between px-2 text-xs">
+        <div className="thor-toast-controls pointer-events-auto flex items-center justify-between px-2 text-xs">
           <Button onClick={() => setExpanded(value => !value)} size="xs" variant="text">
             {expanded ? copy.hide : copy.show} {copy.more(older.length)}
           </Button>

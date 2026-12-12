@@ -82,6 +82,19 @@ export interface SidebarProjectTree {
   // Every session id the backend assigned to this project — the authoritative
   // owner set the live overlay keys on (complete, unlike `previewSessions`).
   sessionIds?: string[]
+  /** True iff older sessions remain on the backend after the loaded page(s). */
+  hasMore?: boolean
+  /** Opaque cursor pointing after the last session of the latest loaded page. */
+  nextCursor?: null | string
+  /** Project-wide `(last_active, id)` tail of the latest loaded page, captured before shelf/filter/live overlays. */
+  pageTail?: ProjectPageTail | null
+  /** Pinned or currently running sessions belonging to this project that fell outside page 1. */
+  shelfSessions?: SessionInfo[]
+}
+
+export interface ProjectPageTail {
+  id: string
+  ts: number
 }
 
 /** Path split into segments, ignoring trailing slashes and mixed separators. */

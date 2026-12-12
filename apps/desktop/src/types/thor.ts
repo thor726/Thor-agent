@@ -551,6 +551,11 @@ export interface SessionCreateResponse {
   stored_session_id?: string
 }
 
+export type ProjectMembershipEdit =
+  | { state: 'assigned'; project_id: string }
+  | { state: 'detached' }
+  | { state: 'auto' }
+
 export interface SessionInfo {
   archived?: boolean
   cwd?: null | string
@@ -595,6 +600,8 @@ export interface SessionInfo {
    *  long tool call and is false for a zombie whose process died (#88443).
    *  Undefined against older backends and for non-cron rows. */
   scheduler_owned?: boolean
+  /** Cron run rows only: the scheduler execution this run session belongs to. */
+  cron_execution_id?: null | string
   last_active: number
   message_count: number
   model: null | string
@@ -608,6 +615,14 @@ export interface SessionInfo {
   _reset_from?: null | string
   /** Parent of a genuine /branch fork. The sidebar nests only these. */
   _branched_from?: null | string
+  /** Durable SQLite message row id of the last inherited message copied when this branch
+   *  was created (0 when forked from an empty parent). Authoritative fork boundary across reloads. */
+  fork_after_row_id?: null | number
+  /** Number of inherited parent messages copied when this branch was created
+   *  (stamped for desktop-created branches; optional on older backends). */
+  fork_message_count?: null | number
+  /** First new user message sent on a branch after forking. */
+  first_branch_message?: null | string
   /** True for an internal delegate_task child. Exact-id endpoints return these
    *  rows for direct watch/resume, but ordinary session lists must not surface
    *  them. Undefined against backends predating the projection. */
@@ -619,6 +634,10 @@ export interface SessionInfo {
    *  elsewhere. Undefined against a backend predating the flag; treat that as
    *  "no opinion" and leave the local pin set alone. */
   pinned?: boolean
+  /** Explicit tri-state project membership (`sessions.project_id`): a project
+   *  id, `''` for explicitly detached, or null/undefined to infer from cwd.
+   *  Undefined against a backend predating the column. */
+  project_id?: null | string
   /** Server-side hide flag (`sessions.hidden`). Hidden rows (canonical Bot
    *  Chats, group-chat plumbing) never reach a sidebar page, so a row
    *  carrying `hidden: true` only exists in the local list through an
@@ -635,6 +654,8 @@ export interface SessionInfo {
   source: null | string
   started_at: number
   title: null | string
+  /** Title provenance from the backend (`'derived' | 'llm' | 'user'`). */
+  title_source?: 'derived' | 'llm' | 'user' | null
   tool_call_count: number
   /** Origin platform when this session was handed off from a messaging
    *  platform (e.g. a Telegram thread continued in the desktop app). The live
@@ -648,6 +669,10 @@ export interface SessionInfo {
    *  (`/api/profiles/sessions`). Absent on legacy single-profile responses,
    *  which the UI treats as the default profile. */
   profile?: string
+  /** Client-only marker for a new chat that has not had its first prompt sent.
+   *  The sidebar paints it as the muted provisional row under its agent; it is
+   *  never part of session history and disappears with its unsent tab. */
+  provisional?: boolean
   /** True when {@link profile} is the default profile. */
   is_default_profile?: boolean
   /** Registry connection that owns this row when it came from a CONNECTED

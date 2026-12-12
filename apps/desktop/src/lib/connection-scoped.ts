@@ -32,8 +32,22 @@ import { readKey, writeKey } from './storage'
 /** Minimal slice of ThorConnection this module keys on. */
 export interface ConnectionScopeDescriptor {
   baseUrl?: string
+  /** Registry id of the connection. */
+  connectionId?: null | string
   mode?: 'local' | 'remote'
   profile?: null | string
+  /** The SSH target (`user@host`) of an SSH connection. */
+  remoteHost?: string
+  remoteKind?: 'cloud' | 'ssh' | 'url'
+}
+
+/**
+ * The SSH destination a scope is bound to (`user@host`): an SSH connection
+ * dials a loopback tunnel on a fresh port every launch, so its baseUrl names
+ * nothing stable. Empty for a descriptor that names no host.
+ */
+export function sshTargetKey(connection: ConnectionScopeDescriptor | null | undefined): string {
+  return connection?.remoteHost?.trim() ?? ''
 }
 
 export interface ConnectionScopeOptions {

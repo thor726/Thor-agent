@@ -83,6 +83,8 @@ export interface ModeContext {
 }
 
 export interface ModePolicy {
+  chatItemsOpen: boolean
+  portalStatusBarOpen: boolean
   fileBrowserOpen: boolean
   hideCodeDiffs: boolean
   profileRailVisible: boolean
@@ -101,6 +103,9 @@ type PolicyEntry<K extends ModePolicyKey> = ((context: ModeContext) => ModePolic
 type PolicyTable = { readonly [K in ModePolicyKey]?: PolicyEntry<K> }
 
 const SIMPLE_POLICY: PolicyTable = {
+  // The chat items pane rests closed; opening it is a session reveal.
+  chatItemsOpen: false,
+  portalStatusBarOpen: false,
   // Hide-style panes rest closed; their keybinds and the agent still reveal them.
   fileBrowserOpen: false,
   // Inline diffs are the review pane's job; the changed-files summary stays.

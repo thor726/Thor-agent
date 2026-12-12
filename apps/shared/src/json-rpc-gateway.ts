@@ -235,6 +235,14 @@ export class JsonRpcGatewayClient {
     return this.channel.clientActivity
   }
 
+  get projectSessionsPaging(): boolean {
+    return this.channel.projectSessionsPaging
+  }
+
+  waitForCapabilities(): Promise<void> {
+    return this.channel.waitForCapabilities()
+  }
+
   async connect(wsUrl: string): Promise<void> {
     // Refuse garbage; WebSocket coerces non-strings into
     // `ws://<origin>/[object%20Object]` (#68250 stale-emit boot loop).

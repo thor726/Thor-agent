@@ -46,6 +46,12 @@ import { registryConnectionKind } from './connection-registry-state'
 import { recordDislike } from './desktop-metrics'
 import { dialedGatewayModeFor } from './gateway'
 import {
+  dropPortalProfileFamiliesForRoute,
+  migratePortalProfileFamilies,
+  profileDropOwnerMatcher,
+  pruneTileBucket
+} from './portal-profile-families'
+import {
   adoptPendingRuntimeTabs,
   dropPreviewTabsForProfile,
   migratePreviewTabsForProfile,
@@ -2639,53 +2645,16 @@ export function dropTilesForProfile(
   const ambientConnection = tileConnectionId || LOCAL_CONNECTION_ID
   const removedScope = backendScopeKey(route ? routeConnection : ambientConnection, routeProfile || name)
 
-  const ownerMatches = (owner: SessionProfileRoute | undefined): boolean => {
-    if (!owner) {
-      return false
-    }
+  dropPortalProfileFamiliesForRoute({ ambientConnection, name, route, routeConnection, routeProfile, routeTarget })
 
-    const ownerProfile = normalizeProfileKey(owner.profile)
-    const ownerTarget = normalizeProfileKey(owner.targetProfile)
-    const ownerConnection = String(owner.connectionId ?? '').trim()
-
-    if (routeProfile) {
-      // Source-scoped delete: the route's desktop profile name, backend target,
-      // and connection must all agree with the tile's owner route.
-      if (ownerProfile !== routeProfile) {
-        return false
-      }
-
-      if (routeTarget && ownerTarget !== routeTarget) {
-        return false
-      }
-
-      return !routeConnection || ownerConnection === routeConnection
-    }
-
-    // Ambient delete: only the active connection owns this profile. Legacy
-    // owner routes without an id can be matched to local, but not guessed onto
-    // an id-less remote — that would delete a same-named local Bot tab.
-    return (
-      (ownerProfile === name || ownerTarget === name) && (ownerConnection || LOCAL_CONNECTION_ID) === ambientConnection
-    )
-  }
+  const ownerMatches = profileDropOwnerMatcher({ ambientConnection, name, routeConnection, routeProfile, routeTarget })
 
   // The profile's own sessions bucket (Bot tiles live in the shared bucket
   // and are keyed by ownerRoute, not by bucket).
   delete tilesByProfile[removedScope]
   delete closedTilesByProfile[removedScope]
 
-  const botTiles = tilesByProfile[BOTS_TILE_BUCKET]
-
-  if (botTiles) {
-    const remaining = botTiles.filter(tile => !ownerMatches(tile.ownerRoute))
-
-    if (remaining.length > 0) {
-      tilesByProfile[BOTS_TILE_BUCKET] = remaining
-    } else {
-      delete tilesByProfile[BOTS_TILE_BUCKET]
-    }
-  }
+  pruneTileBucket(tilesByProfile, BOTS_TILE_BUCKET, ownerMatches)
 
   // Live atom: drop the deleted profile's Bot tiles, and — when the deleted
   // profile IS the live gateway's profile — the session tiles in view (they
@@ -2768,6 +2737,7 @@ export function migrateTilesForProfile(oldProfile: string, newProfile: string): 
   // the renamed profile opens with an empty rail and the old name keeps them.
   migratePreviewTabsForProfile(from, to)
   migrateBrowserProfilePrefs(from, to)
+  migratePortalProfileFamilies(from, to)
   migrateQueuedLaunchPicksForProfile(from, to)
 }
 
