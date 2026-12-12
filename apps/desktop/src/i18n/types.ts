@@ -9,6 +9,7 @@
 import type { ErrorCodeKey } from '@/lib/error-surface'
 import type { TipId } from '@/lib/tips/catalog'
 
+import type { PortalComposerCopy } from './portal-composer-types'
 import type { SimplifiedAgentsCopy } from './simplified-agents'
 import type { AppTourTranslations } from './types_app_tour'
 import type { ApprovalCopy } from './types_approval'
@@ -3090,7 +3091,8 @@ export interface Translations extends NoticeTranslations {
     snippets: Record<string, { label: string; description: string; text: string }>
     dropFiles: string
     dropSession: string
-  }
+    sessionControls: string
+  } & PortalComposerCopy
 
   statusStack: {
     hideStack: string
@@ -3242,6 +3244,10 @@ export interface Translations extends NoticeTranslations {
       branchOffFrom: (base: string) => string
       switchTo: (branch: string) => string
       switchFailed: (branch: string) => string
+      branchInFolder: (branch: string, folder: string) => string
+      sessionBranches: (count: number) => string
+      sessionBranchesTitle: string
+      mainLane: string
       worktrees: string
     }
   }
@@ -4188,6 +4194,7 @@ export interface Translations extends NoticeTranslations {
     emptySlashCommand: string
     slashCommandIgnoredTitle: string
     slashCommandIgnoredBody: string
+    steerAttachmentsIgnoredBody: string
     desktopCommands: string
     skillCommandsAvailable: (count: number) => string
     warningLine: (message: string) => string

@@ -1,7 +1,7 @@
 import { atom } from 'nanostores'
 
 import type { ThorBranchPullRequest } from '@/global'
-import { desktopGit } from '@/lib/desktop-git'
+import { desktopGit, desktopGitFor, type GitOwnerRoute } from '@/lib/desktop-git'
 import { Codecs, persistentAtom } from '@/lib/persisted'
 import { scanSessionPullRequests, type SessionInfo } from '@/thor'
 
@@ -43,6 +43,9 @@ let scanInFlight = false
 // "main" is how a stranger's fork branch — forks share our branch namespace —
 // ends up badged onto it. Never ask.
 const TRUNK_BRANCHES = new Set(['dev', 'develop', 'main', 'master', 'trunk'])
+
+export const ownedRepoKey = (repoRoot: string, owner?: { connectionId: string; profile: string }): string =>
+  owner ? `${owner.connectionId}\n${owner.profile}\n${repoRoot}` : repoRoot
 
 export const branchPrKey = (repoRoot: string, branch: string): string => `${repoRoot}\n${branch}`
 /** A PR known only by number (recovered from a transcript), keyed so it can
@@ -136,8 +139,12 @@ export function pullRequestBucket(pr: ThorBranchPullRequest | undefined): PullRe
  *  repos fetched recently or still in flight. Goes through the remote-aware git
  *  facade, so a desktop pointed at a remote gateway asks the BACKEND's `gh`
  *  about the backend's checkout. */
-export async function refreshPullRequests(lookupsByRepo: Record<string, string[]>, force = false): Promise<void> {
-  const review = desktopGit()?.review
+export async function refreshPullRequests(
+  lookupsByRepo: Record<string, string[]>,
+  force = false,
+  owner?: GitOwnerRoute
+): Promise<void> {
+  const review = (owner ? desktopGitFor(owner) : desktopGit())?.review
 
   if (!review?.prList) {
     return
@@ -167,17 +174,19 @@ export async function refreshPullRequests(lookupsByRepo: Record<string, string[]
 
         // Replace this repo's slice wholesale: a PR that closed since the last
         // pull has to disappear, not linger as a stale merge of old and new.
+        const repoKey = ownedRepoKey(root, owner)
+
         const next = Object.fromEntries(
-          Object.entries($pullRequestsByBranch.get()).filter(([key]) => !key.startsWith(`${root}\n`))
+          Object.entries($pullRequestsByBranch.get()).filter(([key]) => !key.startsWith(`${repoKey}\n`))
         )
 
         for (const pr of prs) {
-          next[branchPrKey(root, pr.branch)] = pr
+          next[branchPrKey(repoKey, pr.branch)] = pr
 
           // The session that recovered it looks it up by number, and its branch
           // may well be someone else's by now (or deleted).
           if (numbers.includes(pr.number)) {
-            next[numberPrKey(root, pr.number)] = pr
+            next[numberPrKey(repoKey, pr.number)] = pr
           }
         }
 

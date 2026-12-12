@@ -14,6 +14,14 @@ import { JsonRpcGatewayError } from '@thor/shared'
  *  import the leaf directly. */
 const goneSessions = new Set<string>()
 
+/** Successful rebinds per session id. A poll issued before the latest one was
+ *  answered for the binding it replaced, so its verdict is stale. */
+const rebindsBySession = new Map<string, number>()
+
+export function sessionRebindCount(sid: string): number {
+  return rebindsBySession.get(sid) ?? 0
+}
+
 /** Gateway JSON-RPC code for "session not found" (tui_gateway `_sess_nowait`). */
 const GATEWAY_SESSION_NOT_FOUND_CODE = 4001
 
@@ -125,6 +133,7 @@ export function resetBackgroundPollingGuardAfterRebind(
   for (const id of reboundSessionIds(method, params, result)) {
     goneSessions.delete(id)
     healsByStoredId.delete(id)
+    rebindsBySession.set(id, sessionRebindCount(id) + 1)
   }
 }
 

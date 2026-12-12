@@ -270,7 +270,7 @@ describe('useMicRecorder level meter', () => {
     await act(async () => {
       recording = await result.current.handle.stop()
     })
-    expect(recording).toMatchObject({ heardSpeech: true, meterFailed: false })
+    expect(recording).toMatchObject({ heardSpeech: true, meterFailed: false, speechStartedAt: expect.any(Number) })
   })
 
   it('measures idle silence from this context’s audio-clock origin', async () => {
@@ -424,12 +424,33 @@ describe('useMicRecorder level meter', () => {
     expect(renders).toBe(before)
     visibility.mockReturnValue('visible')
     act(() => meter.onLevel?.(0.3, 40_033))
-    expect(result.current.level).toBe(0.3)
+    expect(result.current.levelStore.get()).toBe(0.3)
     visibility.mockReturnValue('hidden')
     act(() => {
       meter.onLevel?.(0, 40_050)
       meter.onLevel?.(0, 41_300)
     })
     expect(onSilence).toHaveBeenCalledOnce()
+  })
+  it('publishes the meter level without re-rendering the recorder consumer', async () => {
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')
+    let renders = 0
+
+    const { result } = renderHook(() => {
+      renders += 1
+
+      return useMicRecorder(copy)
+    })
+
+    await act(async () => {
+      await result.current.handle.start()
+    })
+    const before = renders
+
+    act(() => meter.onLevel?.(0.4, 40_017))
+
+    expect(result.current.levelStore.get()).toBe(0.4)
+    expect(renders).toBe(before)
+    visibility.mockRestore()
   })
 })

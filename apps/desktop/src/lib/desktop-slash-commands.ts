@@ -995,3 +995,18 @@ export function filterDesktopCommandsCatalog(catalog: CommandsCatalogLike): Comm
     ...(hasSkillCount ? { skill_count: skillCount } : {})
   }
 }
+
+/** The prompt of a typed `/queue <prompt>` (or `/q`), null for anything else. */
+export function queueSlashPrompt(text: string): null | string {
+  const match = /^\/(?:queue|q)\s+(.+)$/s.exec(text.trim())
+
+  return match ? match[1].trim() || null : null
+}
+
+/** Why a slash command with attachments was not sent. */
+export function slashWithAttachmentsRefusal(
+  text: string,
+  copy: { slashCommandIgnoredBody: string; steerAttachmentsIgnoredBody: string }
+): string {
+  return /^\/steer\b/.test(text.trim()) ? copy.steerAttachmentsIgnoredBody : copy.slashCommandIgnoredBody
+}

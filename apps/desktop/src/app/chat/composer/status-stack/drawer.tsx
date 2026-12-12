@@ -29,6 +29,16 @@ export function StatusDrawerContent({ children, collapsed, id }: StatusDrawerCon
   )
 }
 
+/** The session's billing blocker stays actionable even when ordinary status is folded away. */
+export function SessionStatusDrawer({ sessionId, ...drawer }: StatusDrawerContentProps & { sessionId: string | null }) {
+  return (
+    <>
+      <StatusDrawerContent {...drawer} />
+      
+    </>
+  )
+}
+
 interface StatusDrawerToggleProps {
   collapsed: boolean
   controls: string

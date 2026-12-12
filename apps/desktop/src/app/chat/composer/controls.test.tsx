@@ -26,7 +26,7 @@ function renderControls(overrides: Partial<React.ComponentProps<typeof ComposerC
         canSubmit={true}
         conversation={{
           active: false,
-          level: 0,
+          levelStore: { get: () => 0, listen: () => () => {}, subscribe: () => () => {} } as never,
           muted: false,
           onEnd: vi.fn(),
           onStart: vi.fn(),
@@ -238,7 +238,7 @@ describe('wake-word ear visibility', () => {
     renderControls({
       conversation: {
         active: true,
-        level: 0,
+        levelStore: { get: () => 0, listen: () => () => {}, subscribe: () => () => {} } as never,
         muted: false,
         onEnd: vi.fn(),
         onStart: vi.fn(),

@@ -516,44 +516,6 @@ export function useComposerActions({
     [attachToMain]
   )
 
-  const pickContextPaths = useCallback(
-    async (kind: 'file' | 'folder') => {
-      let paths: string[]
-
-      try {
-        paths = await selectDesktopPaths({
-          title: kind === 'file' ? 'Add files as context' : 'Add folders as context',
-          defaultPath: currentCwd || undefined,
-          directories: kind === 'folder'
-        })
-      } catch (err) {
-        // As in pickImages: the browser stages a pick before returning its path, and a refused
-        // stage (a file over the upload limit) is reported here, not left as an unhandled rejection.
-        notifyError(err, copy.attachFailed)
-
-        return
-      }
-
-      if (!paths?.length) {
-        return
-      }
-
-      for (const path of paths) {
-        const rel = contextPath(path, currentCwd)
-
-        attachToMain({
-          id: attachmentId(kind, rel),
-          kind,
-          label: pathLabel(path),
-          detail: rel,
-          refText: `@${kind}:${formatRefValue(rel)}`,
-          path
-        })
-      }
-    },
-    [attachToMain, copy.attachFailed, currentCwd]
-  )
-
   const insertContextPathInlineRef = useCallback(
     (path: string, isDirectory = false) => {
       if (!path) {
@@ -687,6 +649,59 @@ export function useComposerActions({
       }
     },
     [attachImagePath, copy.imageAttach, copy.imageAttachFailed, copy.imageWriteFailed]
+  )
+
+  const pickContextPaths = useCallback(
+    async (kind: 'file' | 'folder', options?: { attachImages?: boolean }) => {
+      let paths: string[]
+
+      try {
+        paths = await selectDesktopPaths({
+          title: kind === 'file' ? 'Add files as context' : 'Add folders as context',
+          defaultPath: currentCwd || undefined,
+          directories: kind === 'folder'
+        })
+      } catch (err) {
+        // As in pickImages: the browser stages a pick before returning its path, and a refused
+        // stage (a file over the upload limit) is reported here, not left as an unhandled rejection.
+        notifyError(err, copy.attachFailed)
+
+        return
+      }
+
+      if (!paths?.length) {
+        return
+      }
+
+      // Only opt-in combined pickers (portal "Files and photos") promote
+      // image files to image attachments; classic "Files" keeps @file:.
+      const attachImages = options?.attachImages === true
+      const pendingPreviews: Promise<boolean>[] = []
+
+      for (const path of paths) {
+        if (kind === 'file' && attachImages && isImagePath(path)) {
+          pendingPreviews.push(attachImagePath(path))
+
+          continue
+        }
+
+        const rel = contextPath(path, currentCwd)
+
+        attachToMain({
+          id: attachmentId(kind, rel),
+          kind,
+          label: pathLabel(path),
+          detail: rel,
+          refText: `@${kind}:${formatRefValue(rel)}`,
+          path
+        })
+      }
+
+      if (pendingPreviews.length > 0) {
+        await Promise.all(pendingPreviews)
+      }
+    },
+    [attachImagePath, attachToMain, copy.attachFailed, currentCwd]
   )
 
   const pickImages = useCallback(async () => {
