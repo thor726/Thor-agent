@@ -15,7 +15,7 @@ export const $canonicalGroupBindings = atom<Record<string, CanonicalGroupBinding
 const $canonicalGroupListRevision = atom(0)
 // Rooms this window saw disbanded. A `groups.list` that started before the
 // disband (or a failed re-read keeping the last good list) never lists them again.
-const $disbandedGatewayRooms = atom<ReadonlySet<string>>(new Set())
+export const $disbandedGatewayRooms = atom<ReadonlySet<string>>(new Set())
 
 export function refreshGatewayGroupRooms(): void {
   $canonicalGroupListRevision.set($canonicalGroupListRevision.get() + 1)

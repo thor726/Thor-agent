@@ -28,8 +28,10 @@ import { frSharedMetrics } from './fr_shared_metrics'
 import { frThemePicker } from './fr_theme_picker'
 import { frUpdateChannel } from './fr_update_channel'
 import { introFr } from './intro-fr'
+import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const frOverrides = {
+  simplifiedAgents: simplifiedAgentsCopy['fr'],
   gatewayGroupOpen: {
     opening: 'Ouverture de la discussion de groupe…',
     lookupFailed: 'Impossible de retrouver ce groupe sur la passerelle. Réessayez.',
@@ -3736,6 +3738,7 @@ export const frOverrides = {
     showMoreIn: (count, label) => `Afficher ${count} de plus dans ${label}`,
     loading: 'Chargement…',
     loadMore: 'Charger plus',
+    loadOlder: 'Charger plus anciens',
     loadCount: step => `Charger ${step} de plus`,
     messageCount: count => `${count} ${count === 1 ? 'message' : 'messages'}`,
     toolCallCount: count => `${count} ${count === 1 ? "appel d'outil" : "appels d'outil"}`,
@@ -3781,7 +3784,30 @@ export const frOverrides = {
       ageNow: 'maintenant',
       ageDay: 'j',
       ageHour: 'h',
-      ageMin: 'm'
+      ageMin: 'm',
+      branchTag: branch => `branche ${branch}`,
+      alreadyOpen: 'Déjà ouvert',
+      openInNewTabAlreadyOpen: 'Ouvrir dans un nouvel onglet, indisponible, déjà ouvert',
+      statusWorking: 'En cours',
+      statusNeedsYou: 'Vous attend',
+      statusNeedsInput: 'Saisie requise',
+      statusDelegatingSimple: count => `${count} en cours`,
+      statusDelegatingAdvanced: count => `${count} ${count === 1 ? 'sous-agent' : 'sous-agents'}`,
+      statusBackgroundSimple: 'En cours',
+      statusBackgroundAdvanced: 'Tâche de fond',
+      popoverWorkingSimple: count => `Rédaction · ${count} ${count === 1 ? 'tâche' : 'tâches'} en cours`,
+      popoverWorkingAdvanced: count => `Rédaction · ${count} ${count === 1 ? 'sous-agent' : 'sous-agents'} en cours`,
+      popoverDelegatingSimple: count => `Finalisation · ${count} ${count === 1 ? 'tâche restante' : 'tâches restantes'}`,
+      popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'sous-agent' : 'sous-agents'} en cours`,
+      taskStatusRunning: 'En cours',
+      taskStatusDone: 'Terminé',
+      srDelegatingSimple: count => `réponse prête, ${count} ${count === 1 ? 'tâche encore' : 'tâches encore'} en cours`,
+      srDelegatingAdvanced: count => `réponse prête, ${count} ${count === 1 ? 'sous-agent encore' : 'sous-agents encore'} en cours`,
+      srAllTasksDoneSimple: 'toutes les tâches terminées',
+      srAllTasksDoneAdvanced: 'tous les sous-agents terminés',
+      rollupNeedsYou: count => `${count} vous attend`,
+      rollupWorking: count => `${count} en cours`,
+      rollupRunning: count => `${count} actif`,
     },
     dateDivider: {
       today: "Aujourd'hui",
@@ -4529,7 +4555,24 @@ export const frOverrides = {
       connection: label => `Connexion : ${label}`,
       recentActivity: 'Activité récente',
       viewAllLogs: 'Voir tous les journaux →',
-      messagingPlatforms: 'Plateformes de messagerie'
+      messagingPlatforms: 'Plateformes de messagerie',
+      connectionLabel: 'Connexion',
+      inferenceLabel: 'Inférence',
+      machineStatus: (machine, status) => `État de ${machine} : ${status}`,
+      address: 'Adresse',
+      deviceActions: device => `Détails et actions de l’appareil : ${device}`,
+      expandAgentsFor: device => `Développer les agents de ${device}`,
+      collapseAgentsFor: device => `Réduire les agents de ${device}`,
+      openInSettings: 'Ouvrir dans les réglages',
+      ordering: 'Tri',
+      troubleshootConnection: 'Résoudre les problèmes de connexion',
+      viewActivity: 'Voir l’activité',
+      reconnectDevice: 'Reconnecter cet appareil',
+      checkAgain: 'Vérifier à nouveau',
+      switchToMachine: 'Passer à cette passerelle',
+      machineSettings: 'Passerelles',
+      restartTitle: 'Redémarrer la passerelle ?',
+      restartBody: 'Turns running on this gateway stop. It comes back in a few seconds and reconnects on its own.',
     },
     approvalMode: {
       title: "Mode d'approbation",

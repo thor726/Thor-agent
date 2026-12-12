@@ -16,6 +16,7 @@ import {
 import { setWorkspaceScope } from '@/components/pane-shell/workspace-scope'
 import { onReleaseTypingFocus } from '@/components/ui/keyboard-first'
 import { translateNow } from '@/i18n/runtime'
+import { ESCAPE_PRIORITY, isTopEscapeLayer } from '@/lib/escape-layers'
 import { findBarClaimsCombo } from '@/lib/find-in-page'
 import {
   contributedKeybindHandler,
@@ -100,6 +101,7 @@ import {
 } from '../chat/composer/focus'
 import { handleComposerFocusChord } from '../chat/composer/focus-chord'
 import { handleWindowPaste } from '../chat/composer/paste-to-focus'
+import { handleSubagentPopoverScrollKey } from '../chat/sidebar/portal/portal-subagent-popover'
 import { openSession } from '../open-session'
 import {
   $workspaceIsPage,
@@ -114,6 +116,32 @@ import {
   sessionRoute,
   SETTINGS_ROUTE
 } from '../routes'
+
+/** Find bar / drag / subagent popover own their keys; the dispatcher yields. */
+function keybindYieldsToActiveLayer(event: KeyboardEvent, combo: string): boolean {
+  if ($findInPage.get().active && findBarClaimsCombo(combo)) {
+    return true
+  }
+
+  return event.key === 'Escape' && !isTopEscapeLayer(ESCAPE_PRIORITY.subagentPopover - 1)
+}
+
+/** Pre-combo keys: switcher Escape, and the subagent popover's PageUp/PageDown. */
+function handlePreComboKey(event: KeyboardEvent): boolean {
+  if (switcherActive()) {
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      closeSwitcher()
+
+      return true
+    }
+
+    return false
+  }
+
+  return handleSubagentPopoverScrollKey(event)
+}
 
 export interface KeybindRuntimeDeps {
   /** Gateway RPC requester for session-scoped model controls (reasoning). */
@@ -522,13 +550,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
         return
       }
 
-      // While the session switcher is up, Esc abandons it (stay put) before any
-      // combo dispatch — ⌃Tab keeps stepping through the existing handler.
-      if (switcherActive() && event.key === 'Escape') {
-        event.preventDefault()
-        event.stopPropagation()
-        closeSwitcher()
-
+      if (handlePreComboKey(event)) {
         return
       }
 
@@ -544,7 +566,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
       // Escape = composer.cancel, which would abort a live turn). Both
       // listeners are on `window`, so stopPropagation in the bar can't
       // suppress this one — the dispatcher has to yield explicitly.
-      if ($findInPage.get().active && findBarClaimsCombo(combo)) {
+      if (keybindYieldsToActiveLayer(event, combo)) {
         return
       }
 

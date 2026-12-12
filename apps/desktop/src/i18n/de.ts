@@ -28,8 +28,10 @@ import { deThemePicker } from './de_theme_picker'
 import { deUpdateChannel } from './de_update_channel'
 import { defineLocale, type TranslationOverrides } from './define-locale'
 import { introDe } from './intro-de'
+import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const deOverrides = {
+  simplifiedAgents: simplifiedAgentsCopy['de'],
   gatewayGroupOpen: {
     opening: 'Gruppenchat wird geöffnet…',
     lookupFailed: 'Diese Gruppe konnte auf dem Gateway nicht gefunden werden. Versuche es erneut.',
@@ -3731,6 +3733,7 @@ export const deOverrides = {
     showMoreIn: (count, label) => `Noch ${count} mehr in ${label} anzeigen`,
     loading: 'Wird geladen…',
     loadMore: 'Mehr laden',
+    loadOlder: 'Ältere laden',
     loadCount: step => `${step} mehr laden`,
     messageCount: count => `${count} ${count === 1 ? 'Nachricht' : 'Nachrichten'}`,
     toolCallCount: count => `${count} ${count === 1 ? 'Tool-Aufruf' : 'Tool-Aufrufe'}`,
@@ -3776,7 +3779,30 @@ export const deOverrides = {
       ageNow: 'jetzt',
       ageDay: 'T',
       ageHour: 'h',
-      ageMin: 'Min'
+      ageMin: 'Min',
+      branchTag: branch => `Branch ${branch}`,
+      alreadyOpen: 'Bereits geöffnet',
+      openInNewTabAlreadyOpen: 'In neuem Tab öffnen, nicht verfügbar, bereits geöffnet',
+      statusWorking: 'Arbeitet',
+      statusNeedsYou: 'Braucht dich',
+      statusNeedsInput: 'Eingabe nötig',
+      statusDelegatingSimple: count => `${count} aktiv`,
+      statusDelegatingAdvanced: count => `${count} ${count === 1 ? 'Subagent' : 'Subagenten'}`,
+      statusBackgroundSimple: 'Läuft',
+      statusBackgroundAdvanced: 'Hintergrundjob',
+      popoverWorkingSimple: count => `Antwort wird geschrieben · ${count} ${count === 1 ? 'Aufgabe' : 'Aufgaben'} aktiv`,
+      popoverWorkingAdvanced: count => `Antwort wird geschrieben · ${count} ${count === 1 ? 'Subagent' : 'Subagenten'} aktiv`,
+      popoverDelegatingSimple: count => `Wird abgeschlossen · noch ${count} ${count === 1 ? 'Aufgabe' : 'Aufgaben'}`,
+      popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'Subagent' : 'Subagenten'} aktiv`,
+      taskStatusRunning: 'Läuft',
+      taskStatusDone: 'Fertig',
+      srDelegatingSimple: count => `Antwort bereit, ${count} ${count === 1 ? 'Aufgabe' : 'Aufgaben'} laufen noch`,
+      srDelegatingAdvanced: count => `Antwort bereit, ${count} ${count === 1 ? 'Subagent' : 'Subagenten'} laufen noch`,
+      srAllTasksDoneSimple: 'alle Aufgaben fertig',
+      srAllTasksDoneAdvanced: 'alle Subagenten fertig',
+      rollupNeedsYou: count => `${count} braucht dich`,
+      rollupWorking: count => `${count} arbeitet`,
+      rollupRunning: count => `${count} aktiv`,
     },
     dateDivider: {
       today: 'Heute früher',
@@ -4525,7 +4551,24 @@ export const deOverrides = {
       connection: label => `Verbindung: ${label}`,
       recentActivity: 'Letzte Aktivität',
       viewAllLogs: 'Alle Logs ansehen →',
-      messagingPlatforms: 'Messaging-Plattformen'
+      messagingPlatforms: 'Messaging-Plattformen',
+      connectionLabel: 'Verbindung',
+      inferenceLabel: 'Inferenz',
+      machineStatus: (machine, status) => `Status von ${machine}: ${status}`,
+      address: 'Adresse',
+      deviceActions: device => `Gerätedetails und Aktionen: ${device}`,
+      expandAgentsFor: device => `Agenten von ${device} ausklappen`,
+      collapseAgentsFor: device => `Agenten von ${device} einklappen`,
+      openInSettings: 'In Einstellungen öffnen',
+      ordering: 'Sortierung',
+      troubleshootConnection: 'Verbindungsprobleme beheben',
+      viewActivity: 'Aktivität anzeigen',
+      reconnectDevice: 'Dieses Gerät neu verbinden',
+      checkAgain: 'Erneut prüfen',
+      switchToMachine: 'Zu diesem Gateway wechseln',
+      machineSettings: 'Gateways',
+      restartTitle: 'Gateway neu starten?',
+      restartBody: 'Turns running on this gateway stop. It comes back in a few seconds and reconnects on its own.',
     },
     approvalMode: {
       title: 'Genehmigungsmodus',

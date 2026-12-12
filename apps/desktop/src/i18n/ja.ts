@@ -28,8 +28,10 @@ import { jaProjects } from './ja_projects'
 import { jaSharedMetrics } from './ja_shared_metrics'
 import { jaThemePicker } from './ja_theme_picker'
 import { jaUpdateChannel } from './ja_update_channel'
+import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const jaOverrides = {
+  simplifiedAgents: simplifiedAgentsCopy['ja'],
   gatewayGroupOpen: {
     opening: 'グループチャットを開いています…',
     lookupFailed: 'ゲートウェイでこのグループを検索できませんでした。もう一度お試しください。',
@@ -2279,6 +2281,7 @@ export const jaOverrides = {
     showMoreIn: (count, label) => `${label} でさらに ${count} 件を表示`,
     loading: '読み込み中…',
     loadMore: 'さらに読み込む',
+    loadOlder: '過去のチャットを読み込む',
     loadCount: step => `さらに ${step} 件を読み込む`,
     messageCount: count => `${count} 件のメッセージ`,
     toolCallCount: count => `${count} 件のツール呼び出し`,
@@ -2320,7 +2323,30 @@ export const jaOverrides = {
       ageNow: 'たった今',
       ageDay: '日',
       ageHour: '時間',
-      ageMin: '分'
+      ageMin: '分',
+      branchTag: branch => `ブランチ ${branch}`,
+      alreadyOpen: 'すでに開いています',
+      openInNewTabAlreadyOpen: '新しいタブで開く、利用できません、すでに開いています',
+      statusWorking: '作業中',
+      statusNeedsYou: '確認待ち',
+      statusNeedsInput: '入力待ち',
+      statusDelegatingSimple: count => `${count}件実行中`,
+      statusDelegatingAdvanced: count => `${count} サブエージェント`,
+      statusBackgroundSimple: '実行中',
+      statusBackgroundAdvanced: 'バックグラウンドジョブ',
+      popoverWorkingSimple: count => `返信を作成中 · ${count}件のタスクを実行中`,
+      popoverWorkingAdvanced: count => `返信を作成中 · ${count}件のサブエージェントを実行中`,
+      popoverDelegatingSimple: count => `仕上げ中 · 残り${count}件のタスク`,
+      popoverDelegatingAdvanced: count => `${count}件のサブエージェントを実行中`,
+      taskStatusRunning: '実行中',
+      taskStatusDone: '完了',
+      srDelegatingSimple: count => `返信完了、${count}件のタスクが実行中`,
+      srDelegatingAdvanced: count => `返信完了、${count}件のサブエージェントが実行中`,
+      srAllTasksDoneSimple: 'すべてのタスクが完了しました',
+      srAllTasksDoneAdvanced: 'すべてのサブエージェントが完了しました',
+      rollupNeedsYou: count => `${count} 確認待ち`,
+      rollupWorking: count => `${count} 作業中`,
+      rollupRunning: count => `${count} 実行中`,
     },
     dateDivider: {
       today: '今日の早い時間',
@@ -3023,7 +3049,24 @@ export const jaOverrides = {
       connection: label => `接続: ${label}`,
       recentActivity: '最近のアクティビティ',
       viewAllLogs: 'すべてのログを見る →',
-      messagingPlatforms: 'メッセージングプラットフォーム'
+      messagingPlatforms: 'メッセージングプラットフォーム',
+      connectionLabel: '接続',
+      inferenceLabel: '推論',
+      machineStatus: (machine, status) => `${machine} の状態: ${status}`,
+      address: 'アドレス',
+      deviceActions: device => `${device} のデバイス詳細と操作`,
+      expandAgentsFor: device => `${device} のエージェントを展開`,
+      collapseAgentsFor: device => `${device} のエージェントを折りたたむ`,
+      openInSettings: '設定で開く',
+      ordering: '並び替え',
+      troubleshootConnection: '接続のトラブルシューティング',
+      viewActivity: 'アクティビティを表示',
+      reconnectDevice: 'このデバイスに再接続',
+      checkAgain: '再確認',
+      switchToMachine: 'このゲートウェイに切り替える',
+      machineSettings: 'ゲートウェイ',
+      restartTitle: 'ゲートウェイを再起動しますか？',
+      restartBody: 'このゲートウェイで実行中の応答は停止します。数秒で復帰し、自動で再接続します。',
     },
     approvalMode: {
       title: '承認モード',

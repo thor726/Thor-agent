@@ -1897,6 +1897,8 @@ export {
 } from '@/lib/transcript-directives'
 export { cn } from '@/lib/utils'
 export { gatewayActivationEpoch, useGatewayActivationEpoch } from '@/store/gateway'
+export { defaultAvatarIndexFor, formatOrbShape, parseOrbShape, type PortalAgentAvatarConfig, setPortalAgentAvatar } from '@/store/portal-agent-avatar'
+export { setProfileColor } from '@/store/profile'
 /** THE unread store behind `SessionStatusDot`'s emerald dot. A plugin that
  *  learns out-of-band that a session produced something the user hasn't seen
  *  (a roster poll's activity watermark, say) writes HERE rather than keeping
@@ -1988,6 +1990,7 @@ export { contrastRatio } from '@thor/shared/color'
  *  renderer for rasterization; React component for live rendering. */
 export { blobatar as blobatarSvg } from 'blobatar/blob'
 export { Blobatar } from 'blobatar/react'
+
 /** Plugin-local reactive state (share between a trigger and its panel, poll
  *  loops, cross-component signals) — the same primitive `host.state` uses. */
 export { atom, computed } from 'nanostores'

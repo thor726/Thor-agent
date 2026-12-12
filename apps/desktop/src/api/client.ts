@@ -7,7 +7,7 @@ import {
   type ServerRequest,
   type ServerRequestHandler
 } from '@thor/shared'
-import { map, type MapStore } from 'nanostores'
+import { atom, map, type MapStore } from 'nanostores'
 
 import type { ThorApiRequest } from '@/global'
 import { desktopClientIdentity } from '@/lib/client-identity'
@@ -892,8 +892,12 @@ export function connectionScoped(): { connectionId?: string } {
 // through @/thor.
 let _apiLocalMode = false
 
+/** Reactive twin of the local-mode flag, for caches keyed by the serving connection. */
+export const $apiRequestLocalMode = atom(false)
+
 export function setApiRequestLocalMode(local: boolean): void {
   _apiLocalMode = local
+  $apiRequestLocalMode.set(local)
 }
 
 /** The connection an ambient (untagged) request is served by: the registry
@@ -1065,4 +1069,81 @@ export function sessionFileOwnerScope(id: string): { connectionId?: string; prof
   return connectionId && connectionId !== (ambientOwnerConnectionId() ?? 'local')
     ? { connectionId, profile }
     : { profile }
+}
+
+function requestedProfileOf(profile?: ProfileScope): string {
+  if (typeof profile === 'string') {
+    return profile.trim()
+  }
+
+  return profile?.profile?.trim() || ''
+}
+
+function ownerProfileMatches(owner: SessionReadOwnerRoute, requested: string): boolean {
+  const target = String(owner.targetProfile || '').trim()
+  const base = String(owner.profile || '').trim()
+
+  if (!target && !base) {
+    return false
+  }
+
+  return requested === target || requested === base
+}
+
+function buildMutationPinOverride(
+  connectionId: string,
+  resolvedProfile: string,
+  requested: string,
+  needsConnectionOverride: boolean
+): { connectionId?: string; profile?: string } {
+  const needsProfileOverride = Boolean(resolvedProfile && resolvedProfile !== requested)
+
+  if (!needsConnectionOverride && !needsProfileOverride) {
+    return {}
+  }
+
+  return {
+    ...(needsConnectionOverride ? { connectionId } : {}),
+    ...(needsProfileOverride ? { profile: resolvedProfile } : {})
+  }
+}
+
+/** Profile-aware connection pin for session-scoped MUTATIONS and mutation
+ *  snapshots. Unlike `sessionReadOwnerPin`, this compares the requested profile
+ *  against the cached owner's real profile before redirecting, so a copied or
+ *  imported profile sharing the same session id never sends an explicitly
+ *  scoped write to another profile's gateway. */
+export function sessionMutationOwnerPin(
+  id: string,
+  profile?: ProfileScope
+): { connectionId?: string; profile?: string } {
+  if (profile && typeof profile === 'object' && String(profile.connectionId ?? '').trim()) {
+    return {}
+  }
+
+  const owner = _sessionOwnerResolver?.(id)
+
+  if (!owner || typeof owner === 'string') {
+    return {}
+  }
+
+  const connectionId = String(owner.connectionId ?? '').trim()
+  const needsConnectionOverride = Boolean(connectionId && connectionId !== ambientOwnerConnectionId())
+  const requested = requestedProfileOf(profile)
+  const resolvedProfile = String(owner.targetProfile || owner.profile || '').trim()
+
+  if (requested) {
+    return ownerProfileMatches(owner, requested)
+      ? buildMutationPinOverride(connectionId, resolvedProfile, requested, needsConnectionOverride)
+      : {}
+  }
+
+  if (!needsConnectionOverride) {
+    return {}
+  }
+
+  return {
+    connectionId,
+    ...(resolvedProfile ? { profile: resolvedProfile } : {})
+  }
 }

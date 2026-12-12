@@ -81,7 +81,15 @@ export const $delegatingSessionIds = computed(
   }
 )
 
-export type SessionDotState = 'background' | 'draft' | 'idle' | 'needs-input' | 'stalled' | 'unread' | 'working'
+export type SessionDotState =
+  | 'background'
+  | 'delegating'
+  | 'draft'
+  | 'idle'
+  | 'needs-input'
+  | 'stalled'
+  | 'unread'
+  | 'working'
 
 /** The sidebar row's arc. A quiet turn is still authoritatively running, so
  *  `stalled` keeps it; so does `background`, because a turn that ended on
@@ -90,7 +98,7 @@ export type SessionDotState = 'background' | 'draft' | 'idle' | 'needs-input' | 
  *  prompt drops it, because the amber dot is the louder cue and two treatments
  *  at once fight each other. The dot still tells background apart (hollow). */
 export const showsRunningArc = (state: SessionDotState): boolean =>
-  state === 'background' || state === 'stalled' || state === 'working'
+  state === 'background' || state === 'delegating' || state === 'stalled' || state === 'working'
 
 /** Whether the session is live: brighter title, and the row's age yields to
  *  the actions menu. Wider than the arc — a turn waiting on an answer has not
@@ -102,7 +110,7 @@ export const hasLiveTurn = (state: SessionDotState): boolean => showsRunningArc(
 export type SessionStatusBucket = 'draft' | 'idle' | 'needs-input' | 'unread' | 'working'
 
 export const sessionStatusBucket = (state: SessionDotState = 'idle'): SessionStatusBucket =>
-  state === 'stalled' || state === 'background' ? 'working' : state
+  state === 'stalled' || state === 'background' || state === 'delegating' ? 'working' : state
 
 const STATUS_RANK: Record<SessionStatusBucket, number> = {
   'needs-input': 0,
@@ -114,6 +122,67 @@ const STATUS_RANK: Record<SessionStatusBucket, number> = {
 
 /** Loudest first — what ordering by status sorts on. */
 export const sessionStatusRank = (state?: SessionDotState): number => STATUS_RANK[sessionStatusBucket(state)]
+
+export type LiveSessionDotState = 'background' | 'delegating' | 'needs-input' | 'stalled' | 'working'
+
+const LIVE_STATE_RANK: Record<LiveSessionDotState, number> = {
+  'needs-input': 0,
+  working: 1,
+  stalled: 2,
+  delegating: 3,
+  background: 4
+}
+
+export interface CollapsedLiveSummary {
+  dominant: LiveSessionDotState | null
+  needsInput: number
+  working: number
+  running: number
+}
+
+export function summarizeLiveDotStates(
+  sessions: readonly { id: string }[],
+  states: Readonly<Record<string, SessionDotState>>
+): CollapsedLiveSummary {
+  let dominant: LiveSessionDotState | null = null
+  let bestRank = Infinity
+  let needsInput = 0
+  let working = 0
+  let running = 0
+
+  for (const session of sessions) {
+    const state = states[session.id]
+
+    if (!state || !hasLiveTurn(state)) {
+      continue
+    }
+
+    const liveState = state as LiveSessionDotState
+    const rank = LIVE_STATE_RANK[liveState]
+
+    if (rank < bestRank) {
+      dominant = liveState
+      bestRank = rank
+    }
+
+    if (liveState === 'needs-input') {
+      needsInput += 1
+    } else if (liveState === 'working' || liveState === 'stalled') {
+      working += 1
+    } else {
+      running += 1
+    }
+  }
+
+  return { dominant, needsInput, running, working }
+}
+
+export function dominantLiveDotState(
+  sessions: readonly { id: string }[],
+  states: Readonly<Record<string, SessionDotState>>
+): LiveSessionDotState | null {
+  return summarizeLiveDotStates(sessions, states).dominant
+}
 
 let dotStates: Readonly<Record<string, SessionDotState>> = {}
 
@@ -197,7 +266,7 @@ export const $sessionDotStateById = computed(
     // running, so the session's work continues in child sessions. Same visual
     // claim as background processes — and it yields to `working` below the
     // moment the parent turn itself is live (synchronous orchestrator children).
-    claim(delegating, 'background')
+    claim(delegating, 'delegating')
     // A queue paused behind a turn lost in a restart waits on the user's Discard, and a turn that
     // never finished must not read as finished-unread. A turn actually running speaks over it.
     claim(paused, 'needs-input')

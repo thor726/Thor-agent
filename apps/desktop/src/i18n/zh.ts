@@ -3,6 +3,7 @@ import { defineFieldCopy } from '@/app/settings/field-copy'
 
 import { defineLocale, type TranslationOverrides } from './define-locale'
 import { introZh } from './intro-zh'
+import { simplifiedAgentsCopy } from './simplified-agents'
 import { zhApproval } from './zh_approval'
 import { zhCatalog, zhSkillDeepLink } from './zh_catalog'
 import { zhClarify } from './zh_clarify'
@@ -29,6 +30,7 @@ import { zhThemePicker } from './zh_theme_picker'
 import { zhUpdateChannel } from './zh_update_channel'
 
 export const zhOverrides = {
+  simplifiedAgents: simplifiedAgentsCopy['zh'],
   gatewayGroupOpen: {
     opening: '正在打开群聊…',
     lookupFailed: '无法在网关上查找此群组，请重试。',
@@ -3178,6 +3180,7 @@ export const zhOverrides = {
     showMoreIn: (count, label) => `在 ${label} 中再显示 ${count} 个`,
     loading: '加载中…',
     loadMore: '加载更多',
+    loadOlder: '加载更早对话',
     loadCount: step => `再加载 ${step} 个`,
     messageCount: count => `${count} 条消息`,
     toolCallCount: count => `${count} 次工具调用`,
@@ -3224,7 +3227,30 @@ export const zhOverrides = {
       ageNow: '刚刚',
       ageDay: '天',
       ageHour: '时',
-      ageMin: '分'
+      ageMin: '分',
+      branchTag: branch => `分支 ${branch}`,
+      alreadyOpen: '已打开',
+      openInNewTabAlreadyOpen: '在新标签页中打开，不可用，已打开',
+      statusWorking: '处理中',
+      statusNeedsYou: '需要你',
+      statusNeedsInput: '需要输入',
+      statusDelegatingSimple: count => `${count} 个运行中`,
+      statusDelegatingAdvanced: count => `${count} 个子代理`,
+      statusBackgroundSimple: '运行中',
+      statusBackgroundAdvanced: '后台任务',
+      popoverWorkingSimple: count => `正在撰写回复 · ${count} 个任务运行中`,
+      popoverWorkingAdvanced: count => `正在撰写回复 · ${count} 个子代理运行中`,
+      popoverDelegatingSimple: count => `正在收尾 · 剩余 ${count} 个任务`,
+      popoverDelegatingAdvanced: count => `${count} 个子代理运行中`,
+      taskStatusRunning: '运行中',
+      taskStatusDone: '已完成',
+      srDelegatingSimple: count => `回复已就绪，仍有 ${count} 个任务在运行`,
+      srDelegatingAdvanced: count => `回复已就绪，仍有 ${count} 个子代理在运行`,
+      srAllTasksDoneSimple: '所有任务已完成',
+      srAllTasksDoneAdvanced: '所有子代理已完成',
+      rollupNeedsYou: count => `${count} 个需要你`,
+      rollupWorking: count => `${count} 个处理中`,
+      rollupRunning: count => `${count} 个运行中`,
     },
     dateDivider: {
       today: '今天早些时候',
@@ -3946,7 +3972,24 @@ export const zhOverrides = {
       connection: label => `连接：${label}`,
       recentActivity: '最近活动',
       viewAllLogs: '查看全部日志 →',
-      messagingPlatforms: '消息平台'
+      messagingPlatforms: '消息平台',
+      connectionLabel: '连接',
+      inferenceLabel: '推理',
+      machineStatus: (machine, status) => `${machine} 状态：${status}`,
+      address: '地址',
+      deviceActions: device => `${device} 的设备详情和操作`,
+      expandAgentsFor: device => `展开 ${device} 的智能体`,
+      collapseAgentsFor: device => `收起 ${device} 的智能体`,
+      openInSettings: '在设置中打开',
+      ordering: '排序',
+      troubleshootConnection: '排查连接问题',
+      viewActivity: '查看活动',
+      reconnectDevice: '重新连接此设备',
+      checkAgain: '重新检查',
+      switchToMachine: '切换到这个网关',
+      machineSettings: '网关',
+      restartTitle: '重启网关？',
+      restartBody: '这个网关上正在运行的回复会停止。几秒后它会恢复并自动重新连接。',
     },
     approvalMode: {
       title: '审批模式',

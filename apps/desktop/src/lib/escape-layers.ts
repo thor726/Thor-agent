@@ -19,10 +19,14 @@
 
 // Higher number = closer to the user. Gaps leave room to slot new layers.
 export const ESCAPE_PRIORITY = {
+  splash: 5,
   narrowOverlay: 10,
   layoutEdit: 20,
   zoneEditor: 30,
   overlay: 40,
+  sheet: 45,
+  linkCard: 47,
+  subagentPopover: 48,
   // An in-flight pane drag: Esc means "abort the drag", never ALSO exit edit
   // mode / close the overlay the drag started over. Registered only for the
   // drag's few-hundred-ms lifetime (drag-session.ts).

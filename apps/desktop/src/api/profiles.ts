@@ -29,9 +29,11 @@ export function getConnectionServedProfiles(connectionId: string): Promise<{ gat
 }
 
 export function createProfile(
-  body: ProfileCreatePayload
+  body: ProfileCreatePayload,
+  scope?: ProfileScope
 ): Promise<{ name: string; ok: boolean; path: string; soul_set?: boolean }> {
   return thorApi<{ name: string; ok: boolean; path: string; soul_set?: boolean }>({
+    ...capabilityScoped(scope),
     path: '/api/profiles',
     method: 'POST',
     body
@@ -106,9 +108,10 @@ export function getProfileSetupCommand(name: string): Promise<ProfileSetupComman
  *  interface overlay) into the archive alongside the profile's own artifacts. */
 export function exportProfileArchive(
   name: string,
-  opts: { extraFiles?: Record<string, string>; output?: string } = {}
+  opts: { connectionId?: null | string; extraFiles?: Record<string, string>; output?: string } = {}
 ): Promise<{ archive: string; ok: boolean }> {
   return thorApi<{ archive: string; ok: boolean }>({
+    ...(opts.connectionId ? capabilityScoped({ connectionId: opts.connectionId, profile: name }) : {}),
     path: `/api/profiles/${encodeURIComponent(name)}/export`,
     method: 'POST',
     body: { extra_files: opts.extraFiles ?? {}, output: opts.output ?? '' },

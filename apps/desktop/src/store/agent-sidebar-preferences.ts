@@ -9,6 +9,12 @@ export interface AgentSidebarOwner {
   profile: string
 }
 
+/** An agent of the machine a New agent dialog creates on (its connection resolved, 'local' for this one). */
+export interface NewAgentOwner {
+  connectionId?: string
+  profile: string
+}
+
 /** Presentation identity uses the backend target profile, never its display name. */
 export function agentSidebarKey(owner: AgentSidebarOwner): string {
   const connection = owner.connectionId?.trim()

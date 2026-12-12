@@ -154,6 +154,7 @@ import { branchCreateKey } from './branch-create-key'
 import type { SessionCreateOverrides } from './create-overrides'
 import { markSessionCreatedThisRun, sessionCreatedThisRun } from './created-this-run'
 import { captureDisplayHydration } from './display-hydration'
+import { buildNewSessionTileCreate, buildSendSessionCreate, createGatewaySessionForSend, createNewSessionTile, settlePendingProjectAfterCreate } from './pending-project-create'
 import { reconcilePersistedLiveTurn } from './persisted-live-turn'
 import { provisionalTranscriptPaint, transcriptRestScope } from './provisional-transcript'
 import { rememberedOwnerForResume } from './remembered-owner'
@@ -252,7 +253,6 @@ interface SessionActionsOptions {
     storedSessionId?: string | null
   ) => ClientSessionState
 }
-
 export interface BranchLoadedSessionOptions {
   busy: boolean
   contextDrift?: () => null | string
@@ -618,10 +618,13 @@ export function useSessionActions({
         const capturedProfile = $newChatProfile.get() || normalizeProfileKey($activeGatewayProfile.get())
         const legacyProfileIntent = isLegacyNewChatProfile(capturedProfile)
 
-        const params = {
-          ...(await desktopSessionCreateParams(cwd, capturedRoute, capturedProfile, legacyProfileIntent)),
-          request_id: createIntent
-        }
+        const { params, pendingProject } = await buildSendSessionCreate(
+          cwd,
+          capturedRoute,
+          capturedProfile,
+          legacyProfileIntent,
+          createIntent
+        )
 
         // Lease the owner socket for the whole create → owner-publication
         // sequence (#93602 primitive). The per-request lease inside
@@ -644,7 +647,7 @@ export function useSessionActions({
         let stored: null | string
 
         try {
-          created = await createGatewaySession(capturedRoute, params, requestGateway)
+          created = await createGatewaySessionForSend(capturedRoute, params, requestGateway, pendingProject)
 
           stored = created.stored_session_id ?? null
 
@@ -724,6 +727,7 @@ export function useSessionActions({
           // The row carries the create route's exact owner (backend profile +
           // connection), never the ambient profile — see upsertOptimisticSession.
           upsertOptimisticSession(created, stored, null, preview?.trim() || null, null, undefined, capturedRoute)
+          settlePendingProjectAfterCreate(pendingProject, stored)
           // Anything still parked under the pre-session draft bucket belongs
           // to this chat now (#114122); the composer moves it on scope swap.
           announceNewSessionDraftKey(stored)
@@ -932,6 +936,7 @@ export function useSessionActions({
         anchor?: string
         before?: null | string
         cwd?: null | string
+        claimPendingProject?: boolean // bind to the armed project New chat
         listed?: boolean
         profile?: string
         route?: AgentProfileRoute | null
@@ -1035,22 +1040,16 @@ export function useSessionActions({
         // `/resume`, and reachable only while their tab stayed open, since the
         // bot row opens the canonical chat and "Open recent session" reads
         // `last_session`, which never reports a hidden row.
-        const params = {
-          ...(await desktopSessionCreateParams(
-            cwd,
-            capturedRoute,
-            requestedProfile,
-            options?.route === null || defaultTarget?.route === null,
-            workspaceScope.workspaceMode !== 'bots'
-          )),
-          request_id: randomUuid()
-        }
+        const { params, pendingProject } = await buildNewSessionTileCreate(
+          cwd,
+          capturedRoute,
+          requestedProfile,
+          options,
+          defaultTarget,
+          workspaceScope.workspaceMode
+        )
 
-        // Same lease chain as createBackendSessionForSend: owner socket held
-        // across the create, then the foreground hold carries it until the
-        // tile is mounted ($sessionTiles names the owner from then on). Same
-        // 'foreground' spawn priority too: "New session" / tab-strip "+" is a
-        // direct user click, not background hydration.
+        // Same lease chain as createBackendSessionForSend (foreground spawn priority).
         const releaseCreateLease = capturedRoute
           ? await retainGatewayForAgent(capturedRoute.connectionId, capturedRoute.profile, {
               spawnPriority: 'foreground'
@@ -1061,7 +1060,7 @@ export function useSessionActions({
         let stored: string | undefined
 
         try {
-          created = await createGatewaySession(capturedRoute, params, requestGateway)
+          created = await createNewSessionTile(capturedRoute, params, requestGateway, pendingProject)
 
           stored = created.stored_session_id
 
@@ -1110,6 +1109,7 @@ export function useSessionActions({
           upsertUnlistedSessionOwner(created, stored, capturedRoute)
         }
 
+        settlePendingProjectAfterCreate(pendingProject, stored)
         // A tile lives in its OWN worktree, so it must not run the full
         // foreground composer publish. A CENTER tile is the focused surface,
         // though, and the Files pane still keys off the global `$currentCwd` —

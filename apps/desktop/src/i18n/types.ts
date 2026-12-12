@@ -9,6 +9,7 @@
 import type { ErrorCodeKey } from '@/lib/error-surface'
 import type { TipId } from '@/lib/tips/catalog'
 
+import type { SimplifiedAgentsCopy } from './simplified-agents'
 import type { AppTourTranslations } from './types_app_tour'
 import type { ApprovalCopy } from './types_approval'
 import type { BackupTransferTranslations } from './types_backup_transfer'
@@ -95,6 +96,7 @@ interface ModeOptionCopy {
 }
 
 export interface Translations extends NoticeTranslations {
+  simplifiedAgents: SimplifiedAgentsCopy
   /** Shared-metrics consent: first-run dialog + Settings › Safety toggles. */
   sharedMetrics: SharedMetricsTranslations
   /** A profile a plugin runs in a sandbox: its planned start, restart and stop. */
@@ -2885,6 +2887,7 @@ export interface Translations extends NoticeTranslations {
     showMoreIn: (count: number, label: string) => string
     loading: string
     loadMore: string
+    loadOlder: string
     loadCount: (step: number) => string
     messageCount: (count: number) => string
     toolCallCount: (count: number) => string
@@ -2931,6 +2934,29 @@ export interface Translations extends NoticeTranslations {
       ageDay: string
       ageHour: string
       ageMin: string
+      branchTag: (branch: string) => string
+      alreadyOpen: string
+      openInNewTabAlreadyOpen: string
+      statusWorking: string
+      statusNeedsYou: string
+      statusNeedsInput: string
+      statusDelegatingSimple: (count: number) => string
+      statusDelegatingAdvanced: (count: number) => string
+      statusBackgroundSimple: string
+      statusBackgroundAdvanced: string
+      popoverWorkingSimple: (count: number) => string
+      popoverWorkingAdvanced: (count: number) => string
+      popoverDelegatingSimple: (count: number) => string
+      popoverDelegatingAdvanced: (count: number) => string
+      taskStatusRunning: string
+      taskStatusDone: string
+      srDelegatingSimple: (count: number) => string
+      srDelegatingAdvanced: (count: number) => string
+      srAllTasksDoneSimple: string
+      srAllTasksDoneAdvanced: string
+      rollupNeedsYou: (count: number) => string
+      rollupWorking: (count: number) => string
+      rollupRunning: (count: number) => string
     }
     dateDivider: {
       today: string
@@ -3530,6 +3556,23 @@ export interface Translations extends NoticeTranslations {
       recentActivity: string
       viewAllLogs: string
       messagingPlatforms: string
+      connectionLabel: string
+      inferenceLabel: string
+      address: string
+      machineStatus: (machine: string, status: string) => string
+      deviceActions: (device: string) => string
+      expandAgentsFor: (device: string) => string
+      collapseAgentsFor: (device: string) => string
+      openInSettings: string
+      ordering: string
+      troubleshootConnection: string
+      viewActivity: string
+      reconnectDevice: string
+      checkAgain: string
+      switchToMachine: string
+      machineSettings: string
+      restartTitle: string
+      restartBody: string
     }
     approvalMode: {
       title: string

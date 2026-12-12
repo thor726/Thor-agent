@@ -81,7 +81,7 @@ async function awaitAction(name: string, profile?: string): Promise<void> {
 // backends that do not report `gateway_shared_with`) keep the silent restart.
 // Resolves the served list when the user confirmed, `null` when nothing is
 // shared, `false` when they cancelled.
-export async function confirmSharedGatewayRestart(): Promise<false | null | string[]> {
+export async function confirmSharedGatewayRestart(askAlways = false): Promise<false | null | string[]> {
   let shared: null | string[] = null
 
   try {
@@ -102,7 +102,18 @@ export async function confirmSharedGatewayRestart(): Promise<false | null | stri
   }
 
   if (!shared) {
-    return null
+    if (!askAlways) {
+      return null
+    }
+
+    const ok = await confirm({
+      title: translateNow('commandCenter.sharedGatewayRestartTitle'),
+      confirmLabel: translateNow('commandCenter.sharedGatewayRestartConfirm'),
+      cancelLabel: translateNow('common.cancel'),
+      destructive: true
+    })
+
+    return ok ? [] : false
   }
 
   const ok = await confirm({
@@ -124,8 +135,11 @@ export async function confirmSharedGatewayRestart(): Promise<false | null | stri
 // a "restart needed" banner clear it on that signal only). Pass `profile` to
 // pin both the restart request and its status polls to one backend owner; the
 // ambient scope serves callers without an owner (#71352).
-export async function runGatewayRestart(profile?: string): Promise<boolean> {
-  const shared = await confirmSharedGatewayRestart()
+export async function runGatewayRestart(
+  profile?: string,
+  { confirm: askAlways = false }: { confirm?: boolean } = {}
+): Promise<boolean> {
+  const shared = await confirmSharedGatewayRestart(askAlways)
 
   if (shared === false) {
     return false

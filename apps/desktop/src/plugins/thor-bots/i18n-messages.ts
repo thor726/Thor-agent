@@ -352,6 +352,9 @@ export type BotsMessages = {
     heroInstall: string
     heroStart: string
     portalWatching: string
+    holderAgent: string
+    holderYou: string
+    holderViewer: string
     portalYouControl: string
     portalOtherControls: string
     portalStopped: string

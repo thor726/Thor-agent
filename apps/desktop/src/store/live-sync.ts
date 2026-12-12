@@ -68,16 +68,122 @@ export function notifyCronChanged(): void {
   $cronChangeTick.set($cronChangeTick.get() + 1)
 }
 
-export function notifySessionsChanged(): void {
-  $sessionsChangeTick.set($sessionsChangeTick.get() + 1)
+/** Socket origin attached by the Desktop lifecycle handler when routing a change notice. */
+export interface ChangeNoticeOrigin {
+  connectionId?: null | string
+  replayEpoch?: null | string
+}
+
+/** Normalized per-profile session delta after sequence-gap / restart evaluation. */
+export interface ProfileSessionsChangeNotice {
+  deletedIds?: string[]
+  fullRefresh: boolean
+  profile: string
+  seq?: number
+  sessionIds?: string[]
+  treeChanged: boolean
+}
+
+/** Scoped `sessions.changed` metadata paired with `$sessionsChangeTick`. */
+export interface SessionsChangeNotice {
+  broadcastId?: string
+  changes: null | ProfileSessionsChangeNotice[]
+  connectionId: null | string
+  fullRefresh: boolean
+  profiles: null | string[]
+  replayEpoch?: string
+  tick: number
+}
+
+/** Scoped `projects.changed` metadata paired with `$projectsChangeTick`. */
+export interface ProjectsChangeNotice {
+  broadcastId?: string
+  connectionId: null | string
+  fullRefresh: boolean
+  profiles: null | string[]
+  profileSeqs?: Record<string, number>
+  replayEpoch?: string
+  tick: number
+}
+
+export const $sessionsChangeNotice = atom<null | SessionsChangeNotice>(null)
+export const $projectsChangeNotice = atom<null | ProjectsChangeNotice>(null)
+
+export interface SessionsChangedNoticeInput {
+  connectionId?: null | string
+  profile?: string
+  profiles?: null | string[]
+  treeChanged?: boolean
+  fullRefresh?: boolean
+}
+
+export function notifySessionsChanged(input?: SessionsChangedNoticeInput): void {
+  const tick = $sessionsChangeTick.get() + 1
+
+  if (input) {
+    const profiles = input.profiles ?? (input.profile ? [input.profile] : null)
+    $sessionsChangeNotice.set({
+      changes: profiles
+        ? profiles.map(profile => ({
+            fullRefresh: input.fullRefresh ?? false,
+            profile,
+            treeChanged: input.treeChanged ?? true
+          }))
+        : null,
+      connectionId: input.connectionId ?? null,
+      fullRefresh: input.fullRefresh ?? !profiles,
+      profiles,
+      tick
+    })
+  }
+
+  $sessionsChangeTick.set(tick)
+}
+
+/** Return the scoped `sessions.changed` notice for `tick`, or a legacy unscoped fallback
+ *  when a caller/test bumped `$sessionsChangeTick` directly without metadata. Thor's
+ *  backend does not send scoped metadata yet, so the fallback is the live path. */
+export function sessionsChangeNoticeForTick(tick: number): SessionsChangeNotice {
+  const current = $sessionsChangeNotice.get()
+
+  if (current && current.tick === tick) {
+    return current
+  }
+
+  return { changes: null, connectionId: null, fullRefresh: true, profiles: null, tick }
+}
+
+/** Return the scoped `projects.changed` notice for `tick`, or a legacy unscoped fallback. */
+export function projectsChangeNoticeForTick(tick: number): ProjectsChangeNotice {
+  const current = $projectsChangeNotice.get()
+
+  if (current && current.tick === tick) {
+    return current
+  }
+
+  return { connectionId: null, fullRefresh: true, profiles: null, tick }
 }
 
 export function notifyPlatformsChanged(): void {
   $platformsChangeTick.set($platformsChangeTick.get() + 1)
 }
 
-export function notifyProjectsChanged(): void {
-  $projectsChangeTick.set($projectsChangeTick.get() + 1)
+export function notifyProjectsChanged(input?: {
+  connectionId?: null | string
+  profiles?: null | string[]
+}): void {
+  const tick = $projectsChangeTick.get() + 1
+
+  if (input) {
+    $projectsChangeNotice.set({
+      connectionId: input.connectionId ?? null,
+      fullRefresh: true,
+      profiles: input.profiles ?? null,
+      tick
+    })
+  }
+
+  $projectsChangeTick.set(tick)
 }
 
 export function notifyPairingChanged(): void {

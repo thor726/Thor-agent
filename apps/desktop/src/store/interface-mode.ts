@@ -50,11 +50,29 @@ const modeCodec: Codec<InterfaceMode> = {
   encode: mode => (mode === DEFAULT_INTERFACE_MODE ? null : mode)
 }
 
-export const $interfaceMode = persistentAtom<InterfaceMode>(
+/** The stored choice. Only {@link setInterfaceMode} writes it. */
+const $interfaceModePreference = persistentAtom<InterfaceMode>(
   INTERFACE_MODE_STORAGE_KEY,
   DEFAULT_INTERFACE_MODE,
   modeCodec
 )
+
+/** A transient override, in this window's memory only: a surface previews a mode
+ *  through it without storing the choice. Never stored, so closing the window
+ *  mid-preview, or another window of the machine, never sees it. */
+const $interfaceModePreview = atom<InterfaceMode | null>(null)
+
+/** The mode this window shows: the preview while there is one, else the stored
+ *  choice. The one source every reader resolves through. */
+export const $interfaceMode: ReadableAtom<InterfaceMode> = computed(
+  [$interfaceModePreference, $interfaceModePreview],
+  (preference, preview) => preview ?? preference
+)
+
+/** Show `mode` without storing it, or end the preview (null). */
+export function previewInterfaceMode(mode: InterfaceMode | null) {
+  $interfaceModePreview.set(mode)
+}
 
 export const modeLayout = createLayoutPersistence(
   $interfaceMode.get(),
@@ -62,7 +80,10 @@ export const modeLayout = createLayoutPersistence(
 )
 
 export function setInterfaceMode(mode: InterfaceMode) {
-  modeLayout.change(mode, () => $interfaceMode.set(mode))
+  modeLayout.change(mode, () => {
+    $interfaceModePreview.set(null)
+    $interfaceModePreference.set(mode)
+  })
 }
 
 /** The ⌘K row and the rebindable `view.toggleSimpleMode` action. */

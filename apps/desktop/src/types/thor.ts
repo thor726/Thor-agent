@@ -538,6 +538,8 @@ export interface PaginatedSessions {
   /** Per-profile read failures from the cross-profile aggregator (e.g. a locked
    *  or corrupt state.db). Present only on `/api/profiles/sessions`. */
   errors?: Array<{ profile: string; error: string }>
+  /** Registered connections whose rows could not be read for this page. */
+  uncovered_connections?: string[]
   /** `{profile: 'corrupt'}` for each listed profile whose state.db is structurally damaged. */
   storage?: Record<string, 'corrupt'>
 }
@@ -767,6 +769,8 @@ export interface SessionMessage {
   tool_name?: string
 }
 
+export type SessionMessageResponse = SessionMessagesResponse
+
 export interface SessionMessagesResponse {
   /** Profile the page was read from (the serving process's own when the
    *  request named none). Absent on backends that predate the field. */
@@ -781,6 +785,8 @@ export interface SessionMessagesResponse {
      *  read as a tail when this is `'latest'` (see `pageHonorsLatestOrder`). */
     order?: 'latest' | 'oldest'
     returned: number
+    has_more?: boolean
+    next_cursor?: null | number | string
   }
   session_id: string
 }
@@ -1063,8 +1069,10 @@ export interface CronJob {
   deliver?: null | string
   enabled: boolean
   id: string
+  last_delivery_error?: null | string
   last_error?: null | string
   last_run_at?: null | string
+  last_status?: null | string
   /** The job's newest ledger attempt (``cron.jobs.list_jobs``); claimed/running = a run in flight. */
   latest_execution?: CronJobExecution | null
   /** The newest claimed/running attempt under a live owner, even when a newer refused row is latest. */
@@ -1073,6 +1081,7 @@ export interface CronJob {
   name?: null | string
   next_run_at?: null | string
   no_agent?: boolean
+  profile?: null | string
   prompt?: null | string
   provider?: null | string
   schedule?: CronJobSchedule
@@ -1083,6 +1092,7 @@ export interface CronJob {
 
 export interface CronJobExecution {
   claimed_at?: null | string
+  delivery_outcome?: null | string
   error?: null | string
   id: string
   status: string
@@ -1440,6 +1450,8 @@ export interface ComputerUseStatus {
 }
 
 export interface SessionSearchResult {
+  /** Whether the matched session is archived. Older gateways may omit it. */
+  archived?: boolean
   /** Recency of the matched conversation, straight from the sessions row —
    *  present on hits backed by a rich row (the search endpoint fills it).
    *  Used to order unloaded hits honestly; falls back to session_started. */
@@ -1459,6 +1471,10 @@ export interface SessionSearchResult {
    *  for untitled sessions. The sidebar maps it onto the synthesized row so
    *  search hits show the actual name, not the matched-message snippet. */
   title?: string | null
+  /** Profile that served the hit. Search is profile-scoped, so this is the
+   *  owning profile — the one a synthesized row's actions must route to.
+   *  Older gateways omit it; callers fall back to the requested scope. */
+  profile?: string | null
 }
 
 export interface SessionSearchResponse {

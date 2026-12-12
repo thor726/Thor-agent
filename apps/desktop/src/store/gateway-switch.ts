@@ -10,6 +10,7 @@ import { resetLiveSync } from '@/store/live-sync'
 import { invalidateProfileListFetches } from '@/store/profile'
 import { exitProjectScope } from '@/store/project-scope'
 import { clearLiveReactionOverlays } from '@/store/reactions-local'
+import { $seenGroupRooms } from '@/store/seen-group-rooms'
 import {
   $unreadFinishedSessionIds,
   setActiveSessionId,
@@ -70,6 +71,11 @@ let switchLifecycle: GatewaySwitchLifecycle | null = null
 export type GatewaySwitchToken = number
 
 let latestSwitchToken = 0
+
+/** Capture the switch generation so async work cannot release a newer wipe's barrier. */
+export function currentGatewaySwitchToken(): GatewaySwitchToken {
+  return latestSwitchToken
+}
 
 /** True only while token owns the latest connection-switch lifecycle. */
 export function isCurrentGatewaySwitch(token: GatewaySwitchToken): boolean {
@@ -203,6 +209,7 @@ export function recoverActiveSourceAfterFailedGatewaySwitch(token: GatewaySwitch
  * alone so the user stays where they were (e.g. mid-Gateway settings).
  */
 export function wipeSessionListsForGatewaySwitch(): void {
+  $seenGroupRooms.set([])
   // The next backend is a different runtime — don't carry the old one's
   // "batched sidebar endpoint missing" capability verdict across the switch.
   resetSidebarBatchCapability()

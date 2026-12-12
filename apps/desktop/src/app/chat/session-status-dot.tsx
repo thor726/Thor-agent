@@ -53,6 +53,13 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
   // Hollow muted — a terminal(background=true) process outlived the turn. An
   // outline reads as "still open" without claiming the model is working; a
   // filled grey dot read as finished, the opposite of what this means.
+  // Brand-accent dashed ring — parent turn finished while background subagents keep running.
+  delegating: {
+    ariaLabel: r => r.backgroundRunning,
+    className: `${DOT_BASE} border border-dashed border-(--ui-accent)`,
+    role: 'status',
+    title: r => r.backgroundRunning
+  },
   background: {
     ariaLabel: r => r.backgroundRunning,
     className: `${DOT_BASE} border border-(--ui-text-tertiary)`,
@@ -91,6 +98,11 @@ const DOT_VARIANTS: Record<SessionDotState, DotVariant> = {
  *  render a session — the sidebar's status filter, say. Idle carries no color
  *  of its own (it inherits the project's), so callers supply one. */
 export const sessionDotClassName = (state: SessionDotState): string => DOT_VARIANTS[state].className
+
+/** The dot's spoken label, for surfaces that show the state without the dot itself (a portal
+ *  row's running states say what its status label shows instead). */
+export const sessionDotLabel = (state: SessionDotState, r: Translations['sidebar']['row']): string | undefined =>
+  DOT_VARIANTS[state].ariaLabel?.(r)
 
 export interface SessionStatusDotProps {
   /** The STORED session id — the key every live-state atom (working /

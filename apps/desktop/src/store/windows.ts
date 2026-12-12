@@ -149,6 +149,31 @@ export function isProfilePinnedWindow(search = typeof window === 'undefined' ? '
 // before, so ordinary windows and single-profile users are untouched.
 // Not cached: it is read a handful of times per boot and staying cache-free
 // keeps it honest under test.
+// Explicit (connectionId, profile) owner route carried by a secondary session
+// pop-out URL (`?win=secondary&connectionId=<id>&profile=<profile>`). Cache-free
+// like windowProfileOverride() so tests and location changes stay honest.
+export function secondaryWindowOwnerRoute(
+  search = typeof window === 'undefined' ? '' : window.location.search
+): { connectionId: string; profile: string } | null {
+  try {
+    const params = new URLSearchParams(search)
+
+    if (params.get('win') !== SECONDARY_WINDOW_FLAG) {
+      return null
+    }
+
+    const connectionId = params.get('connectionId')?.trim() || ''
+
+    if (!connectionId) {
+      return null
+    }
+
+    return { connectionId, profile: params.get('profile')?.trim() || 'default' }
+  } catch {
+    return null
+  }
+}
+
 export function windowProfileOverride(): null | string {
   try {
     return new URLSearchParams(window.location.search).get('profile')?.trim() || null
@@ -247,7 +272,11 @@ async function runWindowOpen(call: () => Promise<WindowOpenResult>, failMessage:
 // (#82768, #61286).
 export async function openSessionInNewWindow(
   sessionId: string,
-  opts?: { watch?: boolean; parentSessionId?: null | string }
+  opts?: {
+    watch?: boolean
+    parentSessionId?: null | string
+    ownerRoute?: { connectionId: string; profile: string }
+  }
 ): Promise<void> {
   if (!sessionId || !canOpenSessionWindow()) {
     return
@@ -263,10 +292,10 @@ export async function openSessionInNewWindow(
     ])
 
   await runWindowOpen(async () => {
-    const owner = await resolveSessionOwner(opts?.parentSessionId || sessionId)
+    const owner = opts?.ownerRoute ?? (await resolveSessionOwner(opts?.parentSessionId || sessionId))
 
     const profile = normalizeProfileKey(
-      isSessionOwnerRoute(owner) ? owner.profile : (owner ?? $activeGatewayProfile.get())
+      isSessionOwnerRoute(owner) ? owner.profile : typeof owner === 'string' ? owner : $activeGatewayProfile.get()
     )
 
     const connectionId = isSessionOwnerRoute(owner) ? owner.connectionId : null

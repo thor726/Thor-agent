@@ -6,8 +6,10 @@
  * on routing.ts, for the owner descriptors it dispatches through.
  */
 
+import * as sdk from '@thor/plugin-sdk'
 import { atom, host, queryClient, useQuery, useValue } from '@thor/plugin-sdk'
 
+import { isBackfilledFacePng } from './avatar-image'
 import { botsText } from './i18n'
 import { displayName } from './labels'
 import {
@@ -503,6 +505,46 @@ export async function readBotMetaFromServer(owner: RosterRow | string): Promise<
  *  a delta such as "drop this one room" never writes back another edit's stale list. */
 export type BotMetaRebase = (server: StoredBotMeta) => StoredBotMeta
 
+/** Keep the redesign sidebar in sync whenever a bot's orb, mask color, or
+ *  custom photo is saved through Bot Mode dialogs. `connectionId` scopes the
+ *  record to the bot's machine; omitting it keeps the legacy bare key. */
+export function mirrorOrbAppearanceToPortal(
+  name: string,
+  patch: Pick<BotMeta, 'color' | 'image' | 'shape'>,
+  connectionId?: null | string
+): void {
+  if (!name) {
+    return
+  }
+
+  const isLocalScope = !connectionId || connectionId === 'local'
+
+  if (patch.color !== undefined && isLocalScope) {
+    sdk.setProfileColor(name, patch.color || null)
+  }
+
+  const orb = sdk.parseOrbShape(patch.shape)
+  const hasImageUpdate = 'image' in patch
+  // A rasterized classic face is not a photo: when one arrives, leave any
+  // already-mirrored custom photo alone instead of clearing it.
+  const removeImage = hasImageUpdate && !patch.image
+  const cleanImage = patch.image && !isBackfilledFacePng(patch.image) ? patch.image : null
+  const imagePatch = removeImage ? { image: null } : cleanImage ? { image: cleanImage } : {}
+  const colorPatch = patch.color !== undefined ? { color: patch.color || null } : {}
+
+  if (orb || 'image' in imagePatch || 'color' in colorPatch) {
+    sdk.setPortalAgentAvatar(
+      name,
+      {
+        ...(orb ? { index: orb.index, inverted: orb.inverted } : {}),
+        ...colorPatch,
+        ...imagePatch
+      },
+      connectionId
+    )
+  }
+}
+
 export async function saveBotMeta(
   owner: RosterRow | string,
   patch: StoredBotMeta,
@@ -511,6 +553,7 @@ export async function saveBotMeta(
   const { bot, key, name, route } = botOwner(owner)
   const prevMeta = $botMeta.get()[key] || {}
   const localPersistence = writeLocalBotMeta(key, route, patch)
+  mirrorOrbAppearanceToPortal(name, patch, route?.connectionId || bot.connectionId || undefined)
 
   // Server-side (source of truth when supported): profile.yaml ui_meta,
   // namespaced under this plugin's id — every client machine sees the same

@@ -18,9 +18,11 @@ import { $gateway } from '@/store/gateway'
 import { $chatOnboardingSolo } from '@/store/onboarding-intro'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $freshDraftReady, $gatewayState } from '@/store/session'
+import { usePortalShell } from '@/store/shell-variant'
 
 import { ChatView } from '../chat'
 import { ChatSidebar } from '../chat/sidebar'
+import { PortalSidebar } from '../chat/sidebar/portal/portal-sidebar'
 import { TerminalPaneChrome } from '../right-sidebar/terminal/chrome'
 import { contributedRoutes, NEW_CHAT_ROUTE, ROUTES_AREA, sessionRoute } from '../routes'
 import { backupSettingsHrefForLegacy } from '../settings/backup-palette'
@@ -60,8 +62,10 @@ export const SidebarSurface = memo(function SidebarSurface({
   currentView: ComponentProps<typeof ChatSidebar>['currentView']
 }) {
   const latestActions = useMemo(() => latestSidebarActions(actions), [actions])
+  const portal = usePortalShell()
+  const Sidebar = portal ? PortalSidebar : ChatSidebar
 
-  return <ChatSidebar currentView={currentView} {...latestActions} />
+  return <Sidebar currentView={currentView} {...latestActions} />
 })
 
 export const TerminalSurface = memo(function TerminalSurface() {

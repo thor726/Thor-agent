@@ -28,8 +28,10 @@ import { esSharedMetrics } from './es_shared_metrics'
 import { esThemePicker } from './es_theme_picker'
 import { esUpdateChannel } from './es_update_channel'
 import { introEs } from './intro-es'
+import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const esOverrides = {
+  simplifiedAgents: simplifiedAgentsCopy['es'],
   gatewayGroupOpen: {
     opening: 'Abriendo el chat de grupo…',
     lookupFailed: 'No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.',
@@ -3717,6 +3719,7 @@ export const esOverrides = {
     showMoreIn: (count, label) => `Mostrar ${count} más en ${label}`,
     loading: 'Cargando…',
     loadMore: 'Cargar más',
+    loadOlder: 'Cargar anteriores',
     loadCount: step => `Cargar ${step} más`,
     messageCount: (count: number) => `${count} ${count === 1 ? 'mensaje' : 'mensajes'}`,
     toolCallCount: (count: number) => `${count} ${count === 1 ? 'llamada a herramienta' : 'llamadas a herramientas'}`,
@@ -3762,7 +3765,30 @@ export const esOverrides = {
       ageNow: 'ahora',
       ageDay: 'd',
       ageHour: 'h',
-      ageMin: 'm'
+      ageMin: 'm',
+      branchTag: branch => `rama ${branch}`,
+      alreadyOpen: 'Ya está abierto',
+      openInNewTabAlreadyOpen: 'Abrir en una pestaña nueva, no disponible, ya está abierto',
+      statusWorking: 'Trabajando',
+      statusNeedsYou: 'Te necesita',
+      statusNeedsInput: 'Necesita entrada',
+      statusDelegatingSimple: count => `${count} en curso`,
+      statusDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagente' : 'subagentes'}`,
+      statusBackgroundSimple: 'En curso',
+      statusBackgroundAdvanced: 'Tarea en segundo plano',
+      popoverWorkingSimple: count => `Escribiendo respuesta · ${count} ${count === 1 ? 'tarea' : 'tareas'} en curso`,
+      popoverWorkingAdvanced: count => `Escribiendo respuesta · ${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
+      popoverDelegatingSimple: count => `Terminando · quedan ${count} ${count === 1 ? 'tarea' : 'tareas'}`,
+      popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
+      taskStatusRunning: 'En curso',
+      taskStatusDone: 'Listo',
+      srDelegatingSimple: count => `respuesta lista, ${count} ${count === 1 ? 'tarea' : 'tareas'} aún en curso`,
+      srDelegatingAdvanced: count => `respuesta lista, ${count} ${count === 1 ? 'subagente' : 'subagentes'} aún en curso`,
+      srAllTasksDoneSimple: 'todas las tareas listas',
+      srAllTasksDoneAdvanced: 'todos los subagentes listos',
+      rollupNeedsYou: count => `${count} te necesita`,
+      rollupWorking: count => `${count} trabajando`,
+      rollupRunning: count => `${count} en curso`,
     },
     dateDivider: {
       today: 'Hoy, más temprano',
@@ -4505,7 +4531,24 @@ export const esOverrides = {
       connection: label => `Conexión: ${label}`,
       recentActivity: 'Actividad reciente',
       viewAllLogs: 'Ver todos los registros →',
-      messagingPlatforms: 'Plataformas de mensajería'
+      messagingPlatforms: 'Plataformas de mensajería',
+      connectionLabel: 'Conexión',
+      inferenceLabel: 'Inferencia',
+      machineStatus: (machine, status) => `Estado de ${machine}: ${status}`,
+      address: 'Dirección',
+      deviceActions: device => `Detalles y acciones del dispositivo: ${device}`,
+      expandAgentsFor: device => `Expandir los agentes de ${device}`,
+      collapseAgentsFor: device => `Contraer los agentes de ${device}`,
+      openInSettings: 'Abrir en ajustes',
+      ordering: 'Orden',
+      troubleshootConnection: 'Solucionar problemas de conexión',
+      viewActivity: 'Ver actividad',
+      reconnectDevice: 'Reconectar este dispositivo',
+      checkAgain: 'Comprobar de nuevo',
+      switchToMachine: 'Cambiar a este gateway',
+      machineSettings: 'Gateways',
+      restartTitle: '¿Reiniciar el gateway?',
+      restartBody: 'Las respuestas en curso en este gateway se detendrán. Vuelve en unos segundos y se reconecta solo.',
     },
     approvalMode: {
       title: 'Modo de aprobación',

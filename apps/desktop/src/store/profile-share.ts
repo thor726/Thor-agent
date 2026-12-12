@@ -70,10 +70,15 @@ export function buildDesktopOverlay(profile: string): ProfileDesktopOverlay {
 
 /** Export `profile` (backend archive + desktop overlay) to `output` (or the
  *  backend's staging dir when omitted). Returns the archive path. */
-export async function exportProfileBundle(profile: string, output?: string): Promise<string> {
+export async function exportProfileBundle(
+  profile: string,
+  output?: string,
+  options?: { connectionId?: null | string }
+): Promise<string> {
   const overlay = buildDesktopOverlay(profile)
 
   const { archive } = await exportProfileArchive(profile, {
+    ...(options?.connectionId ? { connectionId: options.connectionId } : {}),
     extraFiles: { [DESKTOP_OVERLAY_FILENAME]: JSON.stringify(overlay, null, 2) },
     output
   })
@@ -160,7 +165,10 @@ const ARCHIVE_FILTERS = [{ extensions: ['tar.gz', 'tgz'], name: 'Thor profile' }
 
 /** Pick a save location and export `profile` (default: the active one).
  *  Returns the archive path, or null when the user cancelled. */
-export async function runExportProfileFlow(profile?: string): Promise<null | string> {
+export async function runExportProfileFlow(
+  profile?: string,
+  options?: { connectionId?: null | string }
+): Promise<null | string> {
   const target = normalizeProfileKey(profile ?? activeProfileKey())
   const pick = window.thorDesktop?.selectSavePath
 
@@ -183,7 +191,7 @@ export async function runExportProfileFlow(profile?: string): Promise<null | str
   }
 
   try {
-    const archive = await exportProfileBundle(target, output)
+    const archive = await exportProfileBundle(target, output, options)
     notify({ kind: 'success', title: translateNow('profiles.exported'), message: archive })
 
     return archive
