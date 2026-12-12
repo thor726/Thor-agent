@@ -37,6 +37,7 @@ import { $cronFocusJobId, $cronJobs, invalidateCronJobsRequests, setCronFocusJob
 import { $changeEventsAvailable, $cronChangeTick } from '@/store/live-sync'
 import { notify, notifyError } from '@/store/notifications'
 import { $profileScope, ALL_PROFILES } from '@/store/profile'
+import { usePortalShell } from '@/store/shell-variant'
 import {
   type AutomationBlueprint,
   createCronJob,
@@ -71,6 +72,7 @@ import {
   type PanelPillTone,
   PanelSectionLabel
 } from '../overlays/panel'
+import { RoutinesPage } from '../routines/routines-page'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
 import { BlueprintSlotControl, blueprintSlotHelp, cleanBlueprintFieldError, initialBlueprintValues } from './blueprints'
@@ -311,7 +313,16 @@ interface CronViewProps extends React.ComponentProps<'section'> {
   setStatusbarItemGroup?: SetStatusbarItemGroup
 }
 
-export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setStatusbarItemGroup }: CronViewProps) {
+/** The /cron route: the redesign's Routines page, or classic's Scheduled jobs overlay. */
+export function CronView(props: CronViewProps) {
+  return usePortalShell() ? (
+    <RoutinesPage onClose={props.onClose} onOpenSession={props.onOpenSession} />
+  ) : (
+    <ClassicCronView {...props} />
+  )
+}
+
+function ClassicCronView({ onClose, onOpenSession, setStatusbarItemGroup: _setStatusbarItemGroup }: CronViewProps) {
   const { t } = useI18n()
   const c = t.cron
   // Source of truth is the shared atom (also fed by the controller poll), so the

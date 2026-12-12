@@ -436,7 +436,7 @@ describe('the resize splitter and its one render tree (HADESK-326)', () => {
     const dot = icon.querySelector('[data-slot="rail-alert"]') as HTMLElement
 
     expect(dot).toBeTruthy()
-    expect(screen.getByRole('button', { name: en.cron.title }).getAttribute('aria-description')).toContain('scheduled job')
+    expect(screen.getByRole('button', { name: en.cron.title }).getAttribute('aria-description')).toContain('routine')
 
     act(() => $globalNavDragWidth.set(160))
     expect(icon.querySelector('[data-slot="rail-alert"]')).toBe(dot)

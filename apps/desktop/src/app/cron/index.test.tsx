@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { queryClient } from '@/lib/query-client'
 import { $cronFocusJobId, $cronJobs, setCronFocusJobId, setCronJobs } from '@/store/cron'
 import { notifyCronChanged, setChangeEventsAvailable } from '@/store/live-sync'
+import { $shellChoice } from '@/store/shell-variant'
 import type * as ThorApi from '@/thor'
 import type { CronJob, SessionInfo } from '@/thor'
 
@@ -71,6 +72,7 @@ beforeAll(() => {
 })
 
 beforeEach(() => {
+  $shellChoice.set(false)
   setCronJobs([job])
   setCronFocusJobId(null)
   setChangeEventsAvailable(false)
@@ -80,6 +82,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  $shellChoice.set(null)
   vi.clearAllTimers()
   vi.useRealTimers()
   cleanup()

@@ -251,3 +251,32 @@ export function formatAgo(fromMs: number, labels: AgoLabels, nowMs = Date.now())
 
   return by[unit](value)
 }
+
+// Locale-aware formatters for the redesign pages (the fmt* Intl instances above
+// are the classic surfaces' fixed-locale shapes).
+export function formatClock(date: Date, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: 'numeric', minute: '2-digit' }).format(date)
+}
+
+export function formatDate(date: Date, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' }).format(date)
+}
+
+export function formatDayTime(date: Date, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    month: 'short'
+  }).format(date)
+}
+
+export function formatDayTimeWithYear(date: Date, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  }).format(date)
+}

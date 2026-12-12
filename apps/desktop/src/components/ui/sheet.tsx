@@ -7,8 +7,75 @@ import { Codicon } from '@/components/ui/codicon'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+interface SheetExitContextValue {
+  registerExit: (callback: (() => void) | undefined) => void
+}
+
+const SheetExitContext = React.createContext<SheetExitContextValue>({ registerExit: () => {} })
+
+function Sheet({ defaultOpen = false, onOpenChange, open: openProp, ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(defaultOpen)
+  const isControlled = openProp !== undefined
+  const open = isControlled ? openProp : uncontrolledOpen
+  const exitRef = React.useRef<(() => void) | undefined>(undefined)
+  const wasOpenRef = React.useRef(open)
+
+  // The exit payload (useSheetExitPayload) is released once the close animation
+  // has had its run; classic sheets keep their own animation either way.
+  React.useEffect(() => {
+    if (wasOpenRef.current && !open && exitRef.current) {
+      const callback = exitRef.current
+      const timer = setTimeout(callback, 320)
+
+      return () => clearTimeout(timer)
+    }
+
+    wasOpenRef.current = open
+
+    return undefined
+  }, [open])
+
+  const exitContext = React.useMemo<SheetExitContextValue>(
+    () => ({
+      registerExit: callback => {
+        exitRef.current = callback
+      }
+    }),
+    []
+  )
+
+  return (
+    <SheetExitContext.Provider value={exitContext}>
+      <SheetPrimitive.Root
+        data-slot="sheet"
+        onOpenChange={next => {
+          if (!isControlled) {
+            setUncontrolledOpen(next)
+          }
+
+          onOpenChange?.(next)
+        }}
+        open={open}
+        {...props}
+      />
+    </SheetExitContext.Provider>
+  )
+}
+
+/** Keep the last non-null payload mounted through the sheet's exit animation:
+ *  render `payload`, and give `release` to `SheetContent`'s `onExitComplete`. */
+function useSheetExitPayload<T extends object>(live: T | null): { payload: T | null; release: () => void } {
+  const [retained, setRetained] = React.useState<T | null>(null)
+
+  React.useEffect(() => {
+    if (live) {
+      setRetained(live)
+    }
+  }, [live])
+
+  const release = React.useCallback(() => setRetained(null), [])
+
+  return { payload: live ?? retained, release }
 }
 
 function SheetTrigger({ ...props }: React.ComponentProps<typeof SheetPrimitive.Trigger>) {
@@ -39,14 +106,23 @@ function SheetOverlay({ className, ...props }: React.ComponentProps<typeof Sheet
 function SheetContent({
   className,
   children,
+  onExitComplete,
   side = 'right',
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof SheetPrimitive.Content> & {
+  onExitComplete?: () => void
   side?: 'top' | 'right' | 'bottom' | 'left'
   showCloseButton?: boolean
 }) {
   const { t } = useI18n()
+  const { registerExit } = React.useContext(SheetExitContext)
+
+  React.useEffect(() => {
+    registerExit(onExitComplete)
+
+    return () => registerExit(undefined)
+  }, [onExitComplete, registerExit])
 
   return (
     <SheetPortal>
@@ -113,4 +189,14 @@ function SheetDescription({ className, ...props }: React.ComponentProps<typeof S
   )
 }
 
-export { Sheet, SheetClose, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger }
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+  useSheetExitPayload
+}

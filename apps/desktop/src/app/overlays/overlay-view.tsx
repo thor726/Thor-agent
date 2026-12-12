@@ -26,6 +26,8 @@ interface OverlayViewProps {
    *  beside the card, not inside it — the card clips its own overflow. */
   edgeBadge?: ReactNode
   headerContent?: ReactNode
+  /** The page carries its own close affordance (the redesign pages' header). */
+  hideClose?: boolean
   rootClassName?: string
   /** Controls rendered on the close button's row, to its left. They ride the
    *  titlebar strip, so keep them titlebar-sized and quiet. */
@@ -39,6 +41,7 @@ export function OverlayView({
   contentClassName,
   edgeBadge,
   headerContent,
+  hideClose = false,
   rootClassName,
   titlebarActions
 }: OverlayViewProps) {
@@ -123,15 +126,17 @@ export function OverlayView({
             <div className="pointer-events-auto absolute right-[var(--titlebar-tools-right,0.75rem)] top-[calc(0.1875rem+var(--titlebar-height)/2)] flex -translate-y-1/2 items-center gap-1.5 [-webkit-app-region:no-drag]">
               {titlebarActions}
 
-              <Button
-                aria-label={closeLabel}
-                className="text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
-                onClick={closeOverlay}
-                size="icon-titlebar"
-                variant="ghost"
-              >
-                <TitlebarIcon name="close" />
-              </Button>
+              {!hideClose && (
+                <Button
+                  aria-label={closeLabel}
+                  className="text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
+                  onClick={closeOverlay}
+                  size="icon-titlebar"
+                  variant="ghost"
+                >
+                  <TitlebarIcon name="close" />
+                </Button>
+              )}
             </div>
           </div>
 

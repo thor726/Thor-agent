@@ -49,7 +49,6 @@ import { $selectedStoredSessionId } from '@/store/session'
 import { $focusedSessionIsTile } from '@/store/session-focus'
 import { applySidebarNavPrefs, SIDEBAR_NAV_PREFS_AREA } from '@/store/sidebar-nav'
 
-import { jobLastRunFailed } from '../../cron/job-state'
 import { $pageHasSidebar, togglePageSidebar } from '../../overlays/page-sidebar'
 import { $widthClass } from '../../redesign/breakpoints'
 import { PortalSettingsMenu } from '../../redesign/portal-settings-menu'
@@ -64,6 +63,9 @@ import {
   sessionRoute,
   SETTINGS_ROUTE
 } from '../../routes'
+import { routineNeedsAttention } from '../../routines/routine-model'
+import { useRoutinesCopy } from '../../routines/routines-copy'
+import { selectRoutine } from '../../routines/routines-store'
 import { $openSheet } from '../../shell/shell-sheet'
 import type { SidebarNavItem } from '../../types'
 
@@ -79,7 +81,7 @@ interface SimplifiedGlobalNavProps {
 const PANEL_AREAS = new Set(['chat'])
 /** Picking one of these in the rail lands on its top level, even when it is already on screen:
  *  Routines shows its list, not the routine opened last. */
-const RAIL_LANDINGS: Partial<Record<string, () => void>> = {}
+const RAIL_LANDINGS: Partial<Record<string, () => void>> = { cron: () => selectRoutine(null) }
 interface PanelToggle {
   shown: boolean
   toggle: () => void
@@ -250,11 +252,12 @@ function GlobalNavHammerBadge({
 
 /** The Routines destination's dot (proposal point 3): how many routines need attention, from the
  *  snapshot the sidebar sync keeps for every agent. Nothing when all is well. */
-function useCronAlert(): string | undefined {
+function useRoutinesAlert(): string | undefined {
   const jobs = useStore($cronJobs)
-  const count = jobs.filter(job => jobLastRunFailed(job)).length
+  const copy = useRoutinesCopy()
+  const count = jobs.filter(job => routineNeedsAttention(job)).length
 
-  return count ? `${count} scheduled job${count === 1 ? '' : 's'} need attention` : undefined
+  return count ? copy.railAttention(count) : undefined
 }
 
 /** Width at which a collapsing label finishes fading; higher than the expanding start so text is
@@ -853,7 +856,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
   const view = focusedSessionIsTile && !isOverlayView(routeView) ? 'chat' : routeView
   const pluginPages = useSimplifiedPluginPages()
   const navPrefs = useContributions(SIDEBAR_NAV_PREFS_AREA)
-  const routinesAlert = useCronAlert()
+  const routinesAlert = useRoutinesAlert()
   useIaNavigationMetrics(view)
 
   // (the session list, the profile switcher), so a nav preference never moves or hides them, just as

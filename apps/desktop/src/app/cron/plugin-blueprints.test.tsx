@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { atom } from 'nanostores'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { $shellChoice } from '@/store/shell-variant'
 import type { AutomationBlueprint, CronJob } from '@/thor'
 
 const thor = vi.hoisted(() => ({
@@ -72,6 +73,7 @@ function renderView() {
 }
 
 beforeEach(() => {
+  $shellChoice.set(false)
   thor.getCronJobs.mockResolvedValue([])
   thor.getAutomationBlueprints.mockResolvedValue({ blueprints: [builtinBlueprint, pluginBlueprint] })
   thor.instantiateAutomationBlueprint.mockResolvedValue({
@@ -83,6 +85,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  $shellChoice.set(null)
   cleanup()
   vi.clearAllMocks()
 })
