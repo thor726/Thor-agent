@@ -13,10 +13,12 @@ from tools.registry import registry, tool_error
 
 
 def _open_session_db():
-    """Open the SessionDB for the profile owning this turn, or ``None``."""
+    """Open the persistence handle for the profile owning this turn, or ``None``."""
     try:
-        from persistence.sqlite.state.registry import acquire
-        return acquire()
+        from persistence_assembly import open_persistence, profile_scope
+
+        handle = open_persistence(profile_scope(), eager=True)
+        return handle
     except Exception:
         return None
 
@@ -37,13 +39,15 @@ def react_to_message_tool(emoji: str, message_row_id=None, messages_back=None) -
             # Default: the latest user message; `messages_back` steps to earlier user turns
             # (ids aren't visible to the model; "two messages ago" is how a person thinks).
             back = max(0, int(messages_back or 0))
-            row_id = db.latest_message_row_id(session_key, role="user", offset=back)
+            row_id = db.messages.latest_row_id(session_key, role="user", offset=back)
             if row_id is None:
                 return tool_error(f"No user message found {back} back." if back else "No user message to react to yet.")
         else:
-            target_role = db.get_message_role(session_key, int(row_id)) or "user"
+            target_role = db.messages.message_role(session_key, int(row_id)) or "user"
         try:
-            reactions = db.set_message_reaction(session_key, int(row_id), emoji or None, author="agent")
+            found = db.messages.set_reaction(session_key, int(row_id), emoji or None, author="agent")
+            reactions = None if found is None else [
+                {"emoji": r.emoji, "author": r.author, "at": r.at, "seen": r.seen} for r in found]
         except Exception as exc:
             return tool_error(f"Failed to set the reaction: {exc}")
         if reactions is None:
@@ -55,8 +59,7 @@ def react_to_message_tool(emoji: str, message_row_id=None, messages_back=None) -
         return json.dumps({"success": True, "row_id": int(row_id), "reactions": reactions}, ensure_ascii=False)
     finally:
         with contextlib.suppress(Exception):
-            from persistence.sqlite.state.registry import release_or_close
-            release_or_close(db)
+            db.close()
 
 
 def check_react_requirements() -> bool:

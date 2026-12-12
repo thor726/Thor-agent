@@ -16,6 +16,8 @@ import time
 from dataclasses import dataclass, field, fields, asdict
 from typing import Any, Dict, List, Optional, Tuple
 
+from persistence_assembly import repository_for
+
 logger = logging.getLogger(__name__)
 
 
@@ -285,7 +287,7 @@ def load_loop(session_id: str) -> Optional[LoopState]:
     db = _get_session_db() if session_id else None
     if db is None:
         return None
-    raw = _db_op("get_meta", lambda: db.get_meta(_meta_key(session_id)))
+    raw = _db_op("get_meta", lambda: repository_for(db, "state_meta").get(_meta_key(session_id)))
     return _parse_state(raw, session_id) if raw else None
 
 
@@ -299,7 +301,7 @@ def save_loop(session_id: str, state: LoopState) -> None:
 
         _warn_dropped_write("LoopManager", "loop", session_id)
         return
-    _db_op("set_meta", lambda: db.set_meta(_meta_key(session_id), state.to_json()))
+    _db_op("set_meta", lambda: repository_for(db, "state_meta").set(_meta_key(session_id), state.to_json()))
 
 
 def clear_loop(session_id: str) -> None:

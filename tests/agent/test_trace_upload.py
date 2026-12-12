@@ -118,15 +118,21 @@ def test_converter_keeps_secrets_when_redact_disabled():
     assert secret in jsonl
 
 
-def test_load_session_messages_closes_database_on_failure(monkeypatch):
-    db = MagicMock()
-    db.resolve_session_id.side_effect = RuntimeError("read failed")
-    monkeypatch.setattr("persistence.sqlite.state.session_db.SessionDB", lambda db_path=None: db)
+def test_load_session_messages_closes_handle_on_failure(monkeypatch):
+    # The typed handle owns the registry reference; exiting it on failure is
+    # what releases the shared store (its physical close is refcounted).
+    handle = MagicMock()
+    handle.__enter__.return_value = handle
+    handle.sessions.resolve_id.side_effect = RuntimeError("read failed")
+    monkeypatch.setattr(
+        "persistence_assembly.open_persistence",
+        lambda scope, *, eager=False: handle)
 
     with pytest.raises(RuntimeError, match="read failed"):
         load_session_messages("s1")
 
-    db.close.assert_called_once()
+    handle.__exit__.assert_called_once()
+    assert handle.__exit__.call_args.args[0] is RuntimeError
 
 
 

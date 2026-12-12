@@ -13,6 +13,8 @@ import re
 import threading
 import time
 from dataclasses import asdict, dataclass
+
+from persistence_assembly import repository_for
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -109,7 +111,7 @@ def load_heartbeat(session_id: str) -> Optional[HeartbeatState]:
     if db is None:
         return None
     try:
-        raw = db.get_meta(_META_PREFIX + session_id)
+        raw = repository_for(db, "state_meta").get(_META_PREFIX + session_id)
     except Exception as exc:
         logger.debug("HeartbeatManager: get_meta failed: %s", exc)
         return None
@@ -143,7 +145,7 @@ def save_heartbeat(session_id: str, state: HeartbeatState) -> None:
         _warn_dropped_write("HeartbeatManager", "heartbeat", session_id)
         return
     try:
-        db.set_meta(_META_PREFIX + session_id, state.to_json())
+        repository_for(db, "state_meta").set(_META_PREFIX + session_id, state.to_json())
     except Exception as exc:
         logger.debug("HeartbeatManager: set_meta failed: %s", exc)
 

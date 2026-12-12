@@ -227,14 +227,17 @@ def _do_upload(
 def load_session_messages(session_id: str, db_path=None) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """``(messages, meta)`` from SQLite; ``meta`` is ``{}`` when the session row is missing (a live, untitled
     session may still have messages)."""
-    from persistence.sqlite.state.registry import acquire, release_or_close
-    db = acquire(db_path or None)
-    try:
-        resolved = db.resolve_session_id(session_id) or session_id
-        meta = db.get_session(resolved) or {}
-        return db.get_messages_as_conversation(resolved), meta
-    finally:
-        release_or_close(db)
+    from pathlib import Path
+
+    from persistence_assembly import open_persistence, profile_scope
+
+    scope = profile_scope(home=Path(db_path).parent) if db_path else profile_scope()
+    with open_persistence(scope, eager=True) as handle:
+        resolved = handle.sessions.resolve_id(session_id) or session_id
+        record = handle.sessions.get(resolved)
+        meta = record.as_session_row() if record is not None else {}
+        messages = [m.as_openai_message() for m in handle.messages.read_conversation(resolved)]
+        return messages, meta
 
 
 def upload_session_trace(

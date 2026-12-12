@@ -1283,6 +1283,14 @@ class SessionRepository(Protocol):
         """In one read: the canonical Bot Chat (unarchived; unless ``owner_user_id`` is ``None``, its stored owner belongs to ``owner_user_id`` under ``owner``, ``session_rules.legacy_local.same_owner``, without a rule only the equal stamp), the newest visible local chat (stored owner equal to ``owner_user_id`` unless it is ``None``), and the freshest worker. A store force-closed under the handle (a profile delete's sweep, ``persistence_assembly.close_stores_under``) raises :class:`persistence.PermanentStoreError` instead of opening again."""
         ...
 
+    def find_by_origin(self, *, platform: str, chat_id: str,
+                       thread_id: Optional[str] = None,
+                       user_id: Optional[str] = None) -> Optional[SessionId]:
+        """The most recent live session for a platform chat (and thread):
+        exact sender matches win; several distinct senders with no match
+        answer ``None`` rather than another participant's session."""
+        ...
+
     def list_gateway_sessions(
         self, *, platform: Optional[str] = None, active_only: bool = True
     ) -> tuple[SessionRecencyEntry, ...]:

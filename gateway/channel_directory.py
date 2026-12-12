@@ -386,15 +386,11 @@ def _entries_from_origins(platform_name: str, source: str, origins_fn) -> list[d
 def _build_from_sessions_db(platform_name: str) -> list[dict[str, str]]:
     """Pull channels/contacts from state.db gateway session rows."""
     def _origins() -> Iterable[tuple[dict[str, Any], Any]]:
-        from persistence.sqlite.state.registry import acquire, release_or_close
-        db = acquire()
-        try:
-            lister = getattr(db, "list_gateway_sessions", None)
-            if not callable(lister):
-                return
-            rows = lister(platform=platform_name, active_only=False)
-        finally:
-            release_or_close(db)
+        from persistence_assembly import open_persistence, profile_scope
+
+        with open_persistence(profile_scope(), eager=True) as handle:
+            rows = [entry.session.as_session_row() for entry in
+                    handle.sessions.list_gateway_sessions(platform=platform_name, active_only=False)]
         for row in rows:
             origin = None
             with contextlib.suppress(TypeError, ValueError):

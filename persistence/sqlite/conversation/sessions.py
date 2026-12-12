@@ -1009,6 +1009,13 @@ class SQLiteSessionRepository:
             return db.session_count_by_source(include_archived=include_archived, archived_only=archived_only, exclude_children=exclude_children,
             )
 
+    def find_by_origin(self, *, platform, chat_id, thread_id=None, user_id=None):
+        db = self._require_db()
+        with refusals(db):
+            found = db.find_session_by_origin(
+                platform=platform, chat_id=chat_id, thread_id=thread_id, user_id=user_id)
+        return SessionId(found) if found else None
+
     def list_gateway_sessions(
         self, *, platform: Optional[str] = None, active_only: bool = True
     ) -> tuple[SessionRecencyEntry, ...]:

@@ -183,3 +183,17 @@ def test_record_validation():
                    lineage_kind=SessionLineageKind.BRANCH)
     with pytest.raises(ValueError):
         SessionWindow(limit=-1)
+
+
+def test_find_by_origin(home):
+    from persistence.conversation.sessions import NewSession
+    from persistence.core.identity import SessionId
+
+    with _handle(home) as handle:
+        handle.sessions.create(NewSession(
+            session_id=SessionId("origin-1"), source="telegram",
+            session_key="agent:main:telegram:dm:1", chat_id="42", thread_id="1"))
+        assert handle.sessions.find_by_origin(
+            platform="telegram", chat_id="42", thread_id="1") == "origin-1"
+        assert handle.sessions.find_by_origin(
+            platform="telegram", chat_id="99", thread_id="1") is None

@@ -116,26 +116,21 @@ def _purge_profile_identity(canon: str, live_mux: bool) -> bool:
 
     from thor_cli.profiles import get_profile_dir
     from thor_constants import get_default_thor_root
-    from persistence.sqlite.state.registry import acquire, release_or_close
+    from persistence_assembly import open_persistence, profile_scope
     root = get_default_thor_root()
     purged = True
     for db_path in (root / "state.db", get_profile_dir(canon) / "state.db"):
         if not db_path.exists():
             continue
-        db = None
         try:
-            db = acquire(db_path)
-            db.purge_profile_state(canon)
+            with open_persistence(profile_scope(home=db_path.parent), eager=True) as handle:
+                handle.profile_identity.purge_profile(canon)
         except Exception as exc:
             purged = False
             print(
                 f"⚠ Profile was deleted, but identity purge failed for {db_path}: "
                 f"{type(exc).__name__}: {exc}",
                 file=sys.stderr)
-        finally:
-            if db is not None:
-                with contextlib.suppress(Exception):
-                    release_or_close(db)
     return purged
 
 
@@ -215,27 +210,22 @@ def _migrate_profile_identity(old_canon: str, new_canon: str, live_mux: bool) ->
         return False
 
     from thor_cli.profiles import get_profile_dir
-    from persistence.sqlite.state.registry import acquire, release_or_close
+    from persistence_assembly import open_persistence, profile_scope
     from thor_constants import get_default_thor_root
     root = get_default_thor_root()
     migrated = checkpoint_migrated
     for db_path in (root / "state.db", get_profile_dir(new_canon) / "state.db"):
         if not db_path.exists():
             continue
-        db = None
         try:
-            db = acquire(db_path)
-            db.rekey_profile_state(old_canon, new_canon)
+            with open_persistence(profile_scope(home=db_path.parent), eager=True) as handle:
+                handle.profile_identity.rekey_profile(old_canon, new_canon)
         except Exception as exc:
             migrated = False
             print(
                 f"⚠ Profile was renamed, but identity migration failed for {db_path}: "
                 f"{type(exc).__name__}: {exc}",
                 file=sys.stderr)
-        finally:
-            if db is not None:
-                with contextlib.suppress(Exception):
-                    release_or_close(db)
     return migrated
 
 
