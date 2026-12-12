@@ -27,6 +27,7 @@ import {
   getGlobalModelOptions,
   getMoaModels,
   getRecommendedDefaultModel,
+  type ProfileScope,
   saveMoaModels,
   saveThorConfig,
   setEnvVar,
@@ -56,6 +57,8 @@ import { CONTROL_TEXT } from './constants'
 import { getNested, setNested } from './helpers'
 import { ModelSelect, withActive } from './model-select'
 import { ListRow, ListRowSkeleton, Pill, SectionHeading, SectionHeadingSkeleton } from './primitives'
+import { settingsScopeProfile, useSettingsRequestScope } from './profile-scope'
+import { useSettingsEditsActiveAgent } from './settings-owner-request'
 import { dismissStaleAux, readStaleAuxDismissal, staleAuxFingerprint } from './stale-aux-dismissal'
 
 // Skeleton mirror of the Model settings DOM so the page keeps its shape while
@@ -141,7 +144,7 @@ function mayDiscoverModels(row: ModelOptionProvider | undefined): boolean {
 function refreshEmptyProviderModels(
   slug: string,
   providers: readonly ModelOptionProvider[],
-  scopeProfile: string | undefined,
+  scopeProfile: ProfileScope,
   isCurrentEpoch: () => boolean,
   apply: (providers: ModelOptionProvider[]) => void
 ): void {
@@ -167,7 +170,7 @@ function refreshEmptyProviderModels(
 // restore semantics.
 function switchProviderFor(
   providers: readonly ModelOptionProvider[],
-  scopeProfile: string | undefined,
+  scopeProfile: ProfileScope,
   profileEpoch: { current: number },
   setCatalogProviders: (rows: ModelOptionProvider[]) => void,
   setSelectedProvider: Dispatch<SetStateAction<string>>,
@@ -376,7 +379,57 @@ function MainModelDefaults({
   )
 }
 
-export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: ModelSettingsProps) {
+/** An embedded agent page's owner pins the model reads/writes; classic edits
+ *  the requested (or active) profile. */
+/** The stale-aux warning dismissal for this scope, re-read on scope change. */
+/** Capabilities of the applied main model from the catalog. */
+/** Reasoning effort + speed tier defaults from the config record.
+ *  Hand-written `reasoning_effort: false`/`off` reaches us as boolean false
+ *  ("false" once stringified) — show it as Off, not an empty select. */
+function agentDefaultsFromConfig(config: Record<string, unknown> | null | undefined) {
+  const rawEffort = String(getNested(config ?? {}, 'agent.reasoning_effort') ?? '')
+    .trim()
+    .toLowerCase()
+
+  const tier = composerServiceTier(getNested(config ?? {}, 'agent.service_tier'))
+
+  return {
+    effortValue: rawEffort === 'false' || rawEffort === 'disabled' ? 'none' : rawEffort || DEFAULT_REASONING_EFFORT,
+    fastOn: tier === 'priority',
+    speedValue: (tier === 'priority' ? 'fast' : tier === 'ultrafast' ? 'ultrafast' : 'normal') as SpeedTier
+  }
+}
+
+function useMainModelCaps(
+  providers: readonly ModelOptionProvider[],
+  mainModel: { model: string; provider: string } | null | undefined
+) {
+  return useMemo(() => {
+    const row = mainModel ? findCatalogProvider(providers, mainModel.provider) : undefined
+
+    return mainModel ? row?.capabilities?.[mainModel.model] : undefined
+  }, [providers, mainModel])
+}
+
+function useStaleAuxDismissal(scopeProfile: ReturnType<typeof useSettingsRequestScope>) {
+  const [dismissed, setDismissed] = useState<null | string>(() =>
+    readStaleAuxDismissal(settingsScopeProfile(scopeProfile))
+  )
+
+  useEffect(() => setDismissed(readStaleAuxDismissal(settingsScopeProfile(scopeProfile))), [scopeProfile])
+
+  return [dismissed, setDismissed] as const
+}
+
+function useModelSettingsScope(requestedProfile: ModelSettingsProps['scopeProfile']) {
+  return {
+    editsActiveAgent: useSettingsEditsActiveAgent(requestedProfile),
+    scopeProfile: useSettingsRequestScope(requestedProfile)
+  }
+}
+
+export function ModelSettings({ onMainModelChanged, scopeProfile: requestedProfile, subpage }: ModelSettingsProps) {
+  const { editsActiveAgent, scopeProfile } = useModelSettingsScope(requestedProfile)
   const { t } = useI18n()
   const m = t.settings.model
   const showMain = subpage === undefined || subpage === 'main'
@@ -741,11 +794,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
   // re-arms the warning. Seeded lazily at first render (before the data can
   // paint, so an acknowledged banner never flashes); the panel stays mounted
   // across profile switches, so re-read when the scope changes.
-  const [dismissedStaleAux, setDismissedStaleAux] = useState<null | string>(() => readStaleAuxDismissal(scopeProfile))
-
-  useEffect(() => {
-    setDismissedStaleAux(readStaleAuxDismissal(scopeProfile))
-  }, [scopeProfile])
+  const [dismissedStaleAux, setDismissedStaleAux] = useStaleAuxDismissal(scopeProfile)
 
   const staleAuxDismissed =
     persistentStaleAux.length > 0 &&
@@ -754,29 +803,13 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
   // Capabilities of the APPLIED main model — gates the profile-default
   // reasoning/speed controls the same way the composer picker gates per-model
   // edits (reasoning defaults on, fast defaults off when unreported).
-  const mainCaps = useMemo(() => {
-    const row = mainModel ? findCatalogProvider(providers, mainModel.provider) : undefined
-
-    return mainModel ? row?.capabilities?.[mainModel.model] : undefined
-  }, [providers, mainModel])
+  const mainCaps = useMainModelCaps(providers, mainModel)
 
   const reasoningSupported = mainCaps?.reasoning ?? true
   const fastSupported = mainCaps?.fast ?? false
   const ultrafastSupported = mainCaps?.ultrafast ?? false
 
-  // Hand-written `reasoning_effort: false`/`off` reaches us as boolean false
-  // ("false" once stringified) — show it as Off, not an empty select.
-  const rawEffort = String(getNested(config ?? {}, 'agent.reasoning_effort') ?? '')
-    .trim()
-    .toLowerCase()
-
-  const effortValue = rawEffort === 'false' || rawEffort === 'disabled' ? 'none' : rawEffort || DEFAULT_REASONING_EFFORT
-
-  // One profile-default speed: Standard, Fast (Priority) or Ultrafast. Ultrafast
-  // only shows as a choice on models that offer it.
-  const tier = composerServiceTier(getNested(config ?? {}, 'agent.service_tier'))
-  const fastOn = tier === 'priority'
-  const speedValue: SpeedTier = fastOn ? 'fast' : tier === 'ultrafast' ? 'ultrafast' : 'normal'
+  const { effortValue, fastOn, speedValue } = agentDefaultsFromConfig(config)
 
   // Persist a single agent.* default as a sparse patch (PUT /api/config
   // deep-merges onto disk). Never send the whole cached record: it is a
@@ -913,7 +946,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
 
       // Live UI stores mirror the ACTIVE profile's model; a scoped apply
       // changed a different profile and must not repaint them.
-      if (scopeProfile == null) {
+      if (editsActiveAgent) {
         onMainModelChanged?.(provider, model)
       }
 
@@ -924,6 +957,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
       setApplying(false)
     }
   }, [
+    editsActiveAgent,
     m,
     onMainModelChanged,
     refresh,
@@ -1045,7 +1079,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
     setSkewRestart(false)
 
     try {
-      await window.thorDesktop?.recycleBackend?.(scopeProfile)
+      await window.thorDesktop?.recycleBackend?.(settingsScopeProfile(scopeProfile))
       await refresh({ replaceSelection: true })
     } catch (err) {
       setCaughtError(err, m.restartFailed)
@@ -1218,7 +1252,7 @@ export function ModelSettings({ onMainModelChanged, scopeProfile, subpage }: Mod
                 onDismiss={() => {
                   const mainProvider = mainModel?.provider ?? ''
 
-                  dismissStaleAux(scopeProfile, mainProvider, persistentStaleAux)
+                  dismissStaleAux(settingsScopeProfile(scopeProfile), mainProvider, persistentStaleAux)
                   setDismissedStaleAux(staleAuxFingerprint(mainProvider, persistentStaleAux))
                 }}
                 onReset={() => void resetAuxiliaryModels()}

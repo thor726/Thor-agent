@@ -137,6 +137,28 @@ def _drop_carried_route_state(existing: dict, merged: dict) -> None:
             drop_carried_route_state(old_aux.get(task), block, merged)
 
 
+def _without_paths(config: dict, paths: list[list[str]]) -> dict:
+    """*config* without each key path (``ConfigUpdate`` admits only
+    ``UNSETTABLE_CONFIG_BLOCKS`` entries), copying the dicts on the way so
+    *config* keeps its own. Applied BEFORE the merge, so an entry the same
+    save removes and re-creates is replaced, not merged over the old one. A
+    YAML key matches its segment by its string form: an unquoted ``42:``
+    loads as an int, and the client (JSON) names it ``"42"``. A missing path
+    is already unset."""
+    result = dict(config)
+    for path in paths:
+        node = result
+        for key in path[:-1]:
+            child = node.get(key)
+            if not isinstance(child, dict):
+                break
+            node[key] = node = dict(child)
+        else:
+            for raw in [raw for raw in node if str(raw) == path[-1]]:
+                del node[raw]
+    return result
+
+
 @router.put("/api/config")
 async def update_config(
     body: ConfigUpdate, profile: Optional[str] = None, preserve_language: bool = False
@@ -153,7 +175,7 @@ async def update_config(
                 # would save the PUT body alone over the whole file.
                 existing = require_readable_config_before_write()
                 incoming = _denormalize_config_from_web(body.config)
-                merged = _deep_merge(existing, incoming)
+                merged = _deep_merge(_without_paths(existing, body.unset), incoming)
                 _drop_carried_route_state(existing, merged)
                 # Compare normalized approvals.mode across the in-memory
                 # documents, not config blocks and not cache re-reads: the page

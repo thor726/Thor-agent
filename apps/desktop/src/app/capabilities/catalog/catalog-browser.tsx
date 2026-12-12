@@ -60,6 +60,9 @@ interface CatalogBrowserProps {
   renderInstalledDetail?: (entry: CatalogEntry) => ReactNode
   renderInstalledAction?: (entry: CatalogEntry) => ReactNode
   selectedEntryId?: string | null
+  /** List only the installed entries (an agent's own page): no catalog feed
+   *  fetch, no browse/install rows. */
+  installedOnly?: boolean
 }
 
 const PAGE_SIZE = 60
@@ -110,6 +113,17 @@ function mergeInstalled(
   })
 
   return [...catalog, ...remaining.values()]
+}
+
+/** The rows the browser lists: installed only on an agent's own page, else the
+ *  catalog feed merged with the installed rows. */
+function catalogEntries(
+  installedOnly: boolean | undefined,
+  data: CatalogEntry[] | undefined,
+  installedEntries: CatalogEntry[] | undefined,
+  matchInstalled?: (entry: CatalogEntry) => CatalogEntry | undefined
+) {
+  return installedOnly ? (installedEntries ?? []) : mergeInstalled(data ?? [], installedEntries ?? [], matchInstalled)
 }
 
 function CatalogEntryInstall({
@@ -271,7 +285,14 @@ const detailRelated = (entries: CatalogEntry[], selected: CatalogEntry | undefin
  *  while only tiers (plugins) or several categories do: Official / Verified
  *  stay their own shelves, Community and multi-category picks keep their
  *  category shelves. One category is a drill-in, so it stays a flat grid. */
-const isDiscoverView = (facets: CatalogFacets, query: string, kind: CatalogKind, sort: CatalogSort) =>
+const isDiscoverView = (
+  facets: CatalogFacets,
+  query: string,
+  kind: CatalogKind,
+  sort: CatalogSort,
+  installedOnly?: boolean
+) =>
+  !installedOnly &&
   sort !== 'usage' &&
   (kind === 'plugins' || !facets.sources.length) &&
   facets.categories.length !== 1 &&
@@ -335,12 +356,13 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   selectedEntryId,
   query,
   onQueryChange,
-  searchHints
+  searchHints,
+  installedOnly
 }: CatalogBrowserProps) {
   const { t } = useI18n()
   const c = t.catalog
   const cardView = useStore($catalogCardView)
-  const { data, isPending, error, refetch } = useCatalog(kind)
+  const { data, isPending, error, refetch } = useCatalog(kind, !installedOnly)
   const deferredQuery = useDeferredValue((query ?? '').trim().toLowerCase())
   const [selectedId, setSelectedId] = useState<string | null>(selectedEntryId ?? null)
   const [detailOpen, setDetailOpen] = useState(false)
@@ -377,11 +399,11 @@ export const CatalogBrowser = memo(function CatalogBrowser({
   const root = useRef<HTMLDivElement>(null)
   useEffect(() => (CATALOG_POINTER_ENABLED && root.current ? trackCatalogPointer(root.current) : undefined), [])
 
-  const entries = mergeInstalled(data ?? [], installedEntries ?? [], matchInstalled)
+  const entries = catalogEntries(installedOnly, data, installedEntries, matchInstalled)
   const visible = isSuperseded ? entries.filter(entry => !isSuperseded(entry)) : entries
   const filtered = sortCatalog(filterCatalog(visible, facets, deferredQuery, isInstalled, kind), sort, kind)
 
-  const discover = isDiscoverView(facets, deferredQuery, kind, sort)
+  const discover = isDiscoverView(facets, deferredQuery, kind, sort, installedOnly)
   const pageOrder = filtered
 
   const selected = visible.find(entry => entry.id === selectedId) ?? filtered[0]

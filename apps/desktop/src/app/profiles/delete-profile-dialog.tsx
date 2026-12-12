@@ -10,13 +10,17 @@ import { deleteProfile } from '@/thor'
 // Enter-to-confirm + busy/done/error from the shared dialog. The single choke
 // point for every delete entry point (rail + Profiles view).
 export function DeleteProfileDialog({
+  copy,
   gatewayLabel,
   profile,
   onClose,
   onDeleted,
   open,
+  owner,
   scope
 }: {
+  /** Agent-page wording; absent keeps the profile copy. */
+  copy?: { confirmLabel: string; description: string; title: string }
   /** Names the owning machine in the copy when the profile lives on a gateway
    *  other than the foreground one — two "omer"s must never read the same. */
   gatewayLabel?: string
@@ -27,16 +31,21 @@ export function DeleteProfileDialog({
   /** Explicit (connection, profile) owner for a remote-gateway profile. The
    *  delete then executes on THAT gateway and never touches local backends. */
   scope?: ProfileScope
+  /** Alias of `scope` (the agent page names its pinned owner this way). */
+  owner?: ProfileScope
 }) {
+  scope = scope ?? owner
   const { t } = useI18n()
   const p = t.profiles
 
   return (
     <ConfirmDialog
       busyLabel={p.deleting}
-      confirmLabel={t.common.delete}
+      confirmLabel={copy?.confirmLabel ?? t.common.delete}
       description={
-        profile ? (
+        copy ? (
+          copy.description
+        ) : profile ? (
           <>
             {p.deleteDescPrefix}
             <span className="font-medium text-foreground">{profile.name}</span>
@@ -85,7 +94,7 @@ export function DeleteProfileDialog({
         }
       }}
       open={open}
-      title={p.deleteTitle}
+      title={copy?.title ?? p.deleteTitle}
     />
   )
 }

@@ -1917,6 +1917,16 @@ def _plugins_auto_update(rid, params):
         return _err(rid, 4021, str(e))
 
 
+def _plugins_check(rid, params):
+    """Read-only update check; records results and returns refreshed rows."""
+    cadence = _tools_mod("thor_cli.plugins_cadence")
+    pdir = _tools_mod("thor_cli.plugins_cmd")._plugins_dir()
+    checked = cadence.snapshot_installs(pdir)
+    results = _tools_mod("thor_cli.plugins_updates").run_checks(pdir, include_pip=False)
+    cadence.record_check_results(results, checked)
+    return _ok(rid, {"check_results": [r.to_json() for r in results], "plugins": _plugin_rows()})
+
+
 def _plugins_onboarding(rid, params):
     """Catalog plugins curated for the onboarding card that this OS runs, each with its app state."""
     return _ok(rid, {"onboarding": _tools_mod("thor_cli.plugin_catalog_presence").onboarding_entries()})
@@ -1931,7 +1941,7 @@ _PLUGINS_ACTIONS = {"list": _plugins_list, "onboarding": _plugins_onboarding, "p
                     "toggle": _plugins_toggle, "install": _plugins_install, "inspect": _plugins_inspect,
                     "install_desktop": _plugins_install_desktop, "remove_desktop": _plugins_remove_desktop,
                     "update": _plugins_update, "remove": _plugins_remove, "settings": _plugins_settings,
-                    "update_all": _plugins_update_all, "auto_update": _plugins_auto_update}
+                    "update_all": _plugins_update_all, "auto_update": _plugins_auto_update, "check": _plugins_check}
 
 
 @_scoped_rpc("plugins.manage", 5026, catch_resolve=False)

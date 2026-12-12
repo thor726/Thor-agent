@@ -2,7 +2,6 @@ import { useStore } from '@nanostores/react'
 import { memo, type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 
 import { getToolsets, setToolsetEnabled } from '@/api/toolsets'
-import { useGatewayRequest } from '@/app/gateway/hooks/use-gateway-request'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Switch } from '@/components/ui/switch'
@@ -41,6 +40,8 @@ import { $connection, $gatewayState } from '@/store/session'
 import type { ProfileScope } from '@/thor'
 
 import { Pill } from '../../settings/primitives'
+import { settingsOwnerElsewhere, useSettingsOwner } from '../../settings/profile-scope'
+import { useSettingsGatewayRequest } from '../../settings/settings-owner-request'
 import { useDeepLinkHighlight } from '../../settings/use-deep-link-highlight'
 import { CatalogAlert } from '../catalog/catalog-alert'
 import { CatalogBrowser } from '../catalog/catalog-browser'
@@ -544,18 +545,28 @@ function PackageRow({
   )
 }
 
-export function PluginActions({ profile }: { profile: ProfileScope }) {
+export function PluginActions({
+  profile,
+  checkForUpdates = false,
+  install = true
+}: {
+  profile: ProfileScope
+  checkForUpdates?: boolean
+  install?: boolean
+}) {
   const { t } = useI18n()
   const d = t.settings.plugins
-  const { requestGateway } = useGatewayRequest()
+  const requestGateway = useSettingsGatewayRequest()
   const scope = profileParam(profile)
 
   return (
     <>
-      <PluginUpdateAllActions scope={scope} />
-      <Button onClick={() => openPluginInstallRequest({ profile: scope, repo: '' })} size="xs" variant="textStrong">
-        {d.installModal.installFromGit}
-      </Button>
+      <PluginUpdateAllActions checkForUpdates={checkForUpdates} scope={scope} />
+      {install && (
+        <Button onClick={() => openPluginInstallRequest({ profile: scope, repo: '' })} size="xs" variant="textStrong">
+          {d.installModal.installFromGit}
+        </Button>
+      )}
       <Tip label={d.openFolder}>
         <Button aria-label={d.openFolder} onClick={() => void revealPluginsDir()} size="icon-xs" variant="ghost">
           <FolderOpen />
@@ -585,11 +596,14 @@ export const PluginsTab = memo(function PluginsTab({
   scopeSelector,
   scopeLabel,
   query,
-  onQueryChange
+  onQueryChange,
+  installedOnly = false
 }: {
   profile: ProfileScope
   query?: string
   onQueryChange?: (value: string) => void
+  /** An agent's own Plugins page: installed plugins only, switch/uninstall/check. */
+  installedOnly?: boolean
   /** The profile selector governs only the Agent half, not the app-level Desktop half. */
   scopeSelector?: ReactNode
   /** Display name of the selected profile for the Agent half label. */
@@ -597,7 +611,8 @@ export const PluginsTab = memo(function PluginsTab({
 }) {
   const { t } = useI18n()
   const p = t.skills.plugins
-  const { requestGateway } = useGatewayRequest()
+  const requestGateway = useSettingsGatewayRequest()
+  const owner = useSettingsOwner()
 
   const desktopRecords = useStore($pluginRecords)
   const agentRows = useStore($agentPlugins)
@@ -797,8 +812,15 @@ export const PluginsTab = memo(function PluginsTab({
 
   return (
     <CatalogBrowser
-      headerActions={<PluginActions profile={profile} />}
+      headerActions={
+        <PluginActions
+          checkForUpdates={installedOnly}
+          install={!installedOnly || settingsOwnerElsewhere(owner)}
+          profile={profile}
+        />
+      }
       installedEntries={installedEntries}
+      installedOnly={installedOnly}
       installedPending={status !== 'ready'}
       isInstalled={isInstalled}
       kind="plugins"

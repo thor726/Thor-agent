@@ -1530,7 +1530,8 @@ export const en: Translations = {
     },
     search: {
       placeholder: 'Search all settings…',
-      pill: 'Search'
+      pill: 'Search',
+      agentPrefix: 'Agent'
     },
     profileScope: {
       appliesTo: 'Applies to',

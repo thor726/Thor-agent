@@ -145,9 +145,9 @@ export function runCurator(): Promise<ActionResponse> {
   })
 }
 
-export function restartGateway(profile?: null | string): Promise<ActionResponse> {
+export function restartGateway(profile?: ProfileScope): Promise<ActionResponse> {
   return thorApi<ActionResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/gateway/restart',
     method: 'POST'
   })
@@ -261,10 +261,10 @@ export function setSttLease(lease: string, active: boolean, owner: ResolvedOwner
   })
 }
 
-export function getElevenLabsVoices(profile?: null | string): Promise<ElevenLabsVoicesResponse> {
+export function getElevenLabsVoices(profile?: ProfileScope): Promise<ElevenLabsVoicesResponse> {
   return thorApi<ElevenLabsVoicesResponse>({
     path: '/api/audio/elevenlabs/voices',
-    ...profileScoped(profile)
+    ...capabilityScoped(profile)
   })
 }
 

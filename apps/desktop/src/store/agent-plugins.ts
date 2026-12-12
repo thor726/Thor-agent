@@ -97,7 +97,14 @@ export const COMMIT_SHA_RE = /^[0-9a-f]{40}$/i
 export type AgentPluginsStatus = 'idle' | 'loading' | 'ready' | 'error'
 
 /** The recovering `requestGateway` from `useGatewayRequest`. */
-export type GatewayRequest = <T>(method: string, params?: Record<string, unknown>, timeoutMs?: number) => Promise<T>
+export type GatewayRequest = (<T>(
+  method: string,
+  params?: Record<string, unknown>,
+  timeoutMs?: number
+) => Promise<T>) & {
+  /** The embedded agent owner this request is pinned to, when it is not the window's own gateway. */
+  ownerKey?: string
+}
 
 export const $agentPlugins = atom<AgentPluginRow[]>([])
 export const $agentPluginsStatus = atom<AgentPluginsStatus>('idle')
@@ -107,6 +114,9 @@ export const $agentPluginsError = atom<string | null>(null)
  *  settings must check it: the list is shared, and a scope switch keeps the
  *  previous profile's rows on screen until the new list lands. */
 export const $agentPluginsProfile = atom<null | string | undefined>(undefined)
+/** The owner `$agentPlugins` was loaded for: the same profile name on another
+ *  machine is a different list, so profile alone cannot prove ownership. */
+export const $agentPluginsOwnerKey = atom<string | undefined>(undefined)
 /** Best available address of the row whose toggle RPC is in flight. */
 export const $agentPluginBusy = atom<string | null>(null)
 
@@ -131,8 +141,11 @@ export const isDesktopRelevantPlugin = (row: AgentPluginRow): boolean => {
   return !key || !HIDDEN_KEY_PREFIXES.some(prefix => key.startsWith(prefix))
 }
 
-let inflight: Promise<void> | null = null
+let inflight: Promise<boolean> | null = null
 let inflightProfile: string | null = null
+let inflightOwnerKey: string | undefined
+/** A completed background action must not replace a newer owner's inventory. */
+export const isCurrentAgentPluginRequest = (request: GatewayRequest) => request.ownerKey === inflightOwnerKey
 // Bumped per load so a slow response from a previous profile scope can't
 // overwrite the newer scope's list (async results can land out of order).
 let loadGeneration = 0
@@ -147,16 +160,17 @@ const withProfile = (params: Record<string, unknown>, profile?: string | null) =
  *  backend); concurrent callers for the SAME profile share one in-flight
  *  request — a different profile starts fresh so a scope switch can't get a
  *  stale list. */
-export function loadAgentPlugins(request: GatewayRequest, profile?: string | null): Promise<void> {
+export function loadAgentPlugins(request: GatewayRequest, profile?: string | null): Promise<boolean> {
   const scope = profile ?? null
 
-  if (inflight && inflightProfile === scope) {
+  if (inflight && inflightProfile === scope && inflightOwnerKey === request.ownerKey) {
     return inflight
   }
 
   const generation = ++loadGeneration
 
   inflightProfile = scope
+  inflightOwnerKey = request.ownerKey
   inflight = (async () => {
     if ($agentPluginsStatus.get() !== 'ready') {
       $agentPluginsStatus.set('loading')
@@ -169,20 +183,25 @@ export function loadAgentPlugins(request: GatewayRequest, profile?: string | nul
       )
 
       if (generation !== loadGeneration) {
-        return
+        return false
       }
 
       $agentPlugins.set((result?.plugins ?? []).map(normalizeAgentPluginRow))
       $agentPluginsProfile.set(scope)
+      $agentPluginsOwnerKey.set(request.ownerKey)
       $agentPluginsStatus.set('ready')
       $agentPluginsError.set(null)
+
+      return true
     } catch (e) {
       if (generation !== loadGeneration) {
-        return
+        return false
       }
 
       $agentPluginsError.set(e instanceof Error ? e.message : String(e))
       $agentPluginsStatus.set('error')
+
+      return false
     } finally {
       if (generation === loadGeneration) {
         inflight = null
@@ -680,7 +699,7 @@ export async function removeAgentPlugin(
       throw new Error(failMessage)
     }
 
-    $agentPlugins.set($agentPlugins.get().filter(row => row.name !== name))
+    $agentPlugins.set($agentPlugins.get().filter(row => (row.key ?? row.name) !== name))
 
     return true
   } catch (e) {
@@ -760,5 +779,74 @@ export async function saveAgentPluginSettings(
     return false
   } finally {
     $agentPluginBusy.set(null)
+  }
+}
+
+/** One plugin's read-only update check (`plugins.manage check`). */
+export interface PluginCheckRow {
+  name: string
+  class: string
+  current?: string | null
+  latest?: string | null
+  update_available?: boolean | null
+  needs_fixing?: string | null
+  reason?: string
+}
+
+/** Outcome of `checkAgentPlugins`: `supported: false` when the backend predates the action. */
+export interface AgentPluginCheckResult {
+  supported: boolean
+  checked: number
+  updatesAvailable: number
+  results: PluginCheckRow[]
+}
+
+// `_run_action`'s unknown action, and JSON-RPC's unknown method.
+const CHECK_UNSUPPORTED_CODES = new Set([4017, -32601])
+
+/** Ask the backend to check every installed plugin for updates
+ *  (`plugins.manage check`, the read-only `thor plugins check-updates`) and
+ *  refresh the shared list from the answer. Nothing is installed or applied.
+ *  A backend that predates the action answers `supported: false` instead of
+ *  throwing; any other failure rejects so the caller can report it. */
+export async function checkAgentPlugins(
+  request: GatewayRequest,
+  profile?: string | null
+): Promise<AgentPluginCheckResult> {
+  const generation = loadGeneration
+
+  try {
+    const result = await request<{ check_results?: PluginCheckRow[]; plugins?: AgentPluginRow[] }>(
+      'plugins.manage',
+      withProfile({ action: 'check' }, profile),
+      // A check hits the network per plugin (git ls-remote / a feed fetch), like an install's clone.
+      PLUGIN_INSTALL_REQUEST_TIMEOUT_MS
+    )
+
+    const rows = result?.check_results ?? []
+
+    // Same scoping as a load: a check for another owner must not replace this one's list.
+    if (
+      result?.plugins &&
+      generation === loadGeneration &&
+      $agentPluginsOwnerKey.get() === request.ownerKey &&
+      $agentPluginsProfile.get() === (profile ?? null)
+    ) {
+      $agentPlugins.set(result.plugins.map(normalizeAgentPluginRow))
+      $agentPluginsStatus.set('ready')
+      $agentPluginsError.set(null)
+    }
+
+    const updatesAvailable = result?.plugins
+      ? result.plugins.filter(plugin => plugin.update_available === true).length
+      : rows.filter(row => row.update_available === true).length
+
+    return { supported: true, checked: rows.length, updatesAvailable, results: rows }
+  } catch (e) {
+    if (e instanceof JsonRpcGatewayError && CHECK_UNSUPPORTED_CODES.has(e.code ?? 0)) {
+      return { supported: false, checked: 0, updatesAvailable: 0, results: [] }
+    }
+
+    throw e
   }
 }

@@ -25,26 +25,66 @@ import { isValidProfileName } from './create-profile-dialog'
 // Display names are free text (Unicode fine) — no slug sanitizing.
 const identity = (raw: string) => raw
 
+/** Move a remote owner's sidebar preferences and Portal projects with its
+ *  rename. Loaded lazily so the classic rename path does not pull those
+ *  stores in. A local owner migrates through `migrateTilesForProfile`. */
+async function migrateRemoteRenameState(
+  currentName: string,
+  trimmed: string,
+  owner: { connectionId?: null | string; profile: string } | undefined,
+  scope: ProfileScope | undefined
+): Promise<void> {
+  const connectionId = owner
+    ? (owner.connectionId ?? null)
+    : scope && typeof scope === 'object'
+      ? scope.connectionId?.trim() || null
+      : null
+
+  if (!connectionId || connectionId === 'local') {
+    return
+  }
+
+  const remoteFrom = { connectionId, profile: currentName }
+
+  const [{ migrateAgentSidebarPreferences }, { rekeyPortalAgentProjects }] = await Promise.all([
+    import('@/store/agent-sidebar-preferences'),
+    import('@/store/portal-projects')
+  ])
+
+  if (owner) {
+    migrateAgentSidebarPreferences(remoteFrom, trimmed)
+  }
+
+  rekeyPortalAgentProjects(remoteFrom, { connectionId, profile: trimmed })
+}
+
 // Self-contained rename (owns the renameProfile call) so every caller just
 // reacts via onRenamed. Unchanged name is a no-op close.
 export function RenameProfileDialog({
   currentName,
+  displayName,
   isDefault = false,
   onClose,
   onRenamed,
   open,
+  owner,
   scope
 }: {
   currentName: string
+  /** The name the agent list shows; seeds the field in display-name mode. */
+  displayName?: string
   /** Default profile: sets a presentation-only display name (Unicode ok);
    *  the canonical id stays "default" and no backend teardown is needed. */
   isDefault?: boolean
   onClose: () => void
   onRenamed?: (name: string) => Promise<void> | void
   open: boolean
-  /** Explicit (connection, profile) owner for a remote-gateway profile: the
-   *  rename executes there and no local backend is retired. */
+  /** A profile on a gateway other than this window's: nothing local is
+   *  retired or migrated. */
   scope?: ProfileScope
+  /** An agent page's resolved route owner: a local owner retires and migrates
+   *  like an unscoped rename, a remote one moves its sidebar state. */
+  owner?: { connectionId?: null | string; profile: string }
 }) {
   const { t } = useI18n()
   const p = t.profiles
@@ -58,10 +98,10 @@ export function RenameProfileDialog({
     }
 
     // Display-name mode starts blank — "default" is the id, not a name.
-    setName(isDefault ? '' : currentName)
+    setName(isDefault ? (displayName && displayName !== currentName ? displayName : '') : currentName)
     setError(null)
     setStatus('idle')
-  }, [currentName, isDefault, open])
+  }, [currentName, displayName, isDefault, open])
 
   const trimmed = name.trim()
   const unchanged = !isDefault && trimmed === currentName
@@ -85,23 +125,27 @@ export function RenameProfileDialog({
 
     setStatus('saving')
     setError(null)
+    const local = owner ? (owner.connectionId ?? 'local') === 'local' : scope == null
 
     try {
       // A retained renderer socket for the old name would treat the rename's
       // backend teardown as a transient drop and redial, resurrecting the
       // old-name backend whose ensure_thor_home() recreates the directory
       // the rename just moved (same class as the delete path, #88638).
-      if (!isDefault && scope == null) {
+      if (!isDefault && local) {
         retireLocalProfileGateways(currentName)
       }
 
-      await (scope == null ? renameProfile(currentName, trimmed) : renameProfile(currentName, trimmed, scope))
+      const target = owner ?? scope
+      await (target == null ? renameProfile(currentName, trimmed) : renameProfile(currentName, trimmed, target))
 
       // The sessions moved with the directory; the tabs, cached tails and
       // remembered ids keyed by the old name must follow, or every open
       // dials a backend that no longer exists (#111868).
-      if (!isDefault && scope == null) {
+      if (!isDefault && local) {
         migrateTilesForProfile(currentName, trimmed)
+      } else if (!isDefault) {
+        await migrateRemoteRenameState(currentName, trimmed, owner, scope)
       }
 
       await onRenamed?.(trimmed)

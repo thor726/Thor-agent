@@ -1,8 +1,9 @@
 import { useStore } from '@nanostores/react'
-import { useEffect } from 'react'
+import { createContext, useContext, useEffect } from 'react'
 
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { activeGatewayConnectionId } from '@/store/gateway'
 import { $activeGatewayProfile, $profiles, normalizeProfileKey, profileLabel, refreshProfiles } from '@/store/profile'
 import {
   $settingsScopeEditsNonDefault,
@@ -11,6 +12,33 @@ import {
   setSettingsScope
 } from '@/store/settings-scope'
 import type { ProfileInfo } from '@/types/thor'
+
+export interface SettingsOwner {
+  connectionId?: string
+  profile: string
+}
+
+/** An embedded agent editor cannot retarget its controls through the global scope chip. */
+export const SettingsOwnerContext = createContext<SettingsOwner | undefined>(undefined)
+export const useSettingsOwner = () => useContext(SettingsOwnerContext)
+
+/** An agent whose settings are open while another machine's gateway is the active one: pages that
+ *  reach only the active machine's agents (the Capabilities library) are not a way out for it. */
+export const settingsOwnerElsewhere = (owner: SettingsOwner | undefined): boolean =>
+  Boolean(owner?.connectionId) && owner?.connectionId !== (activeGatewayConnectionId() ?? 'local')
+
+/** The scope a settings control's requests carry: an embedded agent page's owner pins its
+ *  connection and profile; otherwise the profile the page was asked to edit (unset → active). */
+export function useSettingsRequestScope<T extends null | string | undefined>(requested: T): SettingsOwner | T {
+  return useSettingsOwner() ?? requested
+}
+
+/** The profile name a settings request scope edits. */
+export function settingsScopeProfile(
+  scope: null | string | undefined | { connectionId?: null | string; profile?: null | string }
+): null | string | undefined {
+  return typeof scope === 'object' && scope ? (scope.profile ?? null) : scope
+}
 
 // Settings-chip label: the Bot Mode title the Bots roster shows when set
 // (ui_meta['thor-bots'].title), else the app-wide profileLabel
@@ -54,6 +82,7 @@ export function SettingsProfileScope({ className }: { className?: string }) {
   const selected = useStore($settingsScopeProfile)
   const editingNonDefault = useStore($settingsScopeEditsNonDefault)
   const profiles = useStore($profiles)
+  const owner = useSettingsOwner()
   // The note names the edit target with the same presentation label as its
   // chip (Bot title → display_name → slug); the slug alone can name a bot the
   // user has never seen called that.
@@ -63,10 +92,12 @@ export function SettingsProfileScope({ className }: { className?: string }) {
   // Refresh lazily so a profile created elsewhere shows up; the cached list
   // paints immediately. Best-effort — a failure keeps the cached roster.
   useEffect(() => {
-    void refreshProfiles().catch(() => undefined)
-  }, [])
+    if (!owner) {
+      void refreshProfiles().catch(() => undefined)
+    }
+  }, [owner])
 
-  if (profiles.length < 2) {
+  if (owner || profiles.length < 2) {
     return null
   }
 
@@ -133,4 +164,18 @@ export function ActiveProfileNote({ className }: { className?: string }) {
       {t.settings.profileScope.editsProfile(profile ? settingsScopeLabel(profile) : key)}
     </p>
   )
+}
+
+/** The "Applies to" row a destructive confirm carries, naming the profile the action lands in with
+ *  its chip label: an agent page's owner, else the Settings scope. */
+export function useScopeConfirmDetails(): { label: string; value: string }[] {
+  const { t } = useI18n()
+  const owner = useSettingsOwner()
+  const selected = useStore($settingsScopeProfile)
+  const profiles = useStore($profiles)
+  const key = owner ? normalizeProfileKey(owner.profile) : selected
+  // $profiles is this window's roster; an agent page's owner may live on another machine.
+  const profile = owner ? undefined : profiles.find(candidate => normalizeProfileKey(candidate.name) === key)
+
+  return [{ label: t.settings.profileScope.appliesTo, value: profile ? settingsScopeLabel(profile) : key }]
 }

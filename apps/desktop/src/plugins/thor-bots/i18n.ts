@@ -233,7 +233,8 @@ const en: BotsMessages = {
     openChatFailedMessage: 'Try again.',
     openGateways: 'Open Gateways',
     chatEmpty: 'Say something to get started.',
-    kickoff: 'Hey, tell me about yourself!'
+    kickoff: 'Hey, tell me about yourself!',
+    openReasonTimeout: name => `${name} took too long to answer — try again.`,
   },
   avatar: {
     classicShapes: 'Classic shapes',
@@ -678,7 +679,8 @@ const ja: BotsMessages = {
     openChatFailedMessage: 'もう一度お試しください。',
     openGateways: 'ゲートウェイを開く',
     chatEmpty: '何か書いて始めましょう。',
-    kickoff: 'こんにちは、自己紹介をしてください！'
+    kickoff: 'こんにちは、自己紹介をしてください！',
+    openReasonTimeout: name => `${name} の応答に時間がかかりすぎました。もう一度お試しください。`,
   },
   avatar: {
     classicShapes: 'クラシックシェイプ',
@@ -1118,7 +1120,8 @@ const zh: BotsMessages = {
     openChatFailedMessage: '请重试。',
     openGateways: '打开网关',
     chatEmpty: '说点什么开始吧。',
-    kickoff: '你好，介绍一下你自己吧！'
+    kickoff: '你好，介绍一下你自己吧！',
+    openReasonTimeout: name => `${name} 响应超时——请重试。`,
   },
   avatar: {
     classicShapes: '经典形状',
@@ -1548,7 +1551,8 @@ const zhHant: BotsMessages = {
     openChatFailedMessage: '請再試一次。',
     openGateways: '開啟閘道',
     chatEmpty: '說點什麼開始吧。',
-    kickoff: '你好，介紹一下你自己吧！'
+    kickoff: '你好，介紹一下你自己吧！',
+    openReasonTimeout: name => `${name} 回應逾時——請再試一次。`,
   },
   avatar: {
     classicShapes: '經典形狀',

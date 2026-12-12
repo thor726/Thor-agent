@@ -31,19 +31,28 @@ export function isValidProfileName(name: string): boolean {
 // createProfile/updateProfileSoul calls so every caller just refreshes/selects
 // via onCreated. SOUL left blank keeps the cloned/blank persona untouched.
 export function CreateProfileDialog({
+  initialCloneFrom,
   onClose,
   onCreated,
   open,
   owner,
-  profiles = []
+  profiles = [],
+  scope,
+  title
 }: {
+  /** Duplicate flow: clone this profile instead of the default. */
+  initialCloneFrom?: string
   onClose: () => void
   onCreated?: (name: string) => Promise<void> | void
   open: boolean
   /** An agent of the machine the new profile is made on; absent = this window's backend. */
   owner?: { connectionId?: string; profile: string }
   profiles?: ProfileInfo[]
+  /** Alias of `owner` (the agent page names its pinned owner this way). */
+  scope?: { connectionId?: string; profile: string }
+  title?: string
 }) {
+  owner = owner ?? scope
   const { t } = useI18n()
   const p = t.profiles
   const [name, setName] = useState('')
@@ -58,11 +67,11 @@ export function CreateProfileDialog({
     }
 
     setName('')
-    setCloneFrom('default')
+    setCloneFrom(initialCloneFrom ?? 'default')
     setSoul('')
     setError(null)
     setStatus('idle')
-  }, [open])
+  }, [initialCloneFrom, open])
 
   const trimmed = name.trim()
   const invalid = trimmed !== '' && !isValidProfileName(trimmed)
@@ -108,7 +117,7 @@ export function CreateProfileDialog({
     <Dialog onOpenChange={value => !value && !busy && onClose()} open={open}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{p.newProfile}</DialogTitle>
+          <DialogTitle>{title ?? p.newProfile}</DialogTitle>
           <DialogDescription>{p.createDesc}</DialogDescription>
         </DialogHeader>
 

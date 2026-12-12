@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -29,7 +29,7 @@ import { $settingsScopeProfile } from '@/store/settings-scope'
 
 import { CONTROL_TEXT } from './constants'
 import { ListRow, Pill, SectionHeading, SettingsContent } from './primitives'
-import { SettingsProfileScope } from './profile-scope'
+import { SettingsProfileScope, useSettingsOwner } from './profile-scope'
 
 // Vault data is private to one (connection, profile); the cache key carries that owner so a
 // late response from profile A can never paint under profile B.
@@ -153,9 +153,49 @@ function buildSecret(form: VaultForm): Record<string, string> {
 
 interface VaultSettingsProps {
   subpage?: string
+  /** Extra page content below the vault (an agent page's browser advanced block). */
+  after?: ReactNode
 }
 
-export function VaultSettings({ subpage }: VaultSettingsProps = {}) {
+/** The vault's owner: an embedded agent page pins its agent; otherwise the
+ *  Settings scope on the active gateway. */
+function useVaultOwner() {
+  const settingsProfile = useStore($settingsScopeProfile)
+  const activeConnection = useStore($activeConnectionId)
+  const pinnedOwner = useSettingsOwner()
+  const scopeProfile = pinnedOwner?.profile ?? settingsProfile
+  const connectionId = pinnedOwner ? (pinnedOwner.connectionId ?? null) : activeConnection
+
+  return { connectionId, owner: vaultOwnerKey(connectionId, scopeProfile), scopeProfile }
+}
+
+/** Invalidate the vault query (and its sources list) for this owner. */
+function useVaultInvalidator(
+  queryClient: ReturnType<typeof useQueryClient>,
+  vaultKey: readonly unknown[],
+  sourcesKey?: readonly unknown[]
+) {
+  return useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: vaultKey })
+
+    if (sourcesKey) {
+      void queryClient.invalidateQueries({ queryKey: sourcesKey })
+    }
+  }, [queryClient, vaultKey, sourcesKey])
+}
+
+/** Gateway requests pinned to the vault owner. */
+function useVaultGateway(connectionId: null | string, scopeProfile: string) {
+  return useCallback(
+    <T,>(method: string, params: Record<string, unknown> = {}) =>
+      requestGatewayForAgent<T>(connectionId, scopeProfile, method, params, undefined, undefined, {
+        spawnPriority: 'foreground'
+      }),
+    [connectionId, scopeProfile]
+  )
+}
+
+export function VaultSettings({ subpage, after }: VaultSettingsProps = {}) {
   const { t } = useI18n()
   const v = t.settings.vault
   const gatewayState = useStore($gatewayState)
@@ -167,17 +207,9 @@ export function VaultSettings({ subpage }: VaultSettingsProps = {}) {
   // The mount site keys the panel by this same owner, so a profile switch / connection swap
   // remounts it: dialogs close and drafts (including a typed master password) are gone by
   // construction rather than by cleanup code.
-  const scopeProfile = useStore($settingsScopeProfile)
-  const connectionId = useStore($activeConnectionId)
-  const owner = vaultOwnerKey(connectionId, scopeProfile)
+  const { connectionId, owner, scopeProfile } = useVaultOwner()
 
-  const requestGateway = useCallback(
-    <T,>(method: string, params: Record<string, unknown> = {}) =>
-      requestGatewayForAgent<T>(connectionId, scopeProfile, method, params, undefined, undefined, {
-        spawnPriority: 'foreground'
-      }),
-    [connectionId, scopeProfile]
-  )
+  const requestGateway = useVaultGateway(connectionId, scopeProfile)
 
   const VAULT_QUERY_KEY = useMemo(() => vaultQueryKey(owner), [owner])
   const VAULT_SOURCES_QUERY_KEY = useMemo(() => vaultSourcesQueryKey(owner), [owner])
@@ -211,10 +243,7 @@ export function VaultSettings({ subpage }: VaultSettingsProps = {}) {
 
   const externalSources = useMemo(() => (sourcesData ?? []).filter(s => s.needs_unlock), [sourcesData])
 
-  const invalidateVault = useCallback(() => {
-    void queryClient.invalidateQueries({ queryKey: VAULT_QUERY_KEY })
-    void queryClient.invalidateQueries({ queryKey: VAULT_SOURCES_QUERY_KEY })
-  }, [queryClient])
+  const invalidateVault = useVaultInvalidator(queryClient, VAULT_QUERY_KEY, VAULT_SOURCES_QUERY_KEY)
 
   const setSourceEnabled = useMutation({
     mutationFn: ({ name, enabled }: { name: VaultSourceName; enabled: boolean }) =>
@@ -314,7 +343,7 @@ export function VaultSettings({ subpage }: VaultSettingsProps = {}) {
     setSearchParams(next, { replace: true })
   }, [openAdd, searchParams, setSearchParams])
 
-  const invalidate = useCallback(() => queryClient.invalidateQueries({ queryKey: VAULT_QUERY_KEY }), [queryClient])
+  const invalidate = useVaultInvalidator(queryClient, VAULT_QUERY_KEY)
 
   const addMutation = useMutation({
     mutationFn: async (payload: { kind: VaultKind; label: string; origin?: string }) => {
@@ -817,6 +846,7 @@ export function VaultSettings({ subpage }: VaultSettingsProps = {}) {
         </DialogContent>
       </Dialog>
 
+      {after}
       {/* Delete confirmation */}
       <ConfirmDialog
         confirmLabel={v.deleteConfirm}

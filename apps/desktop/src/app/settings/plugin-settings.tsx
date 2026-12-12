@@ -3,7 +3,6 @@ import { useCallback, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { setEnvVar } from '@/api/config'
-import { useGatewayRequest } from '@/app/gateway/hooks/use-gateway-request'
 import { Button } from '@/components/ui/button'
 import { Codicon, codiconIcon } from '@/components/ui/codicon'
 import { $pluginRecords } from '@/contrib/plugins-store'
@@ -27,6 +26,7 @@ import type { IconComponent } from '@/lib/icons'
 import {
   $agentPluginBusy,
   $agentPlugins,
+  $agentPluginsOwnerKey,
   $agentPluginsProfile,
   $agentPluginsStatus,
   isDesktopRelevantPlugin,
@@ -42,7 +42,9 @@ import { CAPABILITIES_ROUTE } from '../routes'
 
 import { PluginSettingsForm } from './plugin-settings-form'
 import { EmptyState, ListRowSkeleton, SectionHeading, SettingsContent } from './primitives'
+import { settingsScopeProfile, useSettingsOwner, useSettingsRequestScope } from './profile-scope'
 import { SettingsProfileScope } from './profile-scope'
+import { useSettingsGatewayRequest } from './settings-owner-request'
 
 /** Opens Settings ▸ Plugins at a route; `null` = the overview. */
 export type OpenPluginSettings = (route: null | PluginSettingsRoute) => void
@@ -89,7 +91,7 @@ export const PAGE_SCOPED_PARAMS = [
 
 /** The profile the Settings plugin pages edit, as `plugins.manage` and the
  *  agent-plugin store key it (`null` = the backend's launch profile). */
-const ownerKey = (scope: string | undefined): null | string => scope ?? null
+const ownerKey = (scope: null | string | undefined): null | string => scope ?? null
 
 /** The agent plugin rows loaded for `owner`, or none while the shared list
  *  still holds another profile's rows (a switch in flight, or Capabilities
@@ -97,8 +99,10 @@ const ownerKey = (scope: string | undefined): null | string => scope ?? null
 function useOwnedAgentPlugins(owner: null | string) {
   const rows = useStore($agentPlugins)
   const loadedFor = useStore($agentPluginsProfile)
+  const loadedOwnerKey = useStore($agentPluginsOwnerKey)
   const status = useStore($agentPluginsStatus)
-  const owned = loadedFor === owner
+  const requestGateway = useSettingsGatewayRequest()
+  const owned = loadedFor === owner && loadedOwnerKey === requestGateway.ownerKey
 
   return { owned, rows: owned ? rows : [], settled: status === 'error' || (status === 'ready' && owned), status }
 }
@@ -112,10 +116,11 @@ export function usePluginSettingsRoute(active: boolean) {
   const navigate = useNavigate()
   const { hash, pathname, search } = useLocation()
   const entries = usePluginSettingsEntries()
-  const { settled } = useOwnedAgentPlugins(ownerKey(useStore($settingsRequestProfile)))
+  const { settled } = useOwnedAgentPlugins(ownerKey(settingsScopeProfile(useSettingsRequestScope(useStore($settingsRequestProfile)))) )
   const params = new URLSearchParams(search)
   const route = pluginSettingsRouteFrom(params)
-  const handoff = active ? params.get(PLUGIN_SETTINGS_PROFILE_PARAM) : null
+  const embeddedOwner = useSettingsOwner()
+  const handoff = active && !embeddedOwner ? params.get(PLUGIN_SETTINGS_PROFILE_PARAM) : null
   // Until the hand-off is adopted, the current scope is not the one the link
   // asked for: resolve nothing, so no page renders against the wrong profile.
   const target = active && !handoff ? resolvePluginSettingsTarget(entries, route) : null
@@ -170,10 +175,10 @@ export function usePluginSettingsRoute(active: boolean) {
  *  (scoped to the Settings profile selector). */
 export function usePluginSettingsEntries(): PluginSettingsEntry[] {
   const { t } = useI18n()
-  const { requestGateway } = useGatewayRequest()
+  const requestGateway = useSettingsGatewayRequest()
   const contributions = useContributions(SETTINGS_PLUGINS_AREA)
   const records = useStore($pluginRecords)
-  const owner = ownerKey(useStore($settingsRequestProfile))
+  const owner = ownerKey(settingsScopeProfile(useSettingsRequestScope(useStore($settingsRequestProfile))))
   const { owned, rows, status } = useOwnedAgentPlugins(owner)
 
   // Cheap backend disk scan; the same loader Capabilities ▸ Plugins uses.
@@ -343,7 +348,7 @@ function PluginSettingsLoading() {
 function PluginSchemaSettingsPage({ agentKey, owner }: { agentKey: string; owner: null | string }) {
   const { t } = useI18n()
   const p = t.skills.plugins
-  const { requestGateway } = useGatewayRequest()
+  const requestGateway = useSettingsGatewayRequest()
   const { rows } = useOwnedAgentPlugins(owner)
   const row = rows.find(candidate => candidate.key === agentKey)
   const busy = useStore($agentPluginBusy) === agentKey
@@ -364,7 +369,7 @@ function PluginSchemaSettingsPage({ agentKey, owner }: { agentKey: string; owner
           // Belt and braces: the key remount already discards a draft when
           // the scope moves, but a submit must never write a profile other
           // than the one these values were loaded from.
-          if (ownerKey($settingsRequestProfile.get()) !== owner || $agentPluginsProfile.get() !== owner) {
+          if ($agentPluginsProfile.get() !== owner || $agentPluginsOwnerKey.get() !== requestGateway.ownerKey) {
             notifyError(null, p.settingsForm.saveFailed(row.name))
 
             return false
@@ -409,7 +414,7 @@ export function PluginSettingsPane({
   pending?: boolean
   target: null | PluginSettingsTarget
 }) {
-  const owner = ownerKey(useStore($settingsRequestProfile))
+  const owner = ownerKey(settingsScopeProfile(useSettingsRequestScope(useStore($settingsRequestProfile))))
 
   if (!target) {
     return pending ? (

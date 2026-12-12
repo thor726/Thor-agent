@@ -86,6 +86,42 @@ function SheetClose({ ...props }: React.ComponentProps<typeof SheetPrimitive.Clo
   return <SheetPrimitive.Close data-slot="sheet-close" {...props} />
 }
 
+interface SheetCloseButtonProps extends Omit<React.ComponentProps<'button'>, 'children'> {
+  asDialogClose?: boolean
+  srLabel?: string
+}
+
+/** The redesign sheets' own close affordance, placed by the sheet's layout
+ *  (showCloseButton={false}) instead of floating over the content. */
+function SheetCloseButton({ asDialogClose = false, className, srLabel, ...props }: SheetCloseButtonProps) {
+  const icon = (
+    <svg aria-hidden="true" className="sheet-close-icon" data-slot="sheet-close-icon" viewBox="0 0 16 16">
+      <line data-sheet-close-stroke="0" x1="3" x2="13" y1="3" y2="13" />
+      <line data-sheet-close-stroke="1" x1="13" x2="3" y1="3" y2="13" />
+    </svg>
+  )
+
+  if (asDialogClose) {
+    return (
+      <SheetPrimitive.Close
+        className={cn('sheet-close-button', className)}
+        data-slot="sheet-close-button"
+        {...props}
+      >
+        {icon}
+        {srLabel ? <span className="sr-only">{srLabel}</span> : null}
+      </SheetPrimitive.Close>
+    )
+  }
+
+  return (
+    <button className={cn('sheet-close-button', className)} data-slot="sheet-close-button" type="button" {...props}>
+      {icon}
+      {srLabel ? <span className="sr-only">{srLabel}</span> : null}
+    </button>
+  )
+}
+
 function SheetPortal({ ...props }: React.ComponentProps<typeof SheetPrimitive.Portal>) {
   return <SheetPrimitive.Portal data-slot="sheet-portal" {...props} />
 }
@@ -192,6 +228,7 @@ function SheetDescription({ className, ...props }: React.ComponentProps<typeof S
 export {
   Sheet,
   SheetClose,
+  SheetCloseButton,
   SheetContent,
   SheetDescription,
   SheetFooter,

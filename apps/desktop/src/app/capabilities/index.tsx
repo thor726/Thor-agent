@@ -51,6 +51,11 @@ interface CapabilitiesViewProps extends React.ComponentProps<'section'> {
    *  remote-target door — a bot living on another registered gateway gets the
    *  live surface pointed at ITS backend. Ignored without `fixedProfile`. */
   fixedConnection?: string
+  /** Pin the view to one capability tab and hide the tab row (an agent's own
+   *  settings page shows one capability at a time under its own heading). */
+  fixedMode?: CapabilityMode
+  /** Plugins tab lists installed plugins only — no catalog browse/install. */
+  installedPluginsOnly?: boolean
 }
 
 /** The Capabilities page SHELL: tab selection, the search header, the profile /
@@ -61,7 +66,9 @@ interface CapabilitiesViewProps extends React.ComponentProps<'section'> {
 export function CapabilitiesView({
   embedded = false,
   fixedConnection,
+  fixedMode,
   fixedProfile,
+  installedPluginsOnly = false,
   setStatusbarItemGroup: _setStatusbarItemGroup,
   ...props
 }: CapabilitiesViewProps) {
@@ -70,7 +77,8 @@ export function CapabilitiesView({
   // one so tab clicks inside a dialog don't rewrite the page URL.
   const routeTab = useRouteEnumParam('tab', CAPABILITY_MODES, 'skills')
   const localTab = useState<CapabilityMode>('skills')
-  const [mode, setMode] = embedded ? localTab : routeTab
+  const [tabMode, setMode] = embedded ? localTab : routeTab
+  const mode = fixedMode ?? tabMode
   const gateway = useStoreSelector($gateway, g => (mode === 'connectors' ? g : null))
 
   const [query, setQuery] = useState('')
@@ -141,6 +149,7 @@ export function CapabilitiesView({
     // Agent plugins for the scoped profile and app-level desktop plugins.
     plugins: () => (
       <PluginsTab
+        installedOnly={installedPluginsOnly}
         key={`plugins-${scope.key}`}
         onQueryChange={setQuery}
         profile={scope.profile}
@@ -183,12 +192,16 @@ export function CapabilitiesView({
       // The profile picker shares the tab row. Plugins scopes only its Agent
       // half, so its picker lives in that column instead.
       searchTrailingAction={mode !== 'plugins' && <CapabilityScopeSelector scope={scope} />}
-      tabs={[
-        { id: 'skills', label: t.skills.tabSkills, meta: skills?.length ?? null },
-        { id: 'plugins', label: t.skills.tabPlugins },
-        { id: 'connectors', label: t.connectorsPage.title },
-        { id: 'toolsets', label: t.skills.tabToolsets, meta: toolsets ? visibleToolsetCount(toolsets) : null }
-      ]}
+      tabs={
+        fixedMode
+          ? []
+          : [
+              { id: 'skills', label: t.skills.tabSkills, meta: skills?.length ?? null },
+              { id: 'plugins', label: t.skills.tabPlugins },
+              { id: 'connectors', label: t.connectorsPage.title },
+              { id: 'toolsets', label: t.skills.tabToolsets, meta: toolsets ? visibleToolsetCount(toolsets) : null }
+            ]
+      }
       tabsAlign="start"
     >
       <div className="flex h-full flex-col">{loadGate ?? tabContent[mode]()}</div>

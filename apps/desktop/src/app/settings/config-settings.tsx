@@ -1,7 +1,7 @@
 import { useStore } from '@nanostores/react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { ChangeEvent, ReactNode } from 'react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -32,13 +32,20 @@ import { normalizeProfileKey } from '@/store/profile'
 import { repoDiscoveryPolicyFromConfig, repoDiscoveryPolicySignature, scanAndRecordRepos } from '@/store/projects'
 import { $settingsRequestProfile } from '@/store/settings-scope'
 import { $autoSpeakReplies, setAutoSpeakReplies } from '@/store/voice-prefs'
-import { getElevenLabsVoices, getThorConfigSchema, saveThorConfig } from '@/thor'
+import { getElevenLabsVoices, getThorConfigSchema } from '@/thor'
 import type { ConfigFieldSchema, ThorConfigRecord } from '@/types/thor'
 
-import { thorConfigCacheWriter, useThorConfigRecord } from '../hooks/use-config-record'
+import { thorConfigCacheWriter, thorConfigKey, useThorConfigRecord } from '../hooks/use-config-record'
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { PanelEmpty } from '../overlays/panel'
 
+import {
+  adoptLoadedConfig,
+  type ConfigSettingsDraft,
+  ConfigSettingsDraftContext,
+  saveDraftSnapshot,
+  seedConfigDraft
+} from './config-draft'
 import { ConfigField } from './config-field'
 import { configSubpageForField } from './config-subpages'
 import { DELEGATION_ROUTE_COMPANION_KEY, DelegationRouteRow } from './delegation-route-row'
@@ -47,7 +54,6 @@ import { SubagentModelGate } from './delegation/subagent-model-gate'
 import {
   clearsEnabledToolsets,
   configFieldValue,
-  diffConfig,
   enumOptionsFor,
   getNested,
   isExternalMemoryProvider,
@@ -61,7 +67,7 @@ import { ProviderConfigPanel } from './memory/provider-config-panel'
 import { ModelSettings, ModelSettingsSkeleton } from './model-settings'
 import { OnboardingSettings } from './onboarding-settings'
 import { EmptyState, ListRow, SettingsContent, SettingsSkeleton, ToggleRow } from './primitives'
-import { SettingsProfileScope } from './profile-scope'
+import { SettingsProfileScope, useSettingsOwner, useSettingsRequestScope } from './profile-scope'
 import { QuickEntrySettings } from './quick-entry-settings'
 import { SETTING_IDS, settingElementId } from './settings-manifest'
 import { SharedMetricsSettings } from './shared-metrics-settings'
@@ -69,6 +75,8 @@ import { useSettingDeepLink } from './use-setting-deep-link'
 
 export function ConfigSettings({
   activeSectionId,
+  agentLayout,
+  agentModel,
   subpage,
   onConfigSaved,
   onMainModelChanged,
@@ -78,12 +86,19 @@ export function ConfigSettings({
   // inner page per scope so every draft/seed/autosave ref resets wholesale
   // when the target profile changes — the same guarantee useOnProfileSwitch
   // provides for app-wide switches, without hand-clearing each piece.
-  const scopeProfile = useStore($settingsRequestProfile)
-  const connectionId = useStore($activeConnectionId)
+  const selectedProfile = useStore($settingsRequestProfile)
+  const activeConnection = useStore($activeConnectionId)
+  // An embedded agent page pins its owner: its config sections edit that
+  // agent, never the window's active profile or the global scope chip.
+  const owner = useSettingsOwner()
+  const scopeProfile = owner?.profile ?? selectedProfile
+  const connectionId = owner ? (owner.connectionId ?? 'local') : activeConnection
 
   return (
     <ConfigSettingsInner
       activeSectionId={activeSectionId}
+      agentLayout={agentLayout}
+      agentModel={agentModel}
       importInputRef={importInputRef}
       key={JSON.stringify([connectionId, scopeProfile ?? '__active__'])}
       onConfigSaved={onConfigSaved}
@@ -96,6 +111,10 @@ export function ConfigSettings({
 
 interface ConfigSettingsProps {
   activeSectionId: string
+  /** The agent page's Model section: every model subpage on one page. */
+  agentModel?: boolean
+  /** Inside an agent page's editor (its layout owns the page chrome). */
+  agentLayout?: boolean
   /** Undefined preserves the full section for existing embedded consumers. */
   subpage?: string
   onConfigSaved?: () => void
@@ -103,104 +122,71 @@ interface ConfigSettingsProps {
   importInputRef: React.RefObject<HTMLInputElement | null>
 }
 
-function ConfigSettingsInner({
-  activeSectionId,
-  subpage,
-  onConfigSaved,
-  onMainModelChanged,
-  importInputRef,
-  scopeProfile
-}: ConfigSettingsProps & { scopeProfile: string | undefined }) {
-  const { t } = useI18n()
-  const c = t.settings.config
-  const keepAwakeMode = useStore($keepAwakeMode)
+/** Schema cache key: owner-pinned, else base (active) or scope-suffixed. */
+function configSchemaKey(
+  owner: { connectionId?: string; profile: string } | undefined,
+  scopeProfile: string | undefined
+): string[] {
+  if (owner) {
+    return ['thor-config-schema', owner.connectionId ?? '', owner.profile]
+  }
 
-  const keepAwakeOptions = [
+  return scopeProfile == null ? ['thor-config-schema'] : ['thor-config-schema', normalizeProfileKey(scopeProfile)]
+}
+
+/** True while mounted; a queued autosave checks it before mirroring cache. */
+/** Keep-awake choices with their labels. */
+function keepAwakeOptionsFor(c: { keepAwakeAlways: string; keepAwakeOff: string; keepAwakeWhileWorking: string }) {
+  return [
     { id: 'off', label: c.keepAwakeOff },
     { id: 'while-working', label: c.keepAwakeWhileWorking },
     { id: 'always', label: c.keepAwakeAlways }
   ] as const satisfies readonly { id: KeepAwakeMode; label: string }[]
+}
 
-  const disableF12 = useStore($disableF12)
-  const alwaysExternalLinks = useStore($alwaysExternalLinks)
-  // The editable draft is local (debounced autosave watches it), but it's seeded
-  // from — and saved back through — the shared config cache, so edits are visible
-  // in the MCP/model surfaces and reopening the page doesn't reload-flash.
-  const [config, setConfig] = useState<ThorConfigRecord | null>(null)
+/** Which fields and embedded panels a config section/subpage shows. */
+function configPageVisibility(
+  sectionFields: Map<string, [string, ConfigFieldSchema][]>,
+  activeSectionId: string,
+  subpage: string | undefined,
+  agentModel: boolean | undefined
+) {
+  return {
+    fields: (sectionFields.get(activeSectionId) ?? []).filter(
+      ([key]) => agentModel || subpage === undefined || configSubpageForField(activeSectionId, key) === subpage
+    ),
+    showAttachments: activeSectionId === 'chat' && (subpage === undefined || subpage === 'attachments'),
+    showDesktopSettings: activeSectionId === 'advanced' && (subpage === undefined || subpage === 'desktop'),
+    showModelSettings:
+      activeSectionId === 'model' &&
+      (agentModel || subpage === undefined || ['main', 'auxiliary', 'moa'].includes(subpage)),
+    showSharedMetrics: activeSectionId === 'safety' && subpage === 'privacy'
+  }
+}
 
-  const {
-    data: loadedConfig,
-    isError: configLoadFailed,
-    refetch: refetchConfig,
-    writeScope
-  } = useThorConfigRecord(scopeProfile)
+function useMountedRef() {
+  const mounted = useRef(true)
 
-  const desktopReadAloud = useStore($autoSpeakReplies)
+  useLayoutEffect(() => {
+    mounted.current = true
 
-  // Writes land on the same cache key the query above reads (base key when
-  // following the active profile, suffixed when a scope override is set).
-  const writeConfigCache = useMemo(() => thorConfigCacheWriter(scopeProfile), [scopeProfile])
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
-  const {
-    data: schemaResponse,
-    isError: schemaFailed,
-    refetch: refetchSchema
-  } = useQuery({
-    // Base key when following the active profile (matches every pre-existing
-    // consumer); suffixed only for an explicit scope override.
-    queryKey: scopeProfile == null ? ['thor-config-schema'] : ['thor-config-schema', normalizeProfileKey(scopeProfile)],
-    queryFn: () => getThorConfigSchema(scopeProfile),
-    staleTime: 5 * 60 * 1000
-  })
+  return mounted
+}
 
-  const schema = schemaResponse?.fields ?? null
+/** ElevenLabs voice options for the config page's owner scope. */
+function useElevenLabsVoices(requestScope: ReturnType<typeof useSettingsRequestScope>) {
   const [elevenLabsVoiceOptions, setElevenLabsVoiceOptions] = useState<string[] | null>(null)
   const [elevenLabsVoiceLabels, setElevenLabsVoiceLabels] = useState<Record<string, string>>({})
-  const saveVersionRef = useRef(0)
-  const savedDiscoverySignatureRef = useRef<string | undefined>(undefined)
-  const [saveVersion, setSaveVersion] = useState(0)
-
-  // Seed the local draft once, the first time the shared record lands.
-  // Background refetches thereafter must not clobber in-progress edits.
-  const configSeeded = useRef(false)
-  // Snapshot of the record as it was when the draft was seeded. Autosave
-  // diffs the draft against this (not against disk) so a field the user
-  // never touched — possibly changed out-of-band by `thor config set`
-  // while this page sat open — is never resent with its stale value.
-  const configBaselineRef = useRef<ThorConfigRecord | null>(null)
-  // Serializes autosave requests so an older save that's still in flight can't
-  // resolve after a newer one and re-advance the baseline / cache with stale
-  // data — each save's diff+request only starts once the previous one lands.
-  const saveQueueRef = useRef<Promise<void>>(Promise.resolve())
-
-  // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
-  useEffect(() => {
-    if (loadedConfig && !configSeeded.current) {
-      configSeeded.current = true
-      configBaselineRef.current = loadedConfig
-      savedDiscoverySignatureRef.current = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(loadedConfig))
-      setConfig(loadedConfig)
-    }
-  }, [loadedConfig])
-
-  // A profile switch invalidates (but doesn't clear) the shared config query, so
-  // the local draft would otherwise keep profile A's data and autosave it into
-  // B. Drop the seed + draft (re-seeds from B's refetch) and zero saveVersion so
-  // the pending debounced autosave is cancelled by its effect cleanup.
-  useOnProfileSwitch(() => {
-    configSeeded.current = false
-    configBaselineRef.current = null
-    savedDiscoverySignatureRef.current = undefined
-    setConfig(null)
-    saveVersionRef.current = 0
-    setSaveVersion(0)
-    saveQueueRef.current = Promise.resolve()
-  })
 
   useEffect(() => {
     let cancelled = false
 
-    getElevenLabsVoices(scopeProfile)
+    getElevenLabsVoices(requestScope)
       .then(result => {
         if (cancelled || !result.available) {
           return
@@ -217,54 +203,175 @@ function ConfigSettingsInner({
       })
 
     return () => void (cancelled = true)
-    // scopeProfile is constant per mount (the inner component is keyed on it).
-  }, [scopeProfile])
+    // requestScope is constant per mount (the inner component is keyed on it).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return { elevenLabsVoiceLabels, elevenLabsVoiceOptions }
+}
+
+/** Seed the draft once from the loaded record, then adopt clean records
+ *  another surface saved. Refetches never replace unsaved fields or redirect
+ *  their eventual write to another profile. */
+function useConfigDraftSync({
+  draft,
+  loadedConfig,
+  owner,
+  savedDiscoverySignatureRef,
+  scopeProfile,
+  setConfig,
+  writeScope
+}: {
+  draft: { current: ConfigSettingsDraft | null }
+  loadedConfig: ThorConfigRecord | undefined
+  owner: ReturnType<typeof useSettingsOwner>
+  savedDiscoverySignatureRef: { current: string | undefined }
+  scopeProfile: string | undefined
+  setConfig: (config: ThorConfigRecord) => void
+  writeScope: ReturnType<typeof useThorConfigRecord>['writeScope']
+}) {
+  // eslint-disable-next-line no-restricted-syntax -- scoped editor draft, not an atom mirror
+  useEffect(() => {
+    if (loadedConfig && !draft.current) {
+      draft.current = seedConfigDraft(loadedConfig, owner ?? writeScope ?? scopeProfile)
+      savedDiscoverySignatureRef.current = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(loadedConfig))
+      setConfig(loadedConfig)
+    }
+  }, [loadedConfig, draft, owner, writeScope, scopeProfile, savedDiscoverySignatureRef, setConfig])
+
+  // eslint-disable-next-line no-restricted-syntax -- scoped editor draft, not an atom mirror
+  useEffect(() => {
+    if (loadedConfig && adoptLoadedConfig(draft.current, loadedConfig)) {
+      savedDiscoverySignatureRef.current = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(loadedConfig))
+      setConfig(loadedConfig)
+    }
+  }, [loadedConfig, draft, savedDiscoverySignatureRef, setConfig])
+}
+
+function ConfigSettingsInner({
+  activeSectionId,
+  agentLayout,
+  agentModel,
+  subpage,
+  onConfigSaved,
+  onMainModelChanged,
+  importInputRef,
+  scopeProfile
+}: ConfigSettingsProps & { scopeProfile: string | undefined }) {
+  const owner = useSettingsOwner()
+  const requestScope = useSettingsRequestScope(scopeProfile)
+  const queryClient = useQueryClient()
+  const { t } = useI18n()
+  const c = t.settings.config
+  const keepAwakeMode = useStore($keepAwakeMode)
+
+  const keepAwakeOptions = keepAwakeOptionsFor(c)
+
+  const disableF12 = useStore($disableF12)
+  const alwaysExternalLinks = useStore($alwaysExternalLinks)
+  // The editable draft is local (debounced autosave watches it), but it's seeded
+  // from — and saved back through — the shared config cache, so edits are visible
+  // in the MCP/model surfaces and reopening the page doesn't reload-flash.
+  // The owner route retains one editor draft across section/presentation
+  // changes; the global page keeps a local one.
+  const retainedDraft = useContext(ConfigSettingsDraftContext)
+  const localDraft = useRef<ConfigSettingsDraft | null>(null)
+  const draft = retainedDraft ?? localDraft
+  const [config, setConfig] = useState<ThorConfigRecord | null>(() => draft.current?.config ?? null)
+
+  const {
+    data: loadedConfig,
+    isError: configLoadFailed,
+    refetch: refetchConfig,
+    writeScope
+  } = useThorConfigRecord(requestScope)
+
+  const desktopReadAloud = useStore($autoSpeakReplies)
+
+  // Writes land on the same cache key the query above reads (base key when
+  // following the active profile, suffixed when a scope override is set).
+  const writeConfigCache = useMemo(() => thorConfigCacheWriter(requestScope), [requestScope])
+
+  const {
+    data: schemaResponse,
+    isError: schemaFailed,
+    refetch: refetchSchema
+  } = useQuery({
+    // Base key when following the active profile (matches every pre-existing
+    // consumer); suffixed only for an explicit scope override.
+    queryKey: configSchemaKey(owner, scopeProfile),
+    queryFn: () => getThorConfigSchema(requestScope),
+    staleTime: 5 * 60 * 1000
+  })
+
+  const schema = schemaResponse?.fields ?? null
+  const { elevenLabsVoiceLabels, elevenLabsVoiceOptions } = useElevenLabsVoices(requestScope)
+  const savedDiscoverySignatureRef = useRef<string | undefined>(undefined)
+
+  const [saveVersion, setSaveVersion] = useState(() =>
+    draft.current && draft.current.version > draft.current.savedVersion ? draft.current.version : 0
+  )
+
+  const mounted = useMountedRef()
+
+  useConfigDraftSync({ draft, loadedConfig, owner, savedDiscoverySignatureRef, scopeProfile, setConfig, writeScope })
+
+  // A profile switch invalidates (but doesn't clear) the shared config query,
+  // so a local draft would otherwise keep profile A's data and autosave it
+  // into B. An owner-pinned draft is not the window's to drop.
+  useOnProfileSwitch(() => {
+    if (owner) {
+      return
+    }
+
+    draft.current = null
+    savedDiscoverySignatureRef.current = undefined
+    setConfig(null)
+    setSaveVersion(0)
+  })
+
 
   // eslint-disable-next-line no-restricted-syntax -- autosave bookkeeping refs, not an atom mirror
   useEffect(() => {
-    if (!config || saveVersion === 0) {
+    const pending = draft.current
+
+    if (!config || !pending || saveVersion === 0) {
       return
     }
 
     const v = saveVersion
     const snapshot = config
 
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       // Chained onto the queue (not fired directly) so an older save that's
       // still awaiting its response can't land after this one and undo its
       // baseline advance — each save's diff is computed once its predecessor
-      // has fully resolved.
-      saveQueueRef.current = saveQueueRef.current.then(async () => {
+      // has fully resolved. A queued save still runs after the page closes:
+      // only a newer save of the same draft supersedes it.
+      pending.queue = pending.queue.then(async () => {
+        if (pending.savedVersion >= v) {
+          return
+        }
+
         try {
-          const patch = diffConfig(configBaselineRef.current ?? {}, snapshot)
-          const result = await saveThorConfig(patch, writeScope ?? scopeProfile)
+          const patch = await saveDraftSnapshot(pending, v, snapshot, c.autosaveFailed)
 
-          if (!result.ok) {
-            throw new Error(c.autosaveFailed)
-          }
-
-          // The saved snapshot becomes the new baseline, so the next autosave
-          // diffs against what's actually on disk instead of the page-load
-          // (or last-baseline) copy — otherwise reverting a field to its
-          // pre-save value diffs to nothing and the revert never reaches disk.
-          configBaselineRef.current = snapshot
-
-          // Mirror the saved record into the shared cache so MCP/model surfaces
-          // reflect the edit without their own refetch.
-          writeConfigCache(snapshot)
-          const savedScope = writeScope ?? scopeProfile
+          // A background GET that started before this PUT can resolve
+          // afterwards and paint the pre-save record over the draft.
+          await queryClient.cancelQueries({ queryKey: thorConfigKey(pending.writeScope), exact: true })
+          thorConfigCacheWriter(pending.writeScope)(snapshot)
+          const savedScope = pending.writeScope
 
           recordSettingsSaved(patch, schema ?? {}, typeof savedScope === 'string' ? savedScope : savedScope?.profile)
 
-          // The Memory summary's "active" provider is the saved one; reread it.
           if ('memory' in patch) {
             refreshMemoryStatus()
           }
 
-          if (saveVersionRef.current === v) {
+          if (pending.version === v) {
             // The repo-discovery scan reads the ACTIVE profile's workspace
-            // policy; skip it when this page is editing another profile.
-            if (scopeProfile == null) {
+            // policy; skip it when this page edits another agent.
+            if (!owner && scopeProfile == null) {
               const discoverySignature = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(snapshot))
 
               if (savedDiscoverySignatureRef.current !== discoverySignature) {
@@ -273,24 +380,34 @@ function ConfigSettingsInner({
               }
             }
 
-            onConfigSaved?.()
+            if (!owner || mounted.current) {
+              onConfigSaved?.()
+            }
           }
         } catch (err) {
-          if (saveVersionRef.current === v) {
+          if (pending.version === v) {
             notifyError(err, c.autosaveFailed)
           }
         }
       })
     }, 550)
 
-    return () => window.clearTimeout(t)
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- copy is stable; avoid re-scheduling autosave on locale change
-  }, [config, onConfigSaved, saveVersion, writeScope, scopeProfile])
+    return () => window.clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- copy/schema are stable per mount
+  }, [config, draft, onConfigSaved, owner, queryClient, saveVersion, scopeProfile])
 
-  const applyConfig = (next: ThorConfigRecord) => {
-    saveVersionRef.current += 1
+  /** *removed*: entries the user deleted in this edit (saved as `unset`). */
+  const applyConfig = (next: ThorConfigRecord, removed: readonly string[][] = []) => {
+    if (!draft.current) {
+      return
+    }
+
+    const version = draft.current.version + 1
+    draft.current.removals.push(...removed.map(path => ({ path, version })))
+    draft.current.config = next
+    draft.current.version = version
     setConfig(next)
-    setSaveVersion(saveVersionRef.current)
+    setSaveVersion(version)
   }
 
   const updateConfig = (next: ThorConfigRecord) => {
@@ -320,16 +437,12 @@ function ConfigSettingsInner({
     return sectionFieldEntries(schema, config)
   }, [schema, config])
 
-  const fields = (sectionFields.get(activeSectionId) ?? []).filter(
-    ([key]) => subpage === undefined || configSubpageForField(activeSectionId, key) === subpage
+  const { fields, showAttachments, showDesktopSettings, showModelSettings, showSharedMetrics } = configPageVisibility(
+    sectionFields,
+    activeSectionId,
+    subpage,
+    agentModel
   )
-
-  const showModelSettings =
-    activeSectionId === 'model' && (subpage === undefined || ['main', 'auxiliary', 'moa'].includes(subpage))
-
-  const showDesktopSettings = activeSectionId === 'advanced' && (subpage === undefined || subpage === 'desktop')
-  const showAttachments = activeSectionId === 'chat' && (subpage === undefined || subpage === 'attachments')
-  const showSharedMetrics = activeSectionId === 'safety' && subpage === 'privacy'
 
   // Deep-link target from the command palette (?field=<key>): scroll the row
   // into view and flash it, then drop the param so it doesn't re-fire.
@@ -400,11 +513,15 @@ function ConfigSettingsInner({
   // Keep the model controller and pending MoA saves at a stable position when
   // selecting siblings or returning to the first page through the parent.
   const renderPage = (children: ReactNode) => (
-    <SettingsContent>
+    <SettingsContent bare={agentLayout}>
       <SettingsProfileScope className="mb-5" />
       {activeSectionId === 'model' && (
         <div className={showModelSettings ? 'mb-6' : undefined}>
-          <ModelSettings onMainModelChanged={onMainModelChanged} scopeProfile={scopeProfile} subpage={subpage} />
+          <ModelSettings
+            onMainModelChanged={onMainModelChanged}
+            scopeProfile={scopeProfile}
+            subpage={agentModel ? undefined : subpage}
+          />
         </div>
       )}
       {children}

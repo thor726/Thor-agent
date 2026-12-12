@@ -1300,6 +1300,7 @@ export interface Translations extends NoticeTranslations {
     search: {
       placeholder: string
       pill: string
+      agentPrefix: string
     }
     profileScope: {
       appliesTo: string

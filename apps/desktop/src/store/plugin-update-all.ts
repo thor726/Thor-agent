@@ -15,6 +15,8 @@ export interface PluginAutoUpdateState {
   checkHours: number
   /** The profile this state was read for; a scope switch must not show another profile's switch. */
   profile: null | string
+  /** The embedded owner this state was read for, when not the window's gateway. */
+  ownerKey?: string
 }
 
 export interface PluginUpdateAllSummary {
@@ -85,15 +87,20 @@ export async function updateAllAgentPlugins(
   }
 }
 
-const toState = (result: PluginsManageResult | undefined, profile: null | string): PluginAutoUpdateState => ({
+const toState = (
+  result: PluginsManageResult | undefined,
+  profile: null | string,
+  ownerKey?: string
+): PluginAutoUpdateState => ({
   autoApply: Boolean(result?.auto_apply),
   checkHours: result?.check_hours ?? 24,
-  profile
+  profile,
+  ownerKey
 })
 
 export async function loadPluginAutoUpdate(request: GatewayRequest, profile: null | string): Promise<void> {
   const result = await request<PluginsManageResult>('plugins.manage', scoped({ action: 'auto_update' }, profile))
-  $pluginAutoUpdate.set(toState(result, profile))
+  $pluginAutoUpdate.set(toState(result, profile, request.ownerKey))
 }
 
 export async function setPluginAutoUpdate(
@@ -106,5 +113,5 @@ export async function setPluginAutoUpdate(
     scoped({ action: 'auto_update', enable }, profile)
   )
 
-  $pluginAutoUpdate.set(toState(result, profile))
+  $pluginAutoUpdate.set(toState(result, profile, request.ownerKey))
 }

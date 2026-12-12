@@ -84,9 +84,9 @@ export function resolveConfigWriteScope(
   return capabilityScoped(requestScope)
 }
 
-export function getStatus(): Promise<StatusResponse> {
+export function getStatus(profile?: ProfileScope): Promise<StatusResponse> {
   return thorApi<StatusResponse>({
-    ...profileScoped(),
+    ...capabilityScoped(profile),
     path: '/api/status'
   })
 }
@@ -169,9 +169,9 @@ export function getThorConfigDefaults(): Promise<ThorConfigRecord> {
   })
 }
 
-export function getThorConfigSchema(profile?: null | string): Promise<ConfigSchemaResponse> {
+export function getThorConfigSchema(profile?: ProfileScope): Promise<ConfigSchemaResponse> {
   return thorApi<ConfigSchemaResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/config/schema'
   })
 }
@@ -179,13 +179,13 @@ export function getThorConfigSchema(profile?: null | string): Promise<ConfigSche
 export function saveThorConfig(
   config: ThorConfigRecord,
   profile?: ProfileScope,
-  { preserveLanguage = false }: { preserveLanguage?: boolean } = {}
+  { preserveLanguage = false, unset }: { preserveLanguage?: boolean; unset?: string[][] } = {}
 ): Promise<{ ok: boolean }> {
   return window.thorDesktop.api<{ ok: boolean }>({
     ...resolveConfigWriteScope(config, profile),
     path: preserveLanguage ? '/api/config?preserve_language=true' : '/api/config',
     method: 'PUT',
-    body: { config }
+    body: unset?.length ? { config, unset } : { config }
   })
 }
 
@@ -201,9 +201,9 @@ export function saveThorConfigRecord(config: ThorConfigRecord, profile?: Profile
   })
 }
 
-export function getEnvVars(profile?: null | string): Promise<Record<string, EnvVarInfo>> {
+export function getEnvVars(profile?: ProfileScope): Promise<Record<string, EnvVarInfo>> {
   return thorApi<Record<string, EnvVarInfo>>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/env'
   })
 }
@@ -321,10 +321,10 @@ export function listOAuthProviders(profile?: ProfileScope): Promise<OAuthProvide
 
 export function disconnectOAuthProvider(
   providerId: string,
-  profile?: null | string
+  profile?: ProfileScope
 ): Promise<{ ok: boolean; provider: string }> {
   return thorApi<{ ok: boolean; provider: string }>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: `/api/providers/oauth/${encodeURIComponent(providerId)}`,
     method: 'DELETE'
   })

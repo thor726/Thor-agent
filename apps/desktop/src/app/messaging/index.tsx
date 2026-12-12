@@ -34,6 +34,7 @@ import {
   type MessagingPlatformUpdate,
   type MessagingPlatformUpdateResponse,
   type PairingUser,
+  type ProfileScope,
   revokePairing,
   type TelegramOnboardingApplyResponse,
   updateMessagingPlatform
@@ -46,7 +47,7 @@ import { PageSearchShell } from '../page-search-shell'
 import { CREDENTIAL_CONTROL_CLASS } from '../settings/credential-key-ui'
 import { credentialPreview } from '../settings/helpers'
 import { ListRow } from '../settings/primitives'
-import { SettingsProfileScope } from '../settings/profile-scope'
+import { SettingsProfileScope, useSettingsRequestScope } from '../settings/profile-scope'
 import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
 import { AllowlistField } from './allowlist-field'
@@ -164,7 +165,9 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
   const m = t.messaging
   // Shared settings "Applies to" scope, request-shaped (undefined → follow
   // the active profile; the API helpers treat null as "target primary").
-  const scopeProfile = useStore($settingsRequestProfile)
+  const requestedProfile = useStore($settingsRequestProfile)
+  // An embedded agent page's owner pins its messaging platforms.
+  const scopeProfile = useSettingsRequestScope(requestedProfile)
   const [platforms, setPlatforms] = useState<MessagingPlatformInfo[] | null>(null)
   // Catalog platforms this profile has not installed: picking one installs it, then its card takes over.
   const [available, setAvailable] = useState<MessagingCatalogPlatform[]>([])
@@ -204,14 +207,14 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
   const restartGatewayNow = useCallback(async () => {
     // runGatewayRestart never rejects: it toasts the failure and settles the
     // statusbar indicator; the banner stays if the restart did not complete.
-    const ok = await runGatewayRestart()
+    const ok = await runGatewayRestart(scopeProfile)
 
     if (ok) {
       setRestartNeeded(false)
       setRestartPlatforms(new Set())
       window.setTimeout(() => void refreshPlatformsRef.current(true), 4000)
     }
-  }, [])
+  }, [scopeProfile])
 
   // The running gateway applied the save itself (any profile): no restart banner; re-read status once
   // the adapter had a moment to connect. Only a gateway that could not (or an older one) needs a restart.
@@ -548,7 +551,7 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
         message: [connectedBot, m.telegramQr.savedRestarting].filter(Boolean).join(' · ')
       })
       setRestartNeeded(false)
-      const ok = await watchGatewayRestartOutcome()
+      const ok = await watchGatewayRestartOutcome(scopeProfile)
 
       if (!ok) {
         setRestartNeeded(true)
@@ -556,7 +559,7 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
           kind: 'error',
           title: m.restartFailedManual,
           message: m.restartFailedManualDetail,
-          action: { label: m.restartAgain, onClick: () => void runGatewayRestart() },
+          action: { label: m.restartAgain, onClick: () => void runGatewayRestart(scopeProfile) },
           secondaryAction: {
             label: m.openLogs,
             onClick: () => void window.thorDesktop?.revealLogs?.().catch(() => undefined)
@@ -830,7 +833,7 @@ function PlatformDetail({
   pending: PairingUser[]
   platform: MessagingPlatformInfo
   saving: string | null
-  scopeProfile: string | undefined
+  scopeProfile: ProfileScope
 }) {
   const { t } = useI18n()
   const m = t.messaging
@@ -930,7 +933,7 @@ function PlatformDetail({
         <section>
           <RelayLinkSetup
             // A new backend or profile is a new flow: no code, poll or account list carries over.
-            key={`${connectionId ?? 'local'}:${scopeProfile ?? ''}:${platform.id}`}
+            key={`${connectionId ?? 'local'}:${typeof scopeProfile === 'object' ? scopeProfile?.profile ?? '' : scopeProfile ?? ''}:${platform.id}`}
             platform={platform}
             scopeProfile={scopeProfile}
           />
@@ -975,7 +978,7 @@ function DirectSetupSections({
   onTelegramApplied: (result: TelegramOnboardingApplyResponse) => void
   platform: MessagingPlatformInfo
   saving: string | null
-  scopeProfile: string | undefined
+  scopeProfile: ProfileScope
 }) {
   const { t } = useI18n()
   const m = t.messaging

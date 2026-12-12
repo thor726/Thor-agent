@@ -91,8 +91,8 @@ function targetSide(decls: Map<string, string>, axis: 'height' | 'width'): numbe
 }
 
 describe('redesign click targets', () => {
-  // Connections (capabilities redesign) and agent-settings cases land with
-  // their slices, when the CSS they read exists in Thor.
+  // Connections (capabilities redesign) cases land with their slice, when
+  // the CSS they read exists in Thor.
   const cases: { file: string; selector: string; axes: ('height' | 'width')[] }[] = [
     {
       file: 'app/chat/sidebar/portal/portal-sidebar.css',
@@ -120,6 +120,14 @@ describe('redesign click targets', () => {
       expect(side, `${selector} ${axis}`).not.toBeNull()
       expect(side!, `${selector} ${axis}`).toBeGreaterThanOrEqual(MIN_TARGET_PX)
     }
+  })
+
+  it('leaves the Agents page "Open in Settings" link without a private ring of its own', () => {
+    // It inherits the shared fallback instead of the browser's default ring.
+    const agentCss = read('app/agent-settings/agent-settings.css')
+
+    expect(agentCss).toContain('.agent-directory-settings-link {')
+    expect(agentCss).not.toMatch(/\.agent-directory-settings-link:focus-visible/)
   })
 
   it('stretches .portal-session-open to fill its 30-40px sidebar row', () => {

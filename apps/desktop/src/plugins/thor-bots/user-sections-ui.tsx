@@ -40,6 +40,8 @@ import { $draggingBot, BOT_DRAG_MIME } from './user-sections'
 // ── name dialog ──────────────────────────────────────────────────────────────
 
 interface SectionNameDialogProps {
+  /** Caller wording (the Agents directory); absent keeps the Bots copy. */
+  copy?: { create: string; helper: string; name: string; title: string }
   /** Blank for New section, the current name for Rename. */
   initialName: string
   mode: 'create' | 'rename'
@@ -51,7 +53,7 @@ interface SectionNameDialogProps {
 /** One small dialog for both creating and renaming a section — the app renames
  *  sessions through the same Dialog + Input + Cancel/Save shape, so a section
  *  rename feels like every other rename. */
-export function SectionNameDialog({ initialName, mode, onOpenChange, onSubmit, open }: SectionNameDialogProps) {
+export function SectionNameDialog({ copy, initialName, mode, onOpenChange, onSubmit, open }: SectionNameDialogProps) {
   const { t } = useI18n()
   const b = useBots()
   const [value, setValue] = useState(initialName)
@@ -82,11 +84,18 @@ export function SectionNameDialog({ initialName, mode, onOpenChange, onSubmit, o
     <Dialog onOpenChange={onOpenChange} open={open}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>{mode === 'create' ? b.sections.newTitle : b.sections.renameTitle}</DialogTitle>
+          <DialogTitle>{copy && mode === 'create' ? copy.title : mode === 'create' ? b.sections.newTitle : b.sections.renameTitle}</DialogTitle>
+          {copy && mode === 'create' ? <p className="text-sm text-muted-foreground">{copy.helper}</p> : null}
         </DialogHeader>
+        {copy && mode === 'create' ? (
+          <label className="text-sm font-medium" htmlFor="section-name">
+            {copy.name}
+          </label>
+        ) : null}
         <Input
-          aria-label={b.sections.nameLabel}
+          aria-label={copy?.name ?? b.sections.nameLabel}
           autoFocus
+          id={copy && mode === 'create' ? 'section-name' : undefined}
           maxLength={40}
           onChange={event => setValue(event.target.value)}
           onKeyDown={event => {
@@ -95,7 +104,7 @@ export function SectionNameDialog({ initialName, mode, onOpenChange, onSubmit, o
               submit()
             }
           }}
-          placeholder={b.sections.namePlaceholder}
+          placeholder={copy?.name ?? b.sections.namePlaceholder}
           ref={inputRef}
           value={value}
         />
@@ -104,7 +113,7 @@ export function SectionNameDialog({ initialName, mode, onOpenChange, onSubmit, o
             {t.common.cancel}
           </Button>
           <Button disabled={!value.trim()} onClick={submit} type="button">
-            {mode === 'create' ? b.sections.create : t.common.save}
+            {mode === 'create' ? (copy?.create ?? b.sections.create) : t.common.save}
           </Button>
         </DialogFooter>
       </DialogContent>

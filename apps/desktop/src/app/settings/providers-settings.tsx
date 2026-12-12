@@ -26,7 +26,7 @@ import { $localModelsEnabled } from '@/store/local-models-flag'
 import { notify, notifyError } from '@/store/notifications'
 import { $desktopOnboarding, startManualLocalEndpoint, startManualProviderOAuth } from '@/store/onboarding'
 import { $settingsRequestProfile } from '@/store/settings-scope'
-import { disconnectOAuthProvider, listOAuthProviders } from '@/thor'
+import { disconnectOAuthProvider, listOAuthProviders, type ProfileScope } from '@/thor'
 import type { EnvVarInfo, OAuthProvider } from '@/types/thor'
 
 import { isKeyVar, ProviderKeyRows } from './credential-key-ui'
@@ -35,7 +35,7 @@ import { SettingsCategoryHeading, useEnvCredentials } from './env-credentials'
 import { providerGroup, providerMeta, providerPriority } from './helpers'
 import { LocalModelsSettings } from './local-models-settings'
 import { SettingsContent, SettingsSkeleton } from './primitives'
-import { SettingsProfileScope } from './profile-scope'
+import { SettingsProfileScope, useSettingsRequestScope } from './profile-scope'
 import { useDeepLinkHighlight } from './use-deep-link-highlight'
 
 // The embedded terminal (and thus the "run disconnect command" path) only
@@ -167,7 +167,7 @@ function OAuthPicker({
   onWantApiKey: () => void
   onWantLocalModels: () => void
   providers: OAuthProvider[]
-  profile?: string
+  profile?: ProfileScope
 }) {
   const { t } = useI18n()
   const p = t.settings.providers
@@ -384,6 +384,7 @@ function LocalEndpointRow({ onOpen }: { onOpen: (reason: null | string) => void 
 }
 
 export function ProvidersSettings({
+  embedded = false,
   onClose,
   onConfigSaved,
   onMainModelChanged,
@@ -391,7 +392,9 @@ export function ProvidersSettings({
   view
 }: ProvidersSettingsProps) {
   const { t } = useI18n()
-  const scopeProfile = useStore($settingsRequestProfile)
+  const requestedProfile = useStore($settingsRequestProfile)
+  // An embedded agent page's owner pins every provider read/write below.
+  const scopeProfile = useSettingsRequestScope(requestedProfile)
   const { rowProps, vars } = useEnvCredentials(scopeProfile)
   const [oauthProviders, setOauthProviders] = useState<OAuthProvider[]>([])
   const [openProvider, setOpenProvider] = useState<null | string>(null)
@@ -552,7 +555,7 @@ export function ProvidersSettings({
 
     return (
       <SettingsContent>
-        <SettingsProfileScope className="mb-5" />
+        {!embedded && <SettingsProfileScope className="mb-5" />}
         <LocalEndpointRow onOpen={reason => startManualLocalEndpoint(reason, scopeProfile)} />
         {keyGroups.length > 0 ? (
           <div className="grid gap-3">
@@ -603,7 +606,7 @@ export function ProvidersSettings({
 
   return (
     <SettingsContent>
-      <SettingsProfileScope className="mb-5" />
+      {!embedded && <SettingsProfileScope className="mb-5" />}
       <OAuthPicker
         disconnecting={disconnecting}
         onDisconnect={provider => void handleDisconnect(provider)}
@@ -628,6 +631,8 @@ interface ProviderKeyGroup {
 }
 
 interface ProvidersSettingsProps {
+  /** Inside an agent page: the page lays the sections out, no sidebar sub-nav of its own. */
+  embedded?: boolean
   onClose: () => void
   onConfigSaved?: () => void
   onMainModelChanged?: (provider: string, model: string) => void

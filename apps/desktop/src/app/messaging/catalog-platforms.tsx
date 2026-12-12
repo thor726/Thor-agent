@@ -8,7 +8,7 @@ import { Download } from '@/lib/icons'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { notify } from '@/store/notifications'
-import { installMessagingCatalogPlatform, type MessagingCatalogPlatform } from '@/thor'
+import { installMessagingCatalogPlatform, type MessagingCatalogPlatform, type ProfileScope } from '@/thor'
 
 import { PlatformAvatar } from './platform-icon'
 
@@ -107,7 +107,7 @@ export interface CatalogInstallHandlers {
   /** It settled, either way. */
   onInstallEnd: (row: MessagingCatalogPlatform) => void
   /** It succeeded under `profile`; `platformIds` are the ids the plugin registered. */
-  onInstalled: (row: MessagingCatalogPlatform, platformIds: string[], profile: string | undefined) => Promise<void>
+  onInstalled: (row: MessagingCatalogPlatform, platformIds: string[], profile: ProfileScope) => Promise<void>
 }
 
 /** A catalog platform's pane: what it is, then Install, or why it cannot install
@@ -121,7 +121,7 @@ export function CatalogPlatformDetail({
   scopeProfile
 }: CatalogInstallHandlers & {
   row: MessagingCatalogPlatform
-  scopeProfile: string | undefined
+  scopeProfile: ProfileScope
 }) {
   const { t } = useI18n()
   const c = t.messaging.catalog
