@@ -1,5 +1,8 @@
 // Loaded by src/entry.ts once the machine's shared UI preferences hydrated.
 import './styles.css'
+// The redesign's tokens: after styles.css, whose `:root.dark` rules they tie on specificity.
+// Every block is gated on <html data-shell="portal">, so classic never sees them.
+import './app/redesign/tokens/index.css'
 // Install the loopback browser host before any store/App modules evaluate.
 // Electron preload remains authoritative when its bridge already exists.
 import './lib/browser-desktop-bridge-install'

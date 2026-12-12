@@ -3,6 +3,8 @@
 @import 'tw-shimmer';
 @import 'katex/dist/katex.min.css';
 @import '@vscode/codicons/dist/codicon.css';
+/* The redesign's `ds-` utilities (role tokens; no values of their own). */
+@import './app/redesign/tokens/tailwind.css';
 
 /* Titlebar clusters: 24×24 hit targets, 13.9px glyphs. codicon.css is
    unlayered (`font: 16px/1`); Tailwind utilities in @layer lose that fight. */
@@ -244,6 +246,9 @@
     --ui-orange: #db704b;
     --ui-yellow: #c08532;
     --ui-green: #1f8a65;
+    /* Status warning ink (ds-warning in classic). --ui-yellow is a chart hue, too pale
+       for 0.7rem text on a light card. */
+    --ui-status-warning: #b45309;
     --ui-cyan: #4c7f8c;
     --ui-blue: #0053fd;
     --ui-purple: #9e94d5;
@@ -612,6 +617,7 @@
     /* Dark-only accent palette overrides. */
     --ui-red: #e75e78;
     --ui-green: #55a583;
+    --ui-status-warning: #fbbf24;
     --ui-cyan: #6f9ba6;
     --ui-diff-add-foreground: color-mix(in srgb, var(--ui-green) 62%, #fff);
     --ui-diff-remove-foreground: color-mix(in srgb, var(--ui-red) 62%, #fff);
