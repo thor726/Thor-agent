@@ -16,6 +16,7 @@ import threading
 from dataclasses import dataclass
 from typing import Any, List, Optional
 
+from cron import inbox as _inbox
 from gateway.inbound_reply_context import record_cron_delivery, recording_cron_delivery
 
 
@@ -620,6 +621,8 @@ def _resolve_single_delivery_target(
     origin = _resolve_origin(job)
     if deliver_value == "local":
         return None
+    if _inbox.is_inbox_token(deliver_value):
+        return _inbox.target_for(job, lambda: _resolve_single_delivery_target(job, "origin"))
     room_address = parse_room_deliver_token(deliver_value)
     if room_address is not None:
         return resolve_room_target(job, room_address)
@@ -1740,7 +1743,7 @@ def _deliver_result(
     external_execution = os.environ.get("_THOR_CRON_EXTERNAL_WORKER", "")
     if (external_execution and adapters is None
             and external_execution == str(job.get("execution_id") or "")
-            and any(target["platform"] not in (BOT_CHAT_PLATFORM, ROOM_PLATFORM) for target in targets)):
+            and any(target["platform"] not in (BOT_CHAT_PLATFORM, ROOM_PLATFORM, _inbox.INBOX_PLATFORM) for target in targets)):
         from cron.delivery_queue import enqueue_and_wait
 
         _record_delivery_verification(job, [])
@@ -1847,10 +1850,11 @@ def _deliver_result(
             # A queued, claimed or ambiguous send may still arrive; anything else reached nobody.
             reached += not bot_chat_error or bool(receipt and receipt["status"] in ("queued", "claimed", "ambiguous"))
             continue
-        if target["platform"] == ROOM_PLATFORM:
-            room_error = deliver_to_room(job, content, target["chat_id"], for_failure=for_failure)
-            delivery_errors.extend([room_error] if room_error else [])
-            reached += not room_error
+        if target["platform"] in (ROOM_PLATFORM, _inbox.INBOX_PLATFORM):  # local stores, no adapter
+            store_error = (deliver_to_room(job, content, target["chat_id"], for_failure=for_failure)
+                           if target["platform"] == ROOM_PLATFORM else _inbox.file_run(job, mirror_text))
+            delivery_errors.extend([store_error] if store_error else [])
+            reached += not store_error
             continue
         if target["platform"] == "local":
             from gateway.session_cron import deliver_to_local_chat
