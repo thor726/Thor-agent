@@ -26,6 +26,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'thor-desktop-user-themes-v1',
   'thor.desktop.backdrop.v1',
   'thor.desktop.chat-text-scale.v1',
+  'thor.desktop.agentShell.v1',
   'thor.desktop.interfaceMode.v1',
   'thor.desktop.textDirection',
   'thor.desktop.translucency.v2',
