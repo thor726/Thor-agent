@@ -13,6 +13,7 @@ import { jaErrorCodes } from './ja_error_codes'
 import { jaErrorLayers } from './ja_error_layers'
 import { jaFirstRun } from './ja_first_run'
 import { jaGatewayHost } from './ja_gateway_host'
+import { jaInbox } from './ja_inbox'
 import { jaLocalModels } from './ja_local_models'
 import { jaMemoryLayers } from './ja_memory_layers'
 import { jaModelMenu } from './ja_model_menu'
@@ -32,6 +33,7 @@ import { portalComposerCopy } from './portal-composer-copy'
 import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const jaOverrides = {
+  inbox: jaInbox,
   simplifiedAgents: simplifiedAgentsCopy['ja'],
   gatewayGroupOpen: {
     opening: 'グループチャットを開いています…',

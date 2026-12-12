@@ -42,6 +42,7 @@ import type { SidebarActions, WiringActions } from './types'
 const ArtifactsView = lazy(async () => ({ default: (await import('../artifacts')).ArtifactsView }))
 const MessagingView = lazy(async () => ({ default: (await import('../messaging')).MessagingView }))
 const CapabilitiesView = lazy(async () => ({ default: (await import('../capabilities')).CapabilitiesView }))
+const InboxView = lazy(async () => ({ default: (await import('../inbox')).InboxView }))
 
 export function LegacySessionRedirect() {
   const { sessionId } = useParams()
@@ -138,6 +139,7 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
   const gatewayState = useStore($gatewayState)
   const routeSnapshot = useContributions(ROUTES_AREA)
   const routeContributions = contributedRoutes(routeSnapshot)
+  const portal = usePortalShell()
 
   const modelMenuContent = useMemo(
     () =>
@@ -201,6 +203,9 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
       <Route element={page(<CapabilitiesView setStatusbarItemGroup={setStatusbarItemGroup} />)} path="capabilities" />
       <Route element={page(<MessagingView setStatusbarItemGroup={setStatusbarItemGroup} />)} path="messaging" />
       <Route element={page(<ArtifactsView setStatusbarItemGroup={setStatusbarItemGroup} />)} path="artifacts" />
+      {/* Inbox is a portal page until the shell flip: the classic shell keeps
+          its exact behaviour, so a classic /inbox lands back on the chat. */}
+      <Route element={portal ? page(<InboxView />) : <Navigate replace to={NEW_CHAT_ROUTE} />} path="inbox" />
       <Route element={null} path="agents" />
       <Route element={null} path="command-center" />
       <Route element={null} path="cron" />

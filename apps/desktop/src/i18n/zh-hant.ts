@@ -12,9 +12,11 @@ import { zhHantCommon } from './zh-hant_common'
 import { zhHantConnectors } from './zh-hant_connectors'
 import { zhHantDiagnostics } from './zh-hant_diagnostics'
 import { zhHantFirstRun } from './zh-hant_first_run'
+import { zhHantInbox } from './zh-hant_inbox'
 import { zhHantSettings } from './zh-hant_settings'
 
 export const zhHantOverrides = {
+  inbox: zhHantInbox,
   simplifiedAgents: simplifiedAgentsCopy['zh-hant'],
   gatewayGroupOpen: {
     opening: '正在開啟群組聊天…',

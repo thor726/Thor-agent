@@ -9,11 +9,13 @@ import { arCommon } from './ar_common'
 import { arConnectors } from './ar_connectors'
 import { arDiagnostics } from './ar_diagnostics'
 import { arFirstRun } from './ar_first_run'
+import { arInbox } from './ar_inbox'
 import { arSettings } from './ar_settings'
 import { defineLocale, type TranslationOverrides } from './define-locale'
 import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const arOverrides = {
+  inbox: arInbox,
   simplifiedAgents: simplifiedAgentsCopy['ar'],
   gatewayGroupOpen: {
     opening: 'جارٍ فتح محادثة المجموعة…',

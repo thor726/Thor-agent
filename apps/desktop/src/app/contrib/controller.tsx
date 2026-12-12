@@ -56,6 +56,7 @@ import { TRANSCRIPT_DIRECTIVE_AREA, type TranscriptDirectiveContribution } from 
 import { setYoloEnabled } from '@/lib/yolo-session'
 import { $connectionsRegistry } from '@/store/connection-registry-state'
 import { watchDeadSessionPrune } from '@/store/dead-session-prune'
+import { watchInbox } from '@/store/inbox'
 import { $interfaceMode, $showsAdvancedChrome, setModeContext, toggleSimpleMode } from '@/store/interface-mode'
 import {
   $fileBrowserOpen,
@@ -94,7 +95,9 @@ import {
 import { watchSessionPins } from '@/store/session-pin-sync'
 import { $botChatScopes } from '@/store/session-states'
 import { watchUnreadWriteGuard } from '@/store/session-unread-remote'
+import { $portalShell } from '@/store/shell-variant'
 import { $statusbarVisible } from '@/store/statusbar-prefs'
+import { isAuxiliaryWindow, isMainWindow } from '@/store/windows'
 import { isBrowserWindow, isHudWindow } from '@/store/windows'
 
 import { BrowserPopoutShell } from '../chat/browser-popout-shell'
@@ -477,6 +480,22 @@ watchSessionPins()
 
 // Release unread-write guards once a list page confirms the value we wrote.
 watchUnreadWriteGuard()
+
+// Scheduled-job results (rail/sidebar Inbox row + new-result alerts). The
+// Inbox is a portal surface until the shell flip, so the watcher runs only
+// while the portal shell renders -- the classic shell is untouched. Session
+// windows/HUD/Browser render no sidebar; only the main window raises alerts.
+if (!isAuxiliaryWindow()) {
+  let stopInboxWatch: (() => void) | null = null
+  $portalShell.subscribe(portal => {
+    if (portal && !stopInboxWatch) {
+      stopInboxWatch = watchInbox({ announce: isMainWindow() })
+    } else if (!portal && stopInboxWatch) {
+      stopInboxWatch()
+      stopInboxWatch = null
+    }
+  })
+}
 
 // Drop local pins/drafts/queued prompts whose sessions no longer exist on the
 // backend — otherwise every boot re-requests the dead ids and 404s on each.

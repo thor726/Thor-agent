@@ -81,7 +81,7 @@ it.each([
   expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ route }))
 })
 
-it('keeps the five redesign destinations in order, each with its own glyph', () => {
+it('keeps the six redesign destinations in order, each with its own glyph', () => {
   mount('/')
 
   const core = screen.getByRole('navigation').querySelector('[data-slot="rail-core"]') as HTMLElement
@@ -91,6 +91,7 @@ it('keeps the five redesign destinations in order, each with its own glyph', () 
     en.profiles.title,
     'Thor Market',
     en.simplifiedAgents.library,
+    en.inbox.title,
     en.cron.title
   ])
   expect(screen.getByRole('button', { name: 'Thor Market' }).querySelector('.codicon-plug')).toBeTruthy()

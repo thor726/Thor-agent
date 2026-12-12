@@ -1,12 +1,16 @@
+import { useStore } from '@nanostores/react'
 import { useMemo } from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
+import { $inboxAvailable } from '@/store/inbox'
 import { type InterfaceMode, shownInMode } from '@/store/interface-mode'
 import { applySidebarNavPrefs } from '@/store/sidebar-nav'
 
 import { ARTIFACTS_ROUTE, CAPABILITIES_ROUTE, CRON_ROUTE, MESSAGING_ROUTE } from '../../routes'
 import type { AppView } from '../../routes'
 import type { SidebarNavItem } from '../../types'
+
+import { INBOX_NAV_ITEM, InboxNavBadge, inboxNavShown } from './inbox-nav-badge'
 
 
 // A row's `tier` is the one mode it belongs to (Simple keeps the setup rows,
@@ -33,7 +37,7 @@ export const SIDEBAR_NAV: SidebarNavItem[] = [
     route: MESSAGING_ROUTE,
     keybindActionId: 'nav.messaging'
   },
-  // Inbox nav item lands with its backend slice; no dead row until then.
+  INBOX_NAV_ITEM,
   // Artifacts and Scheduled jobs are outputs of running Thor the developer
   // way; Capabilities and Messaging are how anyone sets it up.
   {
@@ -59,6 +63,7 @@ const NAV_VIEWS: Partial<Record<string, AppView>> = {
   artifacts: 'artifacts',
   capabilities: 'capabilities',
   cron: 'cron',
+  inbox: 'inbox',
   messaging: 'messaging'
 }
 
@@ -76,13 +81,19 @@ export function useSidebarNavItems(
   interfaceMode: InterfaceMode,
   navPrefs: Parameters<typeof applySidebarNavPrefs>[1]
 ): SidebarNavItem[] {
+  const inboxAvailable = useStore($inboxAvailable)
+
   return useMemo(
-    () => applySidebarNavPrefs([...SIDEBAR_NAV, ...contributedNav].filter(shownInMode(interfaceMode)), navPrefs),
-    [contributedNav, interfaceMode, navPrefs]
+    () =>
+      applySidebarNavPrefs(
+        [...SIDEBAR_NAV, ...contributedNav].filter(shownInMode(interfaceMode)).filter(inboxNavShown(inboxAvailable)),
+        navPrefs
+      ),
+    [contributedNav, inboxAvailable, interfaceMode, navPrefs]
   )
 }
 
-/** What a row carries after its label. */
-export function NavItemTrailing({ item: _item }: { item: SidebarNavItem }) {
-  return null
+/** What a row carries after its label (the Inbox's unread count). */
+export function NavItemTrailing({ item }: { item: SidebarNavItem }) {
+  return item.id === INBOX_NAV_ITEM.id ? <InboxNavBadge /> : null
 }

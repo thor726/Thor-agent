@@ -44,6 +44,7 @@ import {
 } from '@/store/global-nav'
 import { recordIaAction } from '@/store/ia-metrics'
 import type { IaAction } from '@/store/ia-metrics-contract'
+import { $inboxUnreadCount } from '@/store/inbox'
 import { $sidebarOpen, toggleSidebarOpen } from '@/store/layout'
 import { $selectedStoredSessionId } from '@/store/session'
 import { $focusedSessionIsTile } from '@/store/session-focus'
@@ -57,6 +58,7 @@ import {
   ARTIFACTS_ROUTE,
   CAPABILITIES_ROUTE,
   CRON_ROUTE,
+  INBOX_ROUTE,
   isOverlayView,
   NEW_CHAT_ROUTE,
   PROFILES_ROUTE,
@@ -857,6 +859,8 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
   const pluginPages = useSimplifiedPluginPages()
   const navPrefs = useContributions(SIDEBAR_NAV_PREFS_AREA)
   const routinesAlert = useRoutinesAlert()
+  const inboxUnread = useStore($inboxUnreadCount)
+  const inboxAlert = inboxUnread > 0 ? t.inbox.unreadCount(inboxUnread) : undefined
   useIaNavigationMetrics(view)
 
   // (the session list, the profile switcher), so a nav preference never moves or hides them, just as
@@ -904,6 +908,16 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
       route: ARTIFACTS_ROUTE,
       active: view === 'artifacts',
       metric: 'ia.rail.artifacts',
+      spot: undefined
+    },
+    {
+      id: 'inbox',
+      label: t.inbox.title,
+      icon: 'inbox',
+      area: 'inbox',
+      route: INBOX_ROUTE,
+      active: view === 'inbox',
+      metric: 'ia.rail.inbox',
       spot: undefined
     },
     // Portal's Routines glyph is a clock (16292:15264).
@@ -954,7 +968,7 @@ export function SimplifiedGlobalNav({ onNavigate, footer }: SimplifiedGlobalNavP
   const renderRailItem = (item: (typeof items)[number]) => (
     <RailButton
       active={item.active}
-      alert={item.area === 'cron' ? routinesAlert : undefined}
+      alert={item.area === 'cron' ? routinesAlert : item.area === 'inbox' ? inboxAlert : undefined}
       area={item.area}
       collapsed={collapsed}
       key={item.id}

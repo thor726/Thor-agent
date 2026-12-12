@@ -1,5 +1,7 @@
 import { atom } from 'nanostores'
 
+import { changeNoticeConnectionMatches, normalizeChangeProfile } from './change-notice-keys'
+
 // Event-driven "backend data changed" signals — the workspace-events twin for
 // gateway-side state. The change watcher in tui_gateway broadcasts
 // `pet.changed` / `cron.changed` / `sessions.changed` when its on-disk
@@ -151,6 +153,33 @@ export function sessionsChangeNoticeForTick(tick: number): SessionsChangeNotice 
   }
 
   return { changes: null, connectionId: null, fullRefresh: true, profiles: null, tick }
+}
+
+/** True when a `sessions.changed` notice applies to `(connectionId, profile)`
+ *  (`profile === 'all'` matches any profile on that connection). An unscoped
+ *  legacy notice (Thor's backend sends no scoped metadata yet) matches all. */
+export function sessionsNoticeMatchesOwner(
+  notice: SessionsChangeNotice,
+  connectionId: null | string | undefined,
+  profile: string
+): boolean {
+  if (notice.connectionId === null && notice.profiles === null) {
+    return true
+  }
+
+  if (!changeNoticeConnectionMatches(notice.connectionId, connectionId)) {
+    return false
+  }
+
+  if (notice.profiles === null) {
+    return true
+  }
+
+  if (profile === 'all' || profile === '__all__') {
+    return notice.profiles.length > 0
+  }
+
+  return notice.profiles.includes(normalizeChangeProfile(profile))
 }
 
 /** Return the scoped `projects.changed` notice for `tick`, or a legacy unscoped fallback. */
