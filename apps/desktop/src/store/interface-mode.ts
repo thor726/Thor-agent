@@ -1,8 +1,9 @@
 import { atom, computed, type ReadableAtom, type WritableAtom } from 'nanostores'
 
-import { createLayoutPersistence } from '@/lib/layout-persistence'
+import { createLayoutPersistence, type LayoutScope } from '@/lib/layout-persistence'
 import { type Codec, persistentAtom } from '@/lib/persisted'
 import type { SidebarRowMeta } from '@/store/layout'
+import { $shellChoice, rendersPortalShell } from '@/store/shell-variant'
 import type { ToolViewMode } from '@/store/tool-view'
 import { isBrowserWindow, isHudWindow, isSecondaryWindow } from '@/store/windows'
 
@@ -74,17 +75,34 @@ export function previewInterfaceMode(mode: InterfaceMode | null) {
   $interfaceModePreview.set(mode)
 }
 
+const layoutScope = (): LayoutScope => ({
+  mode: $interfaceMode.get(),
+  shell: rendersPortalShell($shellChoice.get()) ? 'portal' : 'classic'
+})
+
+/** The arrangement is scoped by mode x shell. */
 export const modeLayout = createLayoutPersistence(
-  $interfaceMode.get(),
+  layoutScope(),
   !isSecondaryWindow() && !isBrowserWindow() && !isHudWindow()
 )
 
 export function setInterfaceMode(mode: InterfaceMode) {
-  modeLayout.change(mode, () => {
+  const publish = () => {
     $interfaceModePreview.set(null)
     $interfaceModePreference.set(mode)
-  })
+  }
+
+  if (modeLayout.scope.mode === mode) {
+    publish()
+
+    return
+  }
+
+  modeLayout.change({ ...modeLayout.scope, mode }, publish)
 }
+
+$interfaceMode.listen(() => modeLayout.change(layoutScope()))
+$shellChoice.listen(() => modeLayout.change(layoutScope()))
 
 /** The ⌘K row and the rebindable `view.toggleSimpleMode` action. */
 export function toggleSimpleMode() {

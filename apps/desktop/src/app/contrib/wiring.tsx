@@ -44,6 +44,7 @@ import { requestVoiceConversationStart } from '@/store/composer'
 import { $activeConnectionId } from '@/store/connections'
 import { $cronReviewRequest, setCronFocusJobId } from '@/store/cron'
 import { reconnectGateway } from '@/store/gateway-reconnect'
+import { $showsAdvancedChrome } from '@/store/interface-mode'
 import { $interfaceMode, shownInMode } from '@/store/interface-mode'
 import { $pinnedSessionIds, pinSession, restoreWorktree, unpinSession } from '@/store/layout'
 import { notifyError } from '@/store/notifications'
@@ -54,6 +55,7 @@ import {
   type OnboardingRequest,
   type OnboardingResume
 } from '@/store/onboarding-run'
+import { $portalStatusBarOpen } from '@/store/portal-status-bar'
 import { $previewTarget } from '@/store/preview'
 import {
   $activeGatewayProfile,
@@ -176,6 +178,7 @@ import { useSessionTileDelegate } from './hooks/use-session-tile-delegate'
 import { McpInstallDeepLinkDialog } from './mcp-install-deeplink-dialog'
 import { useTitlebarToolContributions } from './panes'
 import { type AmbientGatewayRequest, createSessionRpcDispatcher } from './session-rpc-dispatcher'
+import { SimplifiedNavigationSurface } from './simplified-navigation-surface'
 import { ChatRoutesSurface, SidebarSurface, StatusbarSurface, TerminalSurface } from './surfaces'
 import type { WiringActions, WiringApi } from './types'
 import {
@@ -318,6 +321,31 @@ function useTitlebarControlsVars(controlsPos: { left: number; top: number }): CS
         }
       : {})
   } as CSSProperties
+}
+
+function useGlobalNavNode(actions: WiringActions, agentsOpen: boolean, chatOpen: boolean, commandCenterOpen: boolean) {
+  return useMemo(
+    () => (
+      <SimplifiedNavigationSurface
+        footer={<PortalStatusBarSource actions={actions} agentsOpen={agentsOpen} chatOpen={chatOpen} commandCenterOpen={commandCenterOpen} />}
+        onNavigate={item => actions.onNavigate(item)}
+      />
+    ),
+    [actions, agentsOpen, chatOpen, commandCenterOpen]
+  )
+}
+
+/** The redesign's status bar in the rail footer; data only while open. */
+function PortalStatusBarSource(props: {
+  actions: WiringActions
+  agentsOpen: boolean
+  chatOpen: boolean
+  commandCenterOpen: boolean
+}) {
+  const advanced = useStore($showsAdvancedChrome)
+  const open = useStore($portalStatusBarOpen)
+
+  return advanced && open ? <StatusbarSurface {...props} /> : null
 }
 
 export function ContribWiring({ children }: { children: ReactNode }) {
@@ -1161,11 +1189,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
 
   const actions = actionsRef.current
 
-  // Each pane node is memoized on ONLY the reactive inputs it truly consumes;
-  // everything else reaches its surface through `actions` (stable) or the
-  // surface's own atom subscriptions. A wiring tick that doesn't touch a
-  // node's keys leaves its element reference intact, so `WiredPane` (memoized)
-  // bails on that pane subtree — panes render independently of one another.
+  // Pane nodes memoize on only the inputs they consume; the rest rides `actions`.
   const sidebarNode = useMemo(
     () => <SidebarSurface actions={actions} currentView={currentView} />,
     [actions, currentView]
@@ -1192,14 +1216,17 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     [actions, voiceMaxRecordingSeconds]
   )
 
+  const globalNavNode = useGlobalNavNode(actions, agentsOpen, chatOpen, commandCenterOpen)
+
   const api = useMemo<WiringApi>(
     () => ({
       chatRoutes: chatRoutesNode,
+      globalNav: globalNavNode,
       sidebar: sidebarNode,
       statusbar: statusbarNode,
       terminal: terminalNode
     }),
-    [chatRoutesNode, sidebarNode, statusbarNode, terminalNode]
+    [chatRoutesNode, globalNavNode, sidebarNode, statusbarNode, terminalNode]
   )
 
   // The REAL titlebar tool clusters (sidebar/flip toggles, haptics, keybinds,
