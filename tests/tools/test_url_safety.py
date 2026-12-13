@@ -160,6 +160,19 @@ class TestProxyEnvironmentDnsDelegation:
         with _resolves_to("198.18.0.23"):
             assert is_safe_url(url) is expected
 
+    @pytest.mark.parametrize("url, expected", [
+        # GitHub-hosted runners resolve api.github.com to 127.0.0.2; the
+        # Skills Hub index crawl must still reach it over https
+        ("https://api.github.com/repos/openai/skills/contents/skills/.curated", True),
+        # exception is an exact host match — subdomains stay blocked
+        ("https://sub.api.github.com/repos", False),
+        # ... and requires https
+        ("http://api.github.com/repos", False),
+    ])
+    def test_github_api_hostname_exception(self, url, expected):
+        with _resolves_to("127.0.0.2"):
+            assert is_safe_url(url) is expected
+
 
 class TestAsyncIsSafeUrl:
     """async_is_safe_url must match is_safe_url (runs DNS in a thread pool)."""
