@@ -46,7 +46,10 @@ INTERRUPT_DEADLINE_S = 15.0
 # Interrupt scenarios run with deadlines far beyond INTERRUPT_DEADLINE_S so only a
 # working interrupt can end the turn in time.
 LONG_TIMEOUT_S = 600
-PROCESS_REAP_S = 15.0
+# Run 49790126183: generation-build (uv sync) children were still
+# exiting when the 15s reap window closed under CI contention;
+# the orphan assertion itself is unchanged.
+PROCESS_REAP_S = 60.0
 
 PLAIN_MODEL = "fake-model"
 # A slug with a reasoning stale-timeout floor: an explicit
