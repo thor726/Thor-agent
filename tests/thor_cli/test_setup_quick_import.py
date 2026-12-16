@@ -19,26 +19,26 @@ def _fake_import(_thor_home):
 
 @pytest.mark.parametrize("switch", [False, True])
 def test_quick_setup_keeps_imported_model(switch):
-    """The imported model survives Quick Setup either way: keeping it skips the ThorHub
-    guidance step, and switching to it only shows the guidance — the ThorHub step never
-    writes a model itself (the user picks their own provider/model/key in ``thor setup``)."""
+    """One power question: the imported model is the default row and survives either way —
+    keeping it runs no provider flow; switching runs the ThorHub flow (mocked here, it
+    prompts for the user's own key/model) and never writes a model over the import itself.
+    No terminal/gateway/service questions follow."""
     from thor_cli.config import get_env_value, load_config
     from thor_cli.setup import run_setup_wizard
 
     questions = []
 
     def answer(question, choices, default=0, description=None):
-        # Enter on every menu (the mode menu's default is Quick Setup), except the keep/switch
-        # question when the test switches.
-        questions.append(question)
-        if switch and "switch to ThorHub" in question:
-            return 1
+        questions.append((question, choices))
+        if switch:
+            return next(i for i, c in enumerate(choices) if "ThorHub" in c)
         return default
 
     with patch("thor_cli.setup.is_interactive_stdin", return_value=True), \
             patch("thor_cli.setup.offer_agent_import", side_effect=_fake_import), \
             patch("thor_cli.setup.prompt_choice", side_effect=answer), \
-            patch("thor_cli.setup.setup_terminal_backend"), \
+            patch("thor_cli.model_setup_flows._model_flow_thorhub") as thorhub_flow, \
+            patch("thor_cli.setup.setup_terminal_backend") as terminal, \
             patch("thor_cli.setup.setup_gateway") as gateway, \
             patch("thor_cli.setup._print_setup_summary"), \
             patch("thor_cli.setup._record_setup_completed"):
@@ -49,6 +49,9 @@ def test_quick_setup_keeps_imported_model(switch):
     assert {k: model.get(k) for k in ("provider", "default")} == {
         "provider": "openrouter", "default": "anthropic/claude-sonnet-4.5"}
     assert get_env_value("OPENROUTER_API_KEY") == "test-openrouter-key"
-    gateway.assert_called_once()  # the rest of Quick Setup still runs
-    assert any("Keep your imported model (OpenRouter · anthropic/claude-sonnet-4.5)" in q
-               for q in questions), questions
+    assert len(questions) == 1, questions
+    assert any("Keep my imported model (OpenRouter · anthropic/claude-sonnet-4.5)" in c
+               for c in questions[0][1]), questions
+    assert thorhub_flow.called is switch
+    terminal.assert_not_called()
+    gateway.assert_not_called()

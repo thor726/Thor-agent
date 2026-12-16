@@ -9,7 +9,7 @@ from thor_cli.main import PROJECT_ROOT
 
 
 def test_exit_summary_names_the_launchers_command(tmp_path, monkeypatch, capsys):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from thor_cli.chat_launch import print_exit_summary
     home = tmp_path / '.thor'
     home.mkdir()

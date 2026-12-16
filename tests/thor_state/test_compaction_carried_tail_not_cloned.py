@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 
 from agent.message_metadata import DB_ROW_SNAPSHOT, RESTORED_FROM_STORE
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 SID = "sess1"
 SUMMARY_TEXT = "[CONTEXT COMPACTION] summary of the earlier turns"

@@ -18,6 +18,7 @@ export const ruCatalog = {
   newest: 'Новинки',
   recentlyUpdated: 'Недавно обновлённые',
   mostUsed: 'Часто используемые',
+  relevance: 'Релевантность',
   updateAvailable: 'Обновление',
   updatesAvailable: (count: number) => `Обновления · ${count}`,
   alphabetical: 'Название',
@@ -38,6 +39,10 @@ export const ruCatalog = {
   install: 'Установить',
   installed: 'Установленные',
   searchSkills: 'Поиск навыков',
+  searchCategories: 'Поиск категорий',
+  noCategoryMatches: (query: string) => `Нет категорий, соответствующих «${query}».`,
+  clearSearch: 'Очистить поиск',
+  showAllCategories: (count: number) => `Показать все (${count})`,
   searchPlugins: 'Поиск плагинов',
   allSources: 'Все источники',
   allCategories: 'Все категории',
@@ -67,7 +72,8 @@ export const ruCatalog = {
   pinned: 'Проверенный коммит',
   snapshotHint: 'Из каталога Thor. При просмотре нет обращений к исходным репозиториям.',
   installHint: 'Проверьте исходный код перед установкой. Изменения применяются к новым сессиям.',
-  results: (count: number) => `${count.toLocaleString('ru')} ${resultWord(count)}`,
+  results: (count: number) =>
+    `${count.toLocaleString('ru')} ${resultWord(count)}`,
   back: 'Назад к результатам'
 } satisfies TranslationOverrides['catalog']
 

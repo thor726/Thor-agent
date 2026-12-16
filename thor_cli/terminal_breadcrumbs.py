@@ -111,12 +111,17 @@ def resolve_breadcrumb_session() -> Optional[str]:
     session_id = str(crumb.get("session_id") or "").strip()
     if not session_id:
         return None
+    from contextlib import ExitStack
+
+    handles = ExitStack()
     try:
-        from thor_state import SessionDB
+        from persistence_assembly import open_persistence_reader
         from thor_constants import get_thor_home
 
-        db = SessionDB(db_path=get_thor_home() / "state.db", read_only=True)
+        db = handles.enter_context(open_persistence_reader(get_thor_home() / "state.db"))
+        db.ready()
     except Exception:
+        handles.close()
         return None
     try:
         if not db.get_session(session_id):
@@ -129,6 +134,6 @@ def resolve_breadcrumb_session() -> Optional[str]:
         return None
     finally:
         try:
-            db.close()
+            handles.close()
         except Exception:
             pass

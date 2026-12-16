@@ -11,12 +11,7 @@ import {
   Tip
 } from '@thor/plugin-sdk'
 
-import {
-  connectionName,
-  groupSelectionElsewhere,
-  seatableGroupBots,
-  useGroupCapability
-} from './canonical-group-capabilities'
+import { connectionName, groupSelectionElsewhere, seatableGroupBots, useGroupCapability } from './canonical-group-capabilities'
 import { botSourceStatus } from './data'
 import type { useBots } from './i18n'
 import { setActivityToasts } from './roster-actions'
@@ -114,7 +109,9 @@ export function renderRosterToolbar({
           {b.roster.title}
         </span>
         <div className="flex items-center gap-0.5">
-          <Tip label={activityToasts ? b.roster.toastsOn : b.roster.toastsOff}>
+          <Tip
+            label={activityToasts ? b.roster.toastsOn : b.roster.toastsOff}
+          >
             <Button
               className="rounded-md text-(--ui-text-tertiary) hover:text-foreground"
               onClick={() => setActivityToasts(!activityToasts)}
@@ -237,7 +234,7 @@ export function renderRosterToolbar({
                           onSelect={() => setGatewayFilter(option.connectionId)}
                         >
                           <GatewayKindGlyph
-                            className={cn('mr-1.5', !status.available && 'text-amber-600 dark:text-amber-300')}
+                            className={cn('mr-1.5', !status.available && 'text-ds-warning')}
                             kind={option.kind}
                           />
                           <span className="min-w-0 flex-1 truncate">{option.label || option.connectionId}</span>

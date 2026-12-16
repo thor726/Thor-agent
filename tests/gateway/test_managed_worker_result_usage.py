@@ -64,7 +64,7 @@ def test_worker_result_frame_carries_the_billing_block():
 
 
 def _usage_db(tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     return SessionDB(db_path=tmp_path / 'state.db')
 
 

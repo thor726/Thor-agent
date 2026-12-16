@@ -11,7 +11,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from agent import relay_runtime
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 
 

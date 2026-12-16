@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { act, cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -87,6 +88,7 @@ describe('handleLifecycleEvent setup.ready', () => {
     expect(handleLifecycleEvent(setupReadyContext(true))).toBe(true)
     await flushAsync()
 
+    expect(callsTo(requestGateway, 'free_tier.status')).toHaveLength(0)
     expect(callsTo(requestGateway, 'setup.runtime_check')).toHaveLength(1)
     expect(callsTo(requestGateway, 'setup.status')).toHaveLength(1)
     // The push is a readiness seam, not a status tick.

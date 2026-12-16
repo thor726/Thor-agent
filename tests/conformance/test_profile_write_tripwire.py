@@ -40,7 +40,7 @@ from pathlib import Path
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from thor_constants import (
     reset_thor_home_override,
     set_thor_home_override,

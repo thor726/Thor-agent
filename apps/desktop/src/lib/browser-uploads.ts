@@ -1,6 +1,8 @@
 import type { ThorApiRequest, ThorSelectPathsOptions, ThorStagedUpload } from '@/global'
+import { translateNow } from '@/i18n'
 import { blobToDataUrl } from '@/lib/base64'
 import { type BrowserBootstrap, browserFetch, endpointUrl } from '@/lib/browser-transport'
+import { notify, readableError } from '@/store/notifications'
 
 const STAGED_UPLOAD_CACHE_LIMIT = 256
 
@@ -30,13 +32,9 @@ export const IMAGE_EXTENSION_BY_MIME: Record<string, string> = Object.fromEntrie
 )
 
 function normalizedExtension(value: string): string {
-  const clean = String(value || '')
-    .trim()
-    .toLowerCase()
+  const clean = String(value || '').trim().toLowerCase()
 
-  if (!clean) {
-    return ''
-  }
+  if (!clean) {return ''}
 
   return clean.startsWith('.') ? clean : `.${clean}`
 }
@@ -115,9 +113,7 @@ function stageResponse(text: string): StageResponse {
 }
 
 function uploadFailure(status: number, detail: unknown): string {
-  if (typeof detail === 'string' && detail) {
-    return detail
-  }
+  if (typeof detail === 'string' && detail) {return detail}
 
   return status === 413
     ? 'File upload failed (413): the file is larger than the server or a proxy in front of it accepts'
@@ -168,46 +164,81 @@ function selectBrowserFiles(
   fallbackProfile: null | string,
   onStaged: OnStaged
 ): Promise<string[]> {
-  if (options?.directories) {
-    return Promise.resolve([])
+  if (options?.directories) {return Promise.resolve([])}
+
+  const { promise, reject, resolve } = Promise.withResolvers<string[]>()
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.multiple = Boolean(options?.multiple)
+  input.style.display = 'none'
+
+  const extensions = (options?.filters || []).flatMap(filter => filter.extensions || [])
+
+  if (extensions.length) {
+    input.accept = extensions.map(extension => `.${extension.replace(/^\./, '')}`).join(',')
   }
 
-  return new Promise<string[]>((resolve, reject) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.multiple = Boolean(options?.multiple)
-    input.style.display = 'none'
+  const finish = () => input.remove()
+  input.addEventListener(
+    'cancel',
+    () => {
+      finish()
+      resolve([])
+    },
+    { once: true }
+  )
+  input.addEventListener(
+    'change',
+    () => {
+      // Snapshot the FileList before removing the input: detaching it clears
+      // the live list, and staging is asynchronous.
+      const files = Array.from(input.files || [])
+      finish()
 
-    const extensions = (options?.filters || []).flatMap(filter => filter.extensions || [])
+      const profile = options?.profile?.trim() || fallbackProfile || null
 
-    if (extensions.length) {
-      input.accept = extensions.map(extension => `.${extension.replace(/^\./, '')}`).join(',')
-    }
+      // A multi-select is one user action, so one refused file (over the
+      // upload cap, a proxy 413, a read error) must not discard its valid
+      // siblings. Stage every file, keep the successes, and name each
+      // failure in its own non-blocking notice. A batch where nothing
+      // staged still rejects, so the caller's single error toast stays.
+      void Promise.allSettled(files.map(file => stageBrowserFile(bootstrap, file, profile, onStaged))).then(results => {
+        const paths: string[] = []
+        const failures: { error: unknown; name: string }[] = []
 
-    const finish = () => input.remove()
-    input.addEventListener(
-      'cancel',
-      () => {
-        finish()
-        resolve([])
-      },
-      { once: true }
-    )
-    input.addEventListener(
-      'change',
-      () => {
-        const files = Array.from(input.files || [])
-        finish()
+        results.forEach((result, index) => {
+          if (result.status === 'fulfilled') {
+            paths.push(result.value)
+          } else {
+            failures.push({ error: result.reason, name: files[index]?.name || 'file' })
+          }
+        })
 
-        const profile = options?.profile?.trim() || fallbackProfile || null
+        if (failures.length > 0 && paths.length === 0) {
+          reject(failures[0]!.error)
 
-        void Promise.all(files.map(file => stageBrowserFile(bootstrap, file, profile, onStaged))).then(resolve, reject)
-      },
-      { once: true }
-    )
-    document.body.append(input)
-    input.click()
-  })
+          return
+        }
+
+        for (const failure of failures) {
+          const reason = readableError(failure.error, '').message || 'upload failed'
+
+          notify({
+            kind: 'error',
+            title: translateNow('desktop.attachFailed'),
+            message: `Could not attach ${failure.name}: ${reason}`
+          })
+        }
+
+        resolve(paths)
+      })
+    },
+    { once: true }
+  )
+  document.body.append(input)
+  input.click()
+
+  return promise
 }
 
 interface BrowserUploadsOptions {
@@ -233,12 +264,7 @@ export function createBrowserUploadsBridge({
   previewUrls
 }: BrowserUploadsOptions): Pick<
   Window['thorDesktop'],
-  | 'getStagedFileDisplayName'
-  | 'getStagedFileForAttach'
-  | 'saveImageBuffer'
-  | 'savePastedText'
-  | 'selectPaths'
-  | 'stageFileForAttach'
+  'getStagedFileDisplayName' | 'getStagedFileForAttach' | 'saveImageBuffer' | 'savePastedText' | 'selectPaths' | 'stageFileForAttach'
 > {
   const displayNames = new Map<string, string>()
   const stagedUploads = new Map<string, ThorStagedUpload>()
@@ -262,9 +288,7 @@ export function createBrowserUploadsBridge({
     const imageMime = IMAGE_MIME_BY_EXTENSION[extension]
 
     if (UNSENDABLE_IMAGE_EXTENSIONS.has(extension)) {
-      throw new Error(
-        "SVG and ICO images can't be attached in the browser. Attach a PNG, JPEG, GIF, WebP or BMP instead."
-      )
+      throw new Error("SVG and ICO images can't be attached in the browser. Attach a PNG, JPEG, GIF, WebP or BMP instead.")
     }
 
     // /api/chat/image-upload stores images up to 25 MiB, but the send reads the staged image back
@@ -302,9 +326,7 @@ export function createBrowserUploadsBridge({
     const url = URL.createObjectURL(blob)
     objectUrls.add(url)
 
-    if (isHtml) {
-      previewUrls.add(url)
-    }
+    if (isHtml) { previewUrls.add(url) }
 
     return url
   }
@@ -313,13 +335,9 @@ export function createBrowserUploadsBridge({
     getStagedFileDisplayName: (path: string) => displayNames.get(path),
     getStagedFileForAttach: (path: string) => stagedUploads.get(path),
     saveImageBuffer: saveBuffer,
-    savePastedText: (text: string) =>
-      stageBrowserFile(
-        bootstrap,
-        new File([text], 'pasted.txt', { type: 'text/plain' }),
-        currentProfile(),
-        rememberStaged
-      ),
+    savePastedText: (text: string) => stageBrowserFile(
+      bootstrap, new File([text], 'pasted.txt', { type: 'text/plain' }), currentProfile(), rememberStaged
+    ),
     selectPaths: options => selectBrowserFiles(bootstrap, options, currentProfile(), rememberStaged),
     stageFileForAttach: (file: File) => stageBrowserFile(bootstrap, file, currentProfile(), rememberStaged)
   }

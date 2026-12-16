@@ -14,7 +14,7 @@ def _reserve_homes(tmp_path, monkeypatch, names=('alpha', 'beta')):
     monkeypatch.setenv('THOR_HOME', str(root))
     # The autouse isolation fixture pins thor_state.DEFAULT_DB_PATH to its own fake home once
     # thor_state is imported; per-home stores must follow the scoped THOR_HOME here.
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, 'DEFAULT_DB_PATH', thor_state._IMPORT_DEFAULT_DB_PATH)
     homes = [('default', root)]
     for name in names:

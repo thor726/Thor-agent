@@ -3436,7 +3436,7 @@ def test_reconcile_display_with_live_trusts_db_when_tail_absent():
 def test_live_visible_history_keeps_an_unflushed_repeat_of_the_last_turn_real_db(tmp_path):
     """The live tail is anchored on the last DB row's durable id, not its text: sending the same words again
     ("ok" -> "done") before the flush must not fold the new turn into the persisted one."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     db.create_session("s1", source="tui")
@@ -3465,7 +3465,7 @@ def test_live_visible_history_matches_eager_resume_with_real_db(tmp_path):
     projection — both keeping the candidate — so switching to a live session
     shows the same substantive answer a cold resume would.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     db.create_session("s1", source="tui")
@@ -3497,7 +3497,7 @@ def test_live_visible_history_matches_eager_resume_with_real_db(tmp_path):
 def test_live_visible_history_keeps_candidate_and_new_flushed_turn_real_db(tmp_path):
     """Real-DB variant of the combined case: a candidate from turn 1 AND a
     fully-flushed turn 2 both appear once."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     db.create_session("s1", source="tui")
@@ -3533,7 +3533,7 @@ def test_live_session_payload_reads_profile_db_not_launch_db(monkeypatch, tmp_pa
     fell back to collapsed in-memory model history — while eager
     ``session.resume`` against the same profile still showed them.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     launch_home = tmp_path / "launch"
     profile_home = tmp_path / "profile"
@@ -3587,7 +3587,7 @@ def test_lazy_child_watch_resume_serves_candidate_inclusive_display(monkeypatch,
     verbatim display projection so a persisted verification candidate is not
     collapsed out of the watch window (#65919 sibling of the warm-payload fix).
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     db.create_session("child1", source="tui")
@@ -3853,7 +3853,7 @@ def test_session_resume_follows_compression_tip(monkeypatch, tmp_path):
     the response generated after compression. session.resume must follow the
     compression tip via resolve_resume_session_id.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     base = int(time.time()) - 10_000
@@ -4038,7 +4038,7 @@ def test_session_resume_profile_uses_profile_db_cwd(monkeypatch, tmp_path):
 
     monkeypatch.setenv("TERMINAL_CWD", str(launch_cwd))
     monkeypatch.setattr(server, "_profile_home", lambda _profile: profile_home)
-    monkeypatch.setattr("thor_state_registry.acquire", lambda db_path=None: profile_db)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", lambda db_path=None: profile_db)
     monkeypatch.setattr(server, "_get_db", lambda: launch_db)
     monkeypatch.setattr(server, "_enable_gateway_prompts", lambda: None)
     monkeypatch.setattr(
@@ -4108,7 +4108,7 @@ def test_session_cwd_set_profile_session_updates_profile_db(monkeypatch, tmp_pat
 
     from tools import terminal_tool_lifecycle
 
-    monkeypatch.setattr("thor_state_registry.acquire", lambda db_path=None: profile_db)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", lambda db_path=None: profile_db)
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
     monkeypatch.setattr(terminal_tool_lifecycle, "cleanup_vm", lambda _key: None)
     monkeypatch.setattr(server, "_register_session_cwd", lambda _session: None)
@@ -8398,7 +8398,7 @@ def test_ensure_session_db_row_stamps_profile_name(monkeypatch, tmp_path):
         def close(self):
             pass
 
-    monkeypatch.setattr("thor_state_registry.acquire", _ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", _ProfileDB)
     monkeypatch.setattr(server, "_resolve_model", lambda: "test-model")
 
     server._ensure_session_db_row(
@@ -10419,7 +10419,7 @@ def test_config_set_model_recovers_failed_profile_resume_after_build_completes(
         "thor_cli.model_selection_guards.combined_selection_warning",
         lambda *args, **kwargs: None,
     )
-    monkeypatch.setattr("thor_state_registry.acquire", FakeDb)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", FakeDb)
     monkeypatch.setattr(server, "_make_agent", fake_make_agent)
     monkeypatch.setattr(server, "_transfer_db_to_agent", barrier_transfer)
     monkeypatch.setattr(
@@ -12583,7 +12583,7 @@ def test_rollback_restore_preserves_composite_carrier_scaffold(monkeypatch, tmp_
         SUMMARY_PREFIX,
         _SUMMARY_END_MARKER,
     )
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     class _Mgr:
         enabled = True
@@ -14440,7 +14440,7 @@ def test_interrupt_before_agent_ready_prevents_late_turn_start(monkeypatch):
 
     class _FakeThread:
         def __init__(self, target=None, daemon=None, **_thread_options):
-            self.target = target
+            self.target, self.name = target, _thread_options.get("name")
             threads.append(self)
 
         def start(self):
@@ -14484,7 +14484,7 @@ def test_interrupt_before_agent_ready_prevents_late_turn_start(monkeypatch):
         )
         assert stop.get("result"), f"got error: {stop.get('error')}"
 
-        threads[0].target()
+        next(t for t in threads if t.name == "prompt-submit-sid").target()  # by name: Thread is patched globally
 
         assert calls["run_prompt"] == 0
         assert session["running"] is False
@@ -14510,7 +14510,7 @@ def test_cancelled_turn_before_agent_ready_emits_error_event(monkeypatch):
 
     class _FakeThread:
         def __init__(self, target=None, daemon=None, **_thread_options):
-            self.target = target
+            self.target, self.name = target, _thread_options.get("name")
             threads.append(self)
 
         def start(self):
@@ -14557,7 +14557,7 @@ def test_cancelled_turn_before_agent_ready_emits_error_event(monkeypatch):
 
         # The deferred run thread now wakes up; without the emit it would bail
         # silently and the Desktop would never learn the turn was dropped.
-        threads[0].target()
+        next(t for t in threads if t.name == "prompt-submit-sid").target()  # by name: Thread is patched globally
 
         assert calls["run_prompt"] == 0
         assert session["running"] is False
@@ -14582,7 +14582,7 @@ def test_session_not_running_before_agent_ready_emits_error_event(monkeypatch):
 
     class _FakeThread:
         def __init__(self, target=None, daemon=None, **_thread_options):
-            self.target = target
+            self.target, self.name = target, _thread_options.get("name")
             threads.append(self)
 
         def start(self):
@@ -14625,7 +14625,7 @@ def test_session_not_running_before_agent_ready_emits_error_event(monkeypatch):
         with session["history_lock"]:
             session["running"] = False
 
-        threads[0].target()
+        next(t for t in threads if t.name == "prompt-submit-sid").target()  # by name: Thread is patched globally
 
         assert calls["run_prompt"] == 0
         assert session.get("inflight_turn") is None
@@ -14648,7 +14648,7 @@ def test_slow_agent_build_delivers_prompt_instead_of_timing_out(monkeypatch):
 
     class _FakeThread:
         def __init__(self, target=None, daemon=None, **_thread_options):
-            self.target = target
+            self.target, self.name = target, _thread_options.get("name")
             threads.append(self)
 
         def start(self):
@@ -14704,7 +14704,7 @@ def test_slow_agent_build_delivers_prompt_instead_of_timing_out(monkeypatch):
         )
         assert submit.get("result"), f"got error: {submit.get('error')}"
 
-        threads[0].target()
+        next(t for t in threads if t.name == "prompt-submit-sid").target()  # by name: Thread is patched globally
 
         # The message was DELIVERED, not dropped, and no error event fired.
         assert calls["run_prompt"] == 1
@@ -14724,7 +14724,7 @@ def test_slow_agent_build_emits_keyed_progress_notice(monkeypatch):
 
     class _FakeThread:
         def __init__(self, target=None, daemon=None, **_thread_options):
-            self.target = target
+            self.target, self.name = target, _thread_options.get("name")
             threads.append(self)
 
         def start(self):
@@ -14779,7 +14779,7 @@ def test_slow_agent_build_emits_keyed_progress_notice(monkeypatch):
         )
         assert submit.get("result"), f"got error: {submit.get('error')}"
 
-        threads[0].target()
+        next(t for t in threads if t.name == "prompt-submit-sid").target()  # by name: Thread is patched globally
 
         assert calls["run_prompt"] == 1
         shows = [e for e in emitted if e and e[0] == "notification.show" and e[1] == "sid"]
@@ -14808,7 +14808,7 @@ def test_agent_build_failure_surfaces_error_and_drops_turn(monkeypatch):
 
     class _FakeThread:
         def __init__(self, target=None, daemon=None, **_thread_options):
-            self.target = target
+            self.target, self.name = target, _thread_options.get("name")
             threads.append(self)
 
         def start(self):
@@ -14851,7 +14851,7 @@ def test_agent_build_failure_surfaces_error_and_drops_turn(monkeypatch):
         )
         assert submit.get("result"), f"got error: {submit.get('error')}"
 
-        threads[0].target()
+        next(t for t in threads if t.name == "prompt-submit-sid").target()  # by name: Thread is patched globally
 
         assert calls["run_prompt"] == 0
         assert session["running"] is False
@@ -15621,7 +15621,7 @@ def test_session_create_no_race_keeps_worker_alive(monkeypatch):
 
 
 def test_get_db_degrades_cleanly_when_sessiondb_init_fails(monkeypatch):
-    fake_mod = types.ModuleType("thor_state")
+    fake_mod = types.ModuleType("persistence.sqlite.state.session_db")
 
     class _BrokenSessionDB:
         def __init__(self):
@@ -15632,10 +15632,10 @@ def test_get_db_degrades_cleanly_when_sessiondb_init_fails(monkeypatch):
     def _broken_shared(_db_path=None):
         raise RuntimeError("locking protocol")
 
-    monkeypatch.setitem(sys.modules, "thor_state", fake_mod)
-    fake_registry = types.ModuleType("thor_state_registry")
+    monkeypatch.setitem(sys.modules, "persistence.sqlite.state.session_db", fake_mod)
+    fake_registry = types.ModuleType("persistence.sqlite.state.registry")
     fake_registry.acquire = _broken_shared
-    monkeypatch.setitem(sys.modules, "thor_state_registry", fake_registry)
+    monkeypatch.setitem(sys.modules, "persistence.sqlite.state.registry", fake_registry)
     monkeypatch.setattr(server, "_db", None)
     monkeypatch.setattr(server, "_db_error", None)
 
@@ -15646,7 +15646,7 @@ def test_get_db_degrades_cleanly_when_sessiondb_init_fails(monkeypatch):
 def test_ensure_session_db_row_false_when_store_unavailable(monkeypatch):
     """Store unavailable → False, so prompt.submit can fail the send loudly
     instead of streaming into a store that will never save it (#98924)."""
-    fake_mod = types.ModuleType("thor_state")
+    fake_mod = types.ModuleType("persistence.sqlite.state.session_db")
 
     class _BrokenSessionDB:
         def __init__(self):
@@ -15657,10 +15657,10 @@ def test_ensure_session_db_row_false_when_store_unavailable(monkeypatch):
     def _broken_shared(_db_path=None):
         raise RuntimeError("utf-8 boom")
 
-    monkeypatch.setitem(sys.modules, "thor_state", fake_mod)
-    fake_registry = types.ModuleType("thor_state_registry")
+    monkeypatch.setitem(sys.modules, "persistence.sqlite.state.session_db", fake_mod)
+    fake_registry = types.ModuleType("persistence.sqlite.state.registry")
     fake_registry.acquire = _broken_shared
-    monkeypatch.setitem(sys.modules, "thor_state_registry", fake_registry)
+    monkeypatch.setitem(sys.modules, "persistence.sqlite.state.registry", fake_registry)
     monkeypatch.setattr(server, "_db", None)
     monkeypatch.setattr(server, "_db_error", None)
 
@@ -16070,7 +16070,7 @@ def test_session_title_uses_session_profile_db_not_launch(monkeypatch, tmp_path)
         "last_active": 1.0,
     }
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     try:
         set_resp = server.handle_request(
             {
@@ -16127,7 +16127,7 @@ def test_session_history_uses_session_profile_db(monkeypatch, tmp_path):
         "last_active": 1.0,
     }
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     try:
         resp = server.handle_request(
             {"id": "1", "method": "session.history", "params": {"session_id": "sid"}}
@@ -16210,7 +16210,7 @@ def test_session_status_uses_session_profile_db(monkeypatch, tmp_path):
         "last_active": 1.0,
     }
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     try:
         resp = server.handle_request(
             {"id": "1", "method": "session.status", "params": {"session_id": "sid"}}
@@ -16252,7 +16252,7 @@ def test_teardown_ends_session_in_profile_db(monkeypatch, tmp_path):
             seen["closed"] = True
 
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     session = {
         "session_key": "ml-sess",
         "profile_home": str(profile_home),
@@ -16346,7 +16346,7 @@ def test_session_branch_writes_to_parent_profile_db(monkeypatch, tmp_path):
     }
     server._sessions["parent"] = parent
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     monkeypatch.setattr(server, "_claim_active_session_slot", lambda *a, **k: (None, None))
 
     def _fake_make_agent(*a, **k):
@@ -16830,7 +16830,7 @@ def test_session_branch_installs_parent_profile_secret_scope(monkeypatch, tmp_pa
     }
     server._sessions["parent"] = parent
     monkeypatch.setattr(server, "_get_db", lambda: ProfileDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     monkeypatch.setattr(server, "_claim_active_session_slot", lambda *a, **k: (None, None))
 
     def _fake_make_agent(*a, **k):
@@ -16952,7 +16952,7 @@ def test_session_branch_uses_persisted_display_history_after_compaction(monkeypa
     }
     server._sessions["parent"] = parent
     monkeypatch.setattr(server, "_get_db", lambda: LaunchDB())
-    monkeypatch.setattr("thor_state_registry.acquire", ProfileDB)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", ProfileDB)
     monkeypatch.setattr(server, "_claim_active_session_slot", lambda *args, **kwargs: (None, None))
     monkeypatch.setattr(server, "_make_agent", lambda *args, **kwargs: FakeAgent())
     monkeypatch.setattr(server, "_set_session_context", lambda *args, **kwargs: {})
@@ -20803,7 +20803,7 @@ def test_persist_branch_seed_keeps_reasoning_fields(monkeypatch, tmp_path):
     branch resuming without the parent's reasoning, preserved thinking blocks or
     Codex encrypted-reasoning/message-item continuation state.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     session = _session(
@@ -20840,7 +20840,7 @@ def test_session_branch_keeps_reasoning_fields(monkeypatch, tmp_path):
     Same drop as the seed path: the copy loop wrote only role/content, so the
     new session row replayed without the reasoning context the parent had.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     server._sessions["sid"] = _session(history=_branch_history())
@@ -21376,7 +21376,7 @@ def test_prompt_submit_row_id_real_sessiondb_resolve_without_memory_stamps(
     No hand-seeded ids and no MagicMock state manager — the contract that
     #82766 review said unit fixtures must exercise.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "rowid-trunc.db")
     session_key = "real-db-row-trunc"
@@ -21444,7 +21444,7 @@ def test_prompt_submit_row_id_real_sessiondb_unknown_refuses_despite_ordinal(
     """#82959 fail-closed: unknown row_id + valid ordinal must not truncate
     real SessionDB (the mass-delete class when durable id cannot resolve).
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "rowid-refuse.db")
     session_key = "real-db-row-refuse"
@@ -21502,7 +21502,7 @@ def test_prompt_submit_row_id_misaligned_memory_refuses_content_swap(
     must refuse (4018), not zip-stamp durable ids positionally and cut the
     wrong turn. Probe 4a from the PR #83202 review.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "rowid-misalign-content.db")
     session_key = "real-db-row-misalign-content"
@@ -21573,7 +21573,7 @@ def test_prompt_submit_row_id_misaligned_memory_role_shift_targets_real_turn(
     addressed user turn, never a positionally mis-aimed one. Probe 4b from
     the PR #83202 review.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "rowid-misalign-role.db")
     session_key = "real-db-row-misalign-role"
@@ -21738,7 +21738,7 @@ def test_prompt_submit_consecutive_rewinds_with_returned_survivor_row_ids(
     the first rewind. The submit response must return the fresh survivor ids,
     and a second rewind using them must succeed where the stale id fail-closes.
     """
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "rowid-consec.db")
     session_key = "real-db-consec-rewind"
@@ -21847,7 +21847,7 @@ def test_prompt_submit_rebind_map_clears_active_row_hidden_by_sequence_repair(
     monkeypatch, tmp_path
 ):
     """The bounded map classifies physical active IDs before user;user repair."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "rowid-repaired-wedge.db")
     session_key = "real-db-rowid-repaired-wedge"

@@ -167,7 +167,7 @@ export function AutoReloadRow({
   // no breakpoint math that under-reserves when the two inputs stack on narrow
   // panes. The form is `invisible` + `aria-hidden` when not editing.
   return (
-    <div className="@container">
+    <div className="@container" data-slot="settings-row">
       <div className={cn('grid gap-3 py-3 @2xl:items-start', LIST_ROW_COLUMNS)}>
         <div className="min-w-0">
           <div className="text-[length:var(--conversation-text-font-size)] font-medium text-foreground">

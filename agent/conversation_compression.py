@@ -42,8 +42,8 @@ from agent.memory_provider import PRE_COMPRESS_CHECKPOINT_API_VERSION
 from agent.model_metadata import estimate_messages_tokens_rough, estimate_request_tokens_rough
 from agent.session_activity import ActivityProvenance, normalize_activity_provenance
 from agent.usage_anchor import set_usage_anchor
-from thor_state_ids import new_session_id as mint_session_id
-from thor_state_pidns import holder_namespace_token
+from persistence.sqlite.state.ids import new_session_id as mint_session_id
+from persistence.sqlite.state.pidns import holder_namespace_token
 from agent.conversation_compression_watermark import held_archive_watermark
 
 logger = logging.getLogger(__name__)
@@ -1381,7 +1381,7 @@ def _lock_api_is_absent_on_session_db(lock_db: Any) -> bool:
     Only the exact old ``thor_state.SessionDB`` class (hot-reload skew) may fail open; proxies, lookalikes,
     non-callables and descriptor failures fail closed."""
     try:
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         missing = object()
         return (
             type(lock_db) is SessionDB
@@ -3167,7 +3167,7 @@ def _parent_deliberately_ended(session_db: Any, session_id: str) -> bool:
     if not callable(reader):
         return False
     try:
-        from thor_state_common import is_automatic_end_reason
+        from persistence.sqlite.state.common import is_automatic_end_reason
         row = reader(session_id) or {}
         return row.get("ended_at") is not None and not is_automatic_end_reason(row.get("end_reason"))
     except Exception:

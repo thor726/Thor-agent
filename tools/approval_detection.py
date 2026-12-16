@@ -19,7 +19,6 @@ from tools.approval_parser_budget import _scan_backtick_end, _scan_dollar_paren_
 from tools.approval_ansi_c import _is_shell_comment_start, expand_ansi_c_quotes
 from tools.approval_git_options import _GIT, _GIT_PUSH, _GIT_PUSH_ARGS, _join_escaped_word_chars
 from tools.approval_config_set import _THOR_CONFIG_SET_APPROVAL_POLICY
-from tools.approval_env_split import _env_split_payload
 from tools.approval_fetch_exec import (
     _PIPE_PATH_PREFIX_RE,
     _PIPE_WRAPPERS_RE,
@@ -1538,65 +1537,6 @@ def _shell_command_segment(command: str, start: int) -> str:
     return command[start:end].strip()
 
 
-def _dequoted_escape(char: str, quote: str | None) -> str:
-    """What a backslash escape leaves after shell quote removal."""
-    if char == "\n":
-        return ""
-    return char if quote is None or char in '$`"\\' else "\\" + char
-
-
-def _deny_command_variants(command: str):
-    """Add executable projections without reparsing normalized argument data.
-
-    Whole-input matching is retained for existing globs. New projections parse
-    the original quote state, preserve path-specific rules, and fold only the
-    executable basename (never arbitrary argument paths).
-    """
-    yield from _command_detection_variants(command, floors=True)
-    # Heredoc bodies are masked first, then ANSI-C expanded: `$'...'` inside a body is literal data.
-    pending = list(dict.fromkeys(
-        expand_ansi_c_quotes(source) for source in heredoc_scan_sources(command, _SHELL_NAMES_RE, floors=True)))
-    seen = set()
-    while pending:
-        source = pending.pop()
-        if source in seen:
-            continue
-        seen.add(source)
-        for start, end, word in _iter_shell_command_word_spans(source):
-            segment = _shell_command_segment(source, start)
-            executable = _deobfuscate_shell_word_for_detection(word)
-            tail = segment[end - start:]
-            # Collapse only unquoted inter-word whitespace; quoted prose is data.
-            parts, bare = [], []
-            for kind, i, j, quote in _scan_shell(tail):
-                if kind == "char" and quote is None and tail[i].isspace():
-                    if not parts or parts[-1] != " ":
-                        parts.append(" ")
-                        bare.append(" ")
-                else:
-                    parts.append(tail[i:j])
-                    # Quote removal as the shell performs it, so `git "status"` meets a `git status` rule.
-                    if kind == "esc":
-                        bare.append(_dequoted_escape(tail[i + 1], quote))
-                    elif kind != "quote":
-                        bare.append(tail[i:j])
-            tail = "".join(parts)
-            for name in dict.fromkeys((executable, os.path.basename(executable))):
-                candidate = name + tail
-                yield candidate
-                yield name + "".join(bare)
-                # Apply the existing text matching semantics only AFTER locating
-                # executable positions; never parse its rewritten quotes again.
-                yield _normalize_command_for_detection(candidate)
-            if os.path.basename(executable) == "env":
-                tokens = _shell_segment_tokens(segment, 0)
-                if tokens:
-                    payload = _env_split_payload(tokens)
-                    if payload:
-                        pending.append(payload)
-        for _, payload in _execution_flag_findings(source):
-            if payload:
-                pending.append(payload)
 
 
 def _command_detection_variants(

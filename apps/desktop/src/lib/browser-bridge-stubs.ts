@@ -1,4 +1,6 @@
 import type { DesktopBootProgress, DesktopBootstrapState } from '@/global'
+import { bootReadyCopy } from '@/lib/boot-copy'
+import { shellCopy } from '@/lib/shell-copy'
 
 function noopUnsubscribe(): () => void {
   return () => undefined
@@ -8,7 +10,7 @@ function readyBootProgress(): DesktopBootProgress {
   return {
     error: null,
     fakeMode: false,
-    message: 'Thor browser-hosted desktop is ready',
+    message: bootReadyCopy(),
     phase: 'runtime.ready',
     progress: 100,
     running: false,
@@ -32,6 +34,8 @@ function readyBootstrapState(): DesktopBootstrapState {
   }
 }
 
+const reconfiguration = () => shellCopy({ classic: 'Gateway reconfiguration', redesign: 'Machine reconfiguration' })
+
 function browserUnsupported(feature: string): Error {
   return new Error(`${feature} is not available in the browser-hosted Desktop`)
 }
@@ -40,24 +44,24 @@ function browserUnsupported(feature: string): Error {
 // answered with a fixed browser result, a refusal, or a no-op.
 export const BROWSER_BRIDGE_STUBS = {
   applyConnectionConfig: async () => {
-    throw browserUnsupported('Gateway reconfiguration')
+    throw browserUnsupported(reconfiguration())
   },
   cancelBootstrap: async () => ({ cancelled: false, ok: true }),
   // Rendering an untrusted link must not contact its destination. PrettyLink
   // uses the URL slug when no title is available; Electron keeps its resolver.
   fetchLinkTitle: async () => '',
-  claimAmbientCue: async () => true,
   cloud: {
     agentSignIn: async (dashboardUrl: string) => ({ baseUrl: dashboardUrl, connected: false }),
+    cancelLogin: async () => ({ cancelled: false }),
     discover: async () => ({ agents: [] }),
     login: async () => ({ ok: false, portalBaseUrl: '', signedIn: false }),
+    loginUrl: async () => ({ url: null }),
     logout: async () => ({ ok: true, portalBaseUrl: '', signedIn: false }),
     status: async () => ({ portalBaseUrl: '', signedIn: false })
   },
   continueBootstrapLocal: async () => ({ ok: true }),
   getBootProgress: async () => readyBootProgress(),
   getBootstrapState: async () => readyBootstrapState(),
-  getRecentLogs: async () => ({ lines: [], path: '' }),
   // Venv/plugin receipts live on the server host; a browser tab has none of its own.
   getSyncStatus: async () => null,
   getRemoteDisplayReason: async () => 'Browser-hosted Desktop uses this server as its backend',
@@ -79,11 +83,10 @@ export const BROWSER_BRIDGE_STUBS = {
   onBootProgress: noopUnsubscribe,
   onBootstrapEvent: noopUnsubscribe,
   onFoundInPage: noopUnsubscribe,
-  onPreviewFileChanged: noopUnsubscribe,
   probeConnectionConfig: async (remoteUrl: string) => ({
     authMode: 'unknown' as const,
     baseUrl: remoteUrl,
-    error: 'Gateway reconfiguration is unavailable in browser-hosted Desktop',
+    error: `${reconfiguration()} is unavailable in browser-hosted Desktop`,
     providers: [],
     reachable: false,
     version: null
@@ -96,13 +99,12 @@ export const BROWSER_BRIDGE_STUBS = {
   repairBootstrap: async () => ({ ok: true }),
   resetBootstrap: async () => ({ ok: true }),
   saveConnectionConfig: async () => {
-    throw browserUnsupported('Gateway reconfiguration')
+    throw browserUnsupported(reconfiguration())
   },
   sanitizeWorkspaceCwd: async (cwd?: null | string) => ({ cwd: cwd || '', sanitized: false }),
   sshConfigHosts: async () => ({ hosts: [] }),
   sshResolveHost: async () => ({ hostname: null, identityFile: null, port: null, user: null }),
   stopFindInPage: async () => undefined,
-  stopPreviewFileWatch: async () => true,
   themes: {
     fetchMarketplace: async (id: string) => ({ displayName: id, extensionId: id, themes: [] }),
     searchMarketplace: async () => []
@@ -144,6 +146,5 @@ export const BROWSER_BRIDGE_STUBS = {
       supported: false
     }),
     onProgress: noopUnsubscribe
-  },
-  watchPreviewFile: async (url: string) => ({ id: `browser:${url}`, path: url })
+  }
 } satisfies Partial<Window['thorDesktop']>

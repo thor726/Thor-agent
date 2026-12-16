@@ -12,7 +12,7 @@ import sys
 import pytest
 import thor_yaml as yaml
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 _HOLD_S = 2.0  # longer than the old 1 s read budget, well inside the new one
 

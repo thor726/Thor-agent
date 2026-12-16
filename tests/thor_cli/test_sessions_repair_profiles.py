@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 ROOT_KEY = "agent:main:telegram:dm:100"
 ACME_KEY = "agent:acme:telegram:dm:200"

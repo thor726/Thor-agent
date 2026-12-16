@@ -44,7 +44,7 @@ def _entry(session_key, chat_id, profile):
 
 def _state_db():
     from thor_constants import get_thor_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     return SessionDB(Path(get_thor_home()) / "state.db")
 
 

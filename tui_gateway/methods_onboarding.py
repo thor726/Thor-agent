@@ -13,13 +13,25 @@ def _(rid, params: dict) -> dict:
     return _ok(rid, _run_state(assume_fresh=bool(params.get("assume_fresh"))))
 
 
+@method("free_tier.ack_notice")
+def _(rid, params: dict) -> dict:
+    from thor_cli.onboarding_run import ack_free_tier_notice
+    try:
+        ack_free_tier_notice()
+    except Exception as e:
+        logger.exception("free_tier.ack_notice failed")
+        return _err(rid, 5077, str(e))
+    return _ok(rid, {"ok": True})
+
+
 @method("onboarding.set_run")
 def _(rid, params: dict) -> dict:
     from thor_cli.onboarding_run import set_run
     if not isinstance(params.get("run"), bool):
         return _err(rid, 4002, "onboarding.set_run requires a boolean 'run'")
     try:
-        set_run(params["run"], mark_profile_offered=bool(params.get("mark_profile_offered")))
+        set_run(params["run"], mark_profile_offered=bool(params.get("mark_profile_offered")),
+                step=params.get("step") if isinstance(params.get("step"), str) else None)
     except Exception as e:
         logger.exception("onboarding.set_run failed")
         return _err(rid, 5077, str(e))
@@ -36,10 +48,13 @@ def _run_state(*, assume_fresh: bool = False) -> dict:
     from thor_cli.onboarding_run import should_run
     from thor_cli.process_identity import serves_local_desktop_now
 
+    from thor_cli.onboarding_run import guide_state
+
     if not serves_local_desktop_now():
-        return {"run": should_run(assume_fresh=assume_fresh), "eligible": False, **_active_run()}
+        return {"run": should_run(assume_fresh=assume_fresh), "eligible": False,
+                **guide_state(), **_active_run()}
     due = _due_now(assume_fresh=True) if assume_fresh else onboarding_due.read(_due_now, stamp=_due_stamp)
-    return {**due, **_active_run()}
+    return {**due, **guide_state(), **_active_run()}
 
 
 def _due_now(*, assume_fresh: bool = False) -> dict[str, bool]:

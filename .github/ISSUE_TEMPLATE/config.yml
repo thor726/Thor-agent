@@ -9,6 +9,3 @@ contact_links:
   - name: 📖 Documentation
     url: https://github.com/thor726/thor-agent/blob/main/README.md
     about: Check the README and docs before opening an issue.
-  - name: 🤝 Contributing Guide
-    url: https://github.com/thor726/thor-agent/blob/main/CONTRIBUTING.md
-    about: Read this before submitting a PR.

@@ -18,7 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from contextlib import redirect_stdout
 import io, os
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.sessions_cmd import cmd_sessions
 path = Path(os.environ['THOR_HOME']) / 'state.db'
 if POPULATED:

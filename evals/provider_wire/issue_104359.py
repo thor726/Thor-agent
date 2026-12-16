@@ -124,7 +124,7 @@ config = {
 import thor_yaml as yaml
 
 Path(os.environ["THOR_HOME"], "config.yaml").write_text(yaml.safe_dump(config), encoding="utf-8")
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from agent.moa_loop import MoAClient
 from agent.turn_request_assembly import _prepare_moa_request
 from agent.transports.chat_completions import ChatCompletionsTransport
@@ -186,7 +186,7 @@ print(
             "production_imports": {
                 name: sys.modules[name].__file__
                 for name in [
-                    "thor_state",
+                    "persistence.sqlite.state.session_db",
                     "agent.moa_loop",
                     "agent.auxiliary_client",
                     "agent.turn_request_assembly",

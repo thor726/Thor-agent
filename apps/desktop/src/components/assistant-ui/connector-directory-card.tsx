@@ -213,7 +213,7 @@ function DirectoryBody({ onContinue, owner, returnRoute, suggested = NO_SUGGESTI
           <Plug aria-hidden className="mt-px size-4 shrink-0 text-(--ui-text-tertiary)" />
         </div>
 
-        <HostedNotice phase={hosted.phase} />
+        <HostedNotice hasGuest={false} phase={hosted.phase} />
 
         {hosted.phase === 'failed' ? (
           <p className={cn('flex items-center gap-1.5', CARD_LABEL_CLASS)}>

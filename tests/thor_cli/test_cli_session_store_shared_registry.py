@@ -10,7 +10,7 @@ from cli import ThorCLI
 
 
 def test_cli_session_store_is_the_gateway_store_and_opens_no_writer(monkeypatch):
-    import thor_state_registry
+    from persistence.sqlite.state import registry as thor_state_registry
     from thor_cli.gateway_session_store import GatewaySessionStore
 
     constructed = []

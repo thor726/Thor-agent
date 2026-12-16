@@ -687,12 +687,7 @@ function groupChatSyncEnvelope(
   return envelope
 }
 
-function mirroredGroupLocalName(
-  roomId: string | null,
-  name: string | undefined,
-  byId: Map<string, string>,
-  rooms: Record<string, GroupChat>
-) {
+function mirroredGroupLocalName(roomId: string | null, name: string | undefined, byId: Map<string, string>, rooms: Record<string, GroupChat>) {
   return roomId && byId.has(roomId) ? byId.get(roomId) : name && rooms[name] ? name : null
 }
 
@@ -702,19 +697,8 @@ const disbandedDuringRead = (roomId: string | null, name: string, started: numbe
 function fenceGroupChatRead(snapshot: GroupChatSyncSnapshot | null, started: number): GroupChatSyncSnapshot {
   const remote = normalizeGroupChatSyncSnapshot(snapshot)
 
-  return {
-    ...remote,
-    rooms: Object.fromEntries(
-      Object.entries(remote.rooms).filter(
-        ([key, room]) =>
-          !disbandedDuringRead(
-            room.roomId || (key.startsWith('id:') ? key.slice(3) : null),
-            room.name || key.slice(5),
-            started
-          )
-      )
-    )
-  }
+  return { ...remote, rooms: Object.fromEntries(Object.entries(remote.rooms).filter(([key, room]) =>
+    !disbandedDuringRead(room.roomId || (key.startsWith('id:') ? key.slice(3) : null), room.name || key.slice(5), started))) }
 }
 
 /** Merge the gateway's bounded display projection into Desktop's richer room
@@ -729,12 +713,7 @@ export function mergeRemoteGroupChatSnapshotIntoRooms(
     deletedRooms = [],
     tombstones = {},
     readStarted = disbandVersion
-  }: {
-    deletedRooms?: string[]
-    preserveRooms?: string[]
-    tombstones?: Record<string, number>
-    readStarted?: number
-  } = {}
+  }: { deletedRooms?: string[]; preserveRooms?: string[]; tombstones?: Record<string, number>; readStarted?: number } = {}
 ) {
   const remoteNorm = normalizeGroupChatSyncSnapshot(remote)
 
@@ -790,10 +769,8 @@ export function mergeRemoteGroupChatSnapshotIntoRooms(
 
     const displayName = String(projected.name || localName || (key.startsWith('name:') ? key.slice(5) : key))
 
-    if (
-      disbandedDuringRead(projectedRoomId, displayName, readStarted) ||
-      [displayName, localName].some(name => name && locallyDeleted.has(name))
-    ) {
+    if (disbandedDuringRead(projectedRoomId, displayName, readStarted) ||
+      [displayName, localName].some(name => name && locallyDeleted.has(name))) {
       // Mid-rename guard: the remote copy may still be under the OLD display
       // name while the local record was already re-keyed (same roomId, new
       // name). That old name sits in deletedRooms, but the local record is
@@ -812,13 +789,7 @@ export function mergeRemoteGroupChatSnapshotIntoRooms(
 
     const identity = { ...projected, roomId: projectedRoomId }
 
-    if (
-      gatewayGroupIdentityConflicts(existing, identity) ||
-      gatewayGroupIdentityConflicts(rooms[displayName] || {}, identity)
-    ) {
-      continue
-    }
-
+    if (gatewayGroupIdentityConflicts(existing, identity) || gatewayGroupIdentityConflicts(rooms[displayName] || {}, identity)) {continue}
     const remoteRevision = Math.max(0, Number(projected.revision || 0))
     const localRevision = Math.max(0, Number(existing.syncRevision || 0))
 
@@ -958,19 +929,13 @@ export function durableGroupChatRooms(all: Record<string, GroupChat> = $groupCha
   const durable: Record<string, DurableGroupChat> = {}
 
   for (const [name, room] of Object.entries(all || {})) {
-    if (!room || !Array.isArray(room.log)) {
-      continue
-    }
-
     // Disband tombstones are runtime-only coordination state (they hold the
     // epoch bump for an in-flight drive). Persisting one would resurrect the
     // room as an empty record on the next load AND keep its name "taken" for
-    // same-name recreates. Mirrors updateGroupChat's inline durable map.
-    if (room.tombstone) {
-      continue
+    // same-name recreates.
+    if (room && Array.isArray(room.log) && !room.tombstone) {
+      durable[name] = durableGroupChatRoom(room)
     }
-
-    durable[name] = durableGroupChatRoom(room)
   }
 
   return durable
@@ -988,8 +953,6 @@ export function persistGroupChatRooms(all: Record<string, GroupChat> = $groupCha
 
 /** Register-removed sweep: annotate (not delete) every persisted group-chat
  *  member owned by the deleted connection, in the atom AND plugin storage.
- *  Writes ride updateGroupChat so the durable record keeps its full shape
- *  (sessionOwners, holds — durableGroupChatRooms would drop them).
  *  Returns whether anything changed. */
 export function sweepGroupChatMembersForRemovedConnection(connectionId: string) {
   const id = String(connectionId || '').trim()
@@ -1186,15 +1149,11 @@ async function flushGroupChatServerSync(connectionId?: string) {
     const local = groupChatSyncSnapshot($groupChats.get(), groupChatTombstones)
     const writeRevision = remoteState.revision + 1
 
-    const snapshot = mergeGroupChatSyncSnapshots(
-      fenceGroupChatRead(remoteState.snapshot, remoteState.readStarted),
-      local,
-      {
-        changedRooms: job.changedRooms,
-        deletedRooms: job.deletedRooms,
-        writeRevision
-      }
-    )
+    const snapshot = mergeGroupChatSyncSnapshots(fenceGroupChatRead(remoteState.snapshot, remoteState.readStarted), local, {
+      changedRooms: job.changedRooms,
+      deletedRooms: job.deletedRooms,
+      writeRevision
+    })
 
     // Reconnect/startup reconciliation often discovers that the gateway
     // already holds the exact merged projection. Avoid advancing a revision
@@ -1656,57 +1615,7 @@ export function updateGroupChat(
   all[group] = next
   $groupChats.set(all)
 
-  try {
-    const durable: Record<string, GroupChat> = {}
-
-    for (const [name, room] of Object.entries(all)) {
-      // Disband tombstones are runtime-only coordination state (they hold the
-      // epoch bump for an in-flight drive). Persisting one would resurrect
-      // the room as an empty record on the next load AND keep its name
-      // "taken" for same-name recreates.
-      if (room.tombstone) {
-        continue
-      }
-
-      durable[name] = {
-        log: room.log,
-        holdDetection: room.holdDetection !== false,
-        heldMessages: room.heldMessages || {},
-        watermarks: room.watermarks,
-        sessions: room.sessions || {},
-        sessionOwners: room.sessionOwners || {},
-        // Timed-out turns awaiting a late reply — keyed by member, valued
-        // with the pre-turn message baseline. Survives reloads so finished
-        // work is still harvested after a window restart.
-        stranded: room.stranded || {},
-        // #93129: sticky per-member stop holds. Watermarks persist, so holds
-        // must too — otherwise a window restart silently releases a bot the
-        // user explicitly stopped.
-        holds: room.holds || {},
-        // #93813: per-member external-write reconcile cursors. Persisted so
-        // external posts aren't re-mirrored after a window restart.
-        externalCursors: room.externalCursors || {},
-        // Source-qualified member descriptors keep the room whole when the
-        // active connection changes and today's local members become remote.
-        members: Array.isArray(room.members) ? room.members : [],
-        // Immutable room identity: the member-session title for new rooms.
-        roomId: typeof room.roomId === 'string' && room.roomId ? room.roomId : null,
-        // A Desktop-driven room stays one across reloads (plugin.tsx hydration).
-        ...stickyGroupEngine(room),
-        // Room picture (small data URL, same normalization as bot avatars).
-        image: room.image || null,
-        rosterOrder: room.rosterOrder,
-        pinned: room.pinned,
-        // Sidebar filing (user-sections) is room-local; keep it durable.
-        sectionId: room.sectionId ?? null,
-        syncRevision: Math.max(0, Number(room.syncRevision || 0))
-      }
-    }
-
-    Promise.resolve(getPluginCtx()?.storage?.set?.('group-chats', durable)).catch(() => undefined)
-  } catch {
-    /* storage unavailable — room survives for this window only */
-  }
+  void persistGroupChatRooms(all)
 
   if (sync) {
     scheduleGroupChatServerSync(all, {

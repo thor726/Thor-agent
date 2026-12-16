@@ -26,7 +26,7 @@ from gateway.session_results import admission_result, finish_result
 
 
 
-from thor_state_runtime import (RuntimeStoreError, admit_session_input, begin_runtime_epoch,
+from persistence.sqlite.state.runtime import (RuntimeStoreError, admit_session_input, begin_runtime_epoch,
     claim_session_input, get_session_admission, recover_session_inputs)
 
 

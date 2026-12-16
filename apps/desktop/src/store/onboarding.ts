@@ -38,12 +38,15 @@ export type OnboardingMode = 'apikey' | 'oauth'
 
 export interface OnboardingSignedIn {
   email: null | string
+  /** Backend copy for the free-tier apps handoff, when one ran. */
+  handoffLines?: string[]
 }
 
 function signedInFrom(result: OAuthPollResponse): OnboardingSignedIn | undefined {
-  const email = result.account_email ?? null
+  const email = result.account_email ?? result.handoff_status?.account_email ?? null
+  const handoffLines = result.handoff_status?.lines?.filter(Boolean)
 
-  return email ? { email } : undefined
+  return email || handoffLines?.length ? { email, ...(handoffLines?.length ? { handoffLines } : {}) } : undefined
 }
 
 export type OnboardingFlow =
@@ -1048,7 +1051,8 @@ export async function submitOnboardingCode(ctx: OnboardingContext) {
       return
     }
 
-    if (resp.ok && resp.status === 'approved') {
+    if (resp.status === 'approved') {
+      clearPoll()
       setFlow({ status: 'success', provider })
       await completeWithModelConfirm(ctx, provider.name, [provider.id], reason =>
         setFlow({
@@ -1436,4 +1440,11 @@ export async function confirmOnboardingModel(ctx: OnboardingContext) {
   // screen (no-default fallthrough, local endpoint) so feedback isn't lost.
   completeDesktopOnboarding(true)
   ctx.onCompleted?.()
+}
+
+/** Sign in to ThorHub again for Thor Cloud (a login the portal refuses machines to). */
+export function startCloudThorHubSignIn() {
+  // The ThorHub login is this install's: pin the sign-in to the local
+  // gateway's default profile, never the remote connection on screen.
+  startManualProviderOAuth('thor', { authHost: true, connectionId: 'local', profile: 'default' })
 }

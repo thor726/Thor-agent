@@ -22,6 +22,7 @@ export const ruPluginSettings = {
     failed: 'ошибка',
     kinds: { bundled: 'встроенный', disk: 'на диске', runtime: 'runtime' },
     installModal: {
+      runInBackground: 'Выполнять в фоне',
       title: 'Установка плагина',
       description: 'Перед установкой посмотрите, что содержит этот репозиторий.',
       repoLabel: 'Репозиторий',
@@ -66,7 +67,7 @@ export const ruPluginSettings = {
       serverNotConnected: (server, reason) => `MCP-сервер ${server} не подключён${reason ? `: ${reason}` : '.'}`,
       verified: 'Проверен',
       unverified: 'Не проверен',
-      reviewedByNous: 'Проверен Thor.',
+      reviewedByNous: 'Проверен Thor Labs.',
       installsAndEnables: profile => `Устанавливается для ${profile} и сразу включается.`,
       installsOnly: profile => `Устанавливается для ${profile}.`,
       advanced: 'Дополнительно',
@@ -91,7 +92,15 @@ export const ruPluginSettings = {
 
 /** Russian copy for the Capabilities ▸ Plugins tab: the page blurb and a plugin's folder access. */
 export const ruPluginsTab = {
-  pageBlurb: 'Плагин может расширять приложение, агента или оба сразу — у каждой части свой переключатель.',
+  pageBlurb:
+    'Плагин может расширять приложение, агента или оба сразу — у каждой части свой переключатель.',
+  restartRequired: 'Нужен перезапуск',
+  restartRequiredTip: 'Перезапустите Thor, чтобы этот плагин начал действовать.',
+  restartRequiredToast: (name: string) => `Плагин ${name} включён. Перезапустите Thor, чтобы он начал действовать.`,
+  restartRequiredBanner: (count: number, names: string) =>
+    count === 1
+      ? `Чтобы плагин ${names} начал действовать, перезапустите Thor.`
+      : `Чтобы плагины (${count}) начали действовать, перезапустите Thor: ${names}.`,
   folderAccess: {
     title: 'Доступ к папкам',
     hint: (name: string) => `${name} может читать и изменять файлы в этих папках. Отзыв доступа действует сразу.`,

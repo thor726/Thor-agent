@@ -6,8 +6,8 @@ import pytest
 
 from gateway.session_authority import LiveSession, SessionAuthority
 from gateway.session_contract import SessionActor, SessionRef, Submission
-from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError, begin_runtime_epoch, list_session_admissions
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import RuntimeStoreError, begin_runtime_epoch, list_session_admissions
 
 ACTOR = SessionActor('human', 'owned', frozenset({'session:submit', 'session:control'}), 'cli')
 REF = SessionRef('owned', 's')

@@ -119,8 +119,8 @@ def _print_fts_optimize_available_notice() -> None:
         return
 
     try:
+        from persistence_assembly import open_persistence_reader
         from thor_constants import get_thor_home
-        from thor_state import SessionDB
     except Exception:
         return
     db_path = get_thor_home() / "state.db"
@@ -133,33 +133,23 @@ def _print_fts_optimize_available_notice() -> None:
     # Small DBs: the win isn't worth the nag.
     if size_gb < 0.5:
         return
-    db = None
+    from contextlib import ExitStack
+
+    handles = ExitStack()
     legacy_inline = False
     drift: list[str] = []
     try:
-        db = SessionDB(db_path=db_path, read_only=True)
-        # read_only opens skip schema init; probe the stored layout directly.
-        from thor_state_fts import fts_layout_drift
-        drift = fts_layout_drift(db._conn)
-        legacy_inline = db._db_has_legacy_inline_fts(db._conn)
-        # Interrupted optimize-storage: v23 table shape but backfill markers / trash
-        # tables remain. Re-running resumes it, so offer the command again.
-        interrupted = bool(
-            db._conn.execute(
-                "SELECT 1 FROM state_meta "
-                "WHERE key = 'fts_rebuild_high_water' LIMIT 1"
-            ).fetchone()
-            or db._conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-                "AND name LIKE 'fts\\_v22\\_trash\\_%' ESCAPE '\\' LIMIT 1"
-            ).fetchone()
-        )
+        handle = handles.enter_context(open_persistence_reader(db_path))
+        handle.ready()
+        layout = handle.maintenance.search_index_layout()
+        drift = list(layout.drift)
+        legacy_inline = layout.legacy_inline
+        interrupted = layout.rebuild_interrupted
     except Exception:
         return
     finally:
-        if db is not None:
-            with suppress(Exception):
-                db.close()
+        with suppress(Exception):
+            handles.close()
     if not drift and not interrupted:
         return  # current layout already present (fresh/optimized)
 

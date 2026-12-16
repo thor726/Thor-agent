@@ -77,15 +77,13 @@ def _owns_result(owner: str, parent: str | None) -> bool:
         return False
     if owner == parent:
         return True
-    from thor_state import SessionDB
+    from persistence_assembly import open_persistence_reader, profile_scope
 
     # Pure lineage read on the hot path of every retained-result load; a writable open here
     # was one more writer handle per call inside the gateway (#100896).
-    db = SessionDB(read_only=True)
-    try:
+    with open_persistence_reader(profile_scope().profile_dir) as db:
+        db.ready()
         return db.get_compression_tip(parent) == owner
-    finally:
-        db.close()
 
 
 def load_completed_results(prefix: str = "") -> dict:

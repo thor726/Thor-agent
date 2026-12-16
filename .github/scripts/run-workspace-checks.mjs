@@ -108,6 +108,16 @@ async function main() {
   console.log('')
 
   const queue = [...units]
+  const running = new Map()
+  // A unit buffers its output until it finishes, so a hung check otherwise
+  // leaves a silent log until the job timeout. Name what is still running.
+  const heartbeat = setInterval(() => {
+    const now = Date.now()
+    for (const [label, started] of running) {
+      console.log('  still running: ' + label + ' (' + Math.round((now - started) / 1000) + 's)')
+    }
+  }, 60_000)
+  heartbeat.unref()
   /** @type {{unit: {pkg: string, script: string}, code: number, output: string, ms: number}[]} */
   const results = []
 
@@ -115,7 +125,9 @@ async function main() {
     for (;;) {
       const unit = queue.shift()
       if (!unit) return
+      running.set(unit.pkg + ' :: ' + unit.script, Date.now())
       const res = await runUnit(unit)
+      running.delete(unit.pkg + ' :: ' + unit.script)
       results.push(res)
       const label = `${res.unit.pkg} :: ${res.unit.script}`
       const secs = (res.ms / 1000).toFixed(1)

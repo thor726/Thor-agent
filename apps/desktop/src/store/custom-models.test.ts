@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ModelOptionProvider } from '@thor/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 

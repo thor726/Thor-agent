@@ -11,8 +11,8 @@ from gateway import run, session_cron
 from gateway.config import GatewayConfig
 from gateway.session import SessionStore
 from gateway.session_authority import SessionAuthority
-from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
 def cron_owner(home, monkeypatch):

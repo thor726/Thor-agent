@@ -34,7 +34,7 @@ VERDICT_PORTABLE = "portable"
 # Top-level packages that are Thor's own process state when imported by a plugin.
 THOR_PACKAGES: frozenset = frozenset({
     "agent", "tools", "thor_cli", "gateway", "cron", "providers", "plugins", "tui_gateway",
-    "acp_adapter", "run_agent", "cli", "model_tools", "toolsets", "thor_state", "thor_constants",
+    "acp_adapter", "run_agent", "cli", "model_tools", "toolsets", "persistence.sqlite.state.session_db", "thor_constants",
     "thor_logging", "thor_time", "utils", "registration_lifecycle", "thor_platform", "thor_agent",
 })
 # ``<module>.<callable>`` that mutate a Thor-process registry when called from plugin code.

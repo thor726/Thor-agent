@@ -7,7 +7,7 @@ import sqlite3
 from pathlib import Path
 from typing import Optional
 
-from thor_state_holders import read_only_db_uri
+from persistence.sqlite.state.holders import read_only_db_uri
 
 from thor_cli.backup_restore import _is_store_file
 from thor_cli.backup_sqlite import _close_quietly
@@ -59,9 +59,9 @@ def verify_sqlite_integrity(
         return {"valid": valid, "message": message, "size": size}
     if _is_store_file(path) and open_store_admin is not None:
         admin = open_store_admin(path)
-        if AdminUnsupported is not None and isinstance(admin, AdminUnsupported):
-            return _done(f"{admin.capability} is unsupported by the {admin.backend_kind} storage backend")
-        return admin.verify_file(path, max_bytes=max_bytes)
+        if AdminUnsupported is None or not isinstance(admin, AdminUnsupported):
+            return admin.verify_file(path, max_bytes=max_bytes)
+        # The sqlite backend has no physical admin; verify the file directly below.
     try:
         st = path.stat()
     except FileNotFoundError:

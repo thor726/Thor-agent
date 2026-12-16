@@ -51,7 +51,7 @@ def multiplex_homes(tmp_path, monkeypatch):
     home, serving a ``fitness`` profile whose store lives under
     ``profiles/fitness``.
     """
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     root = tmp_path / "thor"
     profile = root / "profiles" / "fitness"
@@ -247,7 +247,7 @@ def test_two_primary_routed_turns_reload_profile_transcript(multiplex_homes):
     """A second routed turn sees the first turn in the profile database."""
     from gateway.profile_routing import ProfileRoute
     from gateway.run import GatewayRunner
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     root, profile = multiplex_homes
     (profile / "config.yaml").write_text("{}\n", encoding="utf-8")

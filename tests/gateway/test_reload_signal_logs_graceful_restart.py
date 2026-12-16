@@ -19,7 +19,7 @@ class _AbortedStartupRunner:
         # The unified bootstrap builds the session authority against the runner's real store
         # and stops it on every exit path (same shape as test_startup_restart_race.py).
         from gateway.session import SessionStore
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from thor_constants import get_thor_home
         self.session_store = SessionStore(get_thor_home() / 'sessions', config)
         self._session_db = SessionDB(get_thor_home() / 'state.db')

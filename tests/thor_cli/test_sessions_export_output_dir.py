@@ -3,7 +3,7 @@
 import json
 import sys
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 import thor_cli.main as main_mod
 
 

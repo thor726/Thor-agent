@@ -1,7 +1,10 @@
+// @vitest-environment jsdom
 import { QueryClient } from '@tanstack/react-query'
 import { cleanup, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { setPrimaryGatewayConnection } from '@/store/gateway'
+import { $activeGatewayProfile } from '@/store/profile'
 import {
   $activeSessionId,
   $currentProvider,
@@ -32,6 +35,7 @@ vi.mock('@/lib/guarded-model-switch', () => ({ surfaceModelSwitchConfirm: confir
 vi.mock('@/store/notifications', () => ({ dismissNotification: vi.fn(), notify: vi.fn(), notifyError: vi.fn() }))
 vi.mock('@/store/profile', async original => ({
   ...(await original<Record<string, unknown>>()),
+  ensureGatewayAgent: vi.fn(async () => undefined),
   ensureGatewayProfile: vi.fn(async () => undefined)
 }))
 
@@ -39,17 +43,11 @@ const picked = { model: 'grok-4.7', provider: 'xai-oauth' }
 const launched = async () => (await desktopSessionCreateParams('')).model
 
 const pick = (reply: unknown, model = 'queued', sessionId = 'busy') =>
-  renderHook(() =>
-    useModelControls({ queryClient: new QueryClient(), requestGateway: vi.fn(async () => reply) as never })
-  ).result.current.selectModel({ model, provider: 'p', sessionId })
+  renderHook(() => useModelControls({ queryClient: new QueryClient(), requestGateway: vi.fn(async () => reply) as never }))
+    .result.current.selectModel({ model, provider: 'p', sessionId })
 
 // The owner's verdict on a pick queued for the next turn.
-function verdict(
-  payload: Record<string, unknown>,
-  session = 'busy',
-  viewing = 'busy',
-  source?: Record<string, string>
-) {
+function verdict(payload: Record<string, unknown>, session = 'busy', viewing = 'busy', source?: Record<string, string>) {
   const full = { operation: 'model', session_id: session, target_model: 'queued', ...payload }
   handleDeferredPickEvent({
     deps: {
@@ -87,6 +85,8 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
+  setPrimaryGatewayConnection(null)
+  $activeGatewayProfile.set('default')
   clearComposerSelectionOwner()
   $activeSessionId.set(null)
   setCurrentModelSource('')
@@ -95,6 +95,54 @@ afterEach(() => {
 })
 
 describe('new chats launch on the picked route', () => {
+  it('does not leak a multiplexed secondary profile’s manual pick onto the primary profile', async () => {
+    setPrimaryGatewayConnection({ connectionId: 'local', mode: 'local' }, 'default')
+    $activeGatewayProfile.set('work')
+    setComposerSelectionOwner('local', 'work')
+    setCurrentModel('work-manual-model')
+    setCurrentProvider('work-manual-provider')
+    markComposerSelectionManual()
+
+    const defaultRoute = { connectionId: 'local', profile: 'default' }
+    const defaultParams = await desktopSessionCreateParams('/default-project', defaultRoute)
+    expect(defaultParams).not.toHaveProperty('model')
+    expect(defaultParams).not.toHaveProperty('provider')
+
+    setComposerSelectionOwner('local', 'default')
+    setCurrentModel('default-manual-model')
+    setCurrentProvider('default-manual-provider')
+    markComposerSelectionManual()
+    setComposerSelectionOwner('local', 'work')
+
+    await expect(desktopSessionCreateParams('/default-project', defaultRoute)).resolves.toMatchObject({
+      model: 'default-manual-model',
+      provider: 'default-manual-provider'
+    })
+  })
+
+  it('does not send the previous profile’s manual model when sending before activation', async () => {
+    setComposerSelectionOwner('studio', 'previous')
+    setCurrentModel('previous-model')
+    setCurrentProvider('previous-provider')
+    markComposerSelectionManual()
+
+    const route = { connectionId: 'studio', profile: 'project' }
+    const defaultParams = await desktopSessionCreateParams('/project', route)
+    expect(defaultParams).not.toHaveProperty('model')
+    expect(defaultParams).not.toHaveProperty('provider')
+
+    setComposerSelectionOwner('studio', 'project')
+    setCurrentModel('project-model')
+    setCurrentProvider('project-provider')
+    markComposerSelectionManual()
+    setComposerSelectionOwner('studio', 'previous')
+
+    await expect(desktopSessionCreateParams('/project', route)).resolves.toMatchObject({
+      model: 'project-model',
+      provider: 'project-provider'
+    })
+  })
+
   // #143323: a fallback to another provider serving the same model id fails nothing and bills the wrong
   // account; a named provider's runtime reports the bare `custom` class, which cannot resolve on create.
   it.each(['opencode-go', 'custom'])('not the runtime the pill shows (%s)', async provider => {
@@ -115,30 +163,27 @@ describe('new chats launch on the picked route', () => {
   it.each([
     { switched: false, launches: undefined },
     { switched: true, launches: 'queued' }
-  ])(
-    'after a switch that fails once its chat is left, not the failed pick (owner switched: $switched)',
-    async ({ switched, launches }) => {
-      const failed = deferred<never>()
-      const switching = pick(failed.promise)
-      $activeSessionId.set('elsewhere')
+  ])('after a switch that fails once its chat is left, not the failed pick (owner switched: $switched)', async ({ switched, launches }) => {
+    const failed = deferred<never>()
+    const switching = pick(failed.promise)
+    $activeSessionId.set('elsewhere')
 
-      if (switched) {
-        switchToOwnerB()
-      }
-
-      failed.reject(new Error('refused'))
-      await expect(switching).resolves.toBe(false)
-      expect(await launched()).toBe(launches)
-
-      if (switched) {
-        // The failed pick was the first owner's: it is released there, not left to launch its new chats.
-        backToA()
-        expect(await launched()).toBeUndefined()
-      }
+    if (switched) {
+      switchToOwnerB()
     }
-  )
 
-  it("which a fresh draft repaints without the outgoing route's effort label", () => {
+    failed.reject(new Error('refused'))
+    await expect(switching).resolves.toBe(false)
+    expect(await launched()).toBe(launches)
+
+    if (switched) {
+      // The failed pick was the first owner's: it is released there, not left to launch its new chats.
+      backToA()
+      expect(await launched()).toBeUndefined()
+    }
+  })
+
+  it('which a fresh draft repaints without the outgoing route\'s effort label', () => {
     setCurrentProviderTransient('opencode-go')
     setCurrentReasoningEffortWire('max')
     restoreComposerModelSelection()
@@ -151,28 +196,12 @@ describe('a pick queued for the next turn', () => {
     { when: 'is refused', then: () => refuse(), launches: undefined },
     { when: 'is refused after switching chats', then: () => refuse('busy', 'elsewhere'), launches: undefined },
     { when: 'is overtaken by a newer pick', then: () => (setCurrentModel('newer'), refuse()), launches: 'newer' },
-    {
-      when: 'is overtaken by its model on another provider',
-      then: () => (setCurrentProvider('other'), refuse()),
-      launches: 'queued'
-    },
-    {
-      when: "is replaced by another client's pick that is refused",
-      then: () => verdict({ status: 'refused', target_model: 'other' }),
-      launches: 'queued'
-    },
-    {
-      when: 'has a same-model tile pick refused',
-      then: async () => (await pick({ deferred: true }, 'queued', 'tile'), refuse('tile')),
-      launches: 'queued'
-    },
+    { when: 'is overtaken by its model on another provider', then: () => (setCurrentProvider('other'), refuse()), launches: 'queued' },
+    { when: "is replaced by another client's pick that is refused", then: () => verdict({ status: 'refused', target_model: 'other' }), launches: 'queued' },
+    { when: 'has a same-model tile pick refused', then: async () => (await pick({ deferred: true }, 'queued', 'tile'), refuse('tile')), launches: 'queued' },
     {
       when: 'is followed by a tile pick on its session that is refused',
-      then: async () => (
-        $activeSessionId.set('elsewhere'),
-        await pick({ deferred: true }),
-        refuse('busy', 'elsewhere')
-      ),
+      then: async () => ($activeSessionId.set('elsewhere'), await pick({ deferred: true }), refuse('busy', 'elsewhere')),
       launches: 'queued'
     }
   ])('$when', async ({ then, launches }) => {
@@ -197,16 +226,8 @@ describe('a pick queued for the next turn', () => {
     }
 
     await pick({ deferred: true }, 'queued', session)
-    verdict(
-      {
-        committed_model: picked.model,
-        confirm: 'token',
-        payload: { model: 'queued', provider: 'p' },
-        status: 'confirmation_required'
-      },
-      session,
-      session
-    )
+    verdict({ committed_model: picked.model, confirm: 'token', payload: { model: 'queued', provider: 'p' },
+      status: 'confirmation_required' }, session, session)
 
     if (switched) {
       switchToOwnerB()
@@ -227,7 +248,7 @@ describe('a pick queued for the next turn', () => {
     { from: 'its owner', source: { connectionId: 'conn-a', profile: 'work' }, launches: undefined },
     // Another owner's session that shares the id (an import) never queued this pick.
     { from: 'another owner', source: { connectionId: 'conn-c', profile: 'work' }, launches: 'queued' }
-  ])("that is refused on $from's connection while another owner is active", async ({ source, launches }) => {
+  ])('that is refused on $from\'s connection while another owner is active', async ({ source, launches }) => {
     setComposerSelectionOwner('conn-a', 'work')
     setCurrentModel(picked.model)
     setCurrentProvider(picked.provider)

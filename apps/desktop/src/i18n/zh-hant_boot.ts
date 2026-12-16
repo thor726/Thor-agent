@@ -1,6 +1,7 @@
 import type { TranslationOverrides } from './define-locale'
 import { zhHantDesktopCommands } from './zh-hant_desktop_commands'
 import { zhHantSessionCommands } from './zh-hant_session_commands'
+import { zhHantUpdateWait } from './zh-hant_update_wait'
 
 export const zhHantBoot = {
   boot: {
@@ -13,6 +14,14 @@ export const zhHantBoot = {
       retryingRemoteBackend: '正在重新連線遠端 Thor 後端…',
       startingDesktopConnection: '正在啟動桌面連線',
       startingThorDesktop: '正在啟動 Thor Desktop…'
+    },
+    // Webapp 的啟動文字：瀏覽器分頁不稱作桌面應用程式（lib/boot-copy）。
+    webapp: {
+      ready: 'Thor 已就緒',
+      steps: {
+        startingConnection: '正在啟動連線',
+        startingThor: '正在啟動 Thor…'
+      }
     },
     errors: {
       backgroundExited: 'Thor 背景程序已結束。',
@@ -41,10 +50,10 @@ export const zhHantBoot = {
         `先登出已儲存的遠端瀏覽器工作階段，然後開啟${signInLabel}。使用本機閘道可切換至內建後端。`,
       signOutAndSignIn: '登出並重新登入',
       remoteFailureHint: '在「閘道設定」中檢查閘道 URL 與登入，或切換至本機閘道。',
-      cloudDownTitle: 'Thor Cloud 代理已停機',
+      cloudDownTitle: 'Thor Labs Cloud 代理已停機',
       cloudDownDescription:
-        '此閘道連線的 Thor 託管雲端代理正在回傳伺服器錯誤。無法在此處重新啟動——請檢查其狀態、切換至本機閘道，或取得支援。',
-      cloudDownHint: '使用下方按鈕開啟 Thor Portal（檢視執行個體狀態與操作）或加入 Discord 取得支援。',
+        '此閘道連線的 Thor Labs 託管雲端代理正在回傳伺服器錯誤。無法在此處重新啟動——請檢查其狀態、切換至本機閘道，或取得支援。',
+      cloudDownHint: '使用下方按鈕開啟 ThorHub（檢視執行個體狀態與操作）或加入 Discord 取得支援。',
       cloudDownCheckPortal: '查看 Portal 狀態',
       cloudDownDiscord: '在 Discord 取得協助',
       hideRecentLogs: '隱藏最近記錄',
@@ -94,7 +103,8 @@ export const zhHantBoot = {
     discontinuedBody: '此版本的 Thor 已停止支援，可能無法正常運作——請解除安裝。您的資料仍保留在磁碟上。',
     channels: { stable: '穩定版', canary: '預覽版' },
     bundleSwapPending: '重新啟動以完成更新',
-    bundleSwapPendingDesc: '更新後的應用程式已安裝完成，只需重新啟動 Thor 即可載入新版本。聊天記錄和設定不會受到影響。',
+    bundleSwapPendingDesc:
+      '更新後的應用程式已安裝完成，只需重新啟動 Thor 即可載入新版本。聊天記錄和設定不會受到影響。',
     bundleSwapPendingAction: '重新啟動 Thor',
     stages: {
       idle: '準備中…',
@@ -122,6 +132,8 @@ export const zhHantBoot = {
     versionDetailsClient: '本裝置',
     versionDetailsBackend: '已連線的後端',
     latestBodyBackend: '後端正在執行最新版本。',
+    latestBodyBackendTrack: (track: string) => `後端正在執行最新版本（${track}）。`,
+    latestBodyBackendAhead: (track: string) => `後端領先於最新發布版本（${track}）。`,
     allSetTitle: '已是最新版本',
     availableTitle: '有可用更新',
     availableBody: '新版 Thor 已可安裝。',
@@ -129,6 +141,9 @@ export const zhHantBoot = {
     availableBodyBackend: '已連接的 Thor 後端有新版本可安裝。',
     availableBodyNoChangelog: '已有新版本可用。此安裝方式無法顯示更新日誌。',
     updateNow: '立即更新',
+    restartToUpdate: '重新啟動以更新',
+    updateStagedReady: '更新已就緒 — 重新啟動即可套用',
+    updatePreparingBackground: '正在背景準備更新…',
     maybeLater: '稍後再說',
     moreChanges: count => `另有 ${count} 項變更。`,
     copyFullLog: '複製完整更新日誌',
@@ -144,7 +159,8 @@ export const zhHantBoot = {
     copy: '複製',
     copied: '已複製',
     done: '完成',
-    applyingBody: 'Thor 更新程式會在自己的視窗中接管，並在完成後自動重新開啟 Thor。更新期間請勿自行重新開啟 Thor。',
+    applyingBody:
+      'Thor 更新程式會在自己的視窗中接管，並在完成後自動重新開啟 Thor。更新期間請勿自行重新開啟 Thor。',
     applyingBodyBackend: '遠端後端正在套用更新並將重新啟動。恢復後 Thor 會自動重新連線。',
     applyingClose: '此視窗會在更新期間關閉，隨後 Thor 會自動重新開啟。',
     errorTitle: '更新未完成',
@@ -176,6 +192,7 @@ export const zhHantBoot = {
     changeLogOther: '其他改進',
     changeLogFallbackLabel: '本次更新',
     changeLogFallbackItem: '改進與修復',
+    wait: zhHantUpdateWait,
     applyStatus: {
       preparing: '正在更新後端…',
       pulling: '後端更新中…',
@@ -332,11 +349,13 @@ export const zhHantBoot = {
     signInWith: provider => `使用 ${provider} 登入`,
     openedBrowser: provider => `已在瀏覽器中開啟 ${provider}。`,
     authorizeThere: '請在那裡授權 Thor。',
-    copyAuthCode: '複製授權碼並貼到下方。',
-    pasteAuthCode: '貼上授權碼',
+    copyAuthCode: '如果瀏覽器沒有自動返回此處，請從瀏覽器網址列複製授權碼或完整的回呼 URL，並貼到下方。',
+    pasteAuthCode: '貼上授權碼或回呼 URL',
     reopenAuthPage: '重新開啟授權頁面',
     waitingAuthorize: '等待您授權...',
     externalPending: provider => `${provider} 透過自己的 CLI 登入。請在終端機執行此指令，然後回來選擇「我已登入」：`,
+    qwenOAuthDiscontinued:
+      'Qwen OAuth 登入已停用。請在終端機執行此指令，選擇使用 API 金鑰的 Qwen 提供者，然後回來選擇「我已登入」：',
     signedIn: '我已登入',
     deviceCodeOpened: provider => `已在瀏覽器中開啟 ${provider}。請在那裡輸入此代碼：`,
     reopenVerification: '重新開啟驗證頁面',

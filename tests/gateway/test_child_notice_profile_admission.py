@@ -23,7 +23,7 @@ def _build_rig(monkeypatch, tmp_path, request, surface_a, mode):
     from gateway.run import _async_profile_runtime_scope
     from thor_cli.profiles import get_profile_dir
     from thor_constants import get_thor_home
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from tools import process_registry as pr_module
     from tools.process_registry import ProcessRegistry
 

@@ -29,12 +29,63 @@ def _agent_session_source(agent: Any) -> str:
     return session_source_for(getattr(agent, "platform", None))
 
 
+def add_session_usage(agent: Any, usage: Any, *, prompt_tokens: int, completion_tokens: int,
+                      total_tokens: int) -> None:
+    """Fold one reply's tokens into the agent's running session totals (the caller holds
+    ``session_totals_lock``): a conversation response and a cache keep-alive alike."""
+    agent.session_prompt_tokens += prompt_tokens
+    agent.session_completion_tokens += completion_tokens
+    agent.session_total_tokens += total_tokens
+    agent.session_input_tokens += usage.input_tokens
+    agent.session_output_tokens += usage.output_tokens
+    agent.session_cache_read_tokens += usage.cache_read_tokens
+    agent.session_cache_write_tokens += usage.cache_write_tokens
+    agent.session_reasoning_tokens += usage.reasoning_tokens
+
+
+def queue_usage(agent: Any, session_id: Any = None, source: str | None = None, **counts: Any) -> None:
+    """Enqueue one API call's accounting (``queue_token_counts`` keywords) on the agent's store.
+    *session_id* / *source* default to the agent's current session and surface (a cache keep-alive passes
+    the ones it captured when it was scheduled). Thor is pre-Phase-3a (no storage interface handle),
+    so this always writes through the agent's own ``_session_db``."""
+    session_id = agent.session_id if session_id is None else session_id
+    source = agent_session_source(agent) if source is None else source
+    agent._session_db.queue_token_counts(session_id, source=source, **counts)
+
+
+def agent_session_source(agent: Any) -> str:
+    """Public alias of :func:`_agent_session_source` (the lifecycle warmer imports the public name)."""
+    return _agent_session_source(agent)
+
+
 def _cache_clock_column(event: Any) -> dict[str, str]:
     """``prompt_cache_clock`` kwarg for the token batch: only when this response moved the clock."""
     if event is None:
         return {}
     from agent.prompt_cache_clock import event_to_json
     return {"prompt_cache_clock": event_to_json(event)}
+
+
+def _with_declared_write_tier(usage: Any, event: Any) -> Any:
+    """A route that honours the tier it was sent but reports no split (OpenRouter Claude) bills its
+    writes at the requested tier: name it so pricing charges a 1h write at the 1h rate."""
+    if event is None:
+        return usage
+    from agent.prompt_cache_clock import declared_write_tier
+    return with_write_tier(usage, declared_write_tier(event))
+
+
+def with_write_tier(usage: Any, tier: str | None) -> Any:
+    """*usage* with its unsplit cache writes named as *tier* when that is ``1h`` (priced at the 1h rate)."""
+    if usage.cache_write_by_ttl or not usage.cache_write_tokens or tier != "1h":
+        return usage
+    from dataclasses import replace
+    return replace(usage, cache_write_by_ttl=(("1h", usage.cache_write_tokens),))
+
+
+def cache_clock_column(event: Any) -> dict[str, str]:
+    """Public alias of :func:`_cache_clock_column` (the lifecycle warmer imports the public name)."""
+    return _cache_clock_column(event)
 
 
 @dataclass
@@ -197,14 +248,17 @@ def record_response_usage(
         compressor._context_probed = False
         compressor._context_probe_persistable = False
 
-    agent.session_prompt_tokens += prompt_tokens
-    agent.session_completion_tokens += completion_tokens
-    agent.session_total_tokens += total_tokens
-    agent.session_input_tokens += canonical_usage.input_tokens
-    agent.session_output_tokens += canonical_usage.output_tokens
-    agent.session_cache_read_tokens += canonical_usage.cache_read_tokens
-    agent.session_cache_write_tokens += canonical_usage.cache_write_tokens
-    agent.session_reasoning_tokens += canonical_usage.reasoning_tokens
+    from agent.prompt_cache_lifecycle import session_totals_lock
+
+    with session_totals_lock(agent):  # a keep-alive reply landing now adds to these too
+        agent.session_prompt_tokens += prompt_tokens
+        agent.session_completion_tokens += completion_tokens
+        agent.session_total_tokens += total_tokens
+        agent.session_input_tokens += canonical_usage.input_tokens
+        agent.session_output_tokens += canonical_usage.output_tokens
+        agent.session_cache_read_tokens += canonical_usage.cache_read_tokens
+        agent.session_cache_write_tokens += canonical_usage.cache_write_tokens
+        agent.session_reasoning_tokens += canonical_usage.reasoning_tokens
     # Rolling history for status-bar averages (last 10).
     with suppress(Exception):
         hist = getattr(agent, "_api_latency_history", None)
@@ -243,12 +297,14 @@ def record_response_usage(
         _agg_cost_model = _agg_slot["model"]
         _agg_cost_provider = _agg_slot.get("provider") or agent.provider
         _agg_cost_base_url = _agg_slot.get("base_url") or agent.base_url
-    from agent.prompt_cache_clock import record_cache_response
-    _cache_event = record_cache_response(
+    from agent.prompt_cache_clock import record_cache_response, response_upstream
+    from agent.prompt_cache_lifecycle.warmer import fold_reply
+    # Under the warmer's lock: a keep-alive of this request renews its attempt before, or folds after.
+    _cache_event = fold_reply(agent, lambda: record_cache_response(
         agent, aggregator_usage, model=agent.model, provider=agent.provider, base_url=agent.base_url,
-        api_mode=agent.api_mode)
+        api_mode=agent.api_mode, upstream=response_upstream(response)))
     cost_result = estimate_usage_cost(
-        _agg_cost_model, aggregator_usage, provider=_agg_cost_provider,
+        _agg_cost_model, _with_declared_write_tier(aggregator_usage, _cache_event), provider=_agg_cost_provider,
         base_url=_agg_cost_base_url, api_key=getattr(agent, "api_key", ""),
     )
     # Cost delta = aggregator + MoA advisor cost (already priced per-advisor at each
@@ -257,14 +313,16 @@ def record_response_usage(
     _cost_delta = None
     if cost_result.amount_usd is not None:
         _cost_delta = float(cost_result.amount_usd)
-        agent.session_estimated_cost_usd += _cost_delta
+        with session_totals_lock(agent):
+            agent.session_estimated_cost_usd += _cost_delta
     if _moa_ref_cost is not None:
         try:
             _moa_cost = float(_moa_ref_cost)
         except (TypeError, ValueError):  # pragma: no cover - defensive
             _moa_cost = None
         if _moa_cost is not None:
-            agent.session_estimated_cost_usd += _moa_cost
+            with session_totals_lock(agent):
+                agent.session_estimated_cost_usd += _moa_cost
             _cost_delta = (_cost_delta or 0.0) + _moa_cost
     agent.session_cost_status = cost_result.status
     agent.session_cost_source = cost_result.source

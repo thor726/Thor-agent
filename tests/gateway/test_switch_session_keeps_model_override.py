@@ -18,7 +18,7 @@ OVERRIDE = {"model": "nous/thor-4", "provider": "nous"}
 
 @pytest.fixture
 def store(tmp_path, monkeypatch):
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     def _raise():
         raise RuntimeError("SQLite disabled in test")

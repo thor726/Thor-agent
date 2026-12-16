@@ -124,6 +124,7 @@ class GatewayBusySessionMixin:
         else:
             pending_slot[session_key] = queued_event
         queued_event._gateway_accepted = True
+        queued_event._mute_exempt = True  # accepted: a later /mute never drops it on replay
 
     def _promote_queued_event(
         self, session_key: str, adapter: Any, pending_event: Optional[MessageEvent]
@@ -965,6 +966,9 @@ class GatewayBusySessionMixin:
         if not (self._admit_bot_message_for_source(event.source) and self._admit_bot_chain(event)):
             return True
         event._bot_loop_admitted = True
+        if self._mute_drops(event):  # never steers, interrupts or queues; a bare yes/no still answers
+            await self._route_plaintext_approval_while_busy(event, session_key)
+            return True
 
         effective_mode = self._effective_busy_input_mode(event.source)
         if self._draining:  # gateway restarting/stopping
@@ -1055,14 +1059,14 @@ class GatewayBusySessionMixin:
     # Ordinary slash handlers shared by idle and busy dispatch.
     _PLAIN_COMMANDS = (
         "status", "context", "restart", "approve", "deny", "pause", "discard", "agents", "bg", "btw",
-        "kanban", "subgoal", "heartbeat", "busy", "yolo", "verbose", "footer", "help",
+        "kanban", "subgoal", "busy", "yolo", "verbose", "footer", "mute", "help",
         "commands", "profile", "update", "version", "autoprune",
     )
     # Dispatched only on the idle path (busy dispatch has its own allowlist).
     _IDLE_COMMANDS = (
         "topic", "whoami", "platform", "stop", "reasoning", "memory", "skills", "fast",
         "approvals", "model", "codex-runtime", "personality", "suggestions", "save", "retry",
-        "sethome", "compress", "usage", "topup", "insights", "reload-mcp", "reload-skills",
+        "sethome", "compress", "usage", "topup", "insights", "reload",
         "bundles", "debug", "title", "resume", "sessions", "branch", "rollback", "diff", "goal",
         "loop", "refine", "review", "voice", "curator",
     )
@@ -1110,7 +1114,7 @@ class GatewayBusySessionMixin:
         Order: ``busy_handler`` (mid-run variant) → ``busy_policy == "dispatch"`` (normal handler)
         → catch-all reject text. Rejecting is required rather than falling through to
         interrupt + discard: commands like /model, /reasoning, /voice, /insights, /title,
-        /resume, /retry, /undo, /compress, /usage, /reload-mcp, /sethome, /reset (all
+        /resume, /retry, /undo, /compress, /usage, /reload, /sethome, /reset (all
         registered as Discord slash commands) would interrupt the agent AND get silently
         discarded by the slash-command safety net, producing a zero-char response.
         See #5057, #6252, #10370.
@@ -1339,6 +1343,7 @@ class GatewayBusySessionMixin:
         text follow-up (``dispatch_shared_busy``), and ``ack`` is sent once the row commits, never
         on the transport's earlier release or a refusal. False: the in-process slot (no authority),
         and the caller answers with ``ack`` itself."""
+        event._mute_exempt = True  # a slash command's own turn: commands pierce /mute
         if not self._command_turn_admitted(event, session_key):
             self._enqueue_fifo(session_key, event, adapter)
             return False

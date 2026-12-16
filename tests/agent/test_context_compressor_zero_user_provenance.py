@@ -18,7 +18,7 @@ from agent.context_compressor import (
 from agent.conversation_compression import (
     compress_context,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tools.process_registry_notifications import format_process_notification
 from tools.todo_tool import TODO_INJECTION_HEADER
 

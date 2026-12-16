@@ -12,8 +12,8 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_repair import _db_opens_cleanly, repair_state_db_schema
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.repair import _db_opens_cleanly, repair_state_db_schema
 
 
 def _build_db_with_trigram(db_path: Path) -> str:

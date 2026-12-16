@@ -4,6 +4,7 @@ import { type RefObject, useCallback, useEffect, useRef, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import { isSlashCommandText } from '@/lib/chat-runtime'
+import { slashWithAttachmentsRefusal } from '@/lib/desktop-slash-commands'
 import { triggerHaptic } from '@/lib/haptics'
 import { useSessionSlice } from '@/lib/use-session-slice'
 import { type ComposerAttachment, freezeComposerTransportPayload, isFreshDraftScope } from '@/store/composer'
@@ -31,7 +32,7 @@ import {
 } from '@/store/composer-queue'
 import { activeGateway } from '@/store/gateway'
 import { notify } from '@/store/notifications'
-import { useReplyPaused } from '@/store/paused-replies'
+import { isReplyPaused, useReplyPaused } from '@/store/paused-replies'
 import { $sessionsLoading } from '@/store/session'
 
 import { cloneAttachments, type QueueEditState } from '../composer-utils'
@@ -103,13 +104,11 @@ interface UseComposerQueueArgs {
 }
 
 /** Text kept in the composer, followed by the draft a queued-row edit interrupted (when it differs). */
-const withPreEditDraft = (text: string, draft: string) =>
-  draft.trim() && draft !== text ? `${text}\n\n${draft}` : text
+const withPreEditDraft = (text: string, draft: string) => (draft.trim() && draft !== text ? `${text}\n\n${draft}` : text)
 
 /** The owner answered with a named refusal: nothing was replaced. Anything else (a lost reply, a
  *  dropped connection) leaves the outcome unknown. */
-const isOwnerRefusal = (error: unknown) =>
-  typeof (error as { data?: { reason?: unknown } } | null)?.data?.reason === 'string'
+const isOwnerRefusal = (error: unknown) => typeof (error as { data?: { reason?: unknown } } | null)?.data?.reason === 'string'
 
 /**
  * The composer's queue engine — everything about queued turns: the per-session
@@ -301,7 +300,7 @@ export function useComposerQueue({
         notify({
           kind: 'warning',
           title: t.desktop.slashCommandIgnoredTitle,
-          message: t.desktop.slashCommandIgnoredBody
+          message: slashWithAttachmentsRefusal(text, t.desktop)
         })
 
         return false
@@ -348,8 +347,7 @@ export function useComposerQueue({
             // Cancelled, or cancelled and reopened: that later edit is not this save's to settle.
             const open = queueEditRef.current === save.edit
             // A known outcome spends the identity; an unknown one keeps it for the open edit's retry.
-            unconfirmedRef.current =
-              outcome === 'unconfirmed' && open ? { admissionId: entryId, edited, submissionId } : null
+            unconfirmedRef.current = outcome === 'unconfirmed' && open ? { admissionId: entryId, edited, submissionId } : null
 
             if (!open) {
               return
@@ -418,102 +416,91 @@ export function useComposerQueue({
 
   // `submissionId` names the restored send this draft retries: the admission (or the local entry that
   // drains under its id) keeps it, so the owner never runs the interrupted original a second time.
-  const queueCurrentDraft = useCallback(
-    (submissionId?: string) => {
-      const text = draftRef.current
+  // `prompt` queues other words than the draft's with its attachments (a typed `/queue <prompt>`).
+  const queueCurrentDraft = useCallback((submissionId?: string, prompt?: string) => {
+    const draft = draftRef.current
+    const text = prompt ?? draft
 
-      if (!activeQueueSessionKey || (!text.trim() && attachments.length === 0)) {
-        return false
-      }
+    if (!activeQueueSessionKey || (!text.trim() && attachments.length === 0)) {
+      return false
+    }
 
-      // Slash commands cannot ride alongside attachments — the drain path would
-      // reject the entry on every attempt (submitText warns + returns false) and
-      // the queue would livelock. Refuse to enqueue it in the first place.
-      if (isSlashCommandText(text) && attachments.length) {
-        notify({
-          kind: 'warning',
-          title: t.desktop.slashCommandIgnoredTitle,
-          message: t.desktop.slashCommandIgnoredBody
-        })
+    // Slash commands cannot ride alongside attachments — the drain path would
+    // reject the entry on every attempt (submitText warns + returns false) and
+    // the queue would livelock. Refuse to enqueue it in the first place.
+    if (isSlashCommandText(text) && attachments.length) {
+      notify({
+        kind: 'warning',
+        title: t.desktop.slashCommandIgnoredTitle,
+        message: slashWithAttachmentsRefusal(text, t.desktop)
+      })
 
-        return false
-      }
+      return false
+    }
 
-      // Freeze `@terminal:` chips at enqueue. Persist the chip form; keep the
-      // fenced selection in the runtime map so drain never re-resolves the live
-      // label map and localStorage never stores terminal CONTENTS (#77078).
-      const frozen = text.trim() ? freezeQueuedDraftText(text, t.composer) : { text }
+    // Freeze `@terminal:` chips at enqueue. Persist the chip form; keep the
+    // fenced selection in the runtime map so drain never re-resolves the live
+    // label map and localStorage never stores terminal CONTENTS (#77078).
+    const frozen = text.trim() ? freezeQueuedDraftText(text, t.composer) : { text }
 
-      if (!frozen) {
-        return false
-      }
+    if (!frozen) {
+      return false
+    }
 
-      // Canonical (gateway-owned) sessions admit busy input straight into the
-      // durable gateway FIFO; the row comes back as a server-owned queue entry.
-      // `fromQueue` submits skip the transport freeze, so send the frozen text.
-      // Not while the reply is paused for its continuation (store/paused-replies.ts):
-      // admitted now, the send would be drawn in the thread as the next turn's
-      // prompt between the paused reply and its continuation, and would run ahead
-      // of a continuation not yet admitted. The local queue holds it until the
-      // continuation has completed.
-      if (!replyPaused && serverOwnsComposerQueue(sessionId ?? activeQueueSessionKey)) {
-        return Promise.resolve(
-          onSubmit(frozen.frozenTransport ?? frozen.text, {
-            attachments: cloneAttachments(attachments),
-            ...(frozen.displayText ? { displayText: frozen.displayText } : {}),
-            fromQueue: true,
-            sessionId: sessionId ?? null,
-            storedSessionId: activeQueueSessionKey,
-            ...(submissionId ? { submission_id: submissionId } : {})
-          })
-        )
-          .then(accepted => {
-            if (accepted !== true) {
-              return false
-            }
-
-            if (currentQueueKeyRef.current === activeQueueSessionKey && draftRef.current === text) {
-              clearDraft()
-              scope.attachments.removeOccurrences(attachments)
-            }
-
-            return true
-          })
-          .catch(() => false)
-      }
-
-      if (
-        !enqueueQueuedPrompt(activeQueueSessionKey, {
-          ...(submissionId ? { id: submissionId } : {}),
-          text: frozen.text,
-          attachments,
+    // Canonical (gateway-owned) sessions admit busy input straight into the
+    // durable gateway FIFO; the row comes back as a server-owned queue entry.
+    // `fromQueue` submits skip the transport freeze, so send the frozen text.
+    // Not while the reply is paused for its continuation (store/paused-replies.ts):
+    // admitted now, the send would be drawn in the thread as the next turn's
+    // prompt between the paused reply and its continuation, and would run ahead
+    // of a continuation not yet admitted. The local queue holds it until the
+    // continuation has completed.
+    if (!replyPaused && serverOwnsComposerQueue(sessionId ?? activeQueueSessionKey)) {
+      return Promise.resolve(
+        onSubmit(frozen.frozenTransport ?? frozen.text, {
+          attachments: cloneAttachments(attachments),
           ...(frozen.displayText ? { displayText: frozen.displayText } : {}),
-          ...(frozen.frozenTransport ? { frozenTransport: frozen.frozenTransport } : {})
+          fromQueue: true,
+          sessionId: sessionId ?? null,
+          storedSessionId: activeQueueSessionKey,
+          ...(submissionId ? { submission_id: submissionId } : {})
         })
-      ) {
-        return false
-      }
+      )
+        .then(accepted => {
+          if (accepted !== true) {
+            return false
+          }
 
-      clearDraft()
-      // Queue entry retains blob: previews; revoke when the entry is discarded
-      // or drained into a submit that takes ownership (see composer-queue).
-      scope.attachments.clear({ retainPreviewUrls: true })
-      triggerHaptic('selection')
+          if (currentQueueKeyRef.current === activeQueueSessionKey && draftRef.current === draft) {
+            clearDraft()
+            scope.attachments.removeOccurrences(attachments)
+          }
 
-      return true
-    },
-    [
-      activeQueueSessionKey,
-      attachments,
-      clearDraft,
-      draftRef,
-      scope.attachments,
-      onSubmit,
-      replyPaused,
-      sessionId,
-      t.composer
-    ]
-  )
+          return true
+        })
+        .catch(() => false)
+    }
+
+    if (
+      !enqueueQueuedPrompt(activeQueueSessionKey, {
+        ...(submissionId ? { id: submissionId } : {}),
+        text: frozen.text,
+        attachments,
+        ...(frozen.displayText ? { displayText: frozen.displayText } : {}),
+        ...(frozen.frozenTransport ? { frozenTransport: frozen.frozenTransport } : {})
+      })
+    ) {
+      return false
+    }
+
+    clearDraft()
+    // Queue entry retains blob: previews; revoke when the entry is discarded
+    // or drained into a submit that takes ownership (see composer-queue).
+    scope.attachments.clear({ retainPreviewUrls: true })
+    triggerHaptic('selection')
+
+    return true
+  }, [activeQueueSessionKey, attachments, clearDraft, draftRef, scope.attachments, onSubmit, replyPaused, sessionId, t.composer, t.desktop])
 
   // All queue drain paths share one lock + send-then-remove sequence.
   // `pickEntry` lets each caller choose head, by-id, or skip-edited, from the
@@ -689,6 +676,20 @@ export function useComposerQueue({
     [activeQueueSessionKey, backendSwitching, busy, onSteer, queueEditRef, t.composer]
   )
 
+  // A message held for a paused reply's continuation (store/paused-replies.ts) stays queued until that has
+  // completed. Whatever sends or steers one row gets these two: the queue panel's row buttons (the hook returns
+  // them as sendQueuedNow / steerQueuedNow) and a second Enter. They ask the store as they run: a pause can
+  // begin after the render that handed them out, or while a steer is still being answered.
+  const sendQueuedUnlessPaused = useCallback(
+    (id: string) => !isReplyPaused(activeQueueSessionKey, sessionId) && sendQueuedNow(id),
+    [activeQueueSessionKey, sendQueuedNow, sessionId]
+  )
+
+  const steerQueuedUnlessPaused = useCallback(
+    async (id: string) => !isReplyPaused(activeQueueSessionKey, sessionId) && steerQueuedNow(id),
+    [activeQueueSessionKey, sessionId, steerQueuedNow]
+  )
+
   // Double-Enter while busy. The entry usually sits in the queue because the
   // first Enter's steer didn't land, so retry that: the words join the live
   // turn as a bubble, with no interrupt and no settle wait. A payload a steer
@@ -700,15 +701,10 @@ export function useComposerQueue({
 
   const deliverQueuedNow = useCallback(
     async (id: string) => {
-      // Held for a paused reply's continuation: never steered into it or sent as an interrupt of it.
-      if (replyPaused) {
-        return false
-      }
-
       const entry = activeQueueSessionKey ? getQueuedPrompts(activeQueueSessionKey).find(e => e.id === id) : undefined
 
       if (!busy || !entry || entry.displayKind || entry.displayText || !isSteerableEntry(entry)) {
-        return sendQueuedNow(id)
+        return sendQueuedUnlessPaused(id)
       }
 
       // A repeat Enter mid-steer must not interrupt the turn about to take it.
@@ -717,15 +713,17 @@ export function useComposerQueue({
       }
 
       steeringIdsRef.current.add(id)
-      const steered = await steerQueuedNow(id).finally(() => steeringIdsRef.current.delete(id))
+      const steered = await steerQueuedUnlessPaused(id).finally(() => steeringIdsRef.current.delete(id))
 
       // Settled while we asked: the idle auto-drain already owns the entry.
       return (
         steered ||
-        (busyRef.current && getQueuedPrompts(activeQueueSessionKey!).some(e => e.id === id) && sendQueuedNow(id))
+        (busyRef.current &&
+          getQueuedPrompts(activeQueueSessionKey!).some(e => e.id === id) &&
+          sendQueuedUnlessPaused(id))
       )
     },
-    [activeQueueSessionKey, busy, replyPaused, sendQueuedNow, steerQueuedNow]
+    [activeQueueSessionKey, busy, sendQueuedUnlessPaused, steerQueuedUnlessPaused]
   )
 
   // Edge-independent auto-drain: send the head whenever the session is idle and
@@ -869,8 +867,8 @@ export function useComposerQueue({
     queueEdit,
     queueParked,
     queuedPrompts,
-    sendQueuedNow,
-    steerQueuedNow,
+    sendQueuedNow: sendQueuedUnlessPaused,
+    steerQueuedNow: steerQueuedUnlessPaused,
     stepQueuedEdit
   }
 }

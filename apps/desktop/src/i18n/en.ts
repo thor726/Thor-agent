@@ -1,4 +1,4 @@
-// health: allow FILE_LINES -- locale data: translated copy for the usage-window plan UI (allowance gauges, Large/Free tags, the limit card), one key per string
+// health: allow FILE_LINES -- locale data: translated copy for the usage-window plan UI (allowance gauges, multiplier/Free chips, the limit card), one key per string
 import { FIELD_DESCRIPTIONS, FIELD_LABELS } from '@/app/settings/constants'
 
 import { enAppTour } from './en_app_tour'
@@ -9,15 +9,20 @@ import { enBoot } from './en_boot'
 import { enCatalog } from './en_catalog'
 import { enCatalogInstall } from './en_catalog_install'
 import { enClarify } from './en_clarify'
+import { enCloudSignIn } from './en_cloud_sign_in'
 import { enConnectorAccounts } from './en_connector_accounts'
 import { enConnectorCard } from './en_connector_card'
 import { enCronControl } from './en_cron_control'
 import { enGatewayGroupOpen, enSkillDeepLink } from './en_deep_links'
+import { enErrorCard } from './en_error_card'
 import { enErrorCodes } from './en_error_codes'
-import { enErrorLayers } from './en_error_layers'
 import { enExternalOpenFailed } from './en_external_open'
 import { enFirstRun } from './en_first_run'
+import { enGatewayAutostart } from './en_gateway_autostart'
 import { enGatewayHost } from './en_gateway_host'
+import { enGithubPrLink } from './en_github_pr'
+import { enInbox } from './en_inbox'
+import { enLinearIssueLink } from './en_linear_issue'
 import { enLocalModels } from './en_local_models'
 import { enMemoryLayers } from './en_memory_layers'
 import { enModelMenu } from './en_model_menu'
@@ -25,6 +30,7 @@ import { enModelSettings } from './en_model_settings'
 import { enNotices } from './en_notices'
 import { enNotifications } from './en_notifications'
 import { enOnboarding } from './en_onboarding'
+import { enPersonalities } from './en_personalities'
 import { enPluginPreviewAccess } from './en_plugin_preview_access'
 import { enPluginUpdate } from './en_plugin_update'
 import { enPluginUpdateAll } from './en_plugin_update_all'
@@ -35,13 +41,20 @@ import { enSharedMetrics } from './en_shared_metrics'
 import { enThemePicker } from './en_theme_picker'
 import { enUninstallSection } from './en_uninstall_section'
 import { enUpdateChannel } from './en_update_channel'
+import { enUpdateWait } from './en_update_wait'
+import { simplifiedAgentsCopy } from './simplified-agents'
 import type { Translations } from './types'
 
 export const en: Translations = {
+  simplifiedAgents: simplifiedAgentsCopy['en'],
   externalOpenFailed: enExternalOpenFailed,
+  githubPrLink: enGithubPrLink,
+  linearIssueLink: enLinearIssueLink,
   sharedMetrics: enSharedMetrics,
   sandbox: enSandbox,
+  gatewayAutostart: enGatewayAutostart,
   appTour: enAppTour,
+  inbox: enInbox,
   firstRun: enFirstRun,
   // English editorial copy stays in the shipped JSONL; other locales override it.
   intro: { stock: {}, custom: () => [] },
@@ -75,12 +88,9 @@ export const en: Translations = {
 
     card: {
       kindManaged: 'Managed',
-      kindCatalog: 'MCP · Catalog',
       kindCustom: 'MCP · Custom',
       kindPlugin: (plugin: string) => `MCP · Plugin ${plugin}`,
       inCatalog: 'In the Thor catalog',
-      hostedTwin: 'Managed version available',
-      alsoLocal: 'Also runs on this device',
       open: (name: string) => `Open ${name}`,
       turnServerOn: (name: string) => `Turn ${name} on`,
       turnServerOff: (name: string) => `Turn ${name} off`,
@@ -109,7 +119,6 @@ export const en: Translations = {
       verb: {
         authenticate: 'Authenticate',
         connect: 'Connect',
-        install: 'Install',
         openLogs: 'Open logs',
         reconnect: 'Reconnect',
         stopWaiting: 'Stop waiting',
@@ -137,14 +146,14 @@ export const en: Translations = {
       showAllMatches: 'Show all matches',
       segmentNoMatch: (segment: string) => `No match in ${segment}, so every match is shown.`,
       freeTierNote: 'Connections stay on this computer until you sign in.',
-      signInLine: 'Sign in to Thor to use managed apps.',
+      signInLine: 'Sign in to Thor Labs to use managed apps.',
       signIn: 'Sign in',
       managedUnavailable: 'Managed apps are not available for this account yet.',
       writeFailed: 'That change was not saved.',
       refreshFailed: 'The tool list was not refreshed.',
       disconnectNoAccount: 'Thor has no account to disconnect here. Refresh the page and try again.',
       disconnectRefused:
-        'Thor could not remove this sign-in right now. Turn the app off with the switch instead, or try again later.'
+        'Thor Labs could not remove this sign-in right now. Turn the app off with the switch instead, or try again later.'
     },
 
     add: {
@@ -190,15 +199,9 @@ export const en: Translations = {
       removeServerTitle: (name: string) => `Remove ${name}?`,
       removeServerBody: 'The entry leaves mcp.json on this computer. Nothing else is deleted.',
       appSwitch: (name: string) => `Thor can use ${name}`,
-      waysTitle: (name: string) => `Where ${name} runs`,
-      wayNotConnected: (name: string) => `Not connected yet. Sign in to ${name} in your browser.`,
-      wayHosted: 'Managed',
-      bothOn: (name: string) => `Both are on, so Thor sees every ${name} tool twice.`,
-      turnOffLocal: 'Turn off the local server',
       providedByPlugin: (plugin: string) => `Provided by plugin ${plugin}`,
       openPlugins: 'Open the Plugins tab',
-      // Verbatim, by decision of the design of record.
-      thorLine: 'Thor apps follow your account, not the profile.',
+      nousLine: 'Thor Labs apps follow your account, not the profile.',
       rulesReadOnly: 'Rules cannot be changed right now.',
       rulesAppOff: (name: string) => `Turn ${name} on to change its tools.`,
       rulesSignIn: 'Sign in to change what Thor may do here.',
@@ -216,7 +219,6 @@ export const en: Translations = {
 
     tools: {
       title: 'Tools',
-      notInstalledBody: 'Install it on this device to see the tools it brings.',
       summaryTitle: (name: string) => `What Thor may do with ${name}`,
       summaryPreviewTitle: (name: string) => `What Thor could do with ${name} once you connect`,
       summaryCount: (count: number) => `${count} tool${count === 1 ? '' : 's'}`,
@@ -255,7 +257,7 @@ export const en: Translations = {
       remove: 'Remove',
       offTitle: (name: string) => `${name} is off.`,
       offBody: 'Turn it on with the switch above to read the tools it brings.',
-      signedOutTitle: 'Sign in to Thor to read the tool list.',
+      signedOutTitle: 'Sign in to Thor Labs to read the tool list.',
       signedOutBody: 'Your servers on this computer are unaffected.',
       conflictTitle: 'Someone changed this rule while you were editing.',
       // Two sentences at most, and the second says the work is still here.
@@ -370,6 +372,11 @@ export const en: Translations = {
     off: 'Off'
   },
 
+  chatAgentChip: {
+    hideAgentName: 'Hide agent name',
+    showAgentName: 'Show agent name'
+  },
+
   fileMenu: {
     revealFinder: 'Reveal in Finder',
     revealExplorer: 'Reveal in File Explorer',
@@ -431,6 +438,10 @@ export const en: Translations = {
       disabledMessage: name => `${name} MCP disabled. Re-enable it any time from Capabilities → MCP.`,
       disableFailed: name => `Could not disable ${name} MCP.`
     },
+    configIssues: {
+      title: 'Problems in config.yaml',
+      message: count => `Thor found ${count} problem${count === 1 ? '' : 's'} in config.yaml. Those settings may be ignored until they are fixed.`
+    },
     errors: {
       elevenLabsNeedsKey: 'Voice input needs an ElevenLabs key. Add one in Settings → Keys.',
       elevenLabsRejectedKey: "ElevenLabs didn't accept your API key. Update it in Settings → Keys, then try again.",
@@ -441,6 +452,10 @@ export const en: Translations = {
       methodNotAllowed:
         "Thor' background service is out of step with the app, probably after an update. Restart it to fix this.",
       microphonePermission: 'Microphone permission was denied.',
+      errorPage: (status: null | number) =>
+        status === null
+          ? 'The server returned an error. Try again.'
+          : `The server returned an error (${status}). Try again.`,
       openaiRejectedApiKey: "OpenAI didn't accept your API key. Update it in Settings → Keys, then try again.",
       openaiTtsNeedsKey: 'Voice needs an OpenAI key. Add one in Settings → Keys.',
       codeSkewRestartRequired:
@@ -489,6 +504,8 @@ export const en: Translations = {
       rejectAction: 'Reject',
       accessTitle: 'Folder access needed',
       accessTitleNamed: session => `Folder access needed — ${session}`,
+      accessReadBody: folder => `Read only: ${folder}`,
+      accessReadWriteBody: folder => `Read and write: ${folder}`,
       networkTitle: 'Website access needed',
       networkTitleNamed: session => `Website access needed — ${session}`,
       allowAction: 'Allow',
@@ -510,9 +527,9 @@ export const en: Translations = {
   ...enBilling,
 
   sendDiagnostics: {
-    title: 'Send diagnostics to Thor',
+    title: 'Send diagnostics to Thor Labs',
     privacyNotice:
-      'This uploads a debug bundle to Thor-internal storage (not a public paste). It includes system info (OS, versions, provider, which API keys are configured — never the keys themselves) and full agent, gateway, and desktop logs (up to 512 KB each), which likely contain conversation content, tool outputs, and file paths. Secrets are redacted before upload. The bundle is viewable only by Thor staff and allowlisted Discord moderators, and auto-deletes after 14 days.',
+      'This uploads a debug bundle to Thor Labs-internal storage (not a public paste). It includes system info (OS, versions, provider, which API keys are configured — never the keys themselves) and full agent, gateway, and desktop logs (up to 512 KB each), which likely contain conversation content, tool outputs, and file paths. Secrets are redacted before upload. The bundle is viewable only by Thor Labs staff and allowlisted Discord moderators, and auto-deletes after 14 days.',
     upload: 'Upload',
     uploading: 'Uploading…',
     cancel: 'Cancel',
@@ -524,11 +541,11 @@ export const en: Translations = {
       'Your bundle was uploaded privately. Share the link below in your support thread so the team can see your logs.',
     failedTitle: 'Upload failed',
     failedHint:
-      'You can also run `thor debug share --internal` from a terminal, or `thor debug share --local` to print the report without uploading.',
+      'You can also run `thor debug share --nous` from a terminal, or `thor debug share --local` to print the report without uploading.',
     handoffLead: 'Pick up the discussion in:',
     links: {
       github: 'GitHub Issues',
-      portal: 'Thor Portal Support',
+      portal: 'Thor Market Support',
       discord: 'Discord'
     }
   },
@@ -582,6 +599,8 @@ export const en: Translations = {
       'nav.artifacts': 'Open artifacts',
       'nav.cron': 'Open scheduled jobs',
       'nav.agents': 'Open agents',
+      'nav.back': 'Go back',
+      'nav.forward': 'Go forward',
       'session.new': 'New session',
       'session.newTab': 'New session tab',
       'session.newWindow': 'New window',
@@ -668,6 +687,7 @@ export const en: Translations = {
       'profile.prev': 'Previous profile',
       'profile.toggleAll': 'Toggle all-profiles view',
       'profile.create': 'Create profile',
+      'agents.new': 'New profile (Profiles page)',
       'composer.send': 'Send message',
       'composer.newline': 'Insert newline',
       'composer.steer': 'Steer the running turn',
@@ -774,9 +794,12 @@ export const en: Translations = {
       keybinds: 'Keyboard Shortcuts',
       keysTools: 'Tools',
       keysSettings: 'Settings',
+      keysCustom: 'Custom',
       mcp: 'MCP',
       archivedChats: 'Archived Chats',
       sessions: 'Sessions',
+      usage: 'Usage',
+      system: 'System',
       backup: 'Backup & Transfer',
       backupOnly: 'Backup',
       about: 'About',
@@ -793,6 +816,7 @@ export const en: Translations = {
       failed: 'failed',
       kinds: { bundled: 'bundled', disk: 'on disk', runtime: 'runtime' },
       installModal: {
+        runInBackground: 'Run in background',
         installFromGit: 'Install from Git',
         reviewRepository: 'Review repository',
         repoPlaceholder: 'https://github.com/owner/repo',
@@ -801,7 +825,7 @@ export const en: Translations = {
         repoLabel: 'Repository',
         verified: 'Verified',
         unverified: 'Unverified',
-        reviewedByNous: 'Reviewed by Thor.',
+        reviewedByNous: 'Reviewed by Thor Labs.',
         installsAndEnables: profile => `Installs for ${profile} and turns on right away.`,
         installsOnly: profile => `Installs for ${profile}.`,
         advanced: 'Advanced',
@@ -908,9 +932,19 @@ export const en: Translations = {
       optional: '(optional)',
       createdOn: date => `Added ${date}`,
       deleteAction: 'Remove saved item',
+      editAction: 'Edit saved item',
+      editTitle: 'Edit saved item',
+      editDescription: 'Saved secrets are never shown again. Leave a secret field blank to keep its saved value.',
+      editConfirm: 'Save changes',
+      saving: 'Saving…',
+      updated: 'Saved item updated',
+      keepSecretPlaceholder: 'Leave blank to keep',
+      editUnsupported:
+        'This Thor version can’t edit saved items yet. Update Thor, or delete this item and add it again.',
       otpField: 'Authenticator key',
       otpPlaceholder: 'Base32 secret or otpauth:// link',
-      otpHint: 'The "setup key" the site shows when you enable 2FA. With it saved, Thor generates the codes itself.',
+      otpHint:
+        'The "setup key" the site shows when you enable 2FA. With it saved, Thor generates the codes itself.',
       twoFactorBadge: '2FA auto',
       deleteTitle: 'Delete this item?',
       deleteDescription: label => `"${label}" will be removed. This cannot be undone.`,
@@ -961,9 +995,16 @@ export const en: Translations = {
     modeOptions: {
       light: { label: 'Light', description: 'Bright desktop surfaces' },
       dark: { label: 'Dark', description: 'Low-glare workspace' },
-      system: { label: 'System', description: 'Follow OS appearance' }
+      system: { label: 'Auto', description: 'Follow OS appearance' }
     },
     appearance: {
+      redesign: {
+        toolViewTitle: 'Tool calls',
+        toolViewDesc: 'Simple hides raw tool payloads; Technical shows full input/output.',
+        product: 'Simple',
+        introSplashTitle: 'Welcome screen',
+        embedsTitle: 'Link previews'
+      },
       chatTextScaleTitle: 'Chat Text Size',
       chatTextScaleDesc:
         'Scales conversation text and the message editor relative to UI Scale. Sidebars and controls stay the same size.',
@@ -1039,7 +1080,7 @@ export const en: Translations = {
         'How chat messages and the composer choose their direction. Auto follows the first letter of each paragraph; pick a direction when mixed text lines up the wrong way. Code always stays left-to-right.',
       textDirection: { auto: 'Auto', rtl: 'Right-to-left', ltr: 'Left-to-right' },
       introSplashTitle: 'Intro Splash',
-      introSplashDesc: 'The wordmark and prompt shown on an empty chat.',
+      introSplashDesc: 'The logo and prompt shown on an empty chat.',
       modelPricingTitle: 'Model Pricing',
       modelPricingDesc: 'Show input, output, and cache-read prices per million tokens in the model picker.',
       reactionsTitle: 'Message Reactions',
@@ -1130,6 +1171,7 @@ export const en: Translations = {
     uninstallSection: enUninstallSection,
     backup: enBackupTransfer,
     memoryLayers: enMemoryLayers,
+    personalities: enPersonalities,
     customEndpoints: {
       active: 'Active',
       apiKeySet: 'API key set',
@@ -1176,7 +1218,13 @@ export const en: Translations = {
       screenRecording: 'Screen Recording',
       driverHealth: 'Driver health'
     },
-    about: { updates: 'Updates', channel: enUpdateChannel },
+    about: {
+      updates: 'Updates',
+      channel: enUpdateChannel,
+      prestageTitle: 'Prepare updates in the background',
+      prestageDesc: 'Download and stage app updates while Thor runs so restarting takes seconds.',
+      prestageFailed: 'Could not save background update setting'
+    },
     config: {
       minimizeToTrayTitle: 'Minimize to tray',
       minimizeToTrayDesc:
@@ -1232,7 +1280,8 @@ export const en: Translations = {
         'Allow Thor in System Settings → Privacy & Security → Input Monitoring, then retry. This gesture does not record keystrokes or capture your screen.',
       unavailable:
         'The HUD gesture helper could not start or stopped unexpectedly. Retry, or restart Thor. The existing HUD shortcut still works inside Thor.',
-      missingHelper: 'This Thor installation is missing the HUD gesture helper. Update or reinstall Thor, then retry.',
+      missingHelper:
+        'This Thor installation is missing the HUD gesture helper. Update or reinstall Thor, then retry.',
       unsupportedSession:
         'This desktop session does not support global modifier taps. Linux requires X11; Wayland is not supported.'
     },
@@ -1292,7 +1341,8 @@ export const en: Translations = {
     // v2 multi-connection registry: Settings → Gateways.
     connections: {
       title: 'Registered gateways',
-      intro: 'Manage this device and every Thor gateway it can reach through remote, SSH, or Cloud connections.',
+      intro:
+        'Manage this device and every Thor gateway it can reach through remote, SSH, or Cloud connections.',
       stagedNote:
         'Every gateway stays connected. Profiles, chats, messaging, and cron jobs stay with their gateway, and Sessions can show all of them at once.',
       launchModeTitle: 'At startup, return to Sessions on the last-used gateway',
@@ -1319,14 +1369,18 @@ export const en: Translations = {
       updateAllRunning: 'Updating all instances…',
       updateAllDone: 'Updates dispatched',
       updateAllFailed: 'Update fan-out failed',
+      updateAllConfirmTitle: 'Update Thor everywhere?',
+      updateAllConfirmDesc:
+        'Thor updates and restarts on each of these. Turns running on them stop until it is back.',
       updateSkippedCloud: 'Managed by Thor Cloud',
+      updateSkippedTargetChanged: 'Not updated: it now points at a different address than the one you confirmed',
       kindLocal: 'Local',
       kindRemote: 'Remote gateway',
       kindCloud: 'Thor Cloud',
       kindSsh: 'SSH',
       kindLocalDesc: 'The Thor runtime managed by this app.',
       kindRemoteDesc: 'A Thor gateway reachable over HTTP(S) — LAN, Tailscale, or the internet.',
-      kindCloudDesc: 'A hosted instance discovered through your Thor Cloud account.',
+      kindCloudDesc: 'A Thor Cloud machine, saved automatically once you sign in.',
       kindSshDesc: 'A Thor install reached over SSH.',
       labelTitle: 'Name',
       labelDesc: 'Required. Shown everywhere this instance appears; must be unique (e.g. “Homelab”, “Work laptop”).',
@@ -1346,7 +1400,7 @@ export const en: Translations = {
       sameBackendHint: (label: string) => `Same backend as “${label}”`,
       localAddHint: 'Local is unavailable: the managed local connection already exists (there is only ever one).',
       cloudAddHint:
-        'Tip: signing in under Thor Cloud above discovers your agents automatically — use this form only to register a known instance URL by hand.',
+        'Tip: signing in under Thor Cloud above adds your machines automatically — use this form only to register a known machine URL by hand.',
       save: 'Save connection',
       saving: 'Saving…',
       cancel: 'Cancel',
@@ -1388,40 +1442,9 @@ export const en: Translations = {
       remoteAuthHint: 'Hosted gateways use OAuth or a username and password; self-hosted ones may use a session token.',
       cloudTitle: 'Thor Cloud',
       cloudDesc: 'Sign in once to Thor Cloud and pick from the agents on your account — no URL to paste.',
-      cloudSignInTitle: 'Thor Cloud',
-      cloudSignIn: 'Sign in to Thor Cloud',
-      cloudSignedIn: 'Signed in to Thor Cloud',
-      cloudNeedsSignIn: 'Sign in to Thor Cloud to discover the agents on your account.',
-      cloudSignedInDesc: 'You are signed in. Pick an agent below; the session refreshes automatically.',
-      cloudAgentsTitle: 'Your agents',
-      cloudOrgPickerTitle: 'Choose an organization',
-      cloudOrgSelect: 'Select',
-      cloudOrgChange: 'Change org',
-      cloudOrgRole: role => `Role: ${role}`,
-      cloudLoadingAgents: 'Loading your agents…',
-      cloudNoAgents: {
-        before: 'No agents found on this account. Create one in the ',
-        linkText: 'Thor portal',
-        after: ', then refresh.'
-      },
-      cloudRefresh: 'Refresh',
-      cloudConnect: 'Connect',
-      cloudSavedTitle: 'Saved Cloud gateways',
-      cloudSavedDesc:
-        'Use a saved gateway without changing your default. Sign in below to add instances. Manage names and sign-in in the saved connections list.',
-      cloudUseSaved: 'Use gateway',
-      cloudActive: 'Active in this window',
-      cloudConnecting: 'Connecting…',
-      cloudDiscoverFailed: 'Could not load your Thor Cloud agents',
+      ...enCloudSignIn,
       cloudConnectFailed: 'Could not connect to that agent',
       cloudSignInFailed: 'Thor Cloud sign-in failed',
-      cloudSignedOutTitle: 'Signed out of Thor Cloud',
-      cloudSignedOutMessage: 'Cleared the Thor Cloud session.',
-      cloudConnectedTitle: 'Connected',
-      cloudConnectedPill: 'Connected',
-      cloudConnectedTo: name => `Connected to ${name}.`,
-      cloudAgentProvisioning: 'Provisioning…',
-      cloudStatusLabel: status => `Status: ${status}`,
       remoteUrlTitle: 'Remote URL',
       remoteUrlDesc: 'Base URL for the remote dashboard backend. Path prefixes are supported, for example /thor.',
       probing: 'Checking how this gateway authenticates…',
@@ -1522,11 +1545,27 @@ export const en: Translations = {
     keys: {
       loading: 'Loading API keys and credentials...',
       failedLoad: 'API keys failed to load',
-      empty: 'Nothing configured in this category yet.'
+      empty: 'Nothing configured in this category yet.',
+      customTitle: 'Custom Keys',
+      customHint:
+        'Environment variables in .env that Thor doesn\'t define itself. Use them for skills, scripts, MCP servers or your own tools.',
+      addCustomKey: 'Add a custom key',
+      customKeyName: 'Variable name',
+      customKeyNamePlaceholder: 'e.g. MY_SERVICE_API_KEY',
+      customKeyExists: 'A variable with this name already exists.',
+      invalidKeyName: 'Use letters, numbers and underscores only (must start with a letter or underscore).',
+      add: 'Add'
     },
     search: {
       placeholder: 'Search all settings…',
-      pill: 'Search'
+      pill: 'Search',
+      menuPlaceholder: 'Search settings…',
+      menuLabel: 'Search settings',
+      appearancePlaceholder: 'Search appearance…',
+      advancedPlaceholder: 'Search advanced…',
+      noResults: (query: string) => `No settings match “${query}”`,
+      searchAll: 'Search all settings',
+      agentPrefix: 'Agent'
     },
     profileScope: {
       appliesTo: 'Applies to',
@@ -1545,9 +1584,6 @@ export const en: Translations = {
       serverJson: 'Server JSON',
       remove: 'Remove',
       test: 'Test connection',
-      catalogLoading: 'Loading MCP catalog...',
-      catalogInstallFailed: name => `Failed to install ${name}`,
-      catalogEnvRequired: 'Fill in the required values before installing.',
       capabilitySummary: (tools, prompts, resources) =>
         `${[`${tools} tools`, ...(prompts ? [`${prompts} prompts`] : []), ...(resources ? [`${resources} resources`] : [])].join(', ')} enabled`,
       costTokens: tokens => `~${tokens} tok/call`,
@@ -1582,6 +1618,20 @@ export const en: Translations = {
       perMonth: amount => `${amount}/mo`,
       creditsPerMonth: amount => `${amount} credits/mo`,
       usageLabel: label => `${label} usage`,
+      freeTier: {
+        signIn: 'Sign in',
+        title: "You're on the Thor Labs free tier",
+        message: 'Sign in with a Thor Labs account to unlock more models and tools.',
+        caption:
+          'Runs on nous/welcome with connectors included. Signing in keeps your connectors and adds the tools that need an account and every other model.',
+        name: 'Thor Labs · free tier',
+        footnote:
+          'The free tier has no balance and nothing to pay. Payment and usage appear when you sign in with a Thor Labs account.',
+        plan: 'Free tier',
+        model: 'Model',
+        connectors: 'Connectors',
+        included: 'Included'
+      },
       amountValidation: {
         reloadTo: 'Reload-to',
         greaterThanThreshold: 'Reload-to amount must be greater than the threshold.',
@@ -1593,7 +1643,7 @@ export const en: Translations = {
       stepUp: {
         openVerification: 'Open verification page',
         dismiss: 'Dismiss',
-        waiting: 'Waiting for approval…',
+        waiting: 'Waiting for verification link…',
         verify: 'Verify to continue',
         deniedTitle: 'Verification was not approved',
         deniedBody: 'Verification finished without allowing Remote Spending for this terminal.',
@@ -1630,15 +1680,16 @@ export const en: Translations = {
 
         plan: 'Plan',
         paymentAndCredits: 'Payment & credits',
-        usage: 'Usage'
+        usage: 'Plan limits'
       },
       usage: {
-        title: 'Usage'
+        title: 'Plan limits'
       },
       buyCredits: {
         customAmount: 'Custom credit amount',
         title: 'Buy credits now',
         buyButton: 'Buy',
+        portalAction: 'Buy credits',
         processing: 'Processing… checking settlement',
         added: amount => `${amount} added. Balance is refreshing.`,
         retry: 'Retry',
@@ -1693,8 +1744,8 @@ export const en: Translations = {
       state: {
         notice: {
           loggedOut: {
-            title: 'Connect your Thor account',
-            message: 'Sign in with your Thor account to see your balance, plan and usage here.',
+            title: 'Connect your Thor Labs account',
+            message: 'Sign in with your Thor Labs account to see your balance, plan and usage here.',
             action: 'Sign in'
           },
           openPortal: 'Open portal ↗',
@@ -1710,6 +1761,8 @@ export const en: Translations = {
           description: 'Manage the card used for top-ups and subscription renewals.',
           addAction: 'Add payment method',
           updateAction: 'Update',
+          manageAction: 'Manage',
+          managePaymentMethodAction: 'Manage payment method',
           provenance: {
             autoRefill: 'auto-refill card',
             customerDefault: 'customer default',
@@ -1881,6 +1934,14 @@ export const en: Translations = {
       removeTerminalRunning: provider => `Running ${provider} disconnect in the terminal…`,
       removedTitle: 'Account removed',
       removedMessage: provider => `${provider} was removed.`,
+      revokeFailedTitle: 'Local credentials removed — remote revocation failed',
+      revokeFailedMessage: provider => `Local sign-in for ${provider} was removed, but remote revocation failed.`,
+      revokeFailedMessageWithUrl: (provider, url) => `Local sign-in for ${provider} was removed, but remote revocation failed. Revoke access at ${url}.`,
+      manageConnections: 'Manage connected apps',
+      signOutLocal: 'Sign out on this device',
+      disconnectAccount: 'Disconnect account',
+      signOutConfirm: 'Other devices signed in to this account stay connected.',
+      disconnectConfirm: 'This revokes Thor\' access with the provider and removes credentials on this device.',
       failedRemove: provider => `Could not remove ${provider}`,
       noProviderKeys: 'No provider API keys available.',
       searchKeys: 'Search providers…',
@@ -1949,14 +2010,14 @@ export const en: Translations = {
       activeBackend: 'Active',
       activeBackendHint: 'This is your active backend',
       useBackend: 'Use this backend',
-      thorIncluded: 'Included with a Thor subscription — sign in with your Thor account to activate.',
-      thorAuthNeededTitle: 'Sign in with your Thor account',
+      thorIncluded: 'Included with a Thor Labs subscription — sign in with your Thor Labs account to activate.',
+      thorAuthNeededTitle: 'Sign in with your Thor Labs account',
       thorAuthNeededMessage: provider =>
-        `${provider} is saved but will only work once you sign in with your Thor account.`,
+        `${provider} is saved but will only work once you sign in with your Thor Labs account.`,
       thorAuthSignIn: 'Sign in',
-      thorAuthDoneTitle: 'Thor account connected',
+      thorAuthDoneTitle: 'Thor Labs account connected',
       thorAuthDoneMessage: 'Your subscription backends are now active.',
-      thorAuthFailed: 'Thor sign-in did not complete',
+      thorAuthFailed: 'Thor Labs sign-in did not complete',
       thorAuthFailedMessage: 'Try again.',
       thorAuthTryAgain: 'Try again',
       noApiKeyRequired: 'No API key required.',
@@ -2021,6 +2082,10 @@ export const en: Translations = {
         switchedToLocal: 'Terminal commands now run locally. Applies to new sessions.'
       },
       browserRealProfile: {
+        unavailable:
+          'Not available: the machine running Thor has no Chrome, Edge, Brave or Chromium set as its default browser, so there is no profile to copy. Cloud agents never have one.',
+        unavailableNoProfile:
+          'Not available yet: the default browser on the machine running Thor has never been opened, so it has no profile to copy. Open it once to create one, then come back.',
         label: 'Use My Real Browser Profile',
         description:
           "Copies your default browser's logins and cookies into a managed snapshot the agent browses with, and signs the in-app Browser tab in with them too. Your live profile is never opened directly. Applies to new sessions.",
@@ -2053,6 +2118,16 @@ export const en: Translations = {
 
   skillDeepLink: enSkillDeepLink,
   skills: {
+    inventoryScopeHint:
+      'Installations are scoped to the selected agent and machine. Agent-specific tool enablement and overrides live in Agent settings. Hosted connector accounts are shared by agents using the same Thor Labs account.',
+    agentScopeHint: 'Changes apply only to this agent. Existing conversations keep their current tools.',
+    toolSecretsHint:
+      'API keys, endpoints and providers used by this agent. Provider sign-ins can be shared across agents; hosted connector accounts are shared by agents using the same Thor Labs account.',
+    openAgentSettings: 'Profile settings',
+    openToolLibrary: 'Browse the tool library',
+    remotePluginHint:
+      'Open this profile on its gateway to manage its plugins. Plugin installation uses the connected gateway.',
+    showAllToolsets: (count: number) => `Show all ${count}`,
     tabSkills: 'Skills',
     tabToolsets: 'Tools',
     configuringProfile: 'Configuring:',
@@ -2141,6 +2216,13 @@ export const en: Translations = {
       emptyHint: 'Browse the catalog below and install a reviewed plugin with one click.',
       loadFailed: 'Could not load agent plugins',
       toggleFailed: (name: string) => `Could not toggle ${name}`,
+      restartRequired: 'Restart required',
+      restartRequiredTip: 'Restart Thor for this plugin to take effect.',
+      restartRequiredToast: (name: string) => `${name} is on. Restart Thor for it to take effect.`,
+      restartRequiredBanner: (count: number, names: string) =>
+        count === 1
+          ? `${names} needs a Thor restart to take effect.`
+          : `${count} plugins need a Thor restart to take effect: ${names}.`,
       toolsetOn: (name: string, profile: string) => `${name} agent tools enabled for ${profile}`,
       toolsetOff: (name: string, profile: string) => `${name} agent tools disabled for ${profile}`,
       toolsetToggleFailed: (name: string) =>
@@ -2246,14 +2328,13 @@ export const en: Translations = {
       openLog: 'Open log',
       actionLog: 'Action log',
       alreadyInstalled: (name: string) => `"${name}" is already installed`,
-      pickerTitle: 'Skills Hub',
-      pickerBrowse: 'Browse the full hub',
-      pickerHide: 'Hide the hub browser',
-      pickerHint: 'Hit "+ Add to this Agent" on any skill — it installs and appears in the list above.',
       loadFailed: 'Skill hub failed to load',
       previewFailed: 'Skill preview failed',
       scanFailed: 'Security scan failed',
-      searchFailed: 'Hub search failed'
+      searchFailed: 'Hub search failed',
+      pickerBrowse: 'Browse',
+      pickerHide: 'Hide',
+      pickerHint: 'Browse installable skills'
     }
   },
 
@@ -2346,6 +2427,15 @@ export const en: Translations = {
     commandCenter: 'Command Center',
     appearance: 'Appearance',
     settings: 'Settings',
+    allAgents: 'All agents',
+    agentLabel: 'Agent',
+    portalBilling: 'Billing and credits are managed in Portal',
+    status: 'Status',
+    troubleshooting: 'Troubleshooting',
+    logs: 'Logs',
+    thisDevice: 'This device',
+    activeChats: 'Active chats',
+    versionLabel: 'Version',
     changeTheme: 'Change theme',
     changeColorMode: 'Change color mode…',
     pets: {
@@ -2418,7 +2508,7 @@ export const en: Translations = {
     },
     sectionEntries: {
       sessions: { title: 'Sessions panel', detail: 'Search, pin, and manage sessions' },
-      system: { title: 'System panel', detail: 'Gateway status, logs, restart/update' },
+      system: { title: 'System panel', detail: 'Gateway status, logs, and diagnostics' },
       usage: { title: 'Usage panel', detail: 'Token, cost, and skill activity' }
     },
     providerNavigate: 'Navigate',
@@ -2481,8 +2571,7 @@ export const en: Translations = {
       backup: 'Create backup',
       backupDesc: 'Zip config, memories, skills, and sessions',
       debugShare: 'Debug share',
-      debugShareDesc:
-        'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
+      debugShareDesc: 'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
       debugShareConfirm: 'Upload debug report to a public paste?',
       debugShareConfirmDesc:
         'Uploads a summary to a public paste service: Thor, Python and OS versions, connected platform and toolset names, config key names (no values) and warning/error counts. It contains no log lines or message text. Pastes auto-delete after 6 hours; if paste.rs is unreachable, the dpaste.com fallback keeps them public for 1 day and they cannot be deleted early.',
@@ -2520,21 +2609,31 @@ export const en: Translations = {
   },
 
   messaging: {
+    sections: { setUp: 'Set up', notSetUp: 'Not set up' },
+    manage: 'Manage',
+    setUp: 'Set up',
+    filter: 'Filter',
+    filterShow: 'Show',
+    clearSearch: 'Clear search',
+    waitingChip: count => `${count} waiting`,
+    turnOn: name => `Turn on ${name}`,
+    noChanges: 'No changes to save',
+    emptyTitle: 'No messaging platforms found',
+    emptyQuery: query => `No platforms match “${query}”.`,
+    emptyBody: 'Try another search or filter.',
     catalog: {
       sectionTitle: 'Available to install',
       badges: { official: 'Official', verified: 'Verified' },
       notInstalled: 'Not installed',
-      intro: (name: string) =>
-        `${name} is a plugin from the Thor catalog. Install turns it on, then you can enter its credentials here.`,
+      intro: (name: string) => `${name} is a plugin from the Thor catalog. Install turns it on, then you can enter its credentials here.`,
       disclosure: 'Disclosure:',
       install: 'Install',
       installing: 'Installing…',
       installed: (name: string) => `${name} installed`,
       installedDetail: 'Enter its credentials to connect it.',
       installFailed: (name: string) => `Could not install ${name}`,
-      lazyOff:
-        'Automatic plugin installs are off (security.allow_lazy_installs), so Thor does not install it from here.',
-      runCommand: 'Install it from a terminal:'
+      lazyOff: 'Automatic plugin installs are off (security.allow_lazy_installs), so Thor does not install it from here.',
+      runCommand: 'Install it from a terminal:',
     },
     search: 'Search messaging...',
     statusFilter: {
@@ -2579,6 +2678,8 @@ export const en: Translations = {
     replaceValue: 'Replace current value',
     openDocs: 'Open docs',
     clearField: key => `Clear ${key}`,
+    clearConfirmTitle: key => `Clear ${key}?`,
+    clearConfirmDesc: platform => `${platform} loses this saved value. Paste it again to restore it.`,
     addListEntry: 'Add another',
     removeListEntry: 'Remove',
     listEntryPlaceholder: 'Enter an ID',
@@ -2630,6 +2731,9 @@ export const en: Translations = {
       linkedAccounts: 'Linked accounts',
       unlink: 'Unlink',
       unlinkFailed: 'Couldn’t unlink that account',
+      unlinkConfirmTitle: 'Unlink this account?',
+      unlinkConfirmDesc: (account, platform) =>
+        `${account} can no longer message Thor on ${platform} until it links again.`,
       stepOpen: (platform: string) => `1. Scan the code with your phone, or open the bot in ${platform}.`,
       stepSend: '2. Send the bot this message from the account you want to link:',
       open: (platform: string) => `Open ${platform}`,
@@ -2642,10 +2746,9 @@ export const en: Translations = {
       refused: (platform: string) => `${platform} refused the link. Get a new code and try again.`,
       qrAlt: (platform: string) => `QR code for the shared ${platform} bot`,
       managed: 'Managed by Team Gateway',
-      managedNote: (platform: string) =>
-        `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
-      managedIntro: "This agent's accounts are linked from Thor Portal.",
-      openPortal: 'Link accounts in Thor Portal',
+      managedNote: (platform: string) => `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
+      managedIntro: "This agent's accounts are linked from Thor Market.",
+      openPortal: 'Link accounts in Thor Market',
       noNewAccount: (platform: string) =>
         `The code is no longer active and no new account appeared. If your ${platform} account isn't listed, get a new code and try again.`
     },
@@ -2813,8 +2916,7 @@ export const en: Translations = {
     fieldDeliver: 'Deliver to',
     fieldDeliverOnly: 'Deliver payload only',
     fieldSignature: 'Signature',
-    fieldSignatureHint:
-      'The only signature scheme this route accepts. GitHub, GitLab and Linear deliveries need their own pin.',
+    fieldSignatureHint: 'The only signature scheme this route accepts. GitHub, GitLab and Linear deliveries need their own pin.',
     signatureOptions: {
       generic: 'Generic (timestamped)',
       github: 'GitHub',
@@ -3252,7 +3354,8 @@ export const en: Translations = {
       capabilities: 'Capabilities',
       messaging: 'Messaging',
       artifacts: 'Artifacts',
-      cron: 'Scheduled jobs'
+      cron: 'Scheduled jobs',
+      inbox: 'Inbox'
     },
     searchAria: 'Search sessions',
     searchPlaceholder: 'Search sessions…',
@@ -3291,6 +3394,7 @@ export const en: Translations = {
     showMoreIn: (count, label) => `Show ${count} more in ${label}`,
     loading: 'Loading…',
     loadMore: 'Load more',
+    loadOlder: 'Load older',
     loadCount: step => `Load ${step} more`,
     messageCount: count => `${count} ${count === 1 ? 'message' : 'messages'}`,
     toolCallCount: count => `${count} ${count === 1 ? 'tool call' : 'tool calls'}`,
@@ -3303,6 +3407,7 @@ export const en: Translations = {
       copyId: 'Copy ID',
       export: 'Export',
       branchFrom: 'Branch',
+      branchTag: branch => `branch ${branch}`,
       rename: 'Rename…',
       archive: 'Archive',
       unarchive: 'Unarchive',
@@ -3311,6 +3416,9 @@ export const en: Translations = {
       hideTabBar: 'Hide tab bar',
       openInNewTab: 'Open in new tab',
       openInSplit: 'Open in split',
+      alreadyOpen: 'Already open',
+      // Spoken name for the disabled row item: visible text plus why it cannot be used.
+      openInNewTabAlreadyOpen: 'Open in new tab, unavailable, already open',
       copyIdFailed: 'Could not copy session ID',
       sessionActions: 'Session actions',
       sessionRunning: 'Session running',
@@ -3319,6 +3427,26 @@ export const en: Translations = {
       finishedUnread: 'Finished — unread',
       backgroundRunning: 'Background task running',
       draftSession: 'Draft — nothing sent yet',
+      statusWorking: 'Working',
+      statusNeedsYou: 'Needs you',
+      statusNeedsInput: 'Needs input',
+      statusDelegatingSimple: count => `${count} running`,
+      statusDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagent' : 'subagents'}`,
+      statusBackgroundSimple: 'Running',
+      statusBackgroundAdvanced: 'Background job',
+      popoverWorkingSimple: count => `Writing reply · ${count} ${count === 1 ? 'task' : 'tasks'} running`,
+      popoverWorkingAdvanced: count => `Writing reply · ${count} ${count === 1 ? 'subagent' : 'subagents'} running`,
+      popoverDelegatingSimple: count => `Finishing up · ${count} ${count === 1 ? 'task' : 'tasks'} left`,
+      popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagent' : 'subagents'} running`,
+      taskStatusRunning: 'Running',
+      taskStatusDone: 'Done',
+      srDelegatingSimple: count => `reply ready, ${count} ${count === 1 ? 'task' : 'tasks'} still running`,
+      srDelegatingAdvanced: count => `reply ready, ${count} ${count === 1 ? 'subagent' : 'subagents'} still running`,
+      srAllTasksDoneSimple: 'all tasks done',
+      srAllTasksDoneAdvanced: 'all subagents done',
+      rollupNeedsYou: count => `${count} needs you`,
+      rollupWorking: count => `${count} working`,
+      rollupRunning: count => `${count} running`,
       handoffOrigin: platform => `Handed off from ${platform}`,
       ownedByProfile: profile => `Profile: ${profile}`,
       renamed: 'Renamed',
@@ -3361,6 +3489,7 @@ export const en: Translations = {
     placeholderStarting: 'Starting Thor...',
     placeholderReconnecting: 'Reconnecting to Thor…',
     placeholderFollowUp: 'Send follow-up',
+    browseAllSessions: 'Browse all sessions…',
     newSessionPlaceholders: [
       'What are we building?',
       'Give Thor a task',
@@ -3400,6 +3529,7 @@ export const en: Translations = {
     stopDictation: 'Stop dictation',
     transcribingDictation: 'Transcribing dictation',
     voiceControls: 'Voice',
+    sessionControls: 'Session controls',
     voiceEngine: 'Voice chat engine',
     voiceEngineChained: 'Speech-to-text + Thor voice',
     voiceEngineLive: 'GPT-Live (full-duplex, delegates to Thor)',
@@ -3411,6 +3541,8 @@ export const en: Translations = {
     speakReplies: 'Read replies aloud',
     stopSpeakingReplies: 'Stop reading replies aloud',
     wakeWord: phrase => `Wake word "${phrase}"`,
+    wakeWordLabel: 'Wake word',
+    wakeWordHint: phrase => `Say "${phrase}" to start`,
     wakeWordListening: phrase => `Wake word: "${phrase}" — listening`,
     wakeWordOff: phrase => `Wake word: "${phrase}" — off`,
     wakeWordPausedVoice: phrase => `Wake word: "${phrase}" — paused during voice chat`,
@@ -3452,25 +3584,19 @@ export const en: Translations = {
       '/queue': 'Queue a prompt for the next turn, or list/edit/rm/move/clear queued prompts',
       '/steer': 'Inject a message after the next tool call without interrupting',
       '/goal': 'Set a standing goal Thor works on across turns until achieved',
-      '/heartbeat': 'Set a recurring prompt that re-enters this session when idle',
       '/refine': 'Review this conversation now and save lessons to memory/skills',
       '/review': 'Spawn an independent subagent to review the work just discussed (PR, code, docs)',
       '/loop': 'Re-run a prompt on a recurring interval in this session',
       '/plan': 'Write a markdown implementation plan to .thor/plans/ without executing anything',
       '/moa': 'Run one prompt through the default Mixture of Agents preset, then restore your model',
-      '/subgoal': 'Add or manage extra criteria on the active goal',
       '/status': 'Show current session status',
-      '/egress': 'Show Docker egress proxy status',
       '/context':
         'Show detailed context window view with usage gauge, category breakdown, compression stats, and throughput',
       '/whoami': 'Show your slash command access (admin / user)',
       '/profile': 'Switch the active Thor profile',
-      '/codex-runtime': 'Toggle codex app-server runtime for OpenAI/Codex models',
       '/personality': 'Set a predefined personality',
-      '/battery': 'Toggle a color-coded battery indicator in the status bar',
       '/timestamps': 'Toggle [HH:MM] timestamps on messages and /history',
       '/diff': 'Show git changes in the working directory',
-      '/focus': 'Toggle focus view — show only your prompt and the final response',
       '/yolo': 'Toggle YOLO — auto-approve dangerous commands',
       '/approvals': 'Show or set the persistent dangerous-command approval mode',
       '/reasoning': 'Reasoning effort or display [<level> [--global]|show|hide|full|clamp]',
@@ -3488,12 +3614,9 @@ export const en: Translations = {
       '/browser': 'Manage the agent browser [connect|disconnect|status]',
       '/palette': 'Open the fuzzy command palette (also Ctrl+P)',
       '/usage': 'Show token usage and rate limits; `reset` redeems a banked Codex limit reset',
-      '/subscription': 'View your Thor plan and change it in the browser',
-      '/topup': 'Show your Thor balance and manage billing on the portal',
       '/platform': 'Pause, resume, or list a failing gateway platform',
       '/version': 'Show Thor Agent version',
-      '/debug':
-        'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
+      '/debug': 'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
       '/model': 'Switch the model for this session'
     },
     hotkeyDescs: {
@@ -3571,6 +3694,38 @@ export const en: Translations = {
     snippetsDesc: 'Pick a starter prompt to drop into the composer.',
     dropFiles: 'Drop files to attach',
     dropSession: 'Drop to link this chat',
+    messageThor: 'Message Thor',
+    portalPlaceholders: [
+      agent => `Ask ${agent} anything`,
+      agent => `Give ${agent} a task`,
+      agent => `Automate something with ${agent}`
+    ],
+    talkToThor: 'Talk to Thor',
+    dictate: 'Dictate',
+    cancelDictation: 'Cancel dictation',
+    stopAndSend: 'Stop and send',
+    dictationStarted: 'Dictation started',
+    dictationAdded: 'Dictation added to your message',
+    dictationCanceled: 'Dictation canceled',
+    thorWorking: 'Thor is working',
+    stopAnnouncement: 'Stopped',
+    thorListening: agent => `${agent} is listening…`,
+    thorTalking: agent => `${agent} is talking…`,
+    announceListening: agent => `${agent} is listening`,
+    announceTalking: agent => `${agent} is talking`,
+    thorMuted: agent => `${agent} is muted`,
+    voiceConversationEnded: 'Voice conversation ended',
+    fileAdded: name => `${name} added`,
+    voiceOptions: 'Voice options',
+    voiceSettings: 'Voice settings',
+    addFilesOrLinks: 'Add files or links',
+    filesAndPhotos: 'Files and photos',
+    link: 'Link',
+    attachTipSimple: paste => `Drag files or paste (${paste})`,
+    attachTipAdvanced: '@ for files, / for commands',
+    moreOptions: 'More options',
+    changeModel: 'Change model',
+    queuedForRun: 'Queued · sends when this run finishes',
     snippets: {
       codeReview: {
         label: 'Code review',
@@ -3595,6 +3750,8 @@ export const en: Translations = {
     showStack: 'Show status stack',
     agents: 'Agents',
     background: count => `${count} Background`,
+    backgroundTask: 'Background task',
+    subagent: 'Subagent',
     goalActive: 'Goal active',
     goalBlocked: 'Goal blocked',
     goalDone: 'Goal done',
@@ -3604,6 +3761,7 @@ export const en: Translations = {
     todos: (done, total) => `Tasks ${done}/${total}`,
     previousTodos: (done, total) => `Previous tasks ${done}/${total}`,
     running: 'Running',
+    tasksRunning: count => `${count} task${count === 1 ? '' : 's'} running`,
     stop: 'Stop',
     dismiss: 'Dismiss',
     exit: code => `exit ${code}`,
@@ -3741,6 +3899,10 @@ export const en: Translations = {
       branchOffFrom: base => `New branch from ${base}`,
       switchTo: branch => `Switch to ${branch}`,
       switchFailed: branch => `Could not switch to ${branch}`,
+      branchInFolder: (branch, folder) => `${branch}, checked out in ${folder}`,
+      sessionBranches: count => (count === 1 ? '1 branch' : `${count} branches`),
+      sessionBranchesTitle: 'Branches this chat is working on',
+      mainLane: 'This chat',
       worktrees: 'Worktrees'
     }
   },
@@ -3780,6 +3942,8 @@ export const en: Translations = {
     openDownloadPage: 'Open download page',
     latestBody: 'You’re running the latest version.',
     latestBodyBackend: 'The backend is running the latest version.',
+    latestBodyBackendTrack: track => `The backend is running the latest version (${track}).`,
+    latestBodyBackendAhead: track => `The backend is ahead of the latest release (${track}).`,
     allSetTitle: 'You’re all set',
     availableTitle: 'New update available',
     availableBody: 'A new version of Thor is ready to install.',
@@ -3789,6 +3953,9 @@ export const en: Translations = {
     availableBodyAppInstaller:
       'A new version of Thor is ready. Thor will close, Windows will finish the update, and Thor will reopen on its own.',
     updateNow: 'Update now',
+    restartToUpdate: 'Restart to update',
+    updateStagedReady: 'Update ready — restart to apply',
+    updatePreparingBackground: 'Preparing update in the background…',
     maybeLater: 'Maybe later',
     moreChanges: count => `+ ${count} more change${count === 1 ? '' : 's'} included.`,
     copyFullLog: 'Copy full changelog',
@@ -3818,7 +3985,8 @@ export const en: Translations = {
     errorTitle: 'Update didn’t finish',
     errorBody: 'No worries — nothing was lost. You can try again now.',
     blockerTitle: 'Close local previews to update Thor?',
-    blockerBody: 'Thor needs to stop these local previews before updating. This will not modify or delete your files.',
+    blockerBody:
+      'Thor needs to stop these local previews before updating. This will not modify or delete your files.',
     foreignBlockerTitle: 'Close other processes to update Thor',
     foreignBlockerBody:
       'Thor can’t safely close these processes automatically. Close the app, terminal, or service that owns each one, then try the update again.',
@@ -3846,6 +4014,7 @@ export const en: Translations = {
     changeLogOther: 'Other improvements',
     changeLogFallbackLabel: 'In this update',
     changeLogFallbackItem: 'Improvements and fixes',
+    wait: enUpdateWait,
     applyStatus: {
       preparing: 'Updating backend…',
       pulling: 'Backend updating…',
@@ -3921,7 +4090,8 @@ export const en: Translations = {
     installTo: 'Will install to',
     retryAfterRun: 'I’ve run it -- retry',
     setupChoiceTitle: 'Set up Thor Desktop',
-    setupChoiceDesc: 'Connect this app to a Thor gateway you already run, or install Thor locally on this computer.',
+    setupChoiceDesc:
+      'Connect this app to a Thor gateway you already run, or install Thor locally on this computer.',
     setupChoiceDescLocal: 'Install Thor on this computer, or connect to a Thor gateway you already run.',
     connectExistingTitle: 'Connect to existing Thor',
     connectExistingShort: 'Connect existing',
@@ -3985,6 +4155,77 @@ export const en: Translations = {
 
   onboarding: enOnboarding,
 
+  freeTier: {
+    providerRowTitle: 'Thor Labs · free tier',
+    providerRowPitch: 'Sign in with a Thor Labs account to unlock more models and tools.',
+    readyTitle: 'Thor is ready.',
+    readyCaption: 'Free · connectors included',
+    begin: 'Begin',
+    signInInstead: 'Sign in with a Thor Labs account instead',
+    otherProviders: 'Other providers',
+    stripTitle: 'Free Thor Labs inference and connectors are now available.',
+    stripBody: 'Open the model picker to try them, or sign in with a Thor Labs account.',
+    openModelPicker: 'Open model picker',
+    dismiss: 'Dismiss',
+    providerName: 'Thor Labs',
+    statusLabel: model => `Thor Labs · ${model}`,
+    signIn: 'Sign in',
+    signInHeading: 'Sign in with a Thor Labs account to unlock more models and tools.',
+    settingUp: 'Setting up free inference…',
+    finishInBrowser: 'Finish in your browser',
+    doNotShare: 'Do not share it.',
+    openPageAgain: 'Open page again',
+    waiting: 'Waiting for sign-in…',
+    finishingHeading: 'Finishing sign-in…',
+    finishingBody: 'Approved in the browser. Collecting your account tokens.',
+    signedInAsLabel: 'Signed in as',
+    signedIn: 'Signed in.',
+    completedBody: 'Your account now carries inference and tools.',
+    reconnect: 'Reconnect',
+    openConnectors: 'Open Connectors',
+    defaultModel: 'Default model',
+    change: 'Change',
+    done: 'Done',
+    notNow: 'Not now',
+    tryAgain: 'Try again',
+    didNotComplete: "Sign-in didn't finish",
+    timedOutHeading: 'That sign-in link has expired',
+    timedOutBody: "Start again whenever you're ready. You're still on the free Thor Labs service.",
+    errorBody: "Sign-in didn't finish. Try again whenever you're ready.",
+    busyHeading: 'Almost there',
+    busyBody: wait =>
+      `Thor couldn't finish signing you in because the Thor Labs service is busy. Try again in ${wait}. Your session is still here in the meantime.`,
+    unreachableBody:
+      "Thor couldn't reach the Thor Labs service to finish signing you in. Check your internet connection and try again. Your session is still here.",
+    alreadySignedInHeading: 'Already signed in.',
+    alreadySignedInBody: 'This Thor is already signed in to a Thor Labs account.',
+    offer: {
+      heading: 'Keep going with Thor',
+      body: "You're on the free allowance. If you keep using Thor, you'll start running into limits. Sign in with a free Thor Labs account for a bigger allowance.",
+      signIn: 'Sign in',
+      notNow: 'Not now'
+    },
+    setupFailed: {
+      gateClosed:
+        "This version of Thor can't start without a Thor Labs account. Sign in or create one, it's free and only takes a minute.",
+      paused:
+        'Using Thor without signing in is paused for a moment. Thor will keep checking. Signing in is free and gets you going right now.',
+      rateLimited: wait =>
+        `Lots of people are getting started right now, so Thor will try again in ${wait}. Signing in is free and skips the wait.`,
+      unreachable:
+        "Thor couldn't reach the Thor Labs service. Check your internet connection, then tap Try again. Or connect another provider for now.",
+      serverError: 'The Thor Labs service had a hiccup. Tap Try again in a moment, or connect another provider for now.',
+      powRequired:
+        "The Thor Labs server asked for a proof of work, but that isn't implemented in your Agent yet. Sign in or create a free Thor Labs account to continue.",
+      locked: "This session can't continue without signing in. Sign in or create a free Thor Labs account to keep going.",
+      generic:
+        "Thor couldn't set up free access without signing in. Signing in is free, or connect another provider.",
+      signInBelow: 'Signing in is free. Pick Thor Labs below.',
+      tryAgain: 'Try again',
+      retrying: 'Trying again…'
+    }
+  },
+
   modelPicker: {
     title: 'Switch model',
     current: 'current:',
@@ -3998,7 +4239,7 @@ export const en: Translations = {
     localDownloadsHeading: 'Local',
     noAuthenticatedProviders: 'No authenticated providers.',
     pro: 'Pro',
-    proNeedsSubscription: 'Pro models need a paid Thor subscription.',
+    proNeedsSubscription: 'Pro models need a paid Thor Labs subscription.',
     free: 'Free',
     freeTier: 'Free tier',
     priceTitle: 'Input / Output price per million tokens',
@@ -4022,10 +4263,13 @@ export const en: Translations = {
     limitThenWaitLarge: 'Large models paused until then',
     percentUsed: percent => `${percent} used`,
     resetsIn: duration => `resets in ${duration}`,
-    usageLevels: { free: 'Free', top_tier: 'Large' },
+    usageFree: 'Free',
+    usageBasis: model => `1× = ${model} price`,
+    usageMultiplierTip: (multiplier, model) =>
+      `Uses about ${multiplier}× as much of your plan's usage per request as ${model}.`,
+    usageLessTip: model => `Uses less of your plan's usage per request than ${model}.`,
     sectionRecommended: 'Recommended',
-    sectionOther: 'Other models',
-    largeFootnote: 'Large models also use your monthly large-model limit.'
+    sectionOther: 'Other models'
   },
 
   modelVisibility: {
@@ -4066,9 +4310,12 @@ export const en: Translations = {
       updateFailed: 'Model option update failed',
       fastFailed: 'Fast mode update failed',
       daybreak: 'Daybreak',
-      daybreakFailed: 'Daybreak update failed'
+      daybreakFailed: 'Daybreak update failed',
+      extendedContext: (size: string) => `${size} context`
     },
     gatewayMenu: {
+      connectionLabel: 'Connection',
+      inferenceLabel: 'Inference',
       gateway: 'Gateway',
       connected: 'Connected',
       connecting: 'Connecting',
@@ -4082,9 +4329,27 @@ export const en: Translations = {
       connection: label => `Connection: ${label}`,
       recentActivity: 'Recent activity',
       viewAllLogs: 'View all logs →',
-      messagingPlatforms: 'Messaging platforms'
+      messagingPlatforms: 'Messaging platforms',
+      machineStatus: (machine, status) => `${machine} status: ${status}`,
+
+      address: 'Address',
+      deviceActions: device => `Device details and actions: ${device}`,
+      expandAgentsFor: device => `Expand agents for ${device}`,
+      collapseAgentsFor: device => `Collapse agents for ${device}`,
+      openInSettings: 'Open in settings',
+      ordering: 'Ordering',
+      troubleshootConnection: 'Troubleshoot connection',
+      viewActivity: 'View activity',
+      reconnectDevice: 'Reconnect this device',
+      checkAgain: 'Check again',
+      switchToMachine: 'Switch to this gateway',
+      machineSettings: 'Gateways',
+      restartTitle: 'Restart the gateway?',
+      restartBody: 'Turns running on this gateway stop. It comes back in a few seconds and reconnects on its own.'
     },
     approvalMode: {
+      perProfile: 'Per profile',
+      perProfileDescription: 'Approval modes are set per profile. Open a bot or profile to change its mode.',
       title: 'Approval mode',
       ariaLabel: mode => `Approval mode: ${mode}`,
       manual: 'Manual',
@@ -4116,6 +4381,12 @@ export const en: Translations = {
       closeCommandCenter: 'Close Command Center',
       openCommandCenter: 'Open Command Center',
       showTerminal: 'Show terminal',
+      promptCacheLive: 'Cache live',
+      promptCacheCold: 'Cache cold',
+      promptCacheLiveTitle: until =>
+        `Prompt cache is live until ${until} — your next message reuses it, so it costs less and starts faster`,
+      promptCacheColdTitle: 'Prompt cache is cold — your next message re-processes the whole prompt at full price',
+      togglePromptCache: 'Prompt cache',
       hideTerminal: 'Hide terminal',
       gateway: 'Gateway',
       backend: 'Backend',
@@ -4142,6 +4413,7 @@ export const en: Translations = {
       toggleTerminal: 'Terminal',
       toggleTokensPerSecond: 'Tokens per second',
       toggleVersion: 'Version & updates',
+      toggleFreeTier: 'Free tier',
       toggleWorkspace: 'Workspace',
       cacheHitRateTitle: 'Prompt cache hit rate this session — cached tokens cost less, so higher is cheaper',
       tokensPerSecondTitle: 'Output tokens per second, averaged over the last 10 model calls',
@@ -4259,8 +4531,8 @@ export const en: Translations = {
     terminalCloseAll: 'Close all',
     terminalNewOn: 'New terminal on…',
     terminalGatewayRemoved: 'Removed gateway',
-    terminalGatewayRemovedBody: "The gateway this terminal ran on was removed, so it can't reopen. Close this tab.",
-    terminalGatewayNoShellBody: "This gateway has no shell access, so this terminal can't reopen. Close this tab.",
+    terminalGatewayRemovedBody: 'The gateway this terminal ran on was removed, so it can\'t reopen. Close this tab.',
+    terminalGatewayNoShellBody: 'This gateway has no shell access, so this terminal can\'t reopen. Close this tab.',
     terminalDisconnectedBody: 'Terminal disconnected. Press Enter to start a new shell; scrollback is preserved.',
     terminalDropUploadFailed: name => `Could not upload ${name}`,
     terminalDropTooLargeTitle: 'Too large to upload',
@@ -4347,6 +4619,12 @@ export const en: Translations = {
     advanced: {
       label: 'Advanced',
       description: 'For developers. Terminal, files, diffs, statusbar and layouts, as you set them.'
+    },
+    actions: {
+      switchToAdvanced: 'Switch to Advanced mode',
+      switchToSimple: 'Switch to Simple mode',
+      currentlySimple: 'Currently Simple',
+      currentlyAdvanced: 'Currently Advanced'
     }
   },
 
@@ -4357,6 +4635,7 @@ export const en: Translations = {
     hideStripTab: title => `Hide ${title}`,
     zoneMenuLabel: title => `Zone options for ${title}`,
     lastTabKeptTitle: 'Last tab stays',
+    resizePanes: 'Resize panes',
     lastTabKeptBody: 'This zone needs at least one visible tab. Show another tab first, or collapse the whole sidebar.',
     toggleStripTab: title => `Toggle ${title} tab`,
     minimize: 'Minimize',
@@ -4429,6 +4708,7 @@ export const en: Translations = {
     thread: {
       loadingSession: 'Loading session',
       showEarlier: 'Show earlier messages',
+      showNewer: 'Show newer messages',
       loadingResponse: 'Thor is loading a response',
       loadingLocalModel: model => `Loading ${model} into memory`,
       processingPrompt: 'Processing prompt',
@@ -4440,6 +4720,8 @@ export const en: Translations = {
       thought: 'Thought',
       thoughtBriefly: 'Thought briefly',
       thoughtFor: duration => `Thought for ${duration}`,
+      worked: 'Worked',
+      workedFor: duration => `Worked for ${duration}`,
       turnDuration: duration => `This turn took ${duration}`,
       today: time => `Today, ${time}`,
       yesterday: time => `Yesterday, ${time}`,
@@ -4452,7 +4734,12 @@ export const en: Translations = {
       responseContinuing: 'Continuing…',
       responseStopped: 'Response stopped',
       contentRefusedNotice: "This message was refused by the model's safety filter — try a different query.",
-      ...enErrorLayers,
+      failedTurnRetry: {
+        before: 'Your request was not processed. ',
+        action: 'Send it again',
+        after: ' if you still want me to carry it out.'
+      },
+      ...enErrorCard,
       errorCodes: enErrorCodes,
       errorAuthKinds: {
         api_key: {
@@ -4496,7 +4783,8 @@ export const en: Translations = {
       errorOpenThorFolderFailed: 'Could not open the Thor folder',
       errorUpdateApiKey: 'Update API key',
       errorSignInAgain: provider => `Sign in to ${provider} again`,
-      errorSignInFreeTier: 'Sign in with a Thor account',
+      errorSignInFreeTier: 'Sign in or sign up for Thor Market',
+      errorConnectProvider: 'Use a different provider',
       errorOauthExpired: provider => `Your ${provider} sign-in expired or was revoked. Sign in again to keep chatting.`,
       errorOpenLogs: 'Open logs',
       errorOpenLogsFailed: 'Could not open the logs folder',
@@ -4512,6 +4800,8 @@ export const en: Translations = {
       readAloudFullResponseHint: 'Shift-click: read the full response',
       editMessage: 'Edit message',
       expandMessage: 'Expand message',
+      pinPrompts: 'Pin prompts',
+      unpinPrompts: 'Unpin prompts',
       scrollToBottom: 'Scroll to bottom',
       stop: 'Stop',
       restorePrevious: 'Restore previous checkpoint',
@@ -4563,6 +4853,7 @@ export const en: Translations = {
       copyFile: 'Copy file',
       copyPath: 'Copy path',
       failedCalls: (count: number) => `${count} tool call${count === 1 ? '' : 's'} failed`,
+      notRecordedCalls: (count: number) => `${count} more tool call${count === 1 ? '' : 's'} not recorded`,
       skillActivity: {
         loading: 'Loading skill',
         loaded: 'Loaded skill',
@@ -4589,6 +4880,12 @@ export const en: Translations = {
       resultUnavailable: 'Result unavailable',
       resultInterrupted: 'Interrupted',
       memoryWriteNoted: 'Memory write noted',
+      previewSummary: size => `Showing preview (${size} total)`,
+      previewSummaryUnknown: 'Showing preview',
+      showAllOutput: 'Show all',
+      loadingFullOutput: 'Loading…',
+      loadFullOutputFailed: 'Could not load full output',
+      retryLoadFullOutput: 'Try again',
       actions: {
         read: 'Read',
         reading: 'Reading',
@@ -4658,10 +4955,11 @@ export const en: Translations = {
     gatewayDisconnected: 'Thor is offline right now. Reconnect, then send it again.',
     reconnect: 'Reconnect',
     sudoSendFailed: 'Could not send sudo password',
+    sudoRequestClosed: 'The command stopped waiting for the password. Run it again.',
     secretSendFailed: 'Could not send secret',
     sudoTitle: 'Administrator password',
     sudoDesc:
-      'Review the command before entering your sudo password. Your password is sent to the agent running it and cached for this session.',
+      'Review the command before entering your sudo password. Thor keeps it in memory and passes it to sudo, not to the model, for this command and any later sudo command in this session. The command output still goes to the model.',
     sudoCommandUnavailable:
       'This agent did not provide the command. Cancel if you cannot verify it in the conversation.',
     sudoInstallDesc:
@@ -4700,7 +4998,11 @@ export const en: Translations = {
 
   desktop: {
     audioReadFailed: 'Could not read recorded audio',
+    sessionOpenFailed: "Couldn't open this session",
     sessionUnavailable: 'Session unavailable',
+    sessionOwnerConflictTitle: "Couldn't open this chat",
+    sessionOwnerConflictBody:
+      'Another chat with the same ID is already open. Close it first, or open this chat in a new window.',
     createSessionFailed: 'Could not create a new session',
     promptFailed: 'Prompt failed',
     providerCredentialRequired: 'Add a provider credential before sending your first message.',
@@ -4708,6 +5010,7 @@ export const en: Translations = {
     slashCommandIgnoredTitle: 'Command not sent',
     slashCommandIgnoredBody:
       'Slash commands cannot be combined with attachments. Remove the attachment or send the command separately.',
+    steerAttachmentsIgnoredBody: "Steer can't carry attachments; use /queue or send it after the turn.",
     desktopCommands: 'Desktop commands',
     skillCommandsAvailable: count => `${count} skill commands available.`,
     warningLine: message => `warning: ${message}`,
@@ -4724,6 +5027,7 @@ export const en: Translations = {
     setProfileFailed: 'Failed to set profile',
     sttDisabled: 'Speech-to-text is disabled in settings.',
     stopFailed: 'Stop failed',
+    stopRetry: 'Retry',
     regenerateFailed: 'Regenerate failed',
     editFailed: 'Edit failed',
     editTurnUnavailable: 'This turn is no longer in server history (it may have been compressed away).',
@@ -4772,6 +5076,8 @@ export const en: Translations = {
     openImage: 'Open image',
     downloadImage: 'Download image',
     savingImage: 'Saving image',
+    previousImage: 'Previous image',
+    nextImage: 'Next image',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     resetZoom: 'Reset zoom',
@@ -4844,6 +5150,17 @@ export const en: Translations = {
         text: 'Files, terminal, review and the in-app browser share the right side.'
       }
     }
+  },
+
+  pageDescriptions: {
+    library: 'Images, files and links your agents made or saved, all in one place.',
+    agent: 'What this agent can do, what it knows, and when it works on its own.',
+    providers: 'The AI services your agents run on. Sign in with an account or add a key.',
+    toolsKeys: 'Keys that let your agents use outside tools, like web search or voice.',
+    mainModel: 'The model new chats start with, and how hard it thinks.',
+    behavior: 'How your agents talk to you and what they show in a chat.',
+    projectsDiscovery:
+      'Where your agents work on this computer, and which folders Thor checks for projects.'
   },
 
   errors: {

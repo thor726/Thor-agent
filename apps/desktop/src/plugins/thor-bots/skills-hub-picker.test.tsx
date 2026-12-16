@@ -9,14 +9,13 @@
  * frame's contentWindow and the identifier is charset-checked.
  */
 
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type * as ThorSdk from '@thor/plugin-sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { translateBots } from './i18n-test-helper'
 
-const HUB_ORIGIN = 'https://thor726.github.io/Thor-agent'
-const FALLBACK_HUB_ORIGIN = 'https://thor726.github.io'
+const HUB_ORIGIN = 'https://thor726.github.io'
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -53,7 +52,7 @@ interface PickMessage {
 function openHubBrowser() {
   const { container } = render(<HubSkillsSection />)
 
-  fireEvent.click(screen.getByRole('button', { name: /browse the full hub/i }))
+  fireEvent.click(screen.getByRole('button', { name: /^browse$/i }))
 
   const frame = container.querySelector('iframe')
 
@@ -82,8 +81,6 @@ function routedInstallCalls() {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  // Opening the hub browser now HEAD-probes the primary picker URL; default to
-  // a healthy probe so every non-fallback test stays hermetic and offline.
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true }))
 })
 
@@ -93,74 +90,18 @@ afterEach(() => {
 })
 
 describe('hub pick messages', () => {
-  it('uses GitHub Pages when the Vercel hub probe is unavailable', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false }))
-
+  it('embeds the GitHub Pages hub picker', () => {
     const frame = openHubBrowser()
 
-    await waitFor(() =>
-      expect(frame.getAttribute('src')).toBe(`${FALLBACK_HUB_ORIGIN}/Thor-agent/docs/skills?embed=picker`)
-    )
+    expect(frame.getAttribute('src')).toBe(HUB_ORIGIN + '/Thor-agent/docs/skills?embed=picker')
   })
 
-  it('uses GitHub Pages when the probe request fails', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('network error')))
-
-    const frame = openHubBrowser()
-
-    await waitFor(() =>
-      expect(frame.getAttribute('src')).toBe(`${FALLBACK_HUB_ORIGIN}/Thor-agent/docs/skills?embed=picker`)
-    )
-  })
-
-  it('uses GitHub Pages when the probe hangs past its deadline', async () => {
-    vi.useFakeTimers()
-    // AbortSignal.timeout's internal timer bypasses vi's fake clock — route it
-    // through setTimeout so the deadline is deterministic here.
-    vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => {
-      const controller = new AbortController()
-      setTimeout(() => controller.abort(new DOMException('Timed out', 'TimeoutError')), ms)
-
-      return controller.signal
-    })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(
-        (_url: string, options: RequestInit) =>
-          new Promise((_resolve, reject) => {
-            options.signal?.addEventListener('abort', () =>
-              reject(new DOMException('The user aborted a request.', 'AbortError'))
-            )
-          })
-      )
-    )
-
-    try {
-      const frame = openHubBrowser()
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(8_000)
-      })
-
-      expect(frame.getAttribute('src')).toBe(`${FALLBACK_HUB_ORIGIN}/Thor-agent/docs/skills?embed=picker`)
-    } finally {
-      vi.restoreAllMocks()
-      vi.useRealTimers()
-    }
-  })
-
-  it('keeps the Vercel picker when the probe succeeds', async () => {
-    const frame = openHubBrowser()
-
-    await waitFor(() => expect(frame.getAttribute('src')).toBe(`${HUB_ORIGIN}/docs/skills?embed=picker`))
-  })
-
-  it('accepts an install message from the fallback picker frame', () => {
+  it('accepts an install message from the picker frame on the hub origin', () => {
     const frame = openHubBrowser()
 
     postPick(
       { identifier: 'nous/web-research', name: 'Web Research', type: 'thor-skill-pick' },
-      { origin: FALLBACK_HUB_ORIGIN, source: frame.contentWindow }
+      { origin: HUB_ORIGIN, source: frame.contentWindow }
     )
 
     expect(installCalls()).toEqual([['skills.manage', { action: 'install', query: 'nous/web-research' }]])
@@ -210,7 +151,7 @@ describe('hub pick messages', () => {
       />
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /browse the full hub/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^browse$/i }))
     const frame = container.querySelector('iframe') as HTMLIFrameElement
 
     postPick(
@@ -290,7 +231,7 @@ describe('hub pick messages', () => {
   it('stops listening once the hub browser is closed', () => {
     const frame = openHubBrowser()
 
-    fireEvent.click(screen.getByRole('button', { name: /hide the hub browser/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^hide$/i }))
     postPick(
       { identifier: 'nous/web-research', name: 'Web Research', type: 'thor-skill-pick' },
       {

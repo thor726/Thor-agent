@@ -159,7 +159,7 @@ class TestCommandBypassActiveSession:
 # Tests: non-bypass-set commands (no dedicated Level-2 handler) also bypass
 # instead of interrupting + being discarded.  Regression for the Discord
 # ghost-slash-command bug where /model, /reasoning, /voice, /insights, /title,
-# /resume, /retry, /undo, /compress, /usage, /reload-mcp,
+# /resume, /retry, /undo, /compress, /usage, /reload,
 # /sethome, /reset silently interrupted the running agent.
 # ---------------------------------------------------------------------------
 
@@ -176,7 +176,7 @@ class TestAllResolvableCommandsBypassGuard:
             ("/model claude-sonnet-4", "model"),
             ("/model", "model"),
             ("/resume yesterday", "resume"),
-            ("/reload-mcp", "reload-mcp"),
+            ("/reload mcp", "reload"),
             ("/new", "new"),
             ("/bg summarize HN", "background"),
         ],

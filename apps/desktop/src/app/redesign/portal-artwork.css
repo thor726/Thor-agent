@@ -1,0 +1,249 @@
+/* Thor artwork: hammer, lightning and forge geometry painted with gradients.
+ *
+ * The artwork keys are storage-stable (a pick made before this redesign keeps
+ * resolving); what each key paints is Thor's own: black forge ground, gold
+ * lightning diagonals, ember glows, rune grids. No bitmaps — the geometry is
+ * resolution-free and the shell never waits on an image decode. "None" (the
+ * fresh-install default) paints the plain forge-black / warm-paper canvas.
+ */
+
+:root[data-shell='portal'] {
+  --portal-artwork-ground-photo: #07070d;
+  --portal-artwork-ground-light: #f7f3e8;
+  --artwork-paint: none;
+  --artwork-blend: normal;
+  --artwork-veil: transparent;
+  --artwork-panel-noise: none;
+  --artwork-stage-noise: none;
+}
+
+/* ── Dark artworks ────────────────────────────────────────────────────────── */
+
+:root.dark[data-shell='portal']:not([data-custom-skin]):is(
+    [data-artwork-dark='ascend'],
+    [data-artwork-dark='cathedral'],
+    [data-artwork-dark='forest'],
+    [data-artwork-dark='angel'],
+    [data-artwork-dark='sword'],
+    [data-artwork-dark='throne'],
+    [data-artwork-dark='lattice'],
+    [data-artwork-dark='wing'],
+    [data-artwork-dark='karborn'],
+    [data-artwork-dark='vanilla']
+  ) {
+  --portal-surface-canvas: var(--portal-artwork-ground-photo);
+}
+
+/* Mjolnir: a gold hammer-glow rising from the lower right, bolt diagonal. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='ascend'] {
+  --artwork-paint:
+    linear-gradient(115deg, transparent 62%, color-mix(in srgb, #ffd700 16%, transparent) 62.2%, transparent 63%),
+    radial-gradient(60% 50% at 78% 88%, color-mix(in srgb, #ffd700 22%, transparent), transparent 70%),
+    radial-gradient(40% 32% at 12% 8%, color-mix(in srgb, #ffd700 10%, transparent), transparent 70%);
+}
+
+/* Asgard: twin gold pillars of light over the forge black. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='cathedral'] {
+  --artwork-paint:
+    linear-gradient(90deg, transparent 18%, color-mix(in srgb, #ffd700 12%, transparent) 18.2%, transparent 26%),
+    linear-gradient(90deg, transparent 72%, color-mix(in srgb, #ffd700 12%, transparent) 72.2%, transparent 80%),
+    radial-gradient(50% 36% at 50% 0%, color-mix(in srgb, #ffd700 14%, transparent), transparent 70%);
+}
+
+/* Stormfield: rain of thin lightning diagonals. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='forest'] {
+  --artwork-paint:
+    repeating-linear-gradient(115deg, transparent 0 90px, color-mix(in srgb, #ffd700 7%, transparent) 90px 91px, transparent 91px 180px),
+    radial-gradient(70% 50% at 50% 110%, color-mix(in srgb, #ffd700 12%, transparent), transparent 70%);
+}
+
+/* Valkyrie: a wide gold wing of light, drawn as two swept diagonals. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='angel'] {
+  --artwork-paint:
+    linear-gradient(160deg, transparent 40%, color-mix(in srgb, #ffd700 18%, transparent) 40.2%, transparent 52%),
+    linear-gradient(20deg, transparent 40%, color-mix(in srgb, #ffd700 14%, transparent) 40.2%, transparent 52%),
+    radial-gradient(45% 35% at 50% 18%, color-mix(in srgb, #ffd700 16%, transparent), transparent 70%);
+}
+
+/* Stormblade: one bright diagonal cut. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='sword'] {
+  --artwork-paint:
+    linear-gradient(125deg, transparent 48%, color-mix(in srgb, #ffd700 30%, transparent) 48.15%, color-mix(in srgb, #fff6c9 45%, transparent) 48.3%, transparent 48.6%),
+    radial-gradient(55% 40% at 82% 12%, color-mix(in srgb, #ffd700 14%, transparent), transparent 70%);
+}
+
+/* High Seat: a gold horizon and throne glow. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='throne'] {
+  --artwork-paint:
+    linear-gradient(180deg, transparent 68%, color-mix(in srgb, #ffd700 20%, transparent) 68.15%, transparent 69%),
+    radial-gradient(38% 30% at 50% 68%, color-mix(in srgb, #ffd700 20%, transparent), transparent 70%);
+}
+
+/* Runes: a fine gold grid, the forge's tally marks. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='lattice'] {
+  --artwork-paint:
+    repeating-linear-gradient(90deg, transparent 0 47px, color-mix(in srgb, #ffd700 6%, transparent) 47px 48px),
+    repeating-linear-gradient(0deg, transparent 0 47px, color-mix(in srgb, #ffd700 6%, transparent) 47px 48px),
+    radial-gradient(60% 45% at 50% 50%, color-mix(in srgb, #ffd700 8%, transparent), transparent 75%);
+}
+
+/* Lightning: the bolt itself, two struck diagonals meeting mid-canvas. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='wing'] {
+  --artwork-paint:
+    linear-gradient(112deg, transparent 54%, color-mix(in srgb, #ffd700 34%, transparent) 54.15%, transparent 55%),
+    linear-gradient(68deg, transparent 44%, color-mix(in srgb, #ffd700 26%, transparent) 44.15%, transparent 45%),
+    radial-gradient(40% 30% at 56% 42%, color-mix(in srgb, #ffd700 18%, transparent), transparent 70%);
+}
+
+/* Forge: ember heat from below. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='karborn'] {
+  --artwork-paint:
+    radial-gradient(80% 55% at 50% 118%, color-mix(in srgb, #ff9d00 30%, transparent), transparent 70%),
+    radial-gradient(45% 32% at 50% 104%, color-mix(in srgb, #ffd700 26%, transparent), transparent 70%);
+}
+
+/* Ember: a quiet gold hatch on the forge black. */
+:root.dark[data-shell='portal']:not([data-custom-skin])[data-artwork-dark='vanilla'] {
+  --artwork-paint: repeating-linear-gradient(
+    115deg,
+    transparent 0 26px,
+    color-mix(in srgb, #ffd700 5%, transparent) 26px 27px
+  );
+}
+
+/* ── Light artworks ───────────────────────────────────────────────────────── */
+
+:root[data-shell='portal']:not(.dark):not([data-custom-skin])[data-artwork-light='vanilla'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-light);
+  --artwork-paint: repeating-linear-gradient(
+    115deg,
+    transparent 0 26px,
+    color-mix(in srgb, #8a6d00 7%, transparent) 26px 27px
+  );
+}
+
+:root[data-shell='portal']:not(.dark):not([data-custom-skin])[data-artwork-light='none'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-light);
+}
+
+:root[data-shell='portal']:not(.dark):not([data-custom-skin])[data-artwork-light='ascend'] {
+  --portal-surface-canvas: var(--portal-artwork-ground-light);
+  --artwork-paint:
+    linear-gradient(115deg, transparent 62%, color-mix(in srgb, #8a6d00 18%, transparent) 62.2%, transparent 63%),
+    radial-gradient(60% 50% at 78% 88%, color-mix(in srgb, #ffd700 30%, transparent), transparent 70%);
+  --portal-surface-stage-veil: color-mix(
+    in srgb,
+    var(--portal-raw-pure-white) calc(80% + 10% * var(--artwork-sidebar-docked, 0)),
+    transparent
+  );
+}
+
+/* ── Thumbnails ("Make it yours") ─────────────────────────────────────────── */
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='ascend'] {
+  --discovery-artwork-image: radial-gradient(70% 60% at 75% 90%, #ffd70066, transparent 70%),
+    linear-gradient(115deg, transparent 60%, #ffd70040 60.5%, transparent 62%), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='cathedral'] {
+  --discovery-artwork-image: linear-gradient(90deg, transparent 20%, #ffd70030 20.5%, transparent 32%),
+    linear-gradient(90deg, transparent 68%, #ffd70030 68.5%, transparent 80%), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='forest'] {
+  --discovery-artwork-image: repeating-linear-gradient(115deg, transparent 0 18px, #ffd70026 18px 19px),
+    linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='angel'] {
+  --discovery-artwork-image: linear-gradient(160deg, transparent 38%, #ffd70045 38.5%, transparent 55%),
+    linear-gradient(20deg, transparent 38%, #ffd70038 38.5%, transparent 55%), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='sword'] {
+  --discovery-artwork-image: linear-gradient(125deg, transparent 47%, #ffd70080 47.4%, #fff6c9 47.8%, transparent 48.4%),
+    linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='throne'] {
+  --discovery-artwork-image: radial-gradient(45% 35% at 50% 68%, #ffd70055, transparent 70%),
+    linear-gradient(180deg, transparent 67%, #ffd70055 67.4%, transparent 68.4%), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='lattice'] {
+  --discovery-artwork-image: repeating-linear-gradient(90deg, transparent 0 15px, #ffd70022 15px 16px),
+    repeating-linear-gradient(0deg, transparent 0 15px, #ffd70022 15px 16px), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='wing'] {
+  --discovery-artwork-image: linear-gradient(112deg, transparent 53%, #ffd7008c 53.4%, transparent 54.4%),
+    linear-gradient(68deg, transparent 43%, #ffd7006b 43.4%, transparent 44.4%), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='karborn'] {
+  --discovery-artwork-image: radial-gradient(85% 60% at 50% 118%, #ff9d0080, transparent 70%),
+    radial-gradient(50% 38% at 50% 104%, #ffd7006b, transparent 70%), linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal'] .discovery-artwork[data-artwork='vanilla'] {
+  --discovery-artwork-image: repeating-linear-gradient(115deg, transparent 0 12px, #ffd7001f 12px 13px),
+    linear-gradient(#0d0d16, #07070d);
+}
+
+:root[data-shell='portal']:not(.dark) .discovery-artwork[data-artwork='vanilla'] {
+  --discovery-artwork-image: repeating-linear-gradient(115deg, transparent 0 12px, #8a6d0026 12px 13px),
+    linear-gradient(#fffdf5, #f7f3e8);
+}
+
+:root[data-shell='portal']:not(.dark) .discovery-artwork[data-artwork='ascend'] {
+  --discovery-artwork-image: radial-gradient(70% 60% at 75% 90%, #ffd70080, transparent 70%),
+    linear-gradient(115deg, transparent 60%, #8a6d004d 60.5%, transparent 62%), linear-gradient(#fffdf5, #f7f3e8);
+}
+
+/* ── Painters ─────────────────────────────────────────────────────────────── */
+
+:root[data-shell='portal'] [data-contrib-shell],
+:root[data-shell='portal'] [data-overlay-surface][data-page-surface],
+:root[data-shell='portal'] [data-slot='page-toolbar'] {
+  background: var(--artwork-paint);
+  background-color: var(--portal-surface-canvas);
+  background-blend-mode: var(--artwork-blend);
+}
+
+:root[data-shell='portal']
+  [data-tree-group]:not([data-pane-host], [data-composer-owner]):is([data-zone-page], :has([data-chat-landing='true'])),
+:root[data-shell='portal'] [data-chat-surface][data-chat-landing='true'],
+:root[data-shell='portal'] [data-overlay-surface][data-page-surface] {
+  --artwork-veil: var(--portal-surface-stage-veil);
+}
+
+:root[data-shell='portal']
+  [data-tree-group]:not([data-pane-host], [data-composer-owner]):is(
+    [data-zone-pane='files'],
+    [data-zone-pane='review'],
+    [data-zone-pane^='preview-tile']
+  ) {
+  background: linear-gradient(var(--portal-sidebar-panel-background));
+}
+
+:root[data-shell='portal'] [data-overlay-surface][data-page-surface] [data-glass-raised],
+:root[data-shell='portal'] [data-slot='composer-dock'][data-redesigned-composer]:not([data-popped-out])::before,
+:root[data-shell='portal'] [data-slot='aui_sticky-prompt-edge'] {
+  background: linear-gradient(var(--artwork-veil)), var(--artwork-paint);
+  background-color: var(--portal-surface-canvas);
+  background-blend-mode: normal, var(--artwork-blend);
+}
+
+:root[data-shell='portal'] [data-page-surface] .page-sidebar-panel {
+  background: linear-gradient(var(--portal-sidebar-panel-background)), var(--artwork-paint);
+  background-color: var(--portal-surface-canvas);
+  background-blend-mode: normal, var(--artwork-blend);
+}
+
+:root[data-shell='portal'] [data-page-surface] [data-tour='overlay-nav'] {
+  background: var(--portal-sidebar-background);
+}
+
+:root[data-shell='portal'] [data-tree-group] :is([data-chat-surface], [data-slot='composer-bounds']) {
+  background-color: transparent;
+}

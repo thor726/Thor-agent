@@ -22,3 +22,16 @@ def test_sidebar_flags_reject_coercion():
             with pytest.raises(ValidationError):
                 SessionRename(**{field: value})
         assert getattr(SessionRename(**{field: False}), field) is False
+
+
+def test_project_membership_tri_state_parsing():
+    assigned = SessionRename(project_membership={'state': 'assigned', 'project_id': 'p1'})
+    assert assigned.project_membership.model_dump(exclude_none=True) == {
+        'state': 'assigned', 'project_id': 'p1'}
+    assert SessionRename(project_membership={'state': 'detached'}).project_membership.state == 'detached'
+    assert SessionRename(project_membership={'state': 'auto'}).project_membership.state == 'auto'
+    assert 'project_membership' not in SessionRename().model_fields_set
+    with pytest.raises(ValidationError):
+        SessionRename(project_membership={'state': 'bogus'})
+    with pytest.raises(ValidationError):
+        SessionRename(project_membership={'state': 'auto', 'extra': 1})

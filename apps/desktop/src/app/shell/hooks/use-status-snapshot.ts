@@ -21,6 +21,8 @@ const REFRESH_MS = 60_000
 // answer resets it; focus returns and `setup.ready` still check at once.
 const LOCAL_DOWN_RECHECK_MS = [60_000, 120_000, 300_000]
 
+// The scope the cached free-tier verdict was read under. Module-level because
+
 type GatewayRequester = <T = unknown>(method: string, params?: Record<string, unknown>) => Promise<T>
 
 export function useStatusSnapshot(
@@ -101,22 +103,22 @@ export function useStatusSnapshot(
       // user is working in another app.
       document.visibilityState === 'visible' && document.hasFocus()
 
-    // Inference readiness. Not on the periodic tick: it changes only at
-    // seams the backend announces (`setup.ready` at boot) or that this window
-    // crosses (open, return from another app), so it runs once per seam
-    // instead of every 60s.
+    // Inference readiness. Not on the periodic tick:
+    // both change only at seams the backend announces (`setup.ready` at boot)
+    // or that this window crosses (open, return from another app), so they
+    // run once per seam instead of every 60s.
     const refreshReadiness = async () => {
       if (gatewayState !== 'open') {
         return
       }
 
-      const inferenceResult = await evaluateRuntimeReadiness(requestGateway)
+      const [inferenceResult] = await Promise.allSettled([evaluateRuntimeReadiness(requestGateway)])
 
-      if (cancelled) {
+      if (cancelled || inferenceResult.status !== 'fulfilled') {
         return
       }
 
-      const inference = inferenceResult
+      const inference = inferenceResult.value
 
       if (inference.source !== 'fallback') {
         // runtime_check/setup_status returned an authoritative boolean.

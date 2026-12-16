@@ -14,6 +14,15 @@ export const arCommandCenter = {
     commandCenter: 'مركز الأوامر',
     appearance: 'المظهر',
     settings: 'الإعدادات',
+    allAgents: 'كل الوكلاء',
+    agentLabel: 'الوكيل',
+    portalBilling: 'تُدار الفوترة والأرصدة في البوابة',
+    status: 'الحالة',
+    troubleshooting: 'استكشاف الأخطاء',
+    logs: 'السجلات',
+    thisDevice: 'هذا الجهاز',
+    activeChats: 'المحادثات النشطة',
+    versionLabel: 'الإصدار',
     changeTheme: 'تغيير الثيم',
     changeColorMode: 'تغيير نمط الألوان',
     pets: {
@@ -172,6 +181,18 @@ export const arCommandCenter = {
     }
   },
   messaging: {
+    sections: { setUp: 'تم الإعداد', notSetUp: 'لم يتم الإعداد' },
+    manage: 'إدارة',
+    setUp: 'إعداد',
+    filter: 'تصفية',
+    filterShow: 'عرض',
+    clearSearch: 'مسح البحث',
+    waitingChip: count => `${count} في الانتظار`,
+    turnOn: name => `تشغيل ${name}`,
+    noChanges: 'لا توجد تغييرات لحفظها',
+    emptyTitle: 'لم يتم العثور على منصات مراسلة',
+    emptyQuery: query => `لا توجد منصات تطابق «${query}».`,
+    emptyBody: 'جرّب بحثًا أو تصفية أخرى.',
     catalog: {
       sectionTitle: 'متاح للتثبيت',
       badges: { official: 'رسمي', verified: 'موثّق' },
@@ -184,7 +205,7 @@ export const arCommandCenter = {
       installedDetail: 'أدخل بيانات الاعتماد لربطها.',
       installFailed: (name: string) => `تعذّر تثبيت ${name}`,
       lazyOff: 'التثبيت التلقائي للإضافات متوقف (security.allow_lazy_installs)، لذا لا يثبّتها Thor من هنا.',
-      runCommand: 'ثبّتها من الطرفية:'
+      runCommand: 'ثبّتها من الطرفية:',
     },
     search: 'بحث',
     statusFilter: {
@@ -218,13 +239,14 @@ export const arCommandCenter = {
     relayLink: {
       title: 'Team Gateway',
       badge: 'لا حاجة لرمز بوت',
-      intro: (platform: string) =>
-        `يصل ${platform} إلى هذا الوكيل عبر بوت Thor المشترك. اربط حسابك في ${platform} ثم راسل البوت للتحدث مع وكيلك.`,
+      intro: (platform: string) => `يصل ${platform} إلى هذا الوكيل عبر بوت Thor المشترك. اربط حسابك في ${platform} ثم راسل البوت للتحدث مع وكيلك.`,
       link: (platform: string) => `ربط ${platform}`,
       linkAnother: (platform: string) => `ربط حساب ${platform} آخر`,
       linkedAccounts: 'الحسابات المرتبطة',
       unlink: 'إلغاء الربط',
       unlinkFailed: 'تعذر إلغاء ربط هذا الحساب',
+      unlinkConfirmTitle: 'إلغاء ربط هذا الحساب؟',
+      unlinkConfirmDesc: (account, platform) => `لن يتمكن ${account} من مراسلة Thor على ${platform} حتى يُربط مجددًا.`,
       stepOpen: (platform: string) => `1. امسح الرمز بهاتفك، أو افتح البوت في ${platform}.`,
       stepSend: '2. أرسل هذه الرسالة إلى البوت من الحساب الذي تريد ربطه:',
       open: (platform: string) => `فتح ${platform}`,
@@ -237,12 +259,10 @@ export const arCommandCenter = {
       refused: (platform: string) => `رفض ${platform} الربط. احصل على رمز جديد وحاول مرة أخرى.`,
       qrAlt: (platform: string) => `رمز QR لبوت ${platform} المشترك`,
       managed: 'تتم إدارته عبر Team Gateway',
-      managedNote: (platform: string) =>
-        `يتولى Team Gateway المراسلة في هذا المثيل، لذا يوقف البوابة الاتصال المباشر بـ ${platform} عند كل تشغيل. لتشغيله بجانب المرحّل، اضبط GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true في بيئة البوابة (الاتصال المباشر يمنع المثيل من التقلص إلى الصفر وقد يسلّم الرسائل مرتين).`,
-      managedIntro: 'تُربط حسابات هذا الوكيل من Thor Portal.',
-      openPortal: 'اربط الحسابات في Thor Portal',
-      noNewAccount: (platform: string) =>
-        `لم يعد الرمز نشطًا ولم يظهر حساب جديد. إذا لم يكن حسابك في ${platform} مدرجًا، فاحصل على رمز جديد وحاول مرة أخرى.`
+      managedNote: (platform: string) => `يتولى Team Gateway المراسلة في هذا المثيل، لذا يوقف البوابة الاتصال المباشر بـ ${platform} عند كل تشغيل. لتشغيله بجانب المرحّل، اضبط GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true في بيئة البوابة (الاتصال المباشر يمنع المثيل من التقلص إلى الصفر وقد يسلّم الرسائل مرتين).`,
+      managedIntro: 'تُربط حسابات هذا الوكيل من ThorHub.',
+      openPortal: 'اربط الحسابات في ThorHub',
+      noNewAccount: (platform: string) => `لم يعد الرمز نشطًا ولم يظهر حساب جديد. إذا لم يكن حسابك في ${platform} مدرجًا، فاحصل على رمز جديد وحاول مرة أخرى.`
     },
     telegramQr: {
       title: 'اختر طريقة ربط بوت Telegram',
@@ -290,6 +310,8 @@ export const arCommandCenter = {
     replaceValue: 'استبدال القيمة',
     openDocs: 'فتح الوثائق',
     clearField: key => `مسح ${key}`,
+    clearConfirmTitle: key => `مسح ${key}؟`,
+    clearConfirmDesc: platform => `سيفقد ${platform} هذه القيمة المحفوظة. الصقها مجددًا لاستعادتها.`,
     addListEntry: 'إضافة آخر',
     removeListEntry: 'إزالة',
     listEntryPlaceholder: 'أدخل معرّفًا',

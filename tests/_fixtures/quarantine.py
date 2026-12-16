@@ -1666,8 +1666,37 @@ QUARANTINED: dict[str, str] = {
     "tests/gateway/test_plugin_idle_task_housekeeping.py::test_after_an_in_process_restart_only_the_new_housekeeping_records":
         "quarantined rc.17t: run 47871870300 FLAKY shard 1/3 KeyError 'wisdom:promote' (in-process restart race, old run's task still going); passed on CI retry; passes on Dell pre-entry 1/1",
 
-}
+    # sync-v1 gate batch: runs 49145693213 + 49152980541 shard 2/3 FLAKY
+    # in both, empty AssertionError (turn reply never arrived under load,
+    # same signature as quarantined sibling). Passed on CI retry both runs;
+    # passes on Dell pre-entry 1/1.
+    "tests/gateway/test_messaging_refine_without_cached_agent.py::test_bare_refine_runs_while_automatic_reviews_are_disabled":
+        "quarantined sync-v1 gate: runs 49145693213/49152980541 FLAKY shard 2/3 empty AssertionError both runs; passed on CI retry; passes on Dell pre-entry 1/1",
+    # sync-v1 gate batch: FLAKY in both runs (TimeoutError, then
+    # assert 'starting' == 'ready' — editor MCP cold-start under load,
+    # same class as quarantined siblings in this file). Passed on CI
+    # retry both runs; passes on Dell pre-entry 1/1.
+    "tests/acp_adapter/test_gateway_editor_mcp.py::test_native_cold_editor_rebind_applies_changed_secret":
+        "quarantined sync-v1 gate: runs 49145693213/49152980541 FLAKY shard 2/3 editor MCP cold-start timeout/starting-vs-ready; passed on CI retry; passes on Dell pre-entry 1/1",
+    # sync-v1 gate batch: shared module-scope lost_listen_race fixture;
+    # FLAKY run 49145693213 (address-in-use / websocket handshake
+    # timeout in peer), final ERROR at setup run 49152980541 (peer
+    # timeout 120s). Passes on Dell pre-entry (5/5 with token variants).
+    "tests/gateway/test_webapp_listener_fallback.py::test_a_webapp_listener_failing_after_its_mount_leaves_native_clients_a_listener":
+        "quarantined sync-v1 gate: run 49145693213 FLAKY + 49152980541 final ERROR at setup shard 2/3, shared webapp peer fixture handshake/port race; passes on Dell pre-entry",
+    "tests/gateway/test_webapp_listener_fallback.py::test_the_private_listener_after_a_failed_webapp_mount_is_mains":
+        "quarantined sync-v1 gate: run 49145693213 FLAKY + 49152980541 final ERROR at setup shard 2/3, shared webapp peer fixture handshake/port race; passes on Dell pre-entry",
+    "tests/gateway/test_webapp_listener_fallback.py::test_a_webapp_that_loses_its_port_replaces_the_browser_credential":
+        "quarantined sync-v1 gate: run 49145693213 FLAKY + 49152980541 final ERROR at setup shard 2/3, shared webapp peer fixture handshake/port race; passes on Dell pre-entry",
+    # sync-v1 gate batch: same shared webapp peer fixture, FLAKY run
+    # 49145693213 ERROR at setup (websocket handshake timeout in peer).
+    # Passes on Dell pre-entry (5/5 with the three above).
+    "tests/gateway/test_webapp_listener_fallback.py::test_a_browser_credential_that_cannot_be_stored_leaves_native_clients_mains_listener[token-is-a-folder]":
+        "quarantined sync-v1 gate: run 49145693213 FLAKY shard 2/3 ERROR at setup, shared webapp peer fixture handshake race; passed on CI retry; passes on Dell pre-entry",
+    "tests/gateway/test_webapp_listener_fallback.py::test_a_browser_credential_that_cannot_be_stored_is_the_reason_given[token-is-a-folder]":
+        "quarantined sync-v1 gate: run 49145693213 FLAKY shard 2/3 ERROR at setup, shared webapp peer fixture handshake race; passed on CI retry; passes on Dell pre-entry",
 
+}
 
 def quarantine_reason(nodeid: str) -> str | None:
     """Reason for *nodeid* when it is quarantined, else None."""

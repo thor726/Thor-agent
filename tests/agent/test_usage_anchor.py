@@ -163,7 +163,7 @@ class TestAnchorInvalidation:
     def test_persist_and_restore_across_processes(self, tmp_path):
         """A fresh agent (desktop per-turn ``serve``, ``--resume``) adopts the persisted anchor
         while the durable transcript still matches, and clears it once it does not."""
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB(db_path=tmp_path / "state.db")
         sid = "anchor-restore"

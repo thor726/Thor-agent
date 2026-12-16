@@ -13,6 +13,14 @@ export const frBoot = {
       startingDesktopConnection: 'Démarrage de la connexion desktop',
       startingThorDesktop: 'Démarrage de Thor Desktop…'
     },
+    // Les textes de démarrage de la Webapp : un onglet de navigateur ne nomme pas l’app de bureau (lib/boot-copy).
+    webapp: {
+      ready: 'Thor est prêt',
+      steps: {
+        startingConnection: 'Démarrage de la connexion',
+        startingThor: 'Démarrage de Thor…'
+      }
+    },
     errors: {
       backgroundExited: "Le processus en arrière-plan de Thor s'est arrêté.",
       backgroundExitedDuringStartup: "Le processus en arrière-plan de Thor s'est arrêté pendant le démarrage.",
@@ -60,11 +68,11 @@ export const frBoot = {
       signOutAndSignIn: 'Se déconnecter et se reconnecter',
       remoteFailureHint:
         "Vérifiez l'URL du gateway et la connexion dans les paramètres du gateway, ou passez au gateway local.",
-      cloudDownTitle: "L'agent Thor Cloud est indisponible",
+      cloudDownTitle: "L'agent Thor Labs Cloud est indisponible",
       cloudDownDescription:
-        "L'agent cloud géré par Thor auquel ce gateway se connecte renvoie une erreur serveur. Il ne peut pas être redémarré depuis ici — vérifiez son état, passez au gateway local ou contactez l'assistance.",
+        "L'agent cloud géré par Thor Labs auquel ce gateway se connecte renvoie une erreur serveur. Il ne peut pas être redémarré depuis ici — vérifiez son état, passez au gateway local ou contactez l'assistance.",
       cloudDownHint:
-        "Les boutons ci-dessous ouvrent le portail Thor, pour consulter et contrôler l'instance, ainsi que notre Discord pour obtenir de l'aide.",
+        "Les boutons ci-dessous ouvrent le portail Thor Labs, pour consulter et contrôler l'instance, ainsi que notre Discord pour obtenir de l'aide.",
       cloudDownCheckPortal: "Vérifier l'état sur le portail",
       cloudDownDiscord: "Obtenir de l'aide sur Discord",
       hideRecentLogs: 'Masquer les journaux récents',
@@ -73,6 +81,7 @@ export const frBoot = {
       signedInMessage: 'Reconnexion au gateway distante…',
       signInIncompleteTitle: 'Connexion incomplète',
       signInIncompleteMessage: "La fenêtre de connexion s'est fermée avant la fin de l'authentification.",
+      browserSignInIncompleteMessage: "La connexion n'a pas été terminée dans le navigateur.",
       signInFailed: 'Échec de la connexion',
       signInToRemoteGateway: 'Se connecter au gateway distante',
       signInWithProvider: provider => `Se connecter avec ${provider}`,
@@ -102,7 +111,8 @@ export const frBoot = {
         'Le processus de mise à jour restant modifie peut-être encore les fichiers de Thor. Démarrer maintenant peut charger une installation à moitié mise à jour, qui risque de ne pas fonctionner avant une nouvelle mise à jour. Thor consigne ce choix dans son journal et laisse le marqueur de mise à jour en place.',
       confirmKeepWaiting: 'Continuer à attendre',
       confirmStart: 'Démarrer quand même',
-      startAnywayRefused: "Ce qui bloque l'installation a changé avant que Thor puisse démarrer. Vérifiez et réessayez."
+      startAnywayRefused:
+        "Ce qui bloque l'installation a changé avant que Thor puisse démarrer. Vérifiez et réessayez."
     }
   }
 } satisfies Pick<TranslationOverrides, 'boot'>

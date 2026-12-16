@@ -130,7 +130,7 @@ from gateway.parked_route_refusal import ParkedRouteRefused
 from gateway.platforms._shared import coerce_port as _coerce_port, get_scoped_secret as _get_scoped_secret
 from gateway.platforms._shared import secrets_match
 from gateway.platforms.tcp_site import start_tcp_site
-from thor_state_errors import SessionActiveWriteGuardError
+from persistence.sqlite.state.errors import SessionActiveWriteGuardError
 
 
 logger = logging.getLogger(__name__)
@@ -1694,7 +1694,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         if self.gateway_runner is not None:
             from gateway.platforms.api_server_store import selected_session_db
             return selected_session_db(self, home)
-        from thor_state_registry import acquire
+        from persistence.sqlite.state.registry import acquire
         key = str(home)
         with self._session_db_cache_lock:
             if self._session_db_cache_closed:
@@ -1727,7 +1727,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
             if db is shared_db:
                 continue
             try:
-                from thor_state_registry import release_or_close
+                from persistence.sqlite.state.registry import release_or_close
                 release_or_close(db)
             except Exception:
                 logger.debug("Failed to close API-server SessionDB", exc_info=True)
@@ -2611,7 +2611,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         title = body.get("title")
 
         def _atomic(conn):
-            from thor_state_mutation_retirement import create_conflict
+            from persistence.sqlite.state.mutation_retirement import create_conflict
             if conflict := create_conflict(conn, session_id):  # one BEGIN IMMEDIATE write: a racing create sees the row
                 return None, conflict
             conn.execute(

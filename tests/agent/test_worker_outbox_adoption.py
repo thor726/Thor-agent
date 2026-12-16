@@ -3,8 +3,8 @@ rotation) without a second receipt, and is still refused for anything but the ve
 import pytest
 
 from agent.runtime_session_store import RuntimeSessionStore, WorkerPersistenceError
-from thor_state import SessionDB
-from thor_state_runtime import (adopt_worker_execution, begin_runtime_epoch,
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import (adopt_worker_execution, begin_runtime_epoch,
                                   mutate_worker_execution, register_worker_execution)
 
 

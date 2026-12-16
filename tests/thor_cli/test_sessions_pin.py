@@ -48,7 +48,7 @@ class _FakeDB:
 
 def _run(monkeypatch, capsys, argv_tail, db):
     import thor_cli.main as main_mod
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     def open_db(**kwargs):
         assert kwargs.get("read_only", False) == (argv_tail[0] == "pinned")

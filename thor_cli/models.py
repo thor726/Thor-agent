@@ -52,8 +52,8 @@ from thor_cli.models_catalog_static import (
     _SILENT_DEFAULT_PROVIDERS,
     _xai_finalize_catalog)
 from thor_cli.models_reasoning_caps import (
-    _OPENROUTER_CATALOG_URL,
-    _seed_reasoning_caps)
+    _seed_reasoning_caps,
+    openrouter_catalog_url)
 from thor_cli.models_local import (
     _OLLAMA_LOCAL_MODELS_CACHE,
     _OLLAMA_LOCAL_MODELS_CACHE_TTL,
@@ -532,14 +532,15 @@ def fetch_openrouter_models(
         remote = None
     fallback = list(remote) if remote else list(OPENROUTER_MODELS)
 
-    live = _fetch_live_catalog_index(_OPENROUTER_CATALOG_URL, timeout, _urlopen_model_catalog_request)
+    catalog_url = openrouter_catalog_url()
+    live = _fetch_live_catalog_index(catalog_url, timeout, _urlopen_model_catalog_request)
     if live is None:
         return list(cached or fallback)
     live_items, live_by_id = live
 
     # Free warm-up for the reasoning-capability cache: same payload the caps fetch would pull.
     global _openrouter_reasoning_caps_cache
-    seeded = _seed_reasoning_caps(_OPENROUTER_CATALOG_URL, live_items)
+    seeded = _seed_reasoning_caps(catalog_url, live_items)
     if _openrouter_reasoning_caps_cache is None and seeded is not None:
         _openrouter_reasoning_caps_cache = seeded
 

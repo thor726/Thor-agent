@@ -15,7 +15,7 @@
   <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
 </p>
 
-**El agente de IA con mejora continua creado por [Thor Labs](https://github.com/thor726/Thor-agent).** Es el único agente con un bucle de aprendizaje integrado: crea habilidades a partir de la experiencia, las mejora durante el uso, se impulsa a sí mismo a persistir el conocimiento, busca en sus propias conversaciones pasadas y construye un modelo cada vez más profundo de quién eres a lo largo de las sesiones. Ejecútalo en un VPS de $5, un clúster de GPUs o infraestructura sin servidor que cuesta casi nada cuando está inactivo. No está atado a tu laptop — habla con él desde Telegram mientras trabaja en una VM en la nube.
+**El agente de IA con mejora continua creado por [Thor Labs](https://github.com/thor726).** Es el único agente con un bucle de aprendizaje integrado: crea habilidades a partir de la experiencia, las mejora durante el uso, se impulsa a sí mismo a persistir el conocimiento, busca en sus propias conversaciones pasadas y construye un modelo cada vez más profundo de quién eres a lo largo de las sesiones. Ejecútalo en un VPS de $5, un clúster de GPUs o infraestructura sin servidor que cuesta casi nada cuando está inactivo. No está atado a tu laptop — habla con él desde Telegram mientras trabaja en una VM en la nube.
 
 Usa cualquier modelo que quieras — [ThorHub](https://llm.thormarket.site), [OpenRouter](https://openrouter.ai) (más de 200 modelos), [NovitaAI](https://novita.ai), [NVIDIA NIM](https://build.nvidia.com) (Nemotron), [Xiaomi MiMo](https://platform.xiaomimimo.com), [z.ai/GLM](https://z.ai), [Kimi/Moonshot](https://platform.moonshot.ai), [MiniMax](https://www.minimax.io), [Hugging Face](https://huggingface.co), OpenAI, o tu propio endpoint. Cambia con `thor model` — sin cambios de código, sin dependencias.
 
@@ -134,7 +134,6 @@ Toda la documentación está en **[el sitio de documentación](https://thor726.g
 | [Programación Cron](https://thor726.github.io/Thor-agent/docs/user-guide/features/cron)           | Tareas programadas con entrega a plataforma                  |
 | [Archivos de Contexto](https://thor726.github.io/Thor-agent/docs/user-guide/features/context-files) | Contexto de proyecto que da forma a cada conversación      |
 | [Arquitectura](https://thor726.github.io/Thor-agent/docs/developer-guide/architecture)            | Estructura del proyecto, bucle del agente, clases principales |
-| [Contribuir](https://thor726.github.io/Thor-agent/docs/developer-guide/contributing)              | Configuración de desarrollo, proceso de PR, estilo de código |
 | [Referencia de CLI](https://thor726.github.io/Thor-agent/docs/reference/cli-commands)             | Todos los comandos y flags                                   |
 | [Variables de Entorno](https://thor726.github.io/Thor-agent/docs/reference/environment-variables) | Referencia completa de variables de entorno                  |
 
@@ -171,14 +170,6 @@ Consulta `thor claw migrate --help` para todas las opciones, o usa la habilidad 
 
 ---
 
-## Contribuir
-
-¡Las contribuciones son bienvenidas! Consulta la [Guía de Contribución](CONTRIBUTING.es.md) para la configuración del desarrollo, el estilo de código y el proceso de PR.
-
-La configuración de PM, el entorno de pruebas con Python 3.14 y los comandos
-de verificación están en [Development Setup](CONTRIBUTING.md#development-setup).
-
----
 
 ## Comunidad
 
@@ -193,4 +184,4 @@ de verificación están en [Development Setup](CONTRIBUTING.md#development-setup
 
 MIT — ver [LICENSE](LICENSE).
 
-Creado por [Thor Labs](https://github.com/thor726/Thor-agent).
+Creado por [Thor Labs](https://github.com/thor726).

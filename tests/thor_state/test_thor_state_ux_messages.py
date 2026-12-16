@@ -1,7 +1,7 @@
 """Plain-language contracts for thor_state user-facing errors (CLI UX message campaign, cluster D)."""
 
-import thor_state
-from thor_state import format_session_db_unavailable
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import format_session_db_unavailable
 
 
 

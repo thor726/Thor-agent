@@ -13,7 +13,7 @@ from datetime import datetime
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.session_recovery import _quoted_columns, _table_columns
 from thor_cli.session_lost_and_found import _is_session_id, map_lost_and_found_rows
 

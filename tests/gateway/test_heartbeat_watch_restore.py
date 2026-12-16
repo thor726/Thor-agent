@@ -11,7 +11,7 @@ from gateway.run import GatewayRunner, _profile_runtime_scope
 from gateway.session import SessionStore, SessionSource
 from thor_cli import goals
 from thor_cli.heartbeat import HeartbeatManager, HeartbeatState
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.mark.asyncio

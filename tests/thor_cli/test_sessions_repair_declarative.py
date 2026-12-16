@@ -5,8 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.common import SCHEMA_VERSION
 from thor_cli import sessions_cmd
 from thor_cli.web_server_sessions import _open_session_db_at_path
 
@@ -14,7 +14,7 @@ from thor_cli.web_server_sessions import _open_session_db_at_path
 @pytest.fixture(autouse=True)
 def _volume_headroom(monkeypatch):
     """The backup/snapshot guards reserve 2% of the volume: hermetic on a nearly full dev disk."""
-    import thor_state_repair as repair
+    from persistence.sqlite.state import repair
     monkeypatch.setattr(repair, '_REPAIR_BACKUP_FREE_FRACTION', 0.0)
     # The holder scan sees every process on the host: a developer's running Thor would hold a
     # real state.db and refuse these tmp_path repairs. Same stub as test_state_db_repair_non_destructive.
@@ -34,7 +34,7 @@ def _legacy_store(tmp_path, monkeypatch):
             conn.execute(f'DROP TABLE {table}')
         conn.commit()
         assert conn.execute('SELECT version FROM schema_version').fetchone()[0] == SCHEMA_VERSION
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', path)
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', path)
     monkeypatch.setattr(sessions_cmd, 'get_thor_home', lambda: tmp_path)
     return path
 
@@ -50,8 +50,8 @@ def test_check_only_reports_drift_without_mutation(tmp_path, monkeypatch):
 @pytest.mark.parametrize('blocker', ['owner', 'ddl', 'incomplete', 'backup'])
 def test_refused_reconciliation_preserves_original(tmp_path, monkeypatch, blocker):
     from gateway.runtime_ownership import ProfileOwnership
-    import thor_state_repair as repair
-    import thor_state_schema as schema
+    from persistence.sqlite.state import repair
+    from persistence.sqlite.state import schema
 
     path = _legacy_store(tmp_path, monkeypatch)
     before = path.read_bytes()
@@ -82,7 +82,7 @@ def test_canonical_store_is_unchanged(tmp_path, monkeypatch, with_history):
         if with_history:
             db.create_session('normal', source='cli')
             db.append_message('normal', role='user', content='normal')
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', path)
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', path)
     before = path.read_bytes()
     assert sessions_cmd._cmd_repair(SimpleNamespace(check_only=False)) in (None, 0)
     assert path.read_bytes() == before
@@ -90,7 +90,7 @@ def test_canonical_store_is_unchanged(tmp_path, monkeypatch, with_history):
 
 @pytest.mark.parametrize('missing', ['sessions', 'messages'])
 def test_missing_history_table_is_not_recreated_as_empty(tmp_path, monkeypatch, missing):
-    from thor_state_reconcile import repair_declarative_schema
+    from persistence.sqlite.state.reconcile import repair_declarative_schema
     path = tmp_path / 'state.db'
     kept = 'messages' if missing == 'sessions' else 'sessions'
     with closing(sqlite3.connect(path)) as conn:
@@ -105,8 +105,8 @@ def test_missing_history_table_is_not_recreated_as_empty(tmp_path, monkeypatch, 
 
 
 def test_snapshot_history_loss_is_not_promoted(tmp_path, monkeypatch):
-    import thor_state_repair as repair
-    from thor_state_reconcile import repair_declarative_schema
+    from persistence.sqlite.state import repair
+    from persistence.sqlite.state.reconcile import repair_declarative_schema
     path = _legacy_store(tmp_path, monkeypatch)
     before = path.read_bytes()
     copy = repair._copy_database_snapshot
@@ -130,7 +130,7 @@ def test_repair_restores_missing_indexed_column(tmp_path, monkeypatch):
     with SessionDB(db_path=path) as db:
         db.create_session('retained', source='cli')
         db.append_message('retained', role='user', content='history survives')
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', path)
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', path)
     with closing(sqlite3.connect(path)) as conn:
         conn.execute('DROP INDEX idx_async_delegations_delivery')
         conn.execute('ALTER TABLE async_delegations DROP COLUMN completed_at')
@@ -138,7 +138,7 @@ def test_repair_restores_missing_indexed_column(tmp_path, monkeypatch):
     assert sessions_cmd._cmd_repair(SimpleNamespace(check_only=False, no_backup=False)) in (None, 0)
     with _open_session_db_at_path(path, read_only=True) as db:
         assert [row['content'] for row in db.get_messages('retained')] == ['history survives']
-        assert db._conn.execute("SELECT name FROM sqlite_master WHERE name='idx_async_delegations_delivery'").fetchone()
+        assert db.session_db._conn.execute("SELECT name FROM sqlite_master WHERE name='idx_async_delegations_delivery'").fetchone()
 
 
 @pytest.mark.parametrize('backup', [True, False])
@@ -150,5 +150,5 @@ def test_explicit_repair_restores_readonly_history(tmp_path, monkeypatch, backup
     with _open_session_db_at_path(path, read_only=True) as db:
         assert [row['content'] for row in db.get_messages('retained')] == ['history survives']
         assert db.session_count() == 1
-        assert db._conn.execute('SELECT version FROM schema_version').fetchone()[0] == SCHEMA_VERSION
+        assert db.session_db._conn.execute('SELECT version FROM schema_version').fetchone()[0] == SCHEMA_VERSION
     assert sessions_cmd._cmd_repair(SimpleNamespace(check_only=True)) in (None, 0)

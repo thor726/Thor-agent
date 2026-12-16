@@ -18,7 +18,7 @@ export const frGatewayHost: GatewayHostTranslations = {
   webAccess: {
     title: 'Accès web',
     intro:
-      'Ouvrez Thor sur cet ordinateur depuis votre téléphone ou un autre ordinateur, avec votre compte Thor. Toute personne connectée peut exécuter des commandes sur cet ordinateur.',
+      'Ouvrez Thor sur cet ordinateur depuis votre téléphone ou un autre ordinateur, avec votre compte Thor Labs. Toute personne connectée peut exécuter des commandes sur cet ordinateur.',
     failed: "Impossible de modifier l'accès web",
     running: 'En cours',
     stopped: 'Arrêté',
@@ -27,7 +27,7 @@ export const frGatewayHost: GatewayHostTranslations = {
     restartNeeded: 'Redémarrage requis',
     unavailable: 'Indisponible',
     notRunningDetail: 'Démarrez-le pour ouvrir Thor depuis un autre appareil.',
-    needsThor: "Connectez-vous d'abord à votre compte Thor dans Fournisseurs.",
+    needsThorLabs: "Connectez-vous d'abord à votre compte Thor Labs dans Fournisseurs.",
     runningLan: 'Ouvrez cette adresse sur un appareil du même réseau.',
     runningPublic: 'Servi via votre URL.',
     runningLocal:
@@ -37,15 +37,14 @@ export const frGatewayHost: GatewayHostTranslations = {
     unavailableDetail: reason => `La passerelle n'a pas pu servir l'application web : ${reason}`,
     restartBusy:
       "Enregistré. Une conversation est en cours, la passerelle n'a donc pas redémarré. Choisissez « Redémarrer la passerelle » une fois qu'elle est terminée.",
-    restartFailed:
-      "Enregistré, mais la passerelle n'a pas pu redémarrer. Choisissez « Redémarrer la passerelle » pour réessayer.",
+    restartFailed: "Enregistré, mais la passerelle n'a pas pu redémarrer. Choisissez « Redémarrer la passerelle » pour réessayer.",
     restartFailedBecause: reason => `La passerelle n'a pas pu redémarrer : ${reason}`,
     startTimedOut: "La passerelle n'a pas servi l'application web en 90 secondes.",
     stopTimedOut: "La passerelle n'a pas cessé de servir l'application web en 90 secondes.",
     startStages: {
       preparing: "Préparation de l'application web. Sa compilation peut prendre quelques minutes.",
       building: "Compilation de l'application web. Cela peut prendre quelques minutes.",
-      registering: 'Configuration de la connexion Thor pour cette adresse.',
+      registering: 'Configuration de la connexion Thor Labs pour cette adresse.',
       restarting: "Redémarrage de la passerelle pour servir l'application web."
     },
     startElapsed: time => `Temps écoulé : ${time}`,
@@ -60,6 +59,22 @@ export const frGatewayHost: GatewayHostTranslations = {
     noLan: "Cet ordinateur n'a aucune adresse réseau accessible aux autres appareils.",
     modePublic: 'Ma propre URL',
     modePublicDetail: port =>
-      `Une adresse HTTPS que vous gérez déjà, comme Tailscale Serve ou un tunnel, redirigée vers http://127.0.0.1:${port}.`
+      `Une adresse HTTPS que vous gérez déjà, comme Tailscale Serve ou un tunnel, redirigée vers http://127.0.0.1:${port}.`,
+    multiAccount: providers =>
+      `La connexion via ${providers} peut admettre plus d'un compte. Toute personne connectée agit en votre nom, avec les mêmes discussions, la même mémoire, le même agent et le même terminal. Donnez à chacun son propre profil ou sa propre instance Thor.`,
+    multiAccountDocs: 'Un seul propriétaire par Thor'
+  },
+  userDevice: {
+    section: 'Votre ordinateur',
+    title: 'Exécution sur cet ordinateur',
+    description:
+      'Autorisez les agents de vos autres machines et de Thor Cloud à exécuter des commandes, lire et modifier des fichiers et utiliser des apps sur cet ordinateur. Les approbations de commandes de Thor s’appliquent toujours.',
+    modes: { off: 'Désactivé', ask: 'Demander à chaque fois', always: 'Toujours autoriser' },
+    status: (os, shell) => `${os} · ${shell}`,
+    noGitBash:
+      'Git for Windows est nécessaire pour exécuter des commandes ici. Installez-le depuis git-scm.com, puis redémarrez Thor.',
+    computerUseOn: 'Le contrôle de l’ordinateur est disponible.',
+    computerUseOff: 'Le contrôle de l’ordinateur n’est pas installé sur cet ordinateur.',
+    failed: 'Impossible de modifier ce réglage'
   }
 }

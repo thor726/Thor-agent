@@ -252,7 +252,7 @@ export function ProfileRail() {
   const scrollContentRef = useRef<HTMLDivElement>(null)
   const [scrollMask, setScrollMask] = useState<string | undefined>()
   const [dragging, setDragging] = useState(false)
-  const { dialog: localDeviceDialog, request: requestLocalDevice } = useLocalDeviceSwitch()
+  const { request: requestLocalDevice } = useLocalDeviceSwitch()
 
   useFleetRoster(multipleConnections)
   const unserved = useUnservedProfiles(profiles)
@@ -689,8 +689,6 @@ export function ProfileRail() {
           single-profile user must be able to edit the default's persona
           without first creating a throwaway second profile. */}
       <ProfilePill active={false} glyph="ellipsis" label={p.manageProfiles} onSelect={() => navigate(PROFILES_ROUTE)} />
-
-      {localDeviceDialog}
 
       {/* Multi-gateway discoverability: before a second source exists, a plug
           pinned beside Manage deep-links to the unified Gateways page. Once
@@ -1202,7 +1200,7 @@ function FleetDivider({
     >
       {!first && <span className="h-3 w-px bg-(--ui-stroke-tertiary)" />}
       <ConnectionGlyph connection={connection} />
-      {!reachable && <span className="size-1.5 rounded-full bg-amber-500" data-slot="profile-rail-unreachable" />}
+      {!reachable && <span className="size-1.5 rounded-full bg-ds-warning" data-slot="profile-rail-unreachable" />}
     </span>
   )
 
@@ -1443,10 +1441,6 @@ interface ProfileSquareProps {
   sandboxed?: boolean
 }
 
-// Hold this long without moving (a drag would have started first) to open the
-// color picker — the "hard press" gesture, distinct from tap-to-select.
-const LONG_PRESS_MS = 450
-
 // The menu entry that changes where a profile runs. A profile a plugin runs
 // has none while that plugin is loaded: the plugin's own page is the way to
 // switch. While the plugin is not loaded (removed, switched off, failed to
@@ -1502,6 +1496,46 @@ function RunsElsewhereBadge({ sandboxed }: { sandboxed: boolean }) {
     </span>
   )
 }
+
+interface ProfileSquareContentProps extends Pick<ProfileSquareProps, 'active' | 'failed' | 'label' | 'pending'> {
+  // The profile runs on a remote host or in a plugin's sandbox.
+  runsElsewhere: boolean
+  sandboxed: boolean
+  summary: ProfileDotSummary | null
+}
+
+function ProfileSquareContent({
+  active,
+  failed,
+  label,
+  pending,
+  runsElsewhere,
+  sandboxed,
+  summary
+}: ProfileSquareContentProps) {
+  return (
+    <>
+      {pending ? <Loader2 aria-hidden="true" className="size-3 animate-spin" /> : profileShortLabel(label)}
+      {/* The globe or shield stays at the top, separate from switch/session status. */}
+      {runsElsewhere && <RunsElsewhereBadge sandboxed={sandboxed} />}
+      {/* Failed picks take precedence over the inactive profile's session rollup. */}
+      {failed && (
+        <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 grid place-items-center">
+          <ErrorIcon size="0.5rem" />
+        </span>
+      )}
+      {!failed && !active && summary && (
+        <span className="absolute -bottom-0.5 -right-0.5">
+          <ProfileStatusDot summary={summary} />
+        </span>
+      )}
+    </>
+  )
+}
+
+// Hold this long without moving (a drag would have started first) to open the
+// color picker — the "hard press" gesture, distinct from tap-to-select.
+const LONG_PRESS_MS = 450
 
 // A profile *is* its colored square — no icon-button chrome. Soft profile-tint
 // fill + the initial in the full color; the active one pops to full opacity with
@@ -1647,32 +1681,23 @@ function ProfileSquare({
                     onPointerMove={notePointerMove}
                     onPointerUp={clearPress}
                   >
-                    {pending ? (
-                      <Loader2 aria-hidden="true" className="size-3 animate-spin" />
-                    ) : (
-                      profileShortLabel(label)
-                    )}
-                    {/* The globe or shield stays at the top, separate from switch/session status. */}
-                    {runsWhere && <RunsElsewhereBadge sandboxed={sandboxed} />}
-                    {/* A failed pick's error mark, else the profile's session
-                        rollup (#91710): bottom-right so it never fights the
-                        remote globe. */}
-                    {failed && (
-                      <span aria-hidden="true" className="absolute -bottom-0.5 -right-0.5 grid place-items-center">
-                        <ErrorIcon size="0.5rem" />
-                      </span>
-                    )}
-                    {!failed && !active && summary && (
-                      <span className="absolute -bottom-0.5 -right-0.5">
-                        <ProfileStatusDot summary={summary} />
-                      </span>
-                    )}
+                    <ProfileSquareContent
+                      active={active}
+                      failed={failed}
+                      label={label}
+                      pending={pending}
+                      runsElsewhere={Boolean(runsWhere)}
+                      sandboxed={sandboxed}
+                      summary={summary}
+                    />
                   </button>
                 </TooltipTrigger>
               </ContextMenuTrigger>
             </PopoverAnchor>
             <TooltipContent>
-              {[runsWhere ? `${label} · ${runsWhere}` : label, statusText, failedText].filter(Boolean).join(' · ')}
+              {[runsWhere ? `${label} · ${runsWhere}` : label, statusText, failedText]
+                .filter(Boolean)
+                .join(' · ')}
             </TooltipContent>
           </Tooltip>
         </TooltipProvider>
@@ -1701,7 +1726,7 @@ function ProfileSquare({
             <Codicon name="edit" size="0.875rem" />
             <span>{p.editSoul}</span>
           </ContextMenuItem>
-          <ContextMenuItem onSelect={() => void runExportProfileFlow(name)}>
+          <ContextMenuItem onSelect={() => void runExportProfileFlow(name, { connectionId })}>
             <Codicon name="package" size="0.875rem" />
             <span>{p.exportMenu}</span>
           </ContextMenuItem>

@@ -74,7 +74,7 @@ def test_run_job_bounds_sessiondb_finalization(tmp_path):
              patch("cron.scheduler_delivery._resolve_origin", return_value=None), \
              patch("thor_cli.env_loader.load_thor_dotenv"), \
              patch("thor_cli.env_loader.reset_secret_source_cache"), \
-             patch("thor_state_registry.acquire", return_value=fake_db), \
+             patch("persistence.sqlite.state.registry.acquire", return_value=fake_db), \
              patch("thor_cli.runtime_provider.resolve_runtime_provider", return_value=_RUNTIME), \
              patch("run_agent.AIAgent") as mock_agent_cls, \
              patch("cron.scheduler._cron_cleanup_timeout_seconds", return_value=0.02):
@@ -166,7 +166,7 @@ def test_dispatch_guard_releases_after_sessiondb_finalization_hang(tmp_path):
              patch("cron.scheduler_delivery._resolve_origin", return_value=None), \
              patch("thor_cli.env_loader.load_thor_dotenv"), \
              patch("thor_cli.env_loader.reset_secret_source_cache"), \
-             patch("thor_state_registry.acquire", return_value=fake_db), \
+             patch("persistence.sqlite.state.registry.acquire", return_value=fake_db), \
              patch("thor_cli.runtime_provider.resolve_runtime_provider", return_value=_RUNTIME), \
              patch("run_agent.AIAgent") as mock_agent_cls, \
              patch("cron.scheduler._cron_cleanup_timeout_seconds", return_value=0.02), \

@@ -136,8 +136,14 @@ class FooteredReply(str):
 
     def __new__(cls, text: str, footer: str):
         instance = super().__new__(cls, f"{text}\n\n{footer}")
+        instance._text_len = len(text)
         instance.runtime_footer = footer
         return instance
+
+    def __getnewargs_ex__(self) -> tuple[tuple[str, str], dict[str, Any]]:
+        # copy/pickle rebuild via __new__ (``SessionEvents.publish`` deep-copies the reply). Split at
+        # the stored length: ``runtime_footer`` is a plain attribute that may no longer match the text.
+        return (self[:self._text_len], self[self._text_len + 2:]), {}
 
 
 class _FooterCaption(str):

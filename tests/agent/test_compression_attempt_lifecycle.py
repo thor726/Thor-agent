@@ -36,7 +36,7 @@ from agent.conversation_compression import (
     compression_blocked_transiently,
     run_compress_context_with_progress_timeout,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _build_agent(tmp_path: Path, session_id: str, db: SessionDB | None = None):

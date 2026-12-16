@@ -10,7 +10,7 @@ import json
 
 
 import cli as cli_mod
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _make_stub(**overrides):

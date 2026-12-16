@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field
 
@@ -25,10 +25,66 @@ method("ping", params=PingParams, result=PingResult,
 
 class GatewayCapabilitiesResult(Result):
     per_session_exclusive_submit: bool
+    #: THIS CONNECTION serves ``client.hello`` (``gateway/session_hello.py`` — the fold of capabilities
+    #: + every session's replay + ``open_requests`` into one round trip). The same flag rides the ready
+    #: a client has already read by the time it could ask; sourced from the connection's own
+    #: transport, never from a build-level constant, so a socket without a session authority says
+    #: False rather than advertising a fold that would answer -32601.
+    resumed_handshake: bool = False
 
 
 method("gateway.capabilities", params=PingParams, result=GatewayCapabilitiesResult,
        doc="What THIS build enforces (a client withholds a feature unless advertised).")
+
+
+_DeviceText = Annotated[str, Field(max_length=512)]
+
+
+class UserDeviceDescriptor(Params):
+    """The user's own computer, declared by the Thor Desktop app (Electron only, never the Webapp) when
+    its "Execution on this computer" setting is on and the connection reaches a backend on ANOTHER
+    machine. The backend offers ``device="user"`` on its device-capable tools and describes this computer
+    in the system prompt; every action then crosses the ``device.*`` server requests to this connection
+    only. Electron is the authority: it refuses ``device.exec`` without a grant it minted itself."""
+
+    #: Stable per-install id the app generated (``device.*`` requests carry it back; a window of
+    #: another install declines them).
+    device_id: Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+    #: ``ask``: every device action waits for the user's Allow on a consent card; ``always``: granted
+    #: without a card (the backend's own command approvals still apply). Off is ``UserDeviceOff``.
+    mode: Literal["ask", "always"]
+    os: Literal["windows", "macos", "linux"]
+    #: Human-readable OS name and version ("Windows 11 Pro 23H2 (10.0.22631)", "macOS 15.2").
+    os_version: _DeviceText
+    arch: Annotated[str, Field(max_length=32)]
+    hostname: _DeviceText
+    username: _DeviceText
+    #: Native home directory (``C:\\Users\\tek``, ``/Users/tek``).
+    home: _DeviceText
+    #: The shell ``device.exec`` runs commands with ("Git Bash 2.47.1", "bash 5.2 (/bin/bash)").
+    shell: _DeviceText
+    #: False when no POSIX shell was found (Windows without Git for Windows): ``device.exec`` then
+    #: refuses, and the prompt tells the model why.
+    shell_available: bool
+    #: Default working directory for device commands, in the form that shell understands
+    #: (``/c/Users/tek`` under Git Bash).
+    cwd: _DeviceText
+    #: Temp directory in the shell's form (where the backend's shell snapshot files go).
+    temp_dir: _DeviceText
+    #: cua-driver is installed on this computer, so ``computer_use`` can drive its apps.
+    computer_use: bool = False
+    app_version: Annotated[str, Field(max_length=64)] = ""
+
+
+class UserDeviceOff(Params):
+    """The Desktop's "Execution on this computer" setting is Off: only the install id, never the machine's
+    facts (hostname, user, home, OS), so a backend learns "turned off" and nothing about the computer. It
+    withdraws the device from a session that already had it (its calls get the turned-off error, its tools
+    and prompt stay) and never gives it to one that did not. ``device: null`` still means Off for a
+    connection that declared before."""
+
+    device_id: Annotated[str, Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")]
+    mode: Literal["off"]
 
 
 class ClientCapabilitiesParams(Params):
@@ -47,6 +103,10 @@ class ClientCapabilitiesParams(Params):
     #: already had: an unknown key in it answers ``4000`` (the generic unknown-key check), any other
     #: problem ``4001``.
     client: CanonicalClientIdentity | None = None
+    #: The user's own computer this connection can act on (``UserDeviceDescriptor``); ``null`` withdraws
+    #: it (the setting went Off). Sent as its own call, and only to a backend whose answer said
+    #: ``device_bridge``: an older one refuses the unknown key.
+    device: UserDeviceDescriptor | UserDeviceOff | None = None
 
 
 class ClientCapabilitiesResult(Result):
@@ -62,9 +122,16 @@ class ClientCapabilitiesResult(Result):
     #: one card per question. An older owner refuses the unknown key, so a client declares it only when
     #: this is true. (The legacy sidecar always asks the batch at once and is never sent the key.)
     canonical_clarify_batch: bool = False
-    #: This backend keeps ``client.activity`` reports. An older one refuses the method, so a client
-    #: reports only on a connection whose answer said this is true.
+    #: This connection keeps ``client.activity`` reports (false on one that keeps no presence, such as
+    #: stdio). An older backend refuses the method, so a client reports only on a connection whose
+    #: answer said this is true.
     client_activity: bool = False
+    #: This backend supports opt-in cursor-paged ``projects.tree`` (``per_project_limit``,
+    #: ``pinned_ids``) and ``projects.project_sessions`` (``limit``, ``cursor``, ``pinned_ids``).
+    #: Older backends refuse unknown param keys with ``4000``, so clients opt in only when true.
+    project_sessions_paging: bool = False
+    #: This backend accepts ``device`` (the user's computer) and sends the ``device.*`` requests.
+    device_bridge: bool = False
 
 
 method("client.capabilities", params=ClientCapabilitiesParams, result=ClientCapabilitiesResult,
@@ -75,8 +142,8 @@ method("client.capabilities", params=ClientCapabilitiesParams, result=ClientCapa
 class ClientActivityParams(Params):
     #: Every session this client has in view right now: the connection's whole statement. The owner
     #: drops this connection's records of any session not listed, input it saw itself included, so
-    #: an empty list withdraws them all.
-    sessions: list[str] = Field(max_length=16)
+    #: an empty list withdraws them all. At most 16 ids, each at most 256 characters.
+    sessions: list[Annotated[str, Field(min_length=1, max_length=256)]] = Field(max_length=16)
     #: How long ago the user's last input was, by the client's clock source.
     idle_seconds: float = Field(ge=0)
     #: ``system``: the OS idle clock (input in any app counts). ``page``: input inside the Thor window only.

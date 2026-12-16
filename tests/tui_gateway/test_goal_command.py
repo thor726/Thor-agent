@@ -540,7 +540,7 @@ def test_goal_draft_uses_session_profile_without_blocking_rpc_reader(
 ):
     from thor_cli import goals
     from thor_constants import get_thor_home
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     # Restore call-time profile resolution; conftest pins this constant to one DB.
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", thor_state._IMPORT_DEFAULT_DB_PATH)

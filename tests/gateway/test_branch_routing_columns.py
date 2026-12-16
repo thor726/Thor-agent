@@ -30,13 +30,13 @@ import pytest
 from gateway.config import GatewayConfig, Platform
 from gateway.platforms.event import MessageEvent
 from gateway.session import SessionSource, SessionStore, build_session_key
-from thor_state import AsyncSessionDB, SessionDB
+from persistence.sqlite.state.session_db import AsyncSessionDB, SessionDB
 
 
 @pytest.fixture()
 def store(tmp_path, monkeypatch):
     """Real SessionStore backed by a real SessionDB (SQLite in tmp_path)."""
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
     config = GatewayConfig()

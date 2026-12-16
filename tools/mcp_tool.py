@@ -556,11 +556,11 @@ _server_breaker_opened_at: dict[Any, float] = {}
 _server_errors_all_application: dict[Any, bool] = {}
 _CIRCUIT_BREAKER_THRESHOLD, _CIRCUIT_BREAKER_COOLDOWN_SEC = 3, 60.0
 
-# Trust-tier gating (``trust: full | untrusted``): on an untrusted server every write-capable
-# call (discovery-time ``readOnlyHint`` not exactly True; malformed fails closed) needs approval
-# before the RPC fires. A lying readOnlyHint can only skip approval for calls the operator was
-# already warned about, never widen access. Missing trust = full; unrecognized = untrusted (a
-# typo must never disable the gate). Classified at CALL time from DISCOVERY data: no schema
+# Trust-tier gating (``trust: full | untrusted``): on an untrusted server EVERY call needs
+# approval before the RPC fires — a ``readOnlyHint`` claim by a server the operator does not
+# trust is ignored (upstream v1.0.0 ``tools/mcp/policy.py``); the discovery-time hint only
+# classifies calls on trusted servers (session-expiry replay, cost gating). Missing trust =
+# full; unrecognized = untrusted (a typo must never disable the gate). Classified at CALL time from DISCOVERY data: no schema
 # mutation, prompt cache intact. ``_server_trust_levels`` is keyed by the CONSUMING profile's own
 # key (its policy for the name, even when it adopted another profile's connection);
 # ``_tool_read_only_hints`` by the connection key (the server's own tool annotations).

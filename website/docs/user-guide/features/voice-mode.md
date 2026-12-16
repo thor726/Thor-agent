@@ -49,7 +49,7 @@ A bundled app includes its supported engine dependencies. Docker includes a
 curated subset and disables on-demand installs. Do not use pip to modify a
 signed payload or the system Python. For a manual development environment,
 select the required extras in the
-[development setup](../../developer-guide/contributing.md#development-setup).
+development setup.
 
 | Extra | Packages | Required For |
 |-------|----------|-------------|

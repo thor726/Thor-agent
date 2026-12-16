@@ -72,7 +72,15 @@ def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
     cap with zero tests done (install plus the job-wide gateway-phase lock wait),
     and test_update_lock_tree.py passed in 3258.7 s but its (a) update waited
     1069.9 s on that lock — worst case install ~1900 s + lock cap 3600 s +
-    updates/teardown ~700 s is ~6200 s, so both files carry the 7200 s bound."""
+    updates/teardown ~700 s is ~6200 s, so both files carry the 7200 s bound.
+
+    CI 49617712646: test_pause_custody.py was SIGKILL'd at the 3600 s flat cap
+    (six cells, real install plus gateway restart per cell, no assertion
+    failure) because it never entered the override table; its heavy siblings
+    test_update_spares_other_installs.py (two real installs) and
+    test_upgrade_over_old_gateway.py (eleven tests, old-release install plus
+    update) passed that run on the flat cap with the same worst case. All
+    three now carry the 7200 s bound."""
     mod = _load_runner()
     expected = {
         "tests/e2e/core/windows_update/test_crash_cells.py": 7200.0,
@@ -81,11 +89,22 @@ def test_windows_install_update_e2e_files_get_measured_overrides() -> None:
         "tests/e2e/core/windows_update/test_fresh_install_update.py": 5400.0,
         "tests/e2e/core/windows_update/test_git_and_holders.py": 5400.0,
         "tests/e2e/core/windows_update/test_pause_durable.py": 7200.0,
-        "tests/e2e/core/windows_update/test_gateway_across_update.py": 5400.0,
+        "tests/e2e/core/windows_update/test_gateway_across_update.py": 7200.0,
+        "tests/e2e/core/windows_update/test_pause_custody.py": 7200.0,
+        "tests/e2e/core/windows_update/test_update_spares_other_installs.py": 7200.0,
+        "tests/e2e/core/windows_update/test_upgrade_over_old_gateway.py": 7200.0,
         "tests/e2e/core/windows_update/test_update_lock_tree.py": 7200.0,
         "tests/e2e/core/windows_update/test_paths_and_acls.py": 7200.0,
         "tests/e2e/core/windows_update/test_interpreter.py": 7200.0,
     }
+    # CI 49726582229: two unit-lane files SIGKILL'd at the 600 s flat cap
+    # with no assertion failure (see _FILE_TIMEOUT_OVERRIDES).
+    unit_expected = {
+        "tests/agent/test_error_classifier.py": 900.0,
+        "tests/gateway/test_managed_worker_lineage.py": 1200.0,
+    }
+    for rel, bound in unit_expected.items():
+        assert mod._effective_file_timeout(REPO_ROOT / rel, REPO_ROOT, 600.0, None) == bound
     for rel, bound in expected.items():
         assert mod._effective_file_timeout(REPO_ROOT / rel, REPO_ROOT, 3600.0, None) == bound
 

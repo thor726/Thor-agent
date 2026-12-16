@@ -76,11 +76,11 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   free_tier_disabled: {
     title: 'サインインしてチャットを続ける',
-    body: 'Thor アカウントでサインインすると、チャットを続けられます。無料です。'
+    body: 'Thor Labs アカウントでサインインすると、チャットを続けられます。無料です。'
   },
   free_tier_rate_limited: {
     title: '無料枠を使い切りました',
-    body: 'まもなくリセットされます。Thor アカウントでサインインすると、より多くの利用枠を無料で使えます。'
+    body: '続けるには ThorHub にサインインまたは登録するか、別のプロバイダーを接続してください。'
   },
   free_tier_at_capacity: {
     title: '無料枠が混み合っています',
@@ -88,11 +88,11 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   free_tier_model_not_free: {
     title: 'このモデルにはサインインが必要です',
-    body: '現在は無料モデルを使用しています。Thor アカウントでサインインすると、より多くのモデルを無料で使えます。'
+    body: '現在は無料モデルを使用しています。Thor Labs アカウントでサインインすると、より多くのモデルを無料で使えます。'
   },
   free_tier_route: {
     title: '無料モデルに接続できません',
-    body: 'Thor アカウントで無料でサインインしてください。'
+    body: 'Thor Labs アカウントで無料でサインインするか、NOUS_INFERENCE_BASE_URL の設定を確認してください。'
   },
   free_tier_outage: {
     title: '無料モデルで問題が発生しています',
@@ -100,7 +100,7 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   free_tier_refused: {
     title: 'サインインしてチャットを続ける',
-    body: 'Thor アカウントでのサインインは無料です。'
+    body: 'Thor Labs アカウントでのサインインは無料です。'
   },
   launch_credentials_unavailable: {
     title: 'このチャットの API キーが変更されました',
@@ -111,5 +111,10 @@ export const jaErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     body: 'ローカルモデルサーバーはまだ動作していません。起動中の可能性があります。少し待ってから再試行するか、別のモデルに切り替えてください。',
     bodyNoRetry:
       'ローカルモデルサーバーはオフになっています。Thor デスクトップアプリか、ターミナルの `thor model` から起動するか、別のモデルに切り替えてください。'
+  },
+  data_policy_denied: {
+    title: 'このチャットには、あなたのデータで学習しないモデルが必要です',
+    body: (provider, model) =>
+      `このチャットには接続済みアプリの結果が含まれています。${provider} の ${model || 'このモデル'} はあなたのデータで学習する可能性があるため、Thor は送信しませんでした。学習しないモデルを選ぶか、新しいチャットを開始してください。`
   }
 }

@@ -13,6 +13,14 @@ export const deBoot = {
       startingDesktopConnection: 'Desktop-Verbindung wird gestartet',
       startingThorDesktop: 'Thor Desktop wird gestartet…'
     },
+    // Die Boot-Texte der Webapp: ein Browser-Tab nennt nicht die Desktop-App (lib/boot-copy).
+    webapp: {
+      ready: 'Thor ist bereit',
+      steps: {
+        startingConnection: 'Verbindung wird gestartet',
+        startingThor: 'Thor wird gestartet…'
+      }
+    },
     errors: {
       backgroundExited: 'Der Thor-Hintergrundprozess wurde beendet.',
       backgroundExitedDuringStartup: 'Der Thor-Hintergrundprozess wurde während des Starts beendet.',
@@ -61,11 +69,11 @@ export const deBoot = {
       signOutAndSignIn: 'Abmelden & anmelden',
       remoteFailureHint:
         'Überprüfen Sie die Gateway-URL und die Anmeldung in den Gateway-Einstellungen, oder wechseln Sie zum lokalen Gateway.',
-      cloudDownTitle: 'Thor Cloud Agent ist down',
+      cloudDownTitle: 'Thor Labs Cloud Agent ist down',
       cloudDownDescription:
-        'Der von Thor verwaltete Cloud-Agent, mit dem sich dieses Gateway verbindet, meldet einen Serverfehler. Er kann von hier aus nicht neu gestartet werden – prüfen Sie seinen Status, wechseln Sie zum lokalen Gateway oder wenden Sie sich an den Support.',
+        'Der von Thor Labs verwaltete Cloud-Agent, mit dem sich dieses Gateway verbindet, meldet einen Serverfehler. Er kann von hier aus nicht neu gestartet werden – prüfen Sie seinen Status, wechseln Sie zum lokalen Gateway oder wenden Sie sich an den Support.',
       cloudDownHint:
-        'Die Schaltflächen unten öffnen das Thor Portal (Instanzstatus und Steuerung) und unseren Discord für Support.',
+        'Die Schaltflächen unten öffnen das ThorHub (Instanzstatus und Steuerung) und unseren Discord für Support.',
       cloudDownCheckPortal: 'Portal-Status prüfen',
       cloudDownDiscord: 'Hilfe auf Discord holen',
       hideRecentLogs: 'Neueste Logs ausblenden',
@@ -74,6 +82,7 @@ export const deBoot = {
       signedInMessage: 'Wird mit dem Remote-Gateway neu verbunden…',
       signInIncompleteTitle: 'Sign-in unvollständig',
       signInIncompleteMessage: 'Das Anmeldefenster wurde geschlossen, bevor die Authentifizierung abgeschlossen war.',
+      browserSignInIncompleteMessage: 'Die Anmeldung wurde im Browser nicht abgeschlossen.',
       signInFailed: 'Sign-in fehlgeschlagen',
       signInToRemoteGateway: 'Beim Remote-Gateway anmelden',
       signInWithProvider: provider => `Mit ${provider} anmelden`,
@@ -88,7 +97,8 @@ export const deBoot = {
         `Das Update (Prozess ${pid}) wurde beendet, aber ein von ihm gestarteter Prozess hält die Thor-Installation noch fest.`,
       heldUnknown:
         'Ein Update wurde beendet, aber ein von ihm gestarteter Prozess hält die Thor-Installation noch fest.',
-      unverified: 'Der Update-Helfer konnte gerade nicht prüfen, wem die Thor-Installation gehört. Thor prüft weiter.',
+      unverified:
+        'Der Update-Helfer konnte gerade nicht prüfen, wem die Thor-Installation gehört. Thor prüft weiter.',
       since: time => `Wartet seit ${time}`,
       lastChecked: time => `Zuletzt geprüft ${time}`,
       recoveryHint:

@@ -46,6 +46,21 @@ To use ThorHub as one provider:
 3. Switch provider/model with `/model` inside a Thor session, per your
    own choice.
 
+## Models
+
+The `/model` picker only offers the models ThorHub actually sells. It
+reads ThorHub's live catalog when online and falls back to the bundled
+list otherwise. Models ThorHub has delisted — for example
+`gemini-4-argon`, delisted in December 2026 — are not offered, even if
+they still exist in other providers' catalogs.
+
+Three models ThorHub still sells were removed from the upstream catalog
+(`deepseek-v4-flash-0731`, `glm-5.2`, `mimo-v2.5-pro`), so they stay in
+Thor's ThorHub picker as long as ThorHub sells them.
+
+Do not type in a model id by hand that the picker does not offer: using
+a model outside ThorHub's catalog can be penalised by ThorHub.
+
 ## Check your balance
 
 Open https://llm.thormarket.site/portal and log in with your own ThorHub

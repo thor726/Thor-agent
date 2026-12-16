@@ -23,7 +23,7 @@ def multiplexed(tmp_path, monkeypatch):
     root.mkdir(mode=0o700)
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
     monkeypatch.setenv('THOR_HOME', str(root))
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, 'DEFAULT_DB_PATH', thor_state._IMPORT_DEFAULT_DB_PATH)
     beta = root / 'profiles' / 'beta'
     beta.mkdir(parents=True, mode=0o700)
@@ -111,7 +111,7 @@ async def test_api_work_queued_before_the_park_is_recovered_by_the_rescan(multip
     from gateway.run_runtime import initialize_gateway_runtime
     from gateway.session_api import bind_api_session
     from gateway.session_authority import SessionAuthority
-    from thor_state_runtime import admit_session_input
+    from persistence.sqlite.state.runtime import admit_session_input
     runner, beta = multiplexed
     api = SimpleNamespace(gateway_runner=runner)
     runner.adapters[Platform.API_SERVER] = api  # the launch API adapter is already published

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 
 import type { DesktopConnectionConfig } from '@/global'
 
+import { makeReauthRequiredError, makeUnsignedOauthError } from '../../electron/backend-health'
+
 import {
   deriveProviderShape,
   isRemoteConfig,
@@ -100,6 +102,35 @@ describe('isRemoteReauthFailure', () => {
     expect(isRemoteReauthFailure(null)).toBe(false)
     expect(isRemoteReauthFailure(undefined)).toBe(false)
   })
+
+  it.each(['remote', 'cloud'] as const)(
+    'keeps a disconnected %s timeout or transport failure on the retry path',
+    mode => {
+      for (const error of [
+        'Timed out minting the gateway WebSocket URL',
+        // What the IPC bridge hands the renderer for a ticket-mint transport
+        // fault (electron/connection-config.ts gatewayTicketTransportMessage).
+        "Error invoking remote method 'thor:connection': Error: Could not reach the remote Thor gateway " +
+          'while refreshing its WebSocket ticket. Try reconnecting.',
+        'Thor backend did not become ready: timeout'
+      ]) {
+        expect(isRemoteReauthFailure(config({ mode }), error), error).toBe(false)
+      }
+    }
+  )
+
+  it.each(['remote', 'cloud'] as const)(
+    'still offers sign-in for the not-signed-in and expired %s boot errors',
+    mode => {
+      for (const error of [
+        makeUnsignedOauthError().message,
+        `Error invoking remote method 'thor:connection': Error: ${makeUnsignedOauthError().message}`,
+        makeReauthRequiredError().message
+      ]) {
+        expect(isRemoteReauthFailure(config({ mode }), error), error).toBe(true)
+      }
+    }
+  )
 })
 
 describe('isRemoteReauthError', () => {
@@ -151,20 +182,20 @@ describe('deriveProviderShape', () => {
   })
 
   it('OAuth shape when the provider is a redirect IDP', () => {
-    expect(deriveProviderShape([{ name: 'nous', displayName: 'Thor Labs', supportsPassword: false }])).toEqual({
+    expect(deriveProviderShape([{ name: 'nous', displayName: 'Nous Research', supportsPassword: false }])).toEqual({
       isPassword: false,
-      providerLabel: 'Thor Labs'
+      providerLabel: 'Nous Research'
     })
   })
 
   it('mixed deployment keeps generic OAuth copy (not every provider is password)', () => {
     const shape = deriveProviderShape([
       { name: 'basic', displayName: 'Username & Password', supportsPassword: true },
-      { name: 'nous', displayName: 'Thor Labs', supportsPassword: false }
+      { name: 'nous', displayName: 'Nous Research', supportsPassword: false }
     ])
 
     expect(shape.isPassword).toBe(false)
-    expect(shape.providerLabel).toBe('Username & Password / Thor Labs')
+    expect(shape.providerLabel).toBe('Username & Password / Nous Research')
   })
 
   it('falls back to name when displayName is empty', () => {

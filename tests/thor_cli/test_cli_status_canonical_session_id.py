@@ -14,8 +14,8 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from thor_cli.cli_session_mixin import CLISessionMixin
-from thor_state import SessionDB
-from thor_state_keys import local_identity
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.keys import local_identity
 
 
 def _status_text(session_db, session_id: str) -> str:

@@ -732,7 +732,7 @@ class GatewayStatusCommandsMixin:
                 days = int(flag) if flag.isdigit() else days
                 i += 1
         try:
-            from thor_state_registry import acquire
+            from persistence.sqlite.state.registry import acquire
             from agent.insights import InsightsEngine
 
             def _run_insights():
@@ -741,7 +741,7 @@ class GatewayStatusCommandsMixin:
                     engine = InsightsEngine(db)
                     return engine.format_gateway(engine.generate(days=days, source=source))
                 finally:
-                    from thor_state_registry import release_or_close
+                    from persistence.sqlite.state.registry import release_or_close
                     release_or_close(db)
 
             # Not a bare hop: ``SessionDB()`` resolves ``get_thor_home()`` at call time, a

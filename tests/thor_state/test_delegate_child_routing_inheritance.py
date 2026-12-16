@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 ROUTING_COLUMNS = ("session_key", "chat_id", "chat_type", "thread_id", "user_id")
 

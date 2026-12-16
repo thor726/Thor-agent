@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 
 from tui_gateway import server
-import thor_state_registry as registry
+from persistence.sqlite.state import registry
 
 
 original_target = server._config_model_target

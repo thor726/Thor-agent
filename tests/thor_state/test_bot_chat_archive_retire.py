@@ -4,8 +4,8 @@ the same way, live or already reaped, or the next bot click resolves the archive
 "Waking up" (#139779)."""
 import pytest
 
-import thor_state_runtime as rt
-from thor_state import SessionDB
+from persistence.sqlite.state import runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.mark.parametrize('reaped', [False, True])

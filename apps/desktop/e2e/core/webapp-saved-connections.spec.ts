@@ -208,11 +208,11 @@ test("a Webapp reaches a saved gateway through its own, with that gateway's save
     await page.goto(`${hub.origin}/#/settings?tab=gateway`)
     await page.getByRole('button', { name: 'Add connection' }).click()
     await page.getByPlaceholder('Homelab', { exact: true }).fill('Mini')
-    await page.getByLabel('Gateway URL').fill(mini.origin)
+    await page.getByLabel('Machine URL').fill(mini.origin)
     await page.getByLabel('Session token').fill(miniToken)
     await beat(page)
     await page.getByRole('button', { name: 'Save connection' }).click()
-    await expect(page.getByText(mini.origin).first()).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(mini.origin.replace(/^https?:\/\//, '')).first()).toBeVisible({ timeout: 30_000 })
     const saved = savedConnections(hub).find(connection => connection.url === mini.origin)
     expect(saved?.label).toBe('Mini')
     const id = saved!.id

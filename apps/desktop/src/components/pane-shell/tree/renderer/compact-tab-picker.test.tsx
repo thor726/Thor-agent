@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { registry } from '@/contrib/registry'
+import { $shellChoice } from '@/store/shell-variant'
 import { stubMenuDomApis, stubResizeObserver } from '@/test/jsdom'
 
 import { $layoutEditMode } from '../../edit-mode'
@@ -22,31 +23,24 @@ function Host({ topEdge = false }: { topEdge?: boolean }) {
 }
 
 beforeEach(() => {
+  // The tab strip and phone picker are classic-shell controls.
+  $shellChoice.set(false)
   stubResizeObserver()
   stubMenuDomApis()
   vi.stubGlobal('CSS', { escape: (value: string) => value })
   globalThis.document.documentElement.dataset.thorDesktopHost = 'browser'
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })
-  )
-  ids.forEach((id, i) =>
-    disposers.push(
-      registry.register({
-        area: 'panes',
-        id,
-        title: `Session ${i + 1}`,
-        data: { placement: 'main' },
-        render: () => <input aria-label={`Draft ${i + 1}`} defaultValue="" />
-      })
-    )
-  )
+  vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+  ids.forEach((id, i) => disposers.push(registry.register({
+    area: 'panes', id, title: `Session ${i + 1}`, data: { placement: 'main' },
+    render: () => <input aria-label={`Draft ${i + 1}`} defaultValue="" />
+  })))
   $layoutTree.set({ ...group(ids), active: ids[0], tabStrip: 'always' })
   $narrowViewport.set(true)
 })
 
 afterEach(() => {
   cleanup()
+  $shellChoice.set(null)
   disposers.splice(0).forEach(dispose => dispose())
   $layoutTree.set(null)
   $narrowViewport.set(false)
@@ -60,20 +54,12 @@ afterEach(() => {
 it('exposes every phone tab and changes the active pane without discarding its draft or siblings', () => {
   render(<Host />)
   fireEvent.change(screen.getByRole('textbox', { name: 'Draft 1' }), { target: { value: 'keep this draft' } })
-  fireEvent.pointerDown(screen.getByRole('button', { name: '3 tabs Session 1' }), {
-    button: 0,
-    pointerType: 'mouse',
-    ctrlKey: false
-  })
+  fireEvent.pointerDown(screen.getByRole('button', { name: '3 tabs Session 1' }), { button: 0, pointerType: 'mouse', ctrlKey: false })
   expect(screen.getAllByRole('menuitemradio')).toHaveLength(ids.length)
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'Session 3' }))
   expect($layoutTree.get()).toMatchObject({ active: ids[2], panes: ids })
 
-  fireEvent.pointerDown(screen.getByRole('button', { name: '3 tabs Session 3' }), {
-    button: 0,
-    pointerType: 'mouse',
-    ctrlKey: false
-  })
+  fireEvent.pointerDown(screen.getByRole('button', { name: '3 tabs Session 3' }), { button: 0, pointerType: 'mouse', ctrlKey: false })
   fireEvent.click(screen.getByRole('menuitemradio', { name: 'Session 1' }))
   expect((screen.getByRole('textbox', { name: 'Draft 1' }) as HTMLInputElement).value).toBe('keep this draft')
   expect($layoutTree.get()).toMatchObject({ active: ids[0], panes: ids })
@@ -101,15 +87,7 @@ it('reserves a separate touch row for phone tabs even when the titlebar reports 
   $layoutTree.set({ ...group([ids[0]]), active: ids[0], tabStrip: 'always' })
   const newTab = vi.fn()
   $newSessionTabAction.set(newTab)
-
-  const { container } = render(
-    <>
-      <div data-titlebar-cluster="left" />
-      <div data-titlebar-cluster="right" />
-      <Host topEdge />
-    </>
-  )
-
+  const { container } = render(<><div data-titlebar-cluster="left" /><div data-titlebar-cluster="right" /><Host topEdge /></>)
   const header = container.querySelector<HTMLElement>('[data-panel-header]')!
   const height = () => parseFloat(header.style.height)
 

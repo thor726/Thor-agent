@@ -44,7 +44,7 @@ Lanes:
   lives under ``apps/``, so without this lane a Rust change matched ``frontend``
   and only the TypeScript matrix ran.
 * ``catalog``     — the plugin-catalog tests (catalog-tests.yml). A diff made
-  only of catalog entry data (``plugin-catalog/*.yaml``, ``contributors/emails/``)
+  only of catalog entry data (``plugin-catalog/*.yaml``)
   runs this lane INSTEAD of the Python suite: those files are data that a known
   set of tests reads, so a one-entry PR need not run 23k tests on three OSes.
   ``plugin-catalog/README.md`` is not entry data (a docs page mirrors it), and
@@ -155,7 +155,7 @@ _PY_RELEVANT_CONTRACT_FILES = {
 
 # Catalog entry data: read by the catalog tests and the Plugin Catalog CI
 # admission gate, executed by nothing. Same set that gate allows in an entry PR.
-_CATALOG_DATA = ("plugin-catalog/", "contributors/emails/")
+_CATALOG_DATA = ("plugin-catalog/",)
 
 # Supply-chain scan: files that can execute code at install/import time.
 _SCAN_EXTS = (".py", ".pth")
@@ -439,7 +439,7 @@ _SHARED_HUBS = frozenset({
     "thor_cli/profiles.py",
     "thor_cli/version_info.py",
     "utils/__init__.py",
-    "thor_state.py",
+    "persistence_assembly.py",
     "agent/__init__.py",
     "cron/jobs.py",
     "tools/environments/local.py",
@@ -478,6 +478,7 @@ _E2E_LANES: dict[str, tuple[str, ...]] = {
         "thor_cli/update_",
         "thor_cli/_update_",
         "thor_cli/old_updater",
+        "persistence_assembly.py",
         # The downgrade refusal (thor_cli/update_downgrade_guard.py) reads state.db through it.
         "thor_state_holders.py",
         # The search-index notice (thor_cli/update_cmd_maint.py) reads the stored FTS layout through it.

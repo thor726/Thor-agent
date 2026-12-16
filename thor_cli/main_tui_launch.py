@@ -502,8 +502,24 @@ def _launch_tui(
     # `thor --tui` try to resume a non-existent session; only forward the id
     # argparse resolved for this invocation.
     env.pop("THOR_TUI_RESUME", None)
+    env.pop("THOR_TUI_OWNER_PID", None)
+    env.pop("THOR_TUI_RESUME_ARGV", None)
+    env.pop("THOR_TUI_RESUME_SESSION_ONLY", None)
     if resume_session_id:
         env["THOR_TUI_RESUME"] = resume_session_id
+
+    from thor_cli.program_resume import bypass_flags, resume_argv_prefix
+    from thor_cli.terminal_notify import osc7577_token
+    tui_flags = (*(( "--tui-native",) if native_mode else ()), *(( "--dev",) if tui_dev else ()))
+    # The Node TUI is the one child that reports for the pane, and only with a command to report.
+    token = osc7577_token()
+    env.pop("OSC7577_TOKEN", None)
+    if token and (resume_prefix := resume_argv_prefix("tui", *tui_flags)) is not None:
+        env["OSC7577_TOKEN"] = token
+        env["THOR_TUI_OWNER_PID"] = str(os.getpid())
+        env["THOR_TUI_RESUME_ARGV"] = json.dumps(list(resume_prefix))
+        if bypass_flags():  # program_resume.resume_argv: a bypass launch has no bare form
+            env["THOR_TUI_RESUME_SESSION_ONLY"] = "1"
 
     notices: list[str] = []
     argv, cwd = _make_tui_argv(tui_dir, tui_dev, notices)

@@ -3,7 +3,7 @@
 from unittest.mock import patch
 
 from agent.prompt_builder import steer_user_row
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 
 

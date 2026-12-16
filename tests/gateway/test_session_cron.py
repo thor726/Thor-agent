@@ -11,8 +11,8 @@ def test_cron_admission_uses_job_model_and_exact_retry(tmp_path, monkeypatch):
     from gateway.session import SessionStore
     from gateway.session_authority import SessionAuthority
     from gateway.session_contract import SessionActor
-    from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch, RuntimeStoreError
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.runtime import begin_runtime_epoch, RuntimeStoreError
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setattr(jobs, 'get_job', lambda jid: {'id': jid, 'prompt': 'original', 'model': 'per-job-model'})
@@ -53,8 +53,8 @@ async def test_cron_cancel_between_claim_and_execution_registration_stops_the_jo
     from gateway import run, session_cron
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionActor, SessionRef
-    from thor_state import SessionDB
-    from thor_state_runtime import admit_session_input, begin_runtime_epoch, claim_session_input
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     db = SessionDB(tmp_path / 'state.db')
@@ -100,8 +100,8 @@ async def test_owner_execution_binds_the_scheduler_cron_identity_inside_run_job(
     from gateway import run, session_cron
     from gateway.session_authority import LiveSession, SessionAuthority
     from gateway.session_contract import SessionRef
-    from thor_state import SessionDB
-    from thor_state_runtime import admit_session_input, begin_runtime_epoch, claim_session_input
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.runtime import admit_session_input, begin_runtime_epoch, claim_session_input
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     execution = create_execution('job', source='builtin', scheduled_instant='2026-10-08T09:00:00')
@@ -146,8 +146,8 @@ def test_draining_owner_still_answers_status_and_cancel_of_admitted_cron_work(tm
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore
     from gateway.session_authority import SessionAuthority
-    from thor_state import SessionDB
-    from thor_state_runtime import (RuntimeStoreError, begin_runtime_epoch, claim_session_input,
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.runtime import (RuntimeStoreError, begin_runtime_epoch, claim_session_input,
                                       settle_session_input)
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))

@@ -10,7 +10,7 @@ from thor_cli import sessions_cmd
 
 def test_sessions_observational_commands_on_missing_store_stay_empty(monkeypatch, tmp_path, capsys):
     """Fresh profile: list/stats/pinned report empty without creating a writable store."""
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     db_path = tmp_path / "state.db"
     monkeypatch.setattr(thor_state, "_default_db_path", lambda: db_path)
@@ -34,8 +34,8 @@ def test_doctor_write_probe_never_touches_a_store_a_live_writer_holds(monkeypatc
     """The write probe runs against a read-only snapshot when a gateway holds state.db, in place otherwise."""
     import sqlite3
 
-    import thor_state_holders
-    import thor_state_repair
+    from persistence.sqlite.state import holders as thor_state_holders
+    from persistence.sqlite.state import repair as thor_state_repair
     from thor_cli import doctor_state
 
     state_db = tmp_path / "state.db"

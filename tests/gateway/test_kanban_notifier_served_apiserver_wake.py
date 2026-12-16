@@ -28,7 +28,7 @@ from thor_cli import kanban_db as kb
 from thor_cli import kanban_db_connect as kbc
 from thor_cli import kanban_db_notify as kbn
 from thor_constants import get_thor_home
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 SESSION = "20260918_033413_0665eb"      # the originating (Relay/web-UI) session id
 WORKER_SESSION = "20260918_034333_945a5a"  # the dispatcher-spawned worker's own session

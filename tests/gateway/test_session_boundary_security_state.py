@@ -1,4 +1,4 @@
-from thor_state import AsyncSessionDB
+from persistence.sqlite.state.session_db import AsyncSessionDB
 """Regression tests for approval-state cleanup on session boundaries."""
 
 from datetime import datetime

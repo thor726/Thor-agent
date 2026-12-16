@@ -6,7 +6,7 @@ consumed once the row carries it, not re-applied on every message.
 
 import pytest
 import tui_gateway.server as srv
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.mark.parametrize("first_apply_fails", [False, True])

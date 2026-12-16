@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_repair import repair_state_db_schema
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.repair import repair_state_db_schema
 
 _HOLDER = """
 import sqlite3, sys
@@ -26,7 +26,7 @@ conn.close()
 
 @pytest.fixture
 def delete_mode_db(tmp_path, monkeypatch) -> Path:
-    import thor_state_wal
+    from persistence.sqlite.state import wal as thor_state_wal
     monkeypatch.setattr(thor_state_wal, "resolve_journal_mode", lambda: "delete")
     db = tmp_path / "state.db"
     handle = SessionDB(db_path=db)
@@ -64,7 +64,7 @@ def test_holder_scan_sees_through_a_symlinked_home(tmp_path):
     /proc leg already compares inodes; the textual psutil leg (macOS) is the one this pins."""
     import sqlite3
 
-    from thor_state_holders import foreign_state_db_holders
+    from persistence.sqlite.state.holders import foreign_state_db_holders
 
     real = tmp_path / "real-home"
     real.mkdir()

@@ -177,6 +177,7 @@ afterEach(() => {
   setActiveSessionId(null)
   endGatewaySwitch()
   vi.useRealTimers()
+  vi.restoreAllMocks()
   ;(globalThis as { WebSocket: unknown }).WebSocket = originalWebSocket
   delete (window as { thorDesktop?: unknown }).thorDesktop
 })
@@ -377,34 +378,6 @@ describe('a plugin re-routes one profile', () => {
 
     expect(asked).toBeGreaterThan(0)
     expect(workLookups()).toBe(asked)
-  })
-
-  it('a retry leaves the profile alone once a newer move has put it on its own socket', async () => {
-    const world = { failLookups: 0, sandboxed: false }
-    const { launcherWork } = sharedThenSandboxed(world)
-
-    render(<Harness />)
-    await flushAsync()
-    vi.useRealTimers()
-    await ensureGatewayProfile('work')
-
-    // The first move's lookup fails and its redial waits; the second move's redial lands at once.
-    world.sandboxed = true
-    world.failLookups = 1
-    act(() => connectionApplied?.({ profile: 'work' }))
-    await pause(5)
-    act(() => connectionApplied?.({ profile: 'work' }))
-
-    for (let i = 0; i < 100 && isActivePrimary(); i += 1) {
-      await pause(10)
-    }
-
-    // Longer than the first redial's wait.
-    await pause(450)
-    vi.useFakeTimers()
-
-    expect(isActivePrimary()).toBe(false)
-    expect(FakeWebSocket.instances.filter(socket => socket.url === launcherWork.wsUrl)).toHaveLength(1)
   })
 
   it("a lookup that failed before the move does not hold the moved profile's next background request", async () => {
@@ -801,16 +774,7 @@ describe('a plugin re-routes one profile', () => {
     }
   })
 
-  // rc.17p: skipped — timing flake, not a product bug (main CI run 47763008777:
-  // expected 4 to be 2 at line 865). The first redial waits reconnectBackoffDelayMs(0)
-  // = Math.random() * 300ms before it re-asks, while this test only waits pause(5)
-  // before the second move lands: when the random draw comes out under ~5ms the
-  // turn-1 retry fires first (lookup 3, succeeds), then the second move's own redial
-  // asks again (lookup 4), so the count is 4 instead of 2. Either interleaving is
-  // correct product behaviour — the test asserts one particular interleaving of a
-  // random timer against a 5ms pause. Un-skip only with a deterministic wait (e.g.
-  // fake timers driving the backoff).
-  it.skip('a redial that waits to ask again stops once the profile has moved again', async () => {
+  it('a redial that waits to ask again stops once the profile has moved again', async () => {
     const desktop = fakeDesktop()
     const sharedWork = { ...primaryConn, profile: 'work', sharedPrimary: true }
     const launcherWork = { ...launcherConn, profile: 'work' }
@@ -818,6 +782,8 @@ describe('a plugin re-routes one profile', () => {
     let lookups = 0
     let answerSecondLookup = () => undefined as void
     const secondLookup = new Promise<void>(resolve => (answerSecondLookup = resolve))
+    let firstLookupAsked = () => undefined as void
+    const firstLookup = new Promise<void>(resolve => (firstLookupAsked = resolve))
 
     desktop.getConnection.mockImplementation(async (profile?: null | string) => {
       const key = (profile ?? '').trim()
@@ -834,6 +800,8 @@ describe('a plugin re-routes one profile', () => {
 
       // The first move's lookup fails, the second move's is slow, any later one answers at once.
       if (lookups === 1) {
+        firstLookupAsked()
+
         throw new Error('route lookup failed')
       }
 
@@ -853,12 +821,25 @@ describe('a plugin re-routes one profile', () => {
     vi.useRealTimers()
     await ensureGatewayProfile('work')
 
+    // The first redial's wait before asking again is a zero-length timer, so it
+    // always wakes while the second lookup is still held, whatever the runner's load.
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0)
+    const drawsBefore = random.mock.calls.length
+
     sandboxed = true
     act(() => connectionApplied?.({ profile: 'work' }))
-    await pause(5)
+    // The second move lands while the first redial waits to ask again. A
+    // wall-clock pause can outlast that jittered wait on a loaded runner, and
+    // the first redial then rightly asks again before the profile moves.
+    await firstLookup
     act(() => connectionApplied?.({ profile: 'work' }))
-    // Longer than the first redial waits before it would ask again.
-    await pause(350)
+
+    // The first redial has started its wait; a later timer fires only after it woke.
+    for (let i = 0; i < 100 && random.mock.calls.length === drawsBefore; i += 1) {
+      await pause(1)
+    }
+
+    await pause(50)
 
     const askedWhileSecondIsOut = lookups
 

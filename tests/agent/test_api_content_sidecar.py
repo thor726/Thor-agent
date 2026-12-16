@@ -35,7 +35,7 @@ from agent.turn_context import (
     compose_multimodal_context_part,
     compose_user_api_content,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 # ---------------------------------------------------------------------------

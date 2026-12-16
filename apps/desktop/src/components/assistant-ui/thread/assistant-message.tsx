@@ -10,7 +10,7 @@ import {
   useThreadRuntime
 } from '@assistant-ui/react'
 import { useStore } from '@nanostores/react'
-import { type FC, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useState } from 'react'
+import { type FC, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useInRouterContext, useNavigate } from 'react-router'
 
 import {
@@ -34,12 +34,14 @@ import { MessageHoverTime } from '@/components/assistant-ui/thread/message-hover
 import { MESSAGE_PARTS_COMPONENTS } from '@/components/assistant-ui/thread/message-parts'
 import { ReactionPicker } from '@/components/assistant-ui/thread/message-reactions'
 import { ResponseMessageIds } from '@/components/assistant-ui/thread/response-group'
+import { useResponseHover } from '@/components/assistant-ui/thread/response-hover'
 import { ResponseLoadingIndicator, TurnActivityIndicator } from '@/components/assistant-ui/thread/status'
 import { threadMessageIndex } from '@/components/assistant-ui/thread/thread-message-index'
 import { MessageTimelineTimestamp } from '@/components/assistant-ui/thread/timeline-timestamp'
 import { useMessageReactions, useTapbackDoubleClick } from '@/components/assistant-ui/thread/use-message-reactions'
 import { AGENT_MESSAGE_RE } from '@/components/assistant-ui/thread/user-message'
 import { isApprovalActivity, isCurrentTurnMessage } from '@/components/assistant-ui/tool/approval-activity'
+import { ToolDrawerAutoRetract } from '@/components/assistant-ui/tool/tool-step'
 import { TooltipIconButton } from '@/components/assistant-ui/tooltip-icon-button'
 import { formatElapsed } from '@/components/chat/activity-timer'
 import { PreviewAttachment } from '@/components/chat/preview-attachment'
@@ -85,7 +87,7 @@ import { useEnterAnimation } from '@/lib/use-enter-animation'
 import { cn } from '@/lib/utils'
 import { playSpeechText, stopVoicePlayback } from '@/lib/voice-playback'
 import { $billingBlock, requestBillingSettings, runBillingRecovery } from '@/store/billing-block'
-import { DESKTOP_BUTTON_ACTIONS, recordAction } from '@/store/desktop-metrics'
+import { DESKTOP_BUTTON_ACTIONS, noteLimitCardShown, recordAction } from '@/store/desktop-metrics'
 import { notifyError } from '@/store/notifications'
 import { startManualProviderOAuth } from '@/store/onboarding'
 import { useReplyAwaitingContinuation } from '@/store/paused-replies'
@@ -308,7 +310,7 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null 
   return (
     <MessagePrimitive.Root
       className={cn(
-        'group flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden',
+        'flex w-full min-w-0 max-w-full flex-col gap-0 self-start overflow-hidden',
         collapsedNotice && 'pb-(--conversation-turn-gap)'
       )}
       data-approval-activity-only={approval && activityOnly ? '' : undefined}
@@ -320,6 +322,7 @@ const AssistantMessageBody: FC<AssistantMessageProps & { collapsedNotice?: null 
       onDoubleClick={collapsedNotice ? undefined : onDoubleClick}
       ref={enterRef}
     >
+      <ToolDrawerAutoRetract messageId={messageId} />
       {collapsedNotice ?? (
         <>
           <div
@@ -970,7 +973,12 @@ const ErrorCard: FC<{ onDismiss?: () => void }> = ({ onDismiss }) => {
   const { t } = useI18n()
   const copy = t.assistant.thread
   const surface = useErrorSurface()
+  const messageId = useAuiState(s => s.message.id)
   const errorText = useErrorText()
+
+  useEffect(() => {
+    noteLimitCardShown(surface, messageId)
+  }, [messageId, surface])
   const [detailsOpen, setDetailsOpen] = useState(false)
   const detailsId = useId()
   const { body, title } = errorCardText(copy, surface)
@@ -1141,7 +1149,15 @@ const OpenBillingAction: FC<{ className: string; label: string; surface?: ErrorS
     return null
   }
 
-  return textButton(className, () => (block ? runBillingRecovery(block) : requestBillingSettings()), label)
+  return textButton(
+    className,
+    () => {
+      recordAction(DESKTOP_BUTTON_ACTIONS.viewPlans, 'click')
+
+      return block ? runBillingRecovery(block) : requestBillingSettings()
+    },
+    label
+  )
 }
 
 // One renderer per action (Error System Overhaul action table → the app's existing handlers).
@@ -1189,6 +1205,11 @@ const ERROR_ACTION_RENDERERS: Record<ErrorActionId, (ctx: ErrorActionContext) =>
     )
   },
   sign_in_free_tier: ({ className, copy }) => textButton(className, openThorHubSignIn, copy.errorSignInFreeTier),
+  connect_provider: ({ className, copy, inRouter }) =>
+    inRouter ? <SwitchProviderAction className={className} label={copy.errorSwitchProvider} /> : null,
+  upgrade_plan: ({ className, copy, surface }) => (
+    <OpenBillingAction className={className} label={copy.errorOpenBillingSettings} surface={surface} />
+  ),
   switch_provider: ({ className, copy, inRouter }) =>
     inRouter ? <SwitchProviderAction className={className} label={copy.errorSwitchProvider} /> : null,
   open_model_settings: ({ className, copy, inRouter }) =>
@@ -1424,7 +1445,7 @@ const AssistantActionBar: FC<MessageActionProps & { durationS?: number }> = ({
           // invisible by default (opacity-0 + pointer-events-none, reveals on
           // hover), so keeping it mounted reserves stable layout height with
           // no visual change during streaming.
-          'relative flex flex-row items-center justify-end gap-1.5 py-1.5 opacity-0 pointer-events-none group-hover:pointer-events-auto group-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
+          'relative flex flex-row items-center justify-end gap-1.5 py-1.5 opacity-0 pointer-events-none in-data-response-hover:pointer-events-auto in-data-response-hover:opacity-100 focus-within:pointer-events-auto focus-within:opacity-100'
         }
         data-slot="aui_msg-actions"
       >
@@ -1542,8 +1563,15 @@ const ReadAloudButton: FC<{ action: ReadAloudActionState }> = ({ action }) => {
 }
 
 const AssistantFooter: FC<MessageActionProps & { durationS?: number }> = ({ durationS, ...props }) => {
+  const footerRef = useRef<HTMLDivElement>(null)
+  useResponseHover(footerRef)
+
   return (
-    <div className="flex min-h-6 flex-col items-end gap-1 pr-(--message-text-indent) pl-(--message-text-indent)">
+    <div
+      className="flex min-h-6 flex-col items-end gap-1 pr-(--message-text-indent) pl-(--message-text-indent)"
+      data-slot="aui_msg-footer"
+      ref={footerRef}
+    >
       <BranchPickerPrimitive.Root
         className="inline-flex h-6 items-center gap-1 text-xs text-muted-foreground"
         hideWhenSingleBranch

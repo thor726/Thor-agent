@@ -11,8 +11,8 @@ import sqlite3
 
 import pytest
 
-import thor_state
-from thor_state_repair import apply_durability_barriers
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.repair import apply_durability_barriers
 
 
 def _config(monkeypatch, database_section):

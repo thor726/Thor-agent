@@ -52,7 +52,7 @@ async def owner(tmp_path, monkeypatch):
     from gateway.run import GatewayRunner
     from gateway.session_authority import initialize_session_authority
     from gateway.session_controls import AuthorityConnection
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setattr(run, '_thor_home', tmp_path)
     monkeypatch.setenv('THOR_HOME', str(tmp_path))  # a single-profile owner: this IS the launch home
@@ -99,7 +99,7 @@ async def _submit(connection, sid, input_id, text, **extra):
 
 
 def _rows(authority, sid):
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     return list_session_admissions(authority.db, session_id=sid, pending_only=False)
 
 

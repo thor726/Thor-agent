@@ -3,8 +3,8 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state import runtime as rt
 
 
 @pytest.mark.parametrize('operation,payload', [('rename', {'title': ' New  name '}), ('rename', {'title': 'a' + chr(0xD800) + 'b'}), ('archive', {'archived': True})])

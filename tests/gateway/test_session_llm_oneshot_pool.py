@@ -14,7 +14,7 @@ import weakref
 import pytest
 
 from gateway import session_llm_oneshot as oneshot
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 from tests.waiting import async_wait_until
 
 

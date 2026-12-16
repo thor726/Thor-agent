@@ -26,9 +26,9 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_common
-from thor_state import SessionDB
-from thor_state_common import FTS_STALE_KEY, _FTS_TRIGGERS
+from persistence.sqlite.state import common as thor_state_common
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.common import FTS_STALE_KEY, _FTS_TRIGGERS
 
 pytestmark = pytest.mark.skipif(
     sys.platform == "win32", reason="POSIX flock child-process harness"
@@ -245,7 +245,7 @@ class TestSchemaPathAdmission:
 _ORPHANING_HOLDER_SCRIPT = """
 import os, sys, time
 sys.path.insert(0, {repo!r})
-import thor_state_common
+from persistence.sqlite.state import common as thor_state_common
 
 admission = thor_state_common.fts_rebuild_admission({db!r})
 admitted = admission.__enter__()
@@ -328,7 +328,7 @@ class TestOrphanedHolderStalenessBreak:
     @pytest.mark.live_system_guard_bypass
     def test_repair_lock_breaks_orphaned_holder(self, tmp_path, monkeypatch):
         """_cross_process_repair_lock shares the same staleness break."""
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
 
         monkeypatch.setattr(thor_state, "_REPAIR_LOCK_TIMEOUT_SECONDS", 0.5)
         db_path = tmp_path / "state.db"
@@ -338,7 +338,7 @@ class TestOrphanedHolderStalenessBreak:
 import os, sys, time
 sys.path.insert(0, {str(Path(thor_state_common.__file__).parent)!r})
 from pathlib import Path
-import thor_state_repair
+from persistence.sqlite.state import repair as thor_state_repair
 
 lock_cm = thor_state_repair._cross_process_repair_lock(Path({str(db_path)!r}))
 assert lock_cm.__enter__() is True
@@ -358,7 +358,7 @@ os._exit(1)
         grandchild = int(proc.stdout.readline().strip().split()[1])
         proc.wait(timeout=10)
         try:
-            import thor_state_repair
+            from persistence.sqlite.state import repair as thor_state_repair
 
             with thor_state_repair._cross_process_repair_lock(db_path) as holding:
                 assert holding is True
@@ -391,7 +391,7 @@ class TestNonContentionErrnoFailsFast:
         self, tmp_path, monkeypatch
     ):
         """Gateway-shaped: same SessionDB stays open and retries after deferral."""
-        import thor_state_schema
+        from persistence.sqlite.state import schema as thor_state_schema
 
         monkeypatch.setattr(thor_state_schema, "_FTS_STALE_RETRY_SECONDS", 0.0)
         db_path = tmp_path / "state.db"
@@ -447,7 +447,7 @@ class TestNonContentionErrnoFailsFast:
             raise OSError(errno.ENOTSUP, "no locks on this fs")
 
         monkeypatch.setattr(fcntl, "flock", _flock)
-        with caplog.at_level(logging.INFO, logger="thor_state"):
+        with caplog.at_level(logging.INFO, logger="persistence.sqlite.state.session_db"):
             with thor_state_common.fts_rebuild_admission(
                 tmp_path / "state.db"
             ) as admitted:
@@ -462,8 +462,8 @@ class TestNonContentionErrnoFailsFast:
         """Sibling site: the state.db repair lock shares the errno filter."""
         import fcntl
 
-        import thor_state
-        import thor_state_repair
+        from persistence.sqlite.state import session_db as thor_state
+        from persistence.sqlite.state import repair as thor_state_repair
 
         monkeypatch.setattr(thor_state, "_REPAIR_LOCK_TIMEOUT_SECONDS", 30.0)
 
@@ -513,7 +513,7 @@ class TestDeferredFtsRetryInProcess:
     def test_retry_is_non_blocking_while_live_holder_and_backs_off(
         self, tmp_path, fast_timeout, monkeypatch
     ):
-        import thor_state_schema
+        from persistence.sqlite.state import schema as thor_state_schema
 
         db_path = tmp_path / "state.db"
         d = SessionDB(db_path=db_path)
@@ -571,8 +571,8 @@ class TestDeferredFtsRetryInProcess:
         and reaches shared-registry instances."""
         import threading
 
-        import thor_state_registry
-        import thor_state_schema
+        from persistence.sqlite.state import registry as thor_state_registry
+        from persistence.sqlite.state import schema as thor_state_schema
         import gateway.run as grun
 
         monkeypatch.setattr(thor_state_schema, "_FTS_STALE_RETRY_SECONDS", 0.0)

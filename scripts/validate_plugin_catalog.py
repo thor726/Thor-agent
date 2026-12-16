@@ -266,15 +266,19 @@ def validate_entry(data: object) -> tuple[list[str], list[str]]:
 
 
 def _check_default(data: dict, errors: list[str]) -> None:
-    """``default: true`` installs the entry in every home, so only an entry Nous or the vendor stands
-    behind (tier official or verified) may carry it."""
+    """``default: true`` (or a ``default: ">=X"`` version spec, judged like
+    ``requires_thor`` by the runtime twin in ``thor_cli/plugin_catalog.py``)
+    installs the entry in every home, so only an entry Thor Labs or the
+    vendor stands behind (tier official or verified) may carry it."""
     default = data.get("default")
     if default is None:
         return
-    if not isinstance(default, bool):
-        errors.append(f"default must be true or false, got {default!r}")
-    elif default and data.get("tier", "community") not in DEFAULT_TIERS:
-        errors.append(f"default: true is only allowed on tier {' or '.join(DEFAULT_TIERS)} entries")
+    is_spec = isinstance(default, str) and bool(default.strip()) and all(
+        _COMPARATOR_RE.match(clause.strip()) for clause in default.split(","))
+    if not isinstance(default, bool) and not is_spec:
+        errors.append(f'default must be true, false or a version spec like ">=0.24.0", got {default!r}')
+    elif (default is True or is_spec) and data.get("tier", "community") not in DEFAULT_TIERS:
+        errors.append(f"default is only allowed on tier {' or '.join(DEFAULT_TIERS)} entries")
 
 
 def _check_attested_binaries(attested: object, errors: list[str]) -> None:

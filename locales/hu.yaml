@@ -389,6 +389,11 @@ gateway:
     more_untracked: "\n... és még {count}"
     untracked_label: "**Nem követett:**"
     truncated_note: "\n... (levágva — összesen {lines} sor; összegzéshez használd a /diff --stat parancsot)"
+  mute:
+    unmuted: "🔊 Némítás feloldva — újra figyelek erre a csevegésre."
+    usage: "Használat: `/mute [időtartam]` — pl. `/mute`, `/mute 30m`, `/mute 2h`."
+    muted_timed: "🔇 Némítva {remaining} ideig. Addig figyelmen kívül hagyom az üzeneteket ebben a csevegésben — a perjel-parancsok továbbra is működnek, és egy újabb `/mute` korábban feloldja."
+    muted_indefinite: "🔇 Némítva. Figyelmen kívül hagyom az üzeneteket ebben a csevegésben, amíg újra el nem küldöd a `/mute` parancsot — a perjel-parancsok továbbra is működnek."
   set_home:
     save_failed: "Nem sikerült menteni a kezdőcsatornát: {error}"
     success: "✅ Kezdőcsatorna beállítva: **{name}** (ID: {chat_id}).\nA cron-feladatok és a platformok közötti üzenetek ide érkeznek."
@@ -439,6 +444,10 @@ gateway:
     source_line: "Forrás: {source}; a kategóriánkénti számok helyi becslések."
     hint_all: "A /context all parancs skillenkénti és eszközkészletenkénti költségeket is mutat."
     cache_warm: "Prompt-gyorsítótár: aktív {until}-ig (még {remaining}; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Prompt-gyorsítótár: {ago} óta lejárt ({ttl}, {confidence}); a következő üzenet újra feldolgozza a teljes promptot."
     cache_maybe_warm: "Prompt-gyorsítótár: {until}-ig még meleg lehet (legfeljebb még {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Prompt-gyorsítótár: ismeretlen (az útvonal, a munkamenet vagy a kontextus megváltozott az utolsó gyorsítótárazott kérés óta)."
@@ -4042,3 +4051,8 @@ shared:
   undo_rollback:
     list: "↶ A visszavont körökben módosított fájlok: {files}. Futtasd a /rollback parancsot az ellenőrzőpontok listázásához és egy visszaállításához."
     more: "+{count} további"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

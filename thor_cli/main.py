@@ -505,11 +505,12 @@ if __name__ == "__main__" and getattr(sys.modules.get("__main__"), "__file__", N
     # override on the stripped argv, and `--profile default` would fall to the sticky profile.
     sys.modules.setdefault("thor_cli.main", sys.modules["__main__"])
 _apply_profile_override()
+if sys.argv[1:3] == ["gateway", "service-status"]:  # read-only probe: answer before any home writes
+    from thor_cli.gateway_runtime_cli import answer_service_status_early; answer_service_status_early(sys.argv[1:])
 # ``-p``/active_profile re-homed the process after thor_bootstrap ran: re-point the temp vars
 # at THIS home's scratch dir (a user-set TMPDIR is still left alone).
 try:
     from thor_constants import export_scratch_tmp_env as _export_scratch_tmp_env
-
     _export_scratch_tmp_env()
 except Exception:
     pass  # an unwritable home leaves the system temp dir in place; never block startup
@@ -517,7 +518,6 @@ except Exception:
 # PM runs after profile resolution but before application dependency imports.
 if sys.argv[1:2] == ["pm"]:
     from pm.cli import main as _pm_main
-
     raise SystemExit(_pm_main(sys.argv[2:]))
 
 # Windows launcher self-heal: the ``thor`` command is a COPY of the venv console script staged into
@@ -1139,25 +1139,22 @@ def _session_db():
     never opens a writer beside the one the CLI acquires from the registry a moment later.
     Open failures yield None and any error raised by the ``with`` body is swallowed —
     callers fall through to their ``return None``."""
-    db = None
+    handles, db = contextlib.ExitStack(), None
     try:
-        from thor_state import SessionDB
-
-        db = SessionDB(db_path=get_thor_home() / "state.db", read_only=True)
+        from persistence_assembly import open_persistence_reader
+        db = handles.enter_context(open_persistence_reader(get_thor_home() / "state.db"))
+        db.ready()
     except Exception:
         pass
     try:
-        # Gateway rows the CLI/TUI created are labelled ``local``; source-scoped lookups read main's labels.
+        # Gateway rows labelled ``local`` read main's labels through the typed sessions repository.
         from thor_cli.gateway_session_store import SurfaceLabelReader
-        yield SurfaceLabelReader(db) if db is not None else None  # body errors (incl. AttributeError on a None db) are swallowed
+        yield SurfaceLabelReader(db) if db is not None else None  # body errors are swallowed
     except Exception:
         pass
     finally:
-        if db is not None:
-            try:
-                db.close()
-            except Exception:
-                pass
+        with contextlib.suppress(Exception):
+            handles.close()
 
 
 def _latest_session_id(use_tui: bool) -> Optional[str]:

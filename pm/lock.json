@@ -547,8 +547,8 @@
           "url": "https://nodejs.org/dist/v26.12.1/node-v26.12.1-linux-arm64.tar.xz"
         },
         "linux-arm64-bionic": {
-          "sha256": "04d8939b6fc4ff3d7c42d46c9700a214813e51e1385451eb2d52725bf269618c",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.14.0_aarch64.deb"
+          "sha256": "b9c69604a986b39327e484269dd7f52defacdf55cb3434b4e3cd5ddf43f3008f",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.15.0_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "87d822005776f222f2964c93df055f926d80595a63442b891d3aafe1f0a1dc67",
@@ -782,8 +782,8 @@
           "url": "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-aarch64-unknown-linux-gnu.tar.gz"
         },
         "linux-arm64-bionic": {
-          "sha256": "7f43b2fbabda19354810f7712c919afbc4d63f102b192bee478f98b49cbf2b55",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.13_aarch64.deb"
+          "sha256": "951e516066fce195eaff1794bf0ea247178fa8d5b56341196b9c24ca53719194",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.15_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "7906c79adb21c81abd559841ba76bb1d9af9d791acac7a041b2972e03ae16538",

@@ -15,7 +15,7 @@ compaction write path (not the read path) so paged display reads stay bounded
 in the size of the page, not the transcript.
 """
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _carry_and_split(db, sid, reply_text):

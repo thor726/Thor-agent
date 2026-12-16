@@ -4,7 +4,7 @@ import logging
 from typing import Any
 
 from gateway.session_envelope import restore_native_source
-from thor_state_runtime import RuntimeStoreError, latest_session_admission
+from persistence.sqlite.state.runtime import RuntimeStoreError, latest_session_admission
 
 logger = logging.getLogger(__name__)
 

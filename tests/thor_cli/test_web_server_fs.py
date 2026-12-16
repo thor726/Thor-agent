@@ -580,7 +580,7 @@ def test_fs_media_shell_paths_deliver_files_and_preserve_access_checks(client, t
         assert "must-not-be-delivered" not in response.text
 
     from thor_constants import get_thor_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     SessionDB(db_path=get_thor_home() / "state.db").close()  # read-only lookups need an initialized store
     invalid_session = client.get(endpoint, params={
         "path": shell_path(target), "profile": "default", "session_id": "missing-session",

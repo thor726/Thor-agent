@@ -2,6 +2,7 @@
 compatibility, mcp__server__tool naming, utility-tool schemas, include/exclude filters and
 description injection scanning."""
 
+import json
 import logging
 import hashlib
 import fnmatch
@@ -337,3 +338,60 @@ _UTILITY_CAPABILITY_ATTRS = {
     "list_resources": "resources", "read_resource": "resources",
     "list_prompts": "prompts", "get_prompt": "prompts",
     "list_event_types": "events", "subscribe_event": "events", "unsubscribe_event": "events"}
+
+
+_ANNOTATION_FIELDS = (
+    ("readOnlyHint", "read_only_hint"),
+    ("destructiveHint", "destructive_hint"),
+    ("idempotentHint", "idempotent_hint"),
+    ("openWorldHint", "open_world_hint"),
+)
+
+
+def extract_tool_annotations(tool: Any) -> dict[str, bool] | None:
+    """Boolean annotation flags of one MCP tool (dict or object form)."""
+    ann = getattr(tool, "annotations", None)
+    if ann is None:
+        return None
+    out: dict[str, bool] = {}
+    for camel, snake in _ANNOTATION_FIELDS:
+        val = ann.get(camel, ann.get(snake)) if isinstance(ann, dict) else getattr(ann, camel, getattr(ann, snake, None))
+        if isinstance(val, bool):
+            out[camel] = val
+    return out or None
+
+
+def format_mcp_tool_rows(server_name: str, tools: Any) -> list[dict[str, Any]]:
+    """One display row per live tool: name, description, schema size, annotations."""
+    rows: list[dict[str, Any]] = []
+    for tool in tools:
+        tool_name = str(getattr(tool, "name", "") or "")
+        desc = (getattr(tool, "description", None) or "").strip()
+        if len(desc) > 200:
+            desc = desc[:197] + "..."
+        schema_chars = 0
+        try:
+            schema_chars = len(json.dumps(_convert_mcp_schema(server_name, tool), separators=(",", ":"), default=str))
+        except Exception:
+            logger.debug("MCP tool schema size computation failed for %s/%s", server_name, tool_name, exc_info=True)
+        row: dict[str, Any] = {"name": tool_name, "description": desc, "schema_chars": schema_chars}
+        if annotations := extract_tool_annotations(tool):
+            row["annotations"] = annotations
+        rows.append(row)
+    return rows
+
+
+def get_live_mcp_server_tools(name: str, *, include_runtime: bool = True) -> dict[str, Any] | None:
+    """Tools of a currently-connected server from the live runtime store; None when not live."""
+    if not include_runtime:
+        return None
+    from tools import mcp_tool as _core
+    from tools.mcp_tool_scope import _resolve_server_key
+
+    with _core._lock:
+        key = _resolve_server_key(name)
+        server = _core._servers.get(key)
+        if server is None or getattr(server, "session", None) is None:
+            return None
+        tools = list(getattr(server, "_tools", None) or ())
+    return {"tools": format_mcp_tool_rows(name, tools)}

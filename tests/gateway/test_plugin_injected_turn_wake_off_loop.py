@@ -15,7 +15,7 @@ _PERSON_QUEUED = {"status": "queued", "principal_id": "messaging:42", "payload":
 
 
 def _waiting_session(monkeypatch):
-    import thor_state_runtime
+    from persistence.sqlite.state import runtime as thor_state_runtime
     from gateway.session_contract import SessionRef
 
     readers = []

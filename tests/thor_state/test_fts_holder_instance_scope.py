@@ -28,7 +28,7 @@ import os
 
 import pytest
 
-import thor_state_holders
+from persistence.sqlite.state import holders as thor_state_holders
 
 # Capture the pristine stdlib functions at import time: monkeypatched calls
 # re-enter these closures, and re-capturing ``os.listdir`` after a previous

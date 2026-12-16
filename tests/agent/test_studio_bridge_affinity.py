@@ -41,7 +41,7 @@ from uuid import uuid4
 import pytest
 
 from agent.prompt_cache_scope import resolve_prompt_cache_scope
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 
 # The bridge stamps its rows with the ``source`` carried by ``bridge.chat``

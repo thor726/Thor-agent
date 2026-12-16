@@ -10,7 +10,7 @@ from agent.context_compressor import (
     SUMMARY_PREFIX,
     _SUMMARY_END_MARKER,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 from tests.thor_cli.test_cli_init import _make_cli
 

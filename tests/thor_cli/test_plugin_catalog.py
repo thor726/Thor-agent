@@ -40,6 +40,22 @@ def test_verified_tier_survives_load_and_unknown_tier_is_rejected(tmp_path):
     (tmp_path / "b.yaml").write_text(yaml.safe_dump(_entry("bogus", tier="platinum")))
     assert {e.name: e.tier for e in pc.load_catalog(tmp_path)} == {"vendor": "verified"}
 
+def test_default_version_spec_is_judged_against_running_thor(tmp_path, monkeypatch):
+    """``default: ">=X"`` (the form the synced catalog ships for google/qqbot/weixin) means the
+    entry becomes a default from Thor X on; a typo spec is no default, never a crash."""
+    from thor_cli import plugins_manifest
+    monkeypatch.setattr(plugins_manifest, "running_thor_version", lambda: "0.24.0")
+    (tmp_path / "a.yaml").write_text(yaml.safe_dump(_entry("due", tier="official", default=">=0.24.0")))
+    (tmp_path / "b.yaml").write_text(yaml.safe_dump(_entry("early", tier="official", default=">=0.25.0")))
+    (tmp_path / "c.yaml").write_text(yaml.safe_dump(_entry("typo", tier="official", default="=>0.24")))
+    (tmp_path / "d.yaml").write_text(yaml.safe_dump(_entry("plain", tier="official", default=True)))
+    entries = {e.name: e for e in pc.load_catalog(tmp_path)}
+    assert entries["due"].default is True
+    assert entries["early"].default is False
+    assert entries["typo"].default is False
+    assert entries["plain"].default is True
+
+
 def test_category_defaults_to_other_and_unknown_category_is_rejected(tmp_path):
     """``category`` is the browse shelf: absent → ``desktop``; a value outside CATALOG_CATEGORIES is an
     invalid entry (skipped with a warning) so a typo cannot create a phantom shelf on the site."""

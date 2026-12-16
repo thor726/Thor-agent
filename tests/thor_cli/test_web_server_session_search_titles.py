@@ -21,7 +21,7 @@ import pytest
 
 import thor_cli.web_server_sessions as _web_server_sessions
 import thor_cli.web_routers.sessions as _rt_sessions
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

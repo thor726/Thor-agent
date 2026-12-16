@@ -5448,7 +5448,7 @@
      "role": "user"
     }
    ],
-   "model": "gemini-3-pro",
+   "model": "gemini-3.8-flash",
    "timeout": 1800.0,
    "tools": [
     {
@@ -5471,7 +5471,7 @@
     }
    ]
   },
-  "model": "gemini-3-pro",
+  "model": "gemini-3.8-flash",
   "off": {
    "extra_body": {
     "thinking_config": {
@@ -5512,7 +5512,7 @@
      "role": "user"
     }
    ],
-   "model": "gemini-3-pro",
+   "model": "gemini-3.8-flash",
    "timeout": 1800.0,
    "tools": [
     {
@@ -5569,7 +5569,7 @@
      "role": "user"
     }
    ],
-   "model": "gemini-3-pro",
+   "model": "gemini-3.8-flash",
    "timeout": 1800.0,
    "tools": [
     {
@@ -9633,182 +9633,6 @@
       "type": "object"
      },
      "strict": false,
-     "type": "function"
-    }
-   ]
-  }
- },
- "solstice": {
-  "api_mode": "chat_completions",
-  "base_url": "https://generativelanguage.googleapis.com/v1alpha",
-  "high": {
-   "messages": [
-    {
-     "content": "You are a test agent.",
-     "role": "system"
-    },
-    {
-     "content": "list files",
-     "role": "user"
-    },
-    {
-     "content": "",
-     "role": "assistant",
-     "tool_calls": [
-      {
-       "function": {
-        "arguments": "{\"command\": \"ls\"}",
-        "name": "terminal"
-       },
-       "id": "call_1",
-       "type": "function"
-      }
-     ]
-    },
-    {
-     "content": "a.txt\nb.txt",
-     "role": "tool",
-     "tool_call_id": "call_1"
-    },
-    {
-     "content": "thanks, now summarize",
-     "role": "user"
-    }
-   ],
-   "model": "gemini-3.1-pro",
-   "timeout": 1800.0,
-   "tools": [
-    {
-     "function": {
-      "description": "Run a shell command.",
-      "name": "terminal",
-      "parameters": {
-       "properties": {
-        "command": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "command"
-       ],
-       "type": "object"
-      }
-     },
-     "type": "function"
-    }
-   ]
-  },
-  "model": "gemini-3.1-pro",
-  "off": {
-   "messages": [
-    {
-     "content": "You are a test agent.",
-     "role": "system"
-    },
-    {
-     "content": "list files",
-     "role": "user"
-    },
-    {
-     "content": "",
-     "role": "assistant",
-     "tool_calls": [
-      {
-       "function": {
-        "arguments": "{\"command\": \"ls\"}",
-        "name": "terminal"
-       },
-       "id": "call_1",
-       "type": "function"
-      }
-     ]
-    },
-    {
-     "content": "a.txt\nb.txt",
-     "role": "tool",
-     "tool_call_id": "call_1"
-    },
-    {
-     "content": "thanks, now summarize",
-     "role": "user"
-    }
-   ],
-   "model": "gemini-3.1-pro",
-   "timeout": 1800.0,
-   "tools": [
-    {
-     "function": {
-      "description": "Run a shell command.",
-      "name": "terminal",
-      "parameters": {
-       "properties": {
-        "command": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "command"
-       ],
-       "type": "object"
-      }
-     },
-     "type": "function"
-    }
-   ]
-  },
-  "unset": {
-   "messages": [
-    {
-     "content": "You are a test agent.",
-     "role": "system"
-    },
-    {
-     "content": "list files",
-     "role": "user"
-    },
-    {
-     "content": "",
-     "role": "assistant",
-     "tool_calls": [
-      {
-       "function": {
-        "arguments": "{\"command\": \"ls\"}",
-        "name": "terminal"
-       },
-       "id": "call_1",
-       "type": "function"
-      }
-     ]
-    },
-    {
-     "content": "a.txt\nb.txt",
-     "role": "tool",
-     "tool_call_id": "call_1"
-    },
-    {
-     "content": "thanks, now summarize",
-     "role": "user"
-    }
-   ],
-   "model": "gemini-3.1-pro",
-   "timeout": 1800.0,
-   "tools": [
-    {
-     "function": {
-      "description": "Run a shell command.",
-      "name": "terminal",
-      "parameters": {
-       "properties": {
-        "command": {
-         "type": "string"
-        }
-       },
-       "required": [
-        "command"
-       ],
-       "type": "object"
-      }
-     },
      "type": "function"
     }
    ]

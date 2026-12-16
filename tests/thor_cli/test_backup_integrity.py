@@ -61,9 +61,9 @@ def test_store_file_delegates_to_store_admin(tmp_path, monkeypatch):
     assert calls == [store_db]  # the non-store file never reached the admin
 
 
-def test_store_file_unsupported_admin_is_invalid(tmp_path, monkeypatch):
-    """When the backend reports the admin capability unsupported, verification
-    fails with the capability named instead of silently falling back."""
+def test_store_file_unsupported_admin_falls_back_to_sqlite_check(tmp_path, monkeypatch):
+    """The sqlite backend has no physical admin; verification falls back to
+    the plain SQLite integrity check instead of failing every store file."""
 
     class FakeUnsupported:
         capability = "physical admin"
@@ -74,5 +74,4 @@ def test_store_file_unsupported_admin_is_invalid(tmp_path, monkeypatch):
 
     res = backup_integrity.verify_sqlite_integrity(tmp_path / "shared-state.db")
     assert res["valid"] is False
-    assert "physical admin" in res["message"]
-    assert "sqlite" in res["message"]
+    assert "not found" in res["message"]

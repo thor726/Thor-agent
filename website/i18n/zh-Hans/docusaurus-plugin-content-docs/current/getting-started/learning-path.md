@@ -24,7 +24,7 @@ Thor Agent 功能丰富——CLI 助手、Telegram/Discord 机器人、任务自
 |---|---|---|---|
 | **初级** | 快速上手，进行基本对话，使用内置工具 | [安装](./installation.md) → [快速入门](./quickstart.md) → [CLI 用法](../user-guide/cli.md) → [配置](../user-guide/configuration.md) | 约 1 小时 |
 | **中级** | 搭建消息机器人，使用记忆、cron 任务、技能等高级功能 | [会话](../user-guide/sessions.md) → [消息](../user-guide/messaging/index.md) → [工具](../user-guide/features/tools.md) → [技能](../user-guide/features/skills.md) → [记忆](../user-guide/features/memory.md) → [Cron](../user-guide/features/cron.md) | 约 2–3 小时 |
-| **高级** | 构建自定义工具、创建技能、使用强化学习训练模型、参与项目贡献 | [架构](../developer-guide/architecture.md) → [添加工具](../developer-guide/adding-tools.md) → [创建技能](../developer-guide/creating-skills.md) → [贡献指南](../developer-guide/contributing.md) | 约 4–6 小时 |
+| **高级** | 构建自定义工具、创建技能、使用强化学习训练模型、参与项目贡献 | [架构](../developer-guide/architecture.md) → [添加工具](../developer-guide/adding-tools.md) → [创建技能](../developer-guide/creating-skills.md) → 贡献指南 | 约 4–6 小时 |
 
 ## 按使用场景
 

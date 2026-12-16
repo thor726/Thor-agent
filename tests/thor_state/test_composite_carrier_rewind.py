@@ -12,8 +12,8 @@ from agent.context_compressor import (
     _MERGED_SUMMARY_DELIMITER,
     _SUMMARY_END_MARKER,
 )
-from thor_state import SessionCompressionInProgressError, SessionDB
-from thor_state_errors import CompressionSessionClosedError, SessionTurnLeaseLostError
+from persistence.sqlite.state.session_db import SessionCompressionInProgressError, SessionDB
+from persistence.sqlite.state.errors import CompressionSessionClosedError, SessionTurnLeaseLostError
 
 
 def _carrier(ask: str = "REAL ASK") -> str:

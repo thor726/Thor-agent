@@ -582,6 +582,28 @@ def format_steer_marker(steer_text: str) -> str:
 
 STEER_DISPLAY_KIND = "steer"
 
+_STEER_MARKER_LEAD = "[OUT-OF-BAND USER MESSAGE"
+
+
+def steer_marker_text(text: Any) -> Optional[str]:
+    """The user's words inside the steer marker in *text*, else None."""
+    if not isinstance(text, str) or not text:
+        return None
+    start = text.find(STEER_MARKER_OPEN)
+    if start == -1:
+        # Fallback: marker wording may evolve; look for the stable prefix, then skip to the end of the opening line.
+        start = text.find(_STEER_MARKER_LEAD)
+        if start == -1:
+            return None
+        nl = text.find("\n", start)
+        start = nl + 1 if nl != -1 else start + len(_STEER_MARKER_LEAD)
+    else:
+        start += len(STEER_MARKER_OPEN)
+    end = text.find(STEER_MARKER_CLOSE, start)
+    if end == -1:
+        return None
+    return text[start:end].strip() or None
+
 
 def steer_user_row(steer_text: str) -> dict[str, Any]:
     """The standalone ``role:user`` row a mid-turn /steer is delivered as (after the newest tool

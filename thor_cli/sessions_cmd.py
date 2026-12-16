@@ -16,7 +16,7 @@ from pathlib import Path
 
 from thor_cli.cli_output import print_truncated
 from thor_cli.sessions_cmd_browse import _relative_time, _session_browse_picker
-from thor_state_errors import SessionActiveWriteGuardError
+from persistence.sqlite.state.errors import SessionActiveWriteGuardError
 
 
 def get_thor_home():
@@ -124,12 +124,12 @@ def _write_output(output, text, summary) -> None:
 # -- handlers that must run BEFORE SessionDB() is opened ----------------------
 
 def _cmd_repair(args):
-    from thor_state import DEFAULT_DB_PATH as db_path, SessionDB
-    from thor_state_repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
+    from persistence.sqlite.state.session_db import DEFAULT_DB_PATH as db_path
+    from persistence.sqlite.state.repair import HealthCheckUnavailable, _db_opens_cleanly, repair_state_db_schema
     if not db_path.exists():
         print(f"No session database at {db_path} (nothing to repair).")
         return
-    from thor_state_reconcile import repair_declarative_schema, schema_drift_reason
+    from persistence.sqlite.state.reconcile import repair_declarative_schema, schema_drift_reason
     # A missing canonical sessions table is not additive upgrade drift: creating
     # an empty one could hide lost history. Preserve corruption/recovery routing.
     reason = _db_opens_cleanly(db_path)
@@ -158,8 +158,14 @@ def _cmd_repair(args):
             print(f"  backup: {report['backup_path']}")
         print(f"  strategy: {report.get('strategy')}")
         try:
-            with SessionDB(db_path=db_path, read_only=drift_only) as _repair_db:
-                n = _repair_db._conn.execute("SELECT COUNT(*) FROM sessions").fetchone()[0]
+            from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
+            door = (open_persistence_reader(db_path) if drift_only
+                    else open_persistence(profile_scope(home=db_path.parent), eager=True))
+            with door as _repair_db:
+                _repair_db.ready()
+                from persistence.conversation.sessions import SessionCountQuery
+
+                n = _repair_db.sessions.count_sessions(SessionCountQuery(include_archived=True))
             print(f"✓ Repaired — {n} sessions recovered.")
         except Exception:
             print("✓ Repaired.")
@@ -313,7 +319,7 @@ def _surface_reader(db):
 
 
 def _cmd_list(db, args):
-    from thor_state_sessions import workspace_key as _ws_key
+    from persistence.sqlite.state.sessions import workspace_key as _ws_key
     # LIMIT lives in the query, so probe one row past the cap: it is the only way to know the
     # page was cut without a second COUNT query (``--limit 0`` is ``LIMIT 0``: no rows, no probe).
     limit = args.limit
@@ -399,7 +405,7 @@ def _cmd_export(db, args):
         """The transfer projection holds every stored row in memory: the console export's per-session
         ``sessions.max_export_messages`` guard (0 disables) runs before any is loaded. ``None`` = the
         sessions a bare export loads."""
-        from thor_state import SessionExportTooLargeError, resolved_max_export_messages
+        from persistence.sqlite.state.session_db import SessionExportTooLargeError, resolved_max_export_messages
         if shown:
             return False
         limit = resolved_max_export_messages()
@@ -670,7 +676,7 @@ def _cmd_delete(db, args):
             return refused
     elif _pinned_note:
         print(f"Warning: deleting a pinned session '{resolved_session_id}'.")
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     try:
         if not db.delete_session(resolved_session_id, sessions_dir=_sessions_dir(), exclude_active_write_guards=True):
             return _not_found(args.session_id)
@@ -1411,7 +1417,9 @@ def cmd_sessions(args, sessions_parser=None):
     pre = _PRE_DB_HANDLERS.get(action)
     if pre is not None:
         return pre(args)
-    from thor_state import SessionDB
+    from contextlib import ExitStack
+
+    from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
     from thor_constants import get_thor_home
     # Verified deletion is an explicit mutation, not a read-only export.
     deleting_export = (
@@ -1428,9 +1436,14 @@ def cmd_sessions(args, sessions_parser=None):
         observational = args.owner_endpoint is not None
     # A served-profile process has no single default home: pass the store path explicitly.
     path = get_thor_home() / "state.db"
+    handles = ExitStack()
     try:
-        db = SessionDB(db_path=path, read_only=observational)
+        door = (open_persistence_reader(path) if observational
+                else open_persistence(profile_scope(home=path.parent), eager=True))
+        db = handles.enter_context(door)
+        db.ready()
     except Exception as e:
+        handles.close()
         # mode=ro cannot create the store; a reader on a fresh profile reports empty rather than failing.
         if observational and not path.exists():
             return _print_empty_store(action, args)
@@ -1445,7 +1458,7 @@ def cmd_sessions(args, sessions_parser=None):
             return
         if (action in _HELD_STORE_ACTIONS and not getattr(args, "dry_run", False) and not getattr(args, "force", False)
                 and getattr(args, "owner_endpoint", None) is None):
-            from thor_state_holders import held_store_refusal
+            from persistence.sqlite.state.holders import held_store_refusal
             # Same path the SessionDB above opened, so the scan never depends on the db object.
             refusal = held_store_refusal(path, command=action)
             if refusal:
@@ -1454,7 +1467,7 @@ def cmd_sessions(args, sessions_parser=None):
         try:
             return handler(db, args)
         except sqlite3.OperationalError as e:
-            from thor_state_repair import _schema_not_built
+            from persistence.sqlite.state.repair import _schema_not_built
 
             if not observational or not _schema_not_built(e):
                 raise
@@ -1462,4 +1475,4 @@ def cmd_sessions(args, sessions_parser=None):
             print(f"Error: session database needs migration — run any writing thor command first ({e})")
             return 1
     finally:
-        db.close()
+        handles.close()

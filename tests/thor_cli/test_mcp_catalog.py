@@ -687,9 +687,9 @@ class TestPicker:
         # Force isatty false
         import sys as _sys
         monkeypatch.setattr(_sys.stdin, "isatty", lambda: False)
-        from thor_cli.mcp_picker import run_picker
+        from thor_cli.mcp_picker import _run_catalog_picker
 
-        run_picker()
+        _run_catalog_picker()
         out = capsys.readouterr().out
         assert "demo" in out
 

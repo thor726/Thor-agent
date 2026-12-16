@@ -4,11 +4,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IS_MAC } from '@/lib/keybinds/combo'
 import { $previewTabs, closeRightRail } from '@/store/preview'
 
-import { DirectiveContent } from './directive-text'
+import { DirectiveContent } from './directive-content'
 
 const desktopWindow = window as unknown as { thorDesktop?: Window['thorDesktop'] }
 
-const PR_URL = 'https://github.com/thor726/thor-agent/pull/107950'
+const PR_URL = 'https://github.com/NousResearch/thor-agent/pull/107950'
 
 function installDesktopBridge() {
   const openExternal = vi.fn().mockResolvedValue(undefined)

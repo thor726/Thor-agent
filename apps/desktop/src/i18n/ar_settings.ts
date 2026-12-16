@@ -1,5 +1,6 @@
 import { arDelegationRouting } from './ar_delegation_routing'
 import { arMemoryLayers } from './ar_memory_layers'
+import { arPersonalities } from './ar_personalities'
 import { arUpdateChannel } from './ar_update_channel'
 import type { TranslationOverrides } from './define-locale'
 
@@ -14,8 +15,14 @@ export const arSettings = {
     noResults: 'لا توجد لغة مطابقة'
   },
   settings: {
+    connections: {
+      updateAllConfirmTitle: 'تحديث Thor في كل مكان؟',
+      updateAllConfirmDesc: 'يُحدَّث Thor ويُعاد تشغيله على كل واحد من هذه. تتوقف الأدوار الجارية حتى يعود.',
+      updateSkippedTargetChanged: 'لم يُحدَّث: يشير الآن إلى عنوان غير الذي أكّدته'
+    },
     memoryLayers: arMemoryLayers,
-    // Window plans (Thor subscription with included usage). Other billing strings: overlay-gaps.json.
+    personalities: arPersonalities,
+    // Window plans (Thor Labs subscription with included usage). Other billing strings: overlay-gaps.json.
     billing: {
       keepGoingOnCredits: {
         title: 'الاستمرار بالرصيد',
@@ -119,9 +126,12 @@ export const arSettings = {
       apiKeys: 'الأدوات والمفاتيح',
       keysTools: 'الأدوات',
       keysSettings: 'الإعدادات',
+      keysCustom: 'مخصص',
       mcp: 'MCP',
       archivedChats: 'المحادثات المؤرشفة',
       sessions: 'الجلسات',
+      usage: 'الاستخدام',
+      system: 'النظام',
       backup: 'النسخ الاحتياطي والنقل',
       backupOnly: 'النسخ الاحتياطي',
       about: 'حول',
@@ -174,6 +184,15 @@ export const arSettings = {
       optional: '(اختياري)',
       createdOn: date => `أُضيفت ${date}`,
       deleteAction: 'إزالة العنصر المحفوظ',
+      editAction: 'تعديل العنصر المحفوظ',
+      editTitle: 'تعديل العنصر المحفوظ',
+      editDescription: 'لا تُعرض الأسرار المحفوظة مرة أخرى أبداً. اترك حقل السر فارغاً للإبقاء على قيمته المحفوظة.',
+      editConfirm: 'حفظ التغييرات',
+      saving: 'جارٍ الحفظ…',
+      updated: 'تم تحديث العنصر المحفوظ',
+      keepSecretPlaceholder: 'اتركه فارغاً للإبقاء عليه',
+      editUnsupported:
+        'لا يمكن لهذا الإصدار من Thor تعديل العناصر المحفوظة بعد. حدّث Thor، أو احذف هذا العنصر ثم أضفه من جديد.',
       otpField: 'مفتاح المصادقة',
       otpPlaceholder: 'سر Base32 أو رابط otpauth://',
       otpHint: '«مفتاح الإعداد» الذي يعرضه الموقع عند تفعيل المصادقة الثنائية. بحفظه يولّد Thor الرموز بنفسه.',
@@ -212,6 +231,7 @@ export const arSettings = {
       failed: 'فشل',
       kinds: { bundled: 'مضمّنة', disk: 'على القرص', runtime: 'وقت التشغيل' },
       installModal: {
+        runInBackground: 'التشغيل في الخلفية',
         installUncertain:
           'توقف Thor عن انتظار نتيجة التثبيت، لكن قد يستمر تثبيت المكوّن الإضافي. أغلق هذه النافذة وأعد فحص قائمة المكوّنات الإضافية قبل محاولة التثبيت مرة أخرى.',
         toolsConnected: n => `تم توصيل ${n} من الأدوات`,
@@ -220,7 +240,7 @@ export const arSettings = {
         serverNotConnected: (server, reason) => `خادم MCP ${server} غير متصل${reason ? `: ${reason}` : '.'}`,
         verified: 'موثّق',
         unverified: 'غير موثّق',
-        reviewedByNous: 'راجعته Thor.',
+        reviewedByNous: 'راجعته Thor Labs.',
         installsAndEnables: profile => `يُثبَّت لملف ${profile} ويعمل فورًا.`,
         installsOnly: profile => `يُثبَّت لملف ${profile}.`,
         advanced: 'متقدم',
@@ -268,6 +288,10 @@ export const arSettings = {
         backgroundDone: {
           label: 'اكتملت مهمة الخلفية',
           description: 'اكتمل أمر طرفية يعمل في الخلفية.'
+        },
+        inbox: {
+          label: 'نتائج المهام المجدولة',
+          description: 'انتهت مهمة مجدولة ووصلت نتيجتها إلى صندوق الوارد.'
         }
       },
       browserPermission: {
@@ -281,6 +305,15 @@ export const arSettings = {
           insecure: 'يتطلب HTTPS، مثل Tailscale serve. عبر HTTP العادي يومض عنوان علامة التبويب فقط.',
           unsupported: 'لا يستطيع هذا المتصفح عرض الإشعارات. سيظل عنوان علامة التبويب يومض.'
         }
+      },
+      phonePresence: {
+        title: 'هذا الحاسوب لإشعارات الهاتف',
+        description: 'ما تخبر به هذه النافذة Thor عن وجودك هنا. يقرّر مكوّن إشعارات الهاتف ما يفعله بذلك.',
+        unsupported: 'لا تتأثر إشعارات الهاتف بنشاطك على هذه الواجهة الخلفية.',
+        disconnected: 'غير متصل.',
+        watchingComputer: (time: string) => `ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذا الحاسوب. آخر إدخال قبل ${time}.`,
+        watchingWindow: (time: string) => `ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذه النافذة. آخر إدخال قبل ${time}.`,
+        watchingWindowNoInput: 'ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذه النافذة. لم يُرصَد أي إدخال بعد.'
       },
       test: 'إرسال إشعار تجريبي',
       testTitle: 'Thor',
@@ -322,11 +355,18 @@ export const arSettings = {
         description: 'مساحة عمل منخفضة الوهج'
       },
       system: {
-        label: 'النظام',
+        label: 'تلقائي',
         description: 'اتباع مظهر نظام التشغيل'
       }
     },
     appearance: {
+      redesign: {
+        toolViewTitle: 'استدعاءات الأدوات',
+        toolViewDesc: 'يخفي الوضع المبسط بيانات الأدوات الخام؛ ويعرض الوضع التقني المدخلات والمخرجات كاملة.',
+        product: 'مبسط',
+        introSplashTitle: 'شاشة الترحيب',
+        embedsTitle: 'معاينات الروابط'
+      },
       chatTextScaleTitle: 'حجم نص المحادثة',
       chatTextScaleDesc:
         'يضبط حجم نص المحادثة ومحرر الرسائل نسبةً إلى مقياس الواجهة. يبقى حجم الأشرطة الجانبية وعناصر التحكم كما هو.',
@@ -370,7 +410,7 @@ export const arSettings = {
         'كيف تحدد رسائل المحادثة وحقل الكتابة اتجاهها. «تلقائي» يتبع أول حرف في كل فقرة؛ اختر اتجاهًا عندما يظهر النص المختلط بترتيب خاطئ. تبقى الشيفرة دائمًا من اليسار إلى اليمين.',
       textDirection: { auto: 'تلقائي', rtl: 'من اليمين إلى اليسار', ltr: 'من اليسار إلى اليمين' },
       introSplashTitle: 'شاشة المقدمة',
-      introSplashDesc: 'الشعار النصي والعبارة التمهيدية في محادثة فارغة.',
+      introSplashDesc: 'الشعار والعبارة التمهيدية في محادثة فارغة.',
       modelPricingTitle: 'أسعار النماذج',
       modelPricingDesc: 'عرض أسعار الإدخال والإخراج وقراءة ذاكرة التخزين المؤقت لكل مليون رمز في منتقي النماذج.',
       reactionsTitle: 'تفاعلات الرسائل',
@@ -579,7 +619,10 @@ export const arSettings = {
     },
     about: {
       updates: 'التحديثات',
-      channel: arUpdateChannel
+      channel: arUpdateChannel,
+      prestageTitle: 'تحضير التحديثات في الخلفية',
+      prestageDesc: 'تنزيل تحديثات التطبيق وتجهيزها أثناء تشغيل Thor لتسريع إعادة التشغيل خلال ثوانٍ.',
+      prestageFailed: 'تعذر حفظ إعداد تحضير التحديثات في الخلفية'
     },
 
     config: {
@@ -749,7 +792,7 @@ export const arSettings = {
       webAccess: {
         title: 'الوصول عبر الويب',
         intro:
-          'افتح Thor الموجود على هذا الحاسوب من هاتفك أو من حاسوب آخر، مع تسجيل الدخول بحساب Thor. من يسجّل الدخول يمكنه تشغيل الأوامر على هذا الحاسوب.',
+          'افتح Thor الموجود على هذا الحاسوب من هاتفك أو من حاسوب آخر، مع تسجيل الدخول بحساب Thor Labs. من يسجّل الدخول يمكنه تشغيل الأوامر على هذا الحاسوب.',
         failed: 'تعذّر تغيير الوصول عبر الويب',
         running: 'قيد التشغيل',
         stopped: 'متوقف',
@@ -758,7 +801,7 @@ export const arSettings = {
         restartNeeded: 'يلزم إعادة التشغيل',
         unavailable: 'غير متاح',
         notRunningDetail: 'شغّله لفتح Thor من جهاز آخر.',
-        needsThor: 'سجّل الدخول إلى حساب Thor من قسم المزوّدين أولًا.',
+        needsThorLabs: 'سجّل الدخول إلى حساب Thor Labs من قسم المزوّدين أولًا.',
         runningLan: 'افتح هذا العنوان على جهاز في الشبكة نفسها.',
         runningPublic: 'يُقدَّم عبر عنوانك.',
         runningLocal: 'يمكن فتحه من هذا الحاسوب فقط. أوقفه ثم شغّله من جديد لفتحه من أجهزة أخرى.',
@@ -774,7 +817,7 @@ export const arSettings = {
         startStages: {
           preparing: 'جارٍ تجهيز تطبيق الويب. قد يستغرق إنشاؤه بضع دقائق.',
           building: 'جارٍ إنشاء تطبيق الويب. قد يستغرق ذلك بضع دقائق.',
-          registering: 'جارٍ إعداد تسجيل الدخول عبر Thor لهذا العنوان.',
+          registering: 'جارٍ إعداد تسجيل الدخول عبر Thor Labs لهذا العنوان.',
           restarting: 'جارٍ إعادة تشغيل البوابة لتقديم تطبيق الويب.'
         },
         startElapsed: time => `الوقت المنقضي: ${time}`,
@@ -787,13 +830,49 @@ export const arSettings = {
         noLan: 'لا يملك هذا الحاسوب عنوان شبكة يمكن للأجهزة الأخرى الوصول إليه.',
         modePublic: 'عنواني الخاص',
         modePublicDetail: port =>
-          `عنوان HTTPS تديره بالفعل، مثل Tailscale Serve أو نفق، يحوّل إلى http://127.0.0.1:${port}.`
+          `عنوان HTTPS تديره بالفعل، مثل Tailscale Serve أو نفق، يحوّل إلى http://127.0.0.1:${port}.`,
+        multiAccount: providers =>
+          `قد يسمح تسجيل الدخول عبر ${providers} بأكثر من حساب. كل من يسجّل الدخول يتصرّف باسمك، بالمحادثات والذاكرة والوكيل والطرفية نفسها. امنح كل شخص ملفًا شخصيًا خاصًا به أو نسخة Thor خاصة به.`,
+        multiAccountDocs: 'مالك واحد لكل Thor'
+      },
+      userDevice: {
+        section: 'حاسوبك',
+        title: 'التنفيذ على هذا الحاسوب',
+        description:
+          'اسمح للوكلاء على أجهزتك الأخرى وفي Thor Cloud بتشغيل الأوامر وقراءة الملفات وتعديلها واستخدام التطبيقات على هذا الحاسوب. تظل موافقات الأوامر في Thor سارية.',
+        modes: { off: 'إيقاف', ask: 'السؤال في كل مرة', always: 'السماح دائمًا' },
+        status: (os, shell) => `${os} · ${shell}`,
+        noGitBash:
+          'يلزم Git for Windows لتشغيل الأوامر هنا. ثبّته من git-scm.com ثم أعد تشغيل Thor.',
+        computerUseOn: 'التحكم في الحاسوب متاح.',
+        computerUseOff: 'التحكم في الحاسوب غير مثبّت على هذا الحاسوب.',
+        failed: 'تعذر تغيير هذا الإعداد'
       }
     },
     keys: {
       loading: 'جار تحميل مفاتيح API وبيانات الاعتماد...',
       failedLoad: 'فشل تحميل مفاتيح API',
-      empty: 'لا يوجد شيء مضبوط في هذه الفئة بعد.'
+      empty: 'لا يوجد شيء مضبوط في هذه الفئة بعد.',
+      customTitle: 'مفاتيح مخصصة',
+      customHint:
+        'متغيرات بيئة في ملف .env لا يعرّفها Thor بنفسه. استخدمها للمهارات أو السكربتات أو خوادم MCP أو أدواتك الخاصة.',
+      addCustomKey: 'إضافة مفتاح مخصص',
+      customKeyName: 'اسم المتغير',
+      customKeyNamePlaceholder: 'مثال: MY_SERVICE_API_KEY',
+      customKeyExists: 'يوجد متغير بهذا الاسم بالفعل.',
+      invalidKeyName: 'استخدم الأحرف والأرقام والشرطات السفلية فقط (يجب أن يبدأ الاسم بحرف أو شرطة سفلية).',
+      add: 'إضافة'
+    },
+    search: {
+      placeholder: 'ابحث في جميع الإعدادات...',
+      pill: 'بحث',
+      menuPlaceholder: 'ابحث في الإعدادات...',
+      menuLabel: 'البحث في الإعدادات',
+      appearancePlaceholder: 'ابحث في المظهر...',
+      advancedPlaceholder: 'ابحث في الإعدادات المتقدمة...',
+      noResults: query => `لا توجد إعدادات مطابقة لـ "${query}"`,
+      searchAll: 'البحث في جميع الإعدادات',
+      agentPrefix: 'الوكيل'
     },
     profileScope: {
       appliesTo: 'ينطبق على',
@@ -834,6 +913,8 @@ export const arSettings = {
       moaAggregator: 'نموذج التجميع',
       moaAggregatorBilled: 'النموذج المنفّذ · تُحتسب عليه تكلفة التشغيل',
       moaReferenceHint: 'يقدّم المشورة مرة واحدة لكل رسالة افتراضياً',
+      moaNotConnected: 'غير متصل',
+      moaOpenProviders: 'فتح المزودين',
       setupProviderFallback: 'الموفّر',
       setUpProvider: name => `إعداد ${name}`,
       staleAuxBefore: (count, names) => `المهام المساعدة (${count}: ${names}) ما زالت تعمل لدى `,
@@ -957,6 +1038,14 @@ export const arSettings = {
       removeTerminalRunning: provider => `جار تشغيل قطع اتصال ${provider} في الطرفية…`,
       removedTitle: 'تمت إزالة الحساب',
       removedMessage: provider => `تمت إزالة ${provider}.`,
+      revokeFailedTitle: 'تمت إزالة بيانات الاعتماد المحلية — فشل الإلغاء عن بُعد',
+      revokeFailedMessage: provider => `تمت إزالة تسجيل الدخول المحلي إلى ${provider}، لكن فشل إلغاء الوصول عن بُعد.`,
+      revokeFailedMessageWithUrl: (provider, url) => `تمت إزالة تسجيل الدخول المحلي إلى ${provider}، لكن فشل إلغاء الوصول عن بُعد. ألغِ الوصول من ${url}.`,
+      manageConnections: 'إدارة التطبيقات المرتبطة',
+      signOutLocal: 'تسجيل الخروج على هذا الجهاز',
+      disconnectAccount: 'فصل الحساب',
+      signOutConfirm: 'ستبقى الأجهزة الأخرى المسجّل دخولها إلى هذا الحساب متصلة.',
+      disconnectConfirm: 'سيؤدي هذا إلى إلغاء وصول Thor لدى المزوّد وإزالة بيانات الاعتماد على هذا الجهاز.',
       failedRemove: provider => `تعذّرت إزالة ${provider}`,
       noProviderKeys: 'لا توجد مفاتيح API متاحة للمزودين.',
       searchKeys: 'البحث عن مزوّدين...',
@@ -994,8 +1083,16 @@ export const arSettings = {
       updateDirFailed: 'تعذر تحديث المجلد الافتراضي',
       clearDirFailed: 'تعذر مسح المجلد الافتراضي'
     },
+    backup: {
+      unavailableHere:
+        'غير متاح لهذا الوكيل: إعداداته محفوظة في تهيئة عن بُعد بدلًا من ملف إعدادات على جهازه، والنسخ الاحتياطي والنقل ينسخان ذلك الملف.'
+    },
     toolsets: {
       browserRealProfile: {
+        unavailable:
+          'غير متاح: لا يحتوي الجهاز الذي يشغّل Thor على Chrome أو Edge أو Brave أو Chromium كمتصفح افتراضي، فلا يوجد ملف تعريف لنسخه. وكلاء السحابة لا يملكون واحدًا أبدًا.',
+        unavailableNoProfile:
+          'غير متاح بعد: لم يُفتح المتصفح الافتراضي على الجهاز الذي يشغّل Thor من قبل، لذا لا يوجد ملف تعريف لنسخه. افتحه مرة واحدة لإنشاء ملف تعريف، ثم عُد إلى هنا.',
         reimportSignins: 'إعادة استيراد تسجيلات الدخول',
         signinsImportedTitle: 'تسجيلات الدخول في المتصفح المدمج',
         signinsImported: count =>
@@ -1021,7 +1118,7 @@ export const arSettings = {
       noProviderOptions: 'لا تحتوي مجموعة الأدوات هذه على خيارات مزوّد — فعّلها لتعمل مع إعدادك الحالي.',
       noProviders: 'لا يوجد مزوّدون متاحون لمجموعة الأدوات هذه الآن.',
       ready: 'جاهز',
-      thorIncluded: 'مُضمّن مع اشتراك Thor — سجّل الدخول إلى Thor Portal للتفعيل.',
+      thorIncluded: 'مُضمّن مع اشتراك Thor Labs — سجّل الدخول إلى ThorHub للتفعيل.',
       noApiKeyRequired: 'لا يلزم مفتاح API.',
       postSetupHint: step =>
         `تحتاج هذه الخلفية إلى تثبيت لمرة واحدة (${step}). يعمل على هذا الجهاز — قد يستغرق بضع دقائق.`,
@@ -1075,10 +1172,12 @@ export const arSettings = {
     limitThenWaitLarge: 'النماذج الكبيرة متوقفة مؤقتًا حتى ذلك الحين',
     percentUsed: percent => `${percent} مستخدم`,
     resetsIn: duration => `يُعاد التعيين خلال ${duration}`,
-    usageLevels: { free: 'مجاني', top_tier: 'كبير' },
+    usageFree: 'مجاني',
+    usageBasis: model => `1× = سعر ${model}`,
+    usageMultiplierTip: (multiplier, model) => `يستهلك لكل طلب نحو ${multiplier}× من استخدام خطتك مقارنةً بـ ${model}.`,
+    usageLessTip: model => `يستهلك لكل طلب استخدامًا أقل من خطتك مقارنةً بـ ${model}.`,
     sectionRecommended: 'موصى بها',
-    sectionOther: 'نماذج أخرى',
-    largeFootnote: 'تستهلك النماذج الكبيرة أيضًا حدّك الشهري للنماذج الكبيرة.'
+    sectionOther: 'نماذج أخرى'
   },
   modelVisibility: {
     title: 'النماذج',
@@ -1104,6 +1203,12 @@ export const arSettings = {
     advanced: {
       label: 'متقدم',
       description: 'للمطورين. الطرفية والملفات والفروقات وشريط الحالة والتخطيطات، كما أعددتها.'
+    },
+    actions: {
+      switchToAdvanced: 'التبديل إلى الوضع المتقدم',
+      switchToSimple: 'التبديل إلى الوضع البسيط',
+      currentlySimple: 'الوضع الحالي: بسيط',
+      currentlyAdvanced: 'الوضع الحالي: متقدم'
     }
   }
 } satisfies Pick<

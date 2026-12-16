@@ -27,10 +27,15 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'thor.desktop.backdrop.v1',
   'thor.desktop.chat-text-scale.v1',
   'thor.desktop.interfaceMode.v1',
+  'thor.desktop.portalAccent.v1',
+  'thor.desktop.portalArtwork.v1',
+  'thor.desktop.portalDensity.v1',
+  'thor.desktop.portalReadingWidth.v1',
   'thor.desktop.textDirection',
   'thor.desktop.translucency.v2',
   'thor.desktop.user-bubble-transparency.v1',
   // Sessions sidebar and profile rail.
+  'thor.desktop.agentShell.v1',
   'thor.desktop.agentsGroupedByWorkspace',
   'thor.desktop.profileColors',
   'thor.desktop.profileOrder',
@@ -49,6 +54,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   'thor.desktop.sidebarSortKey',
   // Status bar.
   'thor.desktop.statusbarHidden.v2',
+  'thor.desktop.statusbarOrder.v1',
   'thor.desktop.statusbarVisible.v2',
   // Transcript and tools.
   'thor.desktop.hideThreadTimeline',
@@ -69,6 +75,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Guidance: what the user already skipped, saw or dismissed does not come
   // back in every new browser or origin (#145600).
   'thor-onboarding-skipped-v1',
+  'thor.desktop.guidance.v1',
   'thor.desktop.tips.last.v1',
   'thor.desktop.tips.next.v1',
   'thor.desktop.tips.retired.v1',

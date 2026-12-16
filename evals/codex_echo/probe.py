@@ -17,7 +17,7 @@ def main():
         from agent.message_metadata import append_message
         from agent.session_persistence import SessionPersistenceMixin
         from agent.transports.codex_app_server_session import CodexAppServerSession
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         observations = []
         for mode in ["echo", "assistant_only", "different", "later_equal"]:

@@ -20,6 +20,20 @@ class _FakeSessionDB:
     def __init__(self, *args, **kwargs):
         type(self).opened_read_only = kwargs.get("read_only")
 
+    def _read_ctx(self):
+        from contextlib import contextmanager
+        import sqlite3
+        from persistence.sqlite.state.common import SCHEMA_SQL
+
+        @contextmanager
+        def ctx():
+            conn = sqlite3.connect(":memory:")
+            conn.executescript(SCHEMA_SQL)
+            yield conn
+            conn.close()
+
+        return ctx()
+
     @staticmethod
     def _source_allowed(row, source=None, sources=None, exclude_sources=None):
         row_source = row.get("source")
@@ -108,13 +122,13 @@ class _FakeSessionDB:
 
 
 def test_desktop_session_search_merges_id_matches_before_content_matches(monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     # Search projection is mocked, but an owner must initialize the store.
     SessionDB().close()
     _FakeSessionDB.opened_read_only = None
     _FakeSessionDB.requested_fields = None
-    monkeypatch.setattr("thor_state.SessionDB", _FakeSessionDB)
+    monkeypatch.setattr("persistence.sqlite.state.session_db.SessionDB", _FakeSessionDB)
 
     response = asyncio.run(_rt_sessions.search_sessions(q="20260603", limit=2))
 
@@ -255,18 +269,18 @@ class _DeepLineageSessionDB(_FakeSessionDB):
         # starts far from the tip. Resolving from the MATCHED id keeps the
         # remaining distance under the cap; the raised bound lets even a
         # root-started walk terminate at the live tip (#125041).
-        from thor_state_compression import _CHAIN_CAP
+        from persistence.sqlite.state.compression import _CHAIN_CAP
 
         idx = int(session_id[1:])
         return f"s{min(idx + _CHAIN_CAP, self.DEPTH - 1):03d}"
 
 
 def test_deep_lineage_search_resolves_tip_from_matched_id(monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     # Search projection is mocked, but an owner must initialize the store.
     SessionDB().close()
-    monkeypatch.setattr("thor_state.SessionDB", _DeepLineageSessionDB)
+    monkeypatch.setattr("persistence.sqlite.state.session_db.SessionDB", _DeepLineageSessionDB)
 
     response = asyncio.run(_rt_sessions.search_sessions(q="content", limit=2))
 

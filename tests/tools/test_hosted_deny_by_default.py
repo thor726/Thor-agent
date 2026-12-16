@@ -259,7 +259,7 @@ def test_the_memory_store_itself_never_touches_the_host_file_in_a_hosted_scope()
 
 def test_session_search_reads_no_host_history():
     from thor_constants import get_thor_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tools.registry import registry
     db = SessionDB(get_thor_home() / "state.db")
     db.create_session("private-host-history", source="cli")
@@ -273,7 +273,7 @@ def test_session_search_reads_no_host_history():
 
 
 def test_recall_never_opens_the_profile_state_db(monkeypatch):
-    import thor_state_registry
+    from persistence.sqlite.state import registry as thor_state_registry
     from run_agent import AIAgent
     opened = []
     monkeypatch.setattr(thor_state_registry, "acquire", lambda *a, **k: opened.append(1) or object())

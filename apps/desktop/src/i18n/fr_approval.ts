@@ -27,12 +27,25 @@ export const frApproval: Partial<ApprovalCopy> = {
     title: 'Accès au dossier',
     readOnly: 'Lecture seule',
     readWrite: 'Lecture et écriture',
+    timedOut: folder =>
+      `Le délai de la demande a expiré — l'accès au dossier ${folder} n'a pas été accordé. Demandez à Thor de réessayer.`,
     alwaysTitle: 'Toujours autoriser ce dossier ?',
     alwaysDescription: 'Le dossier est ajouté au bac à sable de ce profil. Thor ne le redemandera dans aucun chat.'
   },
   network: {
     title: 'Accès au site',
+    timedOut: site =>
+      `Le délai de la demande a expiré — l'accès à ${site} n'a pas été accordé. Demandez à Thor de réessayer.`,
     alwaysTitle: 'Toujours autoriser ce site ?',
     alwaysDescription: 'Le site est ajouté aux sites autorisés de ce profil. Thor ne le redemandera dans aucun chat.'
+  },
+  device: {
+    title: 'Exécuter sur votre ordinateur ?',
+    allowOnce: 'Autoriser une fois',
+    allowSession: 'Autoriser pour ce chat',
+    deny: 'Refuser',
+    badge: 'Votre ordinateur',
+    badgeHint: 'Exécuté sur votre ordinateur, pas sur la machine de l’agent.',
+    sendFailed: 'Impossible d’envoyer votre réponse'
   }
 }

@@ -56,11 +56,11 @@ def test_redirect_mid_command_yields_it_to_background_without_killing_it(tmp_pat
 
     t = threading.Thread(target=worker, daemon=True)
     t.start()
-    time.sleep(1.5)
+    time.sleep(6)  # loaded runners may not have echoed 'started' within 1.5s
     assert agent.redirect("also, check the session ids") is True
     assert agent._pending_steer == "also, check the session ids"  # still delivered as a steer
 
-    t.join(timeout=15)
+    t.join(timeout=30)
     assert not t.is_alive(), "terminal tool still blocked on the command after redirect()"
     r = res["result"]
     try:

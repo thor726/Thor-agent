@@ -27,7 +27,7 @@ from thor_cli.web_server_cron import (
 from thor_cli.web_models import AutomationBlueprintInstantiate, CronJobCreate, CronJobUpdate
 from thor_cli.web_routers._common import log as _log
 from thor_time import get_timezone as _get_timezone
-from thor_state_keys import legacy_cron_run_job
+from persistence.sqlite.state.keys import legacy_cron_run_job
 from thor_constants import (
     get_thor_home as _get_thor_home,
     reset_thor_home_override as _reset_thor_home_override,
@@ -944,7 +944,7 @@ def _blueprint_catalog_sync(profile: Optional[str]) -> list:
     """Built-in + ``profile``'s plugin blueprints, with the ``deliver`` slot's options rewritten
     from that profile's configured gateway platforms. Plugin discovery can import plugin code, so
     this runs off the event loop, inside the profile scope that picks the plugin manager."""
-    from cron.blueprint_catalog import blueprint_catalog_entry, list_blueprints
+    from cron.blueprint_catalog import blueprint_catalog_entry, blueprint_prefill, list_blueprints
 
     with _config_profile_scope(profile):  # an unknown ?profile= raises the scope's 404
         catalog = list_blueprints()
@@ -960,6 +960,7 @@ def _blueprint_catalog_sync(profile: Optional[str]) -> list:
     entries = []
     for r in catalog:
         entry = blueprint_catalog_entry(r)
+        entry["prefill"] = blueprint_prefill(r)
         if deliver_options:
             for f in entry.get("fields", []):
                 if f.get("name") == "deliver":

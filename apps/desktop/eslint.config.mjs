@@ -20,6 +20,7 @@ export default [
     // internals — the same isolation a runtime-fetched published plugin gets,
     // enforced on bundled ones so the SDK surface stays honest and sufficient.
     files: ['src/plugins/**/*.{ts,tsx}'],
+    ignores: ['src/plugins/**/*.test.{ts,tsx}', 'src/plugins/**/*test-utils*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -33,6 +34,10 @@ export default [
         }
       ]
     }
+  },
+  {
+    files: ['**/*.{ts,tsx}'],
+    rules: { 'no-redeclare': 'off', '@typescript-eslint/no-redeclare': 'error' }
   },
   {
     files: ['**/*.test.tsx'],

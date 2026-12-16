@@ -35,7 +35,7 @@ def held(tmp_path):
     -> (result, shown, displayed history, server, db)`` for one held turn."""
     from gateway.session_controls import display_projection
     from thor_cli import plugins
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     home = Path(os.environ["THOR_HOME"])
     opened = []

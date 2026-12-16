@@ -126,7 +126,7 @@ test('a prerequisite attachment resolves the launch profile alias before prepari
 })
 
 test('a zero timeout is no deadline on the canonical socket: the request is sent and waits (F3)', async () => {
-  // onboarding.state / onboarding.start pass 0 (NO_DEADLINE): the shared channel arms no timer for 0.
+  // onboarding.state passes 0 (NO_DEADLINE): the shared channel arms no timer for 0.
   // The canonical wrapper used to read 0 as an already-spent deadline and throw before sending, so the
   // first-run decision settled at once and the setup card covered a configured home until readiness answered.
   vi.spyOn(JsonRpcGatewayClient.prototype, 'connect').mockResolvedValue()

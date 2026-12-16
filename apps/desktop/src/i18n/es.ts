@@ -1,17 +1,19 @@
-// health: allow FILE_LINES -- locale data: translated copy for the usage-window plan UI (allowance gauges, Large/Free tags, the limit card), one key per string
+// health: allow FILE_LINES -- locale data: translated copy for the usage-window plan UI (allowance gauges, multiplier/Free chips, the limit card), one key per string
 import { defineFieldCopy } from '@/app/settings/field-copy'
 
 import { defineLocale, type TranslationOverrides } from './define-locale'
 import { esApproval } from './es_approval'
 import { esBoot } from './es_boot'
 import { esClarify } from './es_clarify'
+import { esCloudSignIn } from './es_cloud_sign_in'
 import { esConnectorAccounts } from './es_connector_accounts'
 import { esConnectorCard } from './es_connector_card'
 import { esCronControl } from './es_cron_control'
+import { esErrorCard } from './es_error_card'
 import { esErrorCodes } from './es_error_codes'
-import { esErrorLayers } from './es_error_layers'
 import { esFirstRun } from './es_first_run'
 import { esGatewayHost } from './es_gateway_host'
+import { esInbox } from './es_inbox'
 import { esLocalModels } from './es_local_models'
 import { esMemoryLayers } from './es_memory_layers'
 import { esModelMenu } from './es_model_menu'
@@ -19,6 +21,7 @@ import { esModelSettings } from './es_model_settings'
 import { esNotices } from './es_notices'
 import { esNotifications } from './es_notifications'
 import { esOnboarding } from './es_onboarding'
+import { esPersonalities } from './es_personalities'
 import { esPluginPreviewAccess } from './es_plugin_preview_access'
 import { esPluginUpdate } from './es_plugin_update'
 import { esPluginUpdateAll } from './es_plugin_update_all'
@@ -27,15 +30,50 @@ import { esProjects } from './es_projects'
 import { esSharedMetrics } from './es_shared_metrics'
 import { esThemePicker } from './es_theme_picker'
 import { esUpdateChannel } from './es_update_channel'
+import { esUpdateWait } from './es_update_wait'
 import { introEs } from './intro-es'
+import { portalComposerCopy } from './portal-composer-copy'
+import { simplifiedAgentsCopy } from './simplified-agents'
 
 export const esOverrides = {
+  catalog: {
+    searchCategories: 'Buscar categorías',
+    noCategoryMatches: (query: string) => `Ninguna categoría coincide con «${query}».`,
+    clearSearch: 'Borrar búsqueda',
+    showAllCategories: (count: number) => `Mostrar las ${count}`,
+    relevance: 'Relevancia'
+  },
+  githubPrLink: {
+    stateMerged: 'Fusionado',
+    stateOpen: 'Abierto',
+    stateDraft: 'Borrador',
+    stateClosed: 'Cerrado',
+    branch: 'Rama',
+    privateRepo: 'Repositorio privado'
+  },
+  linearIssueLink: {
+    stateTriage: 'Triaje',
+    stateBacklog: 'Backlog',
+    stateUnstarted: 'Por hacer',
+    stateStarted: 'En curso',
+    stateCompleted: 'Hecho',
+    stateCanceled: 'Cancelado',
+    priorityUrgent: 'Urgente',
+    priorityHigh: 'Alta',
+    priorityMedium: 'Media',
+    priorityLow: 'Baja',
+    priority: 'Prioridad',
+    assignee: 'Responsable',
+    labels: 'Etiquetas'
+  },
+  simplifiedAgents: simplifiedAgentsCopy['es'],
   gatewayGroupOpen: {
     opening: 'Abriendo el chat de grupo…',
-    lookupFailed: 'No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.',
+    lookupFailed: "No se pudo encontrar este grupo en la pasarela. Inténtalo de nuevo.",
     missing: 'Este chat de grupo ya no existe.'
   },
   sharedMetrics: esSharedMetrics,
+  inbox: esInbox,
   firstRun: esFirstRun,
   intro: introEs,
   connectors: esConnectorCard,
@@ -61,12 +99,9 @@ export const esOverrides = {
     },
     card: {
       kindManaged: 'Administrado',
-      kindCatalog: 'MCP · Catálogo',
       kindCustom: 'MCP · Personalizado',
       kindPlugin: (plugin: string) => `MCP · Plugin ${plugin}`,
       inCatalog: 'En el catálogo de Thor',
-      hostedTwin: 'Versión administrada disponible',
-      alsoLocal: 'También se ejecuta en este dispositivo',
       open: (name: string) => `Abrir ${name}`,
       turnServerOn: (name: string) => `Activar ${name}`,
       turnServerOff: (name: string) => `Desactivar ${name}`,
@@ -96,7 +131,6 @@ export const esOverrides = {
       verb: {
         authenticate: 'Autenticar',
         connect: 'Conectar',
-        install: 'Instalar',
         openLogs: 'Abrir registros',
         reconnect: 'Volver a conectar',
         stopWaiting: 'Dejar de esperar',
@@ -123,7 +157,7 @@ export const esOverrides = {
       showAllMatches: 'Mostrar todas las coincidencias',
       segmentNoMatch: (segment: string) => `No hay coincidencias en ${segment}, así que se muestran todas.`,
       freeTierNote: 'Las conexiones se quedan en este equipo hasta que inicies sesión.',
-      signInLine: 'Inicia sesión en Thor para usar las apps administradas.',
+      signInLine: 'Inicia sesión en Thor Labs para usar las apps administradas.',
       signIn: 'Iniciar sesión',
       managedUnavailable: 'Las apps administradas aún no están disponibles para esta cuenta.',
       writeFailed: 'No se guardó ese cambio.',
@@ -131,7 +165,7 @@ export const esOverrides = {
       disconnectNoAccount:
         'Thor no tiene ninguna cuenta que desconectar aquí. Actualiza la página e inténtalo de nuevo.',
       disconnectRefused:
-        'Thor no pudo quitar este inicio de sesión ahora. Desactiva la app con el interruptor o inténtalo más tarde.'
+        'Thor Labs no pudo quitar este inicio de sesión ahora. Desactiva la app con el interruptor o inténtalo más tarde.'
     },
     add: {
       action: 'Añadir el tuyo',
@@ -175,14 +209,9 @@ export const esOverrides = {
       removeServerTitle: (name: string) => `¿Quitar ${name}?`,
       removeServerBody: 'La entrada se quita de mcp.json en este equipo. No se elimina nada más.',
       appSwitch: (name: string) => `Thor puede usar ${name}`,
-      waysTitle: (name: string) => `Dónde se ejecuta ${name}`,
-      wayNotConnected: (name: string) => `Aún no está conectado. Inicia sesión en ${name} desde tu navegador.`,
-      wayHosted: 'Administrado',
-      bothOn: (name: string) => `Ambos están activados, así que Thor ve cada herramienta de ${name} dos veces.`,
-      turnOffLocal: 'Desactivar el servidor local',
       providedByPlugin: (plugin: string) => `Proporcionado por el plugin ${plugin}`,
       openPlugins: 'Abrir la pestaña Plugins',
-      thorLine: 'Las apps de Thor siguen a tu cuenta, no al perfil.',
+      nousLine: 'Las apps de Thor Labs siguen a tu cuenta, no al perfil.',
       rulesReadOnly: 'Las reglas no se pueden cambiar ahora.',
       rulesAppOff: (name: string) => `Activa ${name} para cambiar sus herramientas.`,
       rulesSignIn: 'Inicia sesión para cambiar lo que Thor puede hacer aquí.',
@@ -200,7 +229,6 @@ export const esOverrides = {
 
     tools: {
       title: 'Herramientas',
-      notInstalledBody: 'Instálalo en este dispositivo para ver las herramientas que incluye.',
       summaryTitle: (name: string) => `Lo que Thor puede hacer con ${name}`,
       summaryPreviewTitle: (name: string) => `Lo que Thor podría hacer con ${name} cuando lo conectes`,
       summaryCount: (count: number) => `${count} herramienta${count === 1 ? '' : 's'}`,
@@ -240,7 +268,7 @@ export const esOverrides = {
       remove: 'Quitar',
       offTitle: (name: string) => `${name} está desactivado.`,
       offBody: 'Actívalo con el interruptor de arriba para leer las herramientas que incluye.',
-      signedOutTitle: 'Inicia sesión en Thor para leer la lista de herramientas.',
+      signedOutTitle: 'Inicia sesión en Thor Labs para leer la lista de herramientas.',
       signedOutBody: 'Tus servidores en este equipo no se ven afectados.',
       conflictTitle: 'Alguien cambió esta regla mientras la editabas.',
       conflictBody: (theyOff: number, theyOn: number) => {
@@ -388,6 +416,11 @@ export const esOverrides = {
     on: 'Activado',
     off: 'Desactivado'
   },
+  chatAgentChip: {
+    hideAgentName: 'Ocultar nombre del agente',
+    showAgentName: 'Mostrar nombre del agente'
+  },
+
   fileMenu: {
     revealFinder: 'Mostrar en Finder',
     revealExplorer: 'Mostrar en el Explorador de archivos',
@@ -444,6 +477,10 @@ export const esOverrides = {
       disabledMessage: name => `MCP ${name} desactivado. Vuelve a activarlo cuando quieras desde Capacidades → MCP.`,
       disableFailed: name => `No se pudo desactivar el MCP ${name}.`
     },
+    configIssues: {
+      title: 'Problemas en config.yaml',
+      message: (count: number) => `Thor encontró ${count} ${count === 1 ? 'problema' : 'problemas'} en config.yaml. Esos ajustes pueden ignorarse hasta que se corrijan.`
+    },
     errors: {
       elevenLabsNeedsKey: 'La entrada de voz necesita una clave de ElevenLabs. Añade una en Configuración → Claves.',
       elevenLabsRejectedKey:
@@ -455,6 +492,10 @@ export const esOverrides = {
       methodNotAllowed:
         'El servicio en segundo plano de Thor no está sincronizado con la app, probablemente tras una actualización. Reinícialo para solucionarlo.',
       microphonePermission: 'Se denegó el permiso del micrófono.',
+      errorPage: (status: null | number) =>
+        status === null
+          ? 'El servidor devolvió un error. Inténtalo de nuevo.'
+          : `El servidor devolvió un error (${status}). Inténtalo de nuevo.`,
       openaiRejectedApiKey:
         'OpenAI no aceptó tu clave API. Actualízala en Configuración → Claves e inténtalo de nuevo.',
       openaiTtsNeedsKey: 'La voz necesita una clave de OpenAI. Añade una en Configuración → Claves.',
@@ -505,6 +546,8 @@ export const esOverrides = {
       rejectAction: 'Rechazar',
       accessTitle: 'Se necesita acceso a una carpeta',
       accessTitleNamed: session => `Se necesita acceso a una carpeta — ${session}`,
+      accessReadBody: folder => `Solo lectura: ${folder}`,
+      accessReadWriteBody: folder => `Lectura y escritura: ${folder}`,
       networkTitle: 'Se necesita acceso a un sitio web',
       networkTitleNamed: session => `Se necesita acceso a un sitio web — ${session}`,
       allowAction: 'Permitir',
@@ -522,9 +565,9 @@ export const esOverrides = {
   },
   ...esNotices,
   sendDiagnostics: {
-    title: 'Enviar diagnóstico a Thor',
+    title: 'Enviar diagnóstico a Thor Labs',
     privacyNotice:
-      'Esto sube un paquete de depuración a un almacenamiento interno de Thor (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del gateway y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de Thor y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.',
+      'Esto sube un paquete de depuración a un almacenamiento interno de Thor Labs (no a un sitio público). Incluye información del sistema (SO, versiones, proveedor y qué claves API están configuradas, nunca las claves en sí) y los registros completos del agente, del gateway y de la app de escritorio (hasta 512 KB cada uno), que probablemente contengan contenido de conversaciones, salidas de herramientas y rutas de archivos. Los secretos se ocultan antes de subirlo. Solo el personal de Thor Labs y los moderadores autorizados de Discord pueden ver el paquete, que se elimina automáticamente a los 14 días.',
     upload: 'Subir',
     uploading: 'Subiendo…',
     cancel: 'Cancelar',
@@ -536,11 +579,11 @@ export const esOverrides = {
       'Tu paquete se subió de forma privada. Comparte el enlace de abajo en tu hilo de soporte para que el equipo pueda ver tus registros.',
     failedTitle: 'Error al subir',
     failedHint:
-      'También puedes ejecutar `thor debug share --internal` desde una terminal, o `thor debug share --local` para mostrar el informe sin subirlo.',
+      'También puedes ejecutar `thor debug share --nous` desde una terminal, o `thor debug share --local` para mostrar el informe sin subirlo.',
     handoffLead: 'Continúa la conversación en:',
     links: {
       github: 'Issues de GitHub',
-      portal: 'Soporte de Thor Portal',
+      portal: 'Soporte de ThorHub',
       discord: 'Discord'
     }
   },
@@ -591,6 +634,8 @@ export const esOverrides = {
       'nav.artifacts': 'Abrir artefactos',
       'nav.cron': 'Abrir tareas programadas',
       'nav.agents': 'Abrir agentes',
+      'nav.back': 'Atrás',
+      'nav.forward': 'Adelante',
       'session.new': 'Nueva sesión',
       'session.newTab': 'Nueva pestaña de sesión',
       'session.newWindow': 'Nueva ventana',
@@ -674,6 +719,7 @@ export const esOverrides = {
       'profile.prev': 'Perfil anterior',
       'profile.toggleAll': 'Alternar vista de todos los perfiles',
       'profile.create': 'Crear perfil',
+      'agents.new': 'Nuevo perfil (página Perfiles)',
       'composer.send': 'Enviar mensaje',
       'composer.newline': 'Insertar salto de línea',
       'composer.steer': 'Guiar el turno en ejecución',
@@ -701,6 +747,7 @@ export const esOverrides = {
   },
   settings: {
     memoryLayers: esMemoryLayers,
+    personalities: esPersonalities,
     subpages: {
       appearanceTheme: 'Tema',
       appearanceTypography: 'Tipografía',
@@ -781,9 +828,12 @@ export const esOverrides = {
       keybinds: 'Atajos de teclado',
       keysTools: 'Herramientas',
       keysSettings: 'Configuración',
+      keysCustom: 'Personalizadas',
       mcp: 'MCP',
       archivedChats: 'Chats archivados',
       sessions: 'Sesiones',
+      usage: 'Uso',
+      system: 'Sistema',
       backup: 'Copia de seguridad y transferencia',
       backupOnly: 'Copia de seguridad',
       about: 'Acerca de',
@@ -803,6 +853,7 @@ export const esOverrides = {
         runtime: 'en ejecución'
       },
       installModal: {
+        runInBackground: 'Ejecutar en segundo plano',
         installFromGit: 'Instalar desde Git',
         reviewRepository: 'Revisar repositorio',
         repoPlaceholder: 'https://github.com/propietario/repo',
@@ -855,7 +906,7 @@ export const esOverrides = {
           `${name} está instalado, pero necesita una clave para funcionar: ${vars}. Añádela ahora o las herramientas del plugin fallarán.`,
         verified: 'Verificado',
         unverified: 'Sin verificar',
-        reviewedByNous: 'Revisado por Thor.',
+        reviewedByNous: 'Revisado por Thor Labs.',
         installsAndEnables: profile => `Se instala para ${profile} y se activa al momento.`,
         installsOnly: profile => `Se instala para ${profile}.`,
         advanced: 'Avanzado',
@@ -928,6 +979,16 @@ export const esOverrides = {
       optional: '(opcional)',
       createdOn: date => `Añadido el ${date}`,
       deleteAction: 'Quitar elemento guardado',
+      editAction: 'Editar elemento guardado',
+      editTitle: 'Editar elemento guardado',
+      editDescription:
+        'Los secretos guardados nunca se vuelven a mostrar. Deja un campo secreto en blanco para conservar su valor guardado.',
+      editConfirm: 'Guardar cambios',
+      saving: 'Guardando…',
+      updated: 'Elemento guardado actualizado',
+      keepSecretPlaceholder: 'Déjalo en blanco para conservarlo',
+      editUnsupported:
+        'Esta versión de Thor aún no puede editar elementos guardados. Actualiza Thor, o elimina este elemento y vuelve a añadirlo.',
       otpField: 'Clave del autenticador',
       otpPlaceholder: 'Secreto Base32 o enlace otpauth://',
       otpHint:
@@ -991,11 +1052,19 @@ export const esOverrides = {
         description: 'Espacio de trabajo con menos brillo'
       },
       system: {
-        label: 'Sistema',
+        label: 'Automático',
         description: 'Seguir la apariencia del SO'
       }
     },
     appearance: {
+      redesign: {
+        toolViewTitle: 'Llamadas a herramientas',
+        toolViewDesc:
+          'Simple oculta los datos sin procesar de las herramientas; Técnico muestra la entrada y salida completas.',
+        product: 'Simple',
+        introSplashTitle: 'Pantalla de bienvenida',
+        embedsTitle: 'Vistas previas de enlaces'
+      },
       chatTextScaleTitle: 'Tamaño del texto del chat',
       chatTextScaleDesc:
         'Ajusta el texto de la conversación y del editor respecto a la escala de la interfaz. Las barras laterales y los controles mantienen su tamaño.',
@@ -1520,7 +1589,13 @@ export const esOverrides = {
       screenRecording: 'Grabación de pantalla',
       driverHealth: 'Estado del controlador'
     },
-    about: { updates: 'Actualizaciones', channel: esUpdateChannel },
+    about: {
+      updates: 'Actualizaciones',
+      channel: esUpdateChannel,
+      prestageTitle: 'Preparar actualizaciones en segundo plano',
+      prestageDesc: 'Descargar y preparar actualizaciones mientras Thor se ejecuta para reiniciar en segundos.',
+      prestageFailed: 'No se pudo guardar el ajuste de preparación en segundo plano'
+    },
     config: {
       minimizeToTrayTitle: 'Minimizar a la bandeja',
       minimizeToTrayDesc:
@@ -1660,14 +1735,18 @@ export const esOverrides = {
       updateAllRunning: 'Actualizando todas las instancias…',
       updateAllDone: 'Actualizaciones enviadas',
       updateAllFailed: 'Falló el envío de actualizaciones',
+      updateAllConfirmTitle: '¿Actualizar Thor en todas partes?',
+      updateAllConfirmDesc:
+        'Thor se actualiza y reinicia en cada uno de estos. Los turnos en curso se detienen hasta que vuelva.',
       updateSkippedCloud: 'Administrado por Thor Cloud',
+      updateSkippedTargetChanged: 'No actualizado: ahora apunta a una dirección distinta de la que confirmaste',
       kindLocal: 'Local',
       kindRemote: 'Gateway remoto',
       kindCloud: 'Thor Cloud',
       kindSsh: 'SSH',
       kindLocalDesc: 'El entorno de ejecución de Thor administrado por esta app.',
       kindRemoteDesc: 'Un gateway de Thor accesible por HTTP(S): LAN, Tailscale o internet.',
-      kindCloudDesc: 'Una instancia alojada detectada a través de tu cuenta de Thor Cloud.',
+      kindCloudDesc: 'Una máquina de Thor Cloud que se guarda automáticamente al iniciar sesión.',
       kindSshDesc: 'Una instalación de Thor accesible por SSH.',
       labelTitle: 'Nombre',
       labelDesc:
@@ -1688,7 +1767,7 @@ export const esOverrides = {
       sameBackendHint: (label: string) => `Mismo backend que “${label}”`,
       localAddHint: 'Local no está disponible: la conexión local administrada ya existe (solo puede haber una).',
       cloudAddHint:
-        'Consejo: al iniciar sesión en Thor Cloud arriba, tus agentes se detectan automáticamente; usa este formulario solo para registrar a mano la URL de una instancia conocida.',
+        'Consejo: al iniciar sesión en Thor Cloud arriba, tus máquinas se añaden automáticamente; usa este formulario solo para registrar a mano la URL de una máquina conocida.',
       save: 'Guardar conexión',
       saving: 'Guardando…',
       cancel: 'Cancelar',
@@ -1724,7 +1803,8 @@ export const esOverrides = {
         'Un ajuste de inicio externo a la app eligió esta conexión, así que las opciones de abajo son de solo lectura. Reinicia Thor sin ese ajuste (o pregunta a quien lo configuró) para cambiarla aquí.',
       modeTitle: 'Modo de conexión',
       localTitle: 'Gateway local',
-      localDesc: 'Inicia un backend privado de Thor en localhost. Es el valor predeterminado y funciona sin conexión.',
+      localDesc:
+        'Inicia un backend privado de Thor en localhost. Es el valor predeterminado y funciona sin conexión.',
       remoteTitle: 'Gateway remoto',
       remoteDesc: 'Conecta esta shell de escritorio a un backend remoto de Thor.',
       remoteAuthHint:
@@ -1732,40 +1812,9 @@ export const esOverrides = {
       cloudTitle: 'Thor Cloud',
       cloudDesc:
         'Inicia sesión una vez en Thor Cloud y elige uno de los agentes de tu cuenta; no tienes que pegar ninguna URL.',
-      cloudSignInTitle: 'Thor Cloud',
-      cloudSignIn: 'Iniciar sesión en Thor Cloud',
-      cloudSignedIn: 'Sesión iniciada en Thor Cloud',
-      cloudNeedsSignIn: 'Inicia sesión en Thor Cloud para descubrir los agentes de tu cuenta.',
-      cloudSignedInDesc: 'Has iniciado sesión. Elige un agente de abajo; la sesión se actualiza automáticamente.',
-      cloudAgentsTitle: 'Tus agentes',
-      cloudOrgPickerTitle: 'Elige una organización',
-      cloudOrgSelect: 'Seleccionar',
-      cloudOrgChange: 'Cambiar organización',
-      cloudOrgRole: role => `Rol: ${role}`,
-      cloudLoadingAgents: 'Cargando tus agentes…',
-      cloudNoAgents: {
-        before: 'No se encontraron agentes en esta cuenta. Crea uno en el ',
-        linkText: 'Portal de Thor',
-        after: ', y luego actualiza.'
-      },
-      cloudRefresh: 'Actualizar',
-      cloudConnect: 'Conectar',
-      cloudSavedTitle: 'Gateways de Cloud guardados',
-      cloudSavedDesc:
-        'Usa un gateway guardado sin cambiar el predeterminado. Inicia sesión abajo para añadir instancias. Gestiona los nombres y el inicio de sesión en la lista de conexiones guardadas.',
-      cloudUseSaved: 'Usar gateway',
-      cloudActive: 'Activo en esta ventana',
-      cloudConnecting: 'Conectando…',
-      cloudDiscoverFailed: 'No se pudieron cargar tus agentes de Thor Cloud',
+      ...esCloudSignIn,
       cloudConnectFailed: 'No se pudo conectar con ese agente',
       cloudSignInFailed: 'Falló el inicio de sesión en Thor Cloud',
-      cloudSignedOutTitle: 'Sesión cerrada en Thor Cloud',
-      cloudSignedOutMessage: 'Se borró la sesión de Thor Cloud.',
-      cloudConnectedTitle: 'Conectado',
-      cloudConnectedPill: 'Conectado',
-      cloudConnectedTo: name => `Conectado a ${name}.`,
-      cloudAgentProvisioning: 'Preparando…',
-      cloudStatusLabel: status => `Estado: ${status}`,
       remoteUrlTitle: 'URL remota',
       remoteUrlDesc: 'URL base del backend del dashboard remoto. Se admiten prefijos de ruta, por ejemplo /thor.',
       probing: 'Comprobando cómo se autentica este gateway…',
@@ -1855,7 +1904,7 @@ export const esOverrides = {
       sshErrHostKey:
         'La clave del host CAMBIÓ desde la última conexión. Confirma que sea un cambio esperado, ejecuta ssh-keygen -R <host> y vuelve a conectar.',
       sshErrNotInstalled:
-        'Thor no está instalado en el host remoto. Instálalo allí (curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | sh) o indica la ruta de Thor.',
+        'Thor no está instalado en el host remoto. Instálalo allí (curl -fsSL https://thor-agent.nousresearch.com/install.sh | sh) o indica la ruta de Thor.',
       sshErrPlatform:
         'Plataforma remota no compatible. El modo SSH de Thor Desktop admite hosts remotos Linux, macOS y Windows.',
       sshErrTimeout: 'La conexión SSH agotó el tiempo de espera. Es posible que el host no responda o esté en reposo.',
@@ -1867,11 +1916,27 @@ export const esOverrides = {
     keys: {
       loading: 'Cargando claves API y credenciales...',
       failedLoad: 'No se pudieron cargar las claves API',
-      empty: 'Aún no hay nada configurado en esta categoría.'
+      empty: 'Aún no hay nada configurado en esta categoría.',
+      customTitle: 'Claves personalizadas',
+      customHint:
+        'Variables de entorno del .env que Thor no define por sí mismo. Úsalas para skills, scripts, servidores MCP o tus propias herramientas.',
+      addCustomKey: 'Añadir una clave personalizada',
+      customKeyName: 'Nombre de la variable',
+      customKeyNamePlaceholder: 'p. ej. MY_SERVICE_API_KEY',
+      customKeyExists: 'Ya existe una variable con este nombre.',
+      invalidKeyName: 'Usa solo letras, números y guiones bajos (debe empezar por una letra o un guion bajo).',
+      add: 'Añadir'
     },
     search: {
       placeholder: 'Buscar en todos los ajustes…',
-      pill: 'Buscar'
+      pill: 'Buscar',
+      menuPlaceholder: 'Buscar en los ajustes…',
+      menuLabel: 'Buscar ajustes',
+      appearancePlaceholder: 'Buscar en apariencia…',
+      advancedPlaceholder: 'Buscar en avanzado…',
+      noResults: query => `Ningún ajuste coincide con “${query}”.`,
+      searchAll: 'Buscar en todos los ajustes',
+      agentPrefix: 'Agente'
     },
     profileScope: {
       appliesTo: 'Se aplica a',
@@ -1890,9 +1955,6 @@ export const esOverrides = {
       serverJson: 'JSON del servidor',
       remove: 'Quitar',
       test: 'Probar conexión',
-      catalogLoading: 'Cargando catálogo MCP...',
-      catalogInstallFailed: name => `No se pudo instalar ${name}`,
-      catalogEnvRequired: 'Completa los valores obligatorios antes de instalar.',
       capabilitySummary: (tools, prompts, resources) =>
         `Habilitado: ${[`${tools} herramientas`, ...(prompts ? [`${prompts} prompts`] : []), ...(resources ? [`${resources} recursos`] : [])].join(', ')}`,
       costTokens: tokens => `~${tokens} tok/llamada`,
@@ -1927,6 +1989,20 @@ export const esOverrides = {
       perMonth: (amount: string) => `${amount}/mes`,
       creditsPerMonth: (amount: string) => `${amount} créditos/mes`,
       usageLabel: (label: string) => `Uso de ${label}`,
+  freeTier: {
+        signIn: 'Iniciar sesión',
+        title: 'Estás en el plan gratuito de Thor Labs',
+        message: 'Inicia sesión con una cuenta de Thor Labs para desbloquear más modelos y herramientas.',
+        caption:
+          'Funciona con nous/welcome, con conectores incluidos. Al iniciar sesión conservas tus conectores y se añaden las herramientas que requieren cuenta y todos los demás modelos.',
+        name: 'Thor Labs · plan gratuito',
+        footnote:
+          'El plan gratuito no tiene saldo ni nada que pagar. El pago y el uso aparecen al iniciar sesión con una cuenta de Thor Labs.',
+        plan: 'Plan gratuito',
+        model: 'Modelo',
+        connectors: 'Conectores',
+        included: 'Incluidos'
+      },
       amountValidation: {
         reloadTo: 'Recargar hasta',
         greaterThanThreshold: 'El importe de recarga debe ser mayor que el umbral.',
@@ -1974,10 +2050,10 @@ export const esOverrides = {
         invoices: 'Facturas',
         plan: 'Plan',
         paymentAndCredits: 'Pago y créditos',
-        usage: 'Uso'
+        usage: 'Límites del plan'
       },
       usage: {
-        title: 'Uso'
+        title: 'Límites del plan'
       },
       buyCredits: {
         customAmount: 'Importe de créditos personalizado',
@@ -2037,8 +2113,8 @@ export const esOverrides = {
       state: {
         notice: {
           loggedOut: {
-            title: 'Conecta tu cuenta de Thor',
-            message: 'Inicia sesión con tu cuenta de Thor para ver aquí tu saldo, plan y uso.',
+            title: 'Conecta tu cuenta de Thor Labs',
+            message: 'Inicia sesión con tu cuenta de Thor Labs para ver aquí tu saldo, plan y uso.',
             action: 'Iniciar sesión'
           },
           openPortal: 'Abrir el portal ↗',
@@ -2231,6 +2307,14 @@ export const esOverrides = {
       removeTerminalRunning: provider => `Ejecutando la desconexión de ${provider} en el terminal…`,
       removedTitle: 'Cuenta eliminada',
       removedMessage: provider => `Se eliminó ${provider}.`,
+      revokeFailedTitle: 'Credenciales locales eliminadas: falló la revocación remota',
+      revokeFailedMessage: provider => `Se eliminó el inicio de sesión local de ${provider}, pero falló la revocación remota.`,
+      revokeFailedMessageWithUrl: (provider, url) => `Se eliminó el inicio de sesión local de ${provider}, pero falló la revocación remota. Revoca el acceso en ${url}.`,
+      manageConnections: 'Gestionar aplicaciones conectadas',
+      signOutLocal: 'Cerrar sesión en este dispositivo',
+      disconnectAccount: 'Desconectar cuenta',
+      signOutConfirm: 'Los demás dispositivos con esta cuenta seguirán conectados.',
+      disconnectConfirm: 'Esto revoca el acceso de Thor en el proveedor y elimina las credenciales de este dispositivo.',
       failedRemove: provider => `No se pudo eliminar ${provider}`,
       noProviderKeys: 'No hay claves API de proveedores disponibles.',
       searchKeys: 'Buscar proveedores…',
@@ -2276,6 +2360,10 @@ export const esOverrides = {
       updateDirFailed: 'No se pudo actualizar el directorio predeterminado',
       clearDirFailed: 'No se pudo limpiar el directorio predeterminado'
     },
+    backup: {
+      unavailableHere:
+        'No disponible para este agente: su configuración vive en una configuración remota en lugar de un archivo de ajustes en su máquina, y la copia de seguridad y la transferencia copian ese archivo.'
+    },
     toolsets: {
       loadingConfig: 'Cargando configuración',
       savedTitle: 'Credencial guardada',
@@ -2301,14 +2389,14 @@ export const esOverrides = {
       activeBackend: 'Activo',
       activeBackendHint: 'Este es tu backend activo',
       useBackend: 'Usar este backend',
-      thorIncluded: 'Incluido con una suscripción de Thor: inicia sesión con tu cuenta de Thor para activarlo.',
-      thorAuthNeededTitle: 'Inicia sesión con tu cuenta de Thor',
+      thorIncluded: 'Incluido con una suscripción de Thor Labs: inicia sesión con tu cuenta de Thor Labs para activarlo.',
+      thorAuthNeededTitle: 'Inicia sesión con tu cuenta de Thor Labs',
       thorAuthNeededMessage: (provider: string) =>
-        `${provider} está guardado, pero solo funcionará cuando inicies sesión con tu cuenta de Thor.`,
+        `${provider} está guardado, pero solo funcionará cuando inicies sesión con tu cuenta de Thor Labs.`,
       thorAuthSignIn: 'Iniciar sesión',
-      thorAuthDoneTitle: 'Cuenta de Thor conectada',
+      thorAuthDoneTitle: 'Cuenta de Thor Labs conectada',
       thorAuthDoneMessage: 'Los backends de tu suscripción ya están activos.',
-      thorAuthFailed: 'No se completó el inicio de sesión en Thor',
+      thorAuthFailed: 'No se completó el inicio de sesión en Thor Labs',
       thorAuthFailedMessage: 'Vuelve a intentarlo.',
       thorAuthTryAgain: 'Reintentar',
       noApiKeyRequired: 'No se requiere clave API.',
@@ -2375,6 +2463,10 @@ export const esOverrides = {
         switchedToLocal: 'Los comandos de terminal ahora se ejecutan localmente. Se aplica a las sesiones nuevas.'
       },
       browserRealProfile: {
+        unavailable:
+          'No disponible: la máquina que ejecuta Thor no tiene Chrome, Edge, Brave ni Chromium como navegador predeterminado, así que no hay ningún perfil que copiar. Los agentes en la nube nunca tienen uno.',
+        unavailableNoProfile:
+          'Aún no disponible: el navegador predeterminado de la máquina que ejecuta Thor nunca se ha abierto, así que no tiene ningún perfil que copiar. Ábrelo una vez para crearlo y vuelve.',
         label: 'Usar mi perfil real del navegador',
         description:
           'Copia los inicios de sesión y las cookies de tu navegador predeterminado en una instantánea administrada con la que navega el agente, y también inicia sesión con ellos en el navegador integrado. Tu perfil en uso nunca se abre directamente. Se aplica a las sesiones nuevas.',
@@ -2405,6 +2497,17 @@ export const esOverrides = {
     }
   },
   skills: {
+    inventoryScopeHint:
+      'Las instalaciones corresponden al agente y a la máquina seleccionados. La activación de herramientas y las personalizaciones específicas de cada agente se gestionan en sus ajustes. Las cuentas de conectores alojados se comparten entre los agentes que usan la misma cuenta de Thor Labs.',
+    agentScopeHint:
+      'Los cambios solo se aplican a este agente. Las conversaciones existentes conservan sus herramientas actuales.',
+    toolSecretsHint:
+      'Claves API, endpoints y proveedores que usa este agente. Los inicios de sesión de proveedores pueden compartirse entre agentes; las cuentas de conectores alojados se comparten entre los agentes que usan la misma cuenta de Thor Labs.',
+    openAgentSettings: 'Ajustes del perfil',
+    openToolLibrary: 'Explorar la biblioteca de herramientas',
+    remotePluginHint:
+      'Abre este perfil en su gateway para gestionar sus plugins. La instalación de plugins usa el gateway conectado.',
+    showAllToolsets: (count: number) => `Mostrar los ${count}`,
     tabSkills: 'Skills',
     tabToolsets: 'Conjuntos de herramientas',
     configuringProfile: 'Configurando:',
@@ -2468,8 +2571,7 @@ export const esOverrides = {
     tabPlugins: 'Plugins',
     plugins: {
       agentTitle: 'Plugins del agente',
-      agentBlurb:
-        'Amplían el agente del perfil seleccionado: herramientas, hooks, proveedores. Se aplican tras reiniciar el gateway.',
+      agentBlurb: 'Amplían el agente del perfil seleccionado: herramientas, hooks, proveedores. Se aplican tras reiniciar el gateway.',
       pageBlurb: 'Un plugin puede ampliar esta app, el agente o ambos; cada mitad tiene su propio interruptor.',
       halfDesktop: 'Escritorio',
       halfDesktopHint: 'esta app, igual para todos los perfiles',
@@ -2495,6 +2597,13 @@ export const esOverrides = {
       emptyHint: 'Explora el catálogo de abajo e instala un plugin revisado con un clic.',
       loadFailed: 'No se pudieron cargar los plugins del agente',
       toggleFailed: (name: string) => `No se pudo cambiar ${name}`,
+      restartRequired: 'Reinicio necesario',
+      restartRequiredTip: 'Reinicia Thor para que este plugin surta efecto.',
+      restartRequiredToast: (name: string) => `${name} está activado. Reinicia Thor para que surta efecto.`,
+      restartRequiredBanner: (count: number, names: string) =>
+        count === 1
+          ? `${names} necesita reiniciar Thor para surtir efecto.`
+          : `${count} plugins necesitan reiniciar Thor para surtir efecto: ${names}.`,
       toolsetOn: (name: string, profile: string) => `Herramientas de agente de ${name} activadas para ${profile}`,
       toolsetOff: (name: string, profile: string) => `Herramientas de agente de ${name} desactivadas para ${profile}`,
       toolsetToggleFailed: (name: string) =>
@@ -2602,10 +2711,6 @@ export const esOverrides = {
       openLog: 'Abrir registro',
       actionLog: 'Registro de acciones',
       alreadyInstalled: (name: string) => `"${name}" ya está instalada`,
-      pickerTitle: 'Skills Hub',
-      pickerBrowse: 'Explorar todo el hub',
-      pickerHide: 'Ocultar el explorador del hub',
-      pickerHint: 'Pulsa "+ Añadir a este agente" en cualquier skill: se instala y aparece en la lista de arriba.',
       loadFailed: 'No se pudo cargar el hub de skills',
       previewFailed: 'No se pudo cargar la vista previa de la skill',
       scanFailed: 'Falló el análisis de seguridad',
@@ -2698,6 +2803,15 @@ export const esOverrides = {
     commandCenter: 'Centro de comandos',
     appearance: 'Apariencia',
     settings: 'Configuración',
+    allAgents: 'Todos los agentes',
+    agentLabel: 'Agente',
+    portalBilling: 'La facturación y los créditos se gestionan en el portal',
+    status: 'Estado',
+    troubleshooting: 'Solución de problemas',
+    logs: 'Registros',
+    thisDevice: 'Este dispositivo',
+    activeChats: 'Chats activos',
+    versionLabel: 'Versión',
     changeTheme: 'Cambiar tema...',
     changeColorMode: 'Cambiar modo de color...',
     pets: {
@@ -2901,21 +3015,31 @@ export const esOverrides = {
     }
   },
   messaging: {
+    sections: { setUp: 'Configurado', notSetUp: 'Sin configurar' },
+    manage: 'Gestionar',
+    setUp: 'Configurar',
+    filter: 'Filtrar',
+    filterShow: 'Mostrar',
+    clearSearch: 'Borrar búsqueda',
+    waitingChip: count => `${count} en espera`,
+    turnOn: name => `Activar ${name}`,
+    noChanges: 'No hay cambios que guardar',
+    emptyTitle: 'No se encontraron plataformas de mensajería',
+    emptyQuery: query => `Ninguna plataforma coincide con «${query}».`,
+    emptyBody: 'Prueba otra búsqueda o filtro.',
     catalog: {
       sectionTitle: 'Disponibles para instalar',
       badges: { official: 'Oficial', verified: 'Verificado' },
       notInstalled: 'No instalado',
-      intro: (name: string) =>
-        `${name} es un plugin del catálogo de Thor. Al instalarlo se activa y luego puedes introducir sus credenciales aquí.`,
+      intro: (name: string) => `${name} es un plugin del catálogo de Thor. Al instalarlo se activa y luego puedes introducir sus credenciales aquí.`,
       disclosure: 'Aviso:',
       install: 'Instalar',
       installing: 'Instalando…',
       installed: (name: string) => `${name} instalado`,
       installedDetail: 'Introduce sus credenciales para conectarlo.',
       installFailed: (name: string) => `No se pudo instalar ${name}`,
-      lazyOff:
-        'Las instalaciones automáticas de plugins están desactivadas (security.allow_lazy_installs), así que Thor no lo instala desde aquí.',
-      runCommand: 'Instálalo desde una terminal:'
+      lazyOff: 'Las instalaciones automáticas de plugins están desactivadas (security.allow_lazy_installs), así que Thor no lo instala desde aquí.',
+      runCommand: 'Instálalo desde una terminal:',
     },
     search: 'Buscar mensajería...',
     statusFilter: {
@@ -2961,6 +3085,8 @@ export const esOverrides = {
     replaceValue: 'Reemplazar valor actual',
     openDocs: 'Abrir docs',
     clearField: key => `Limpiar ${key}`,
+    clearConfirmTitle: key => `¿Limpiar ${key}?`,
+    clearConfirmDesc: platform => `${platform} pierde este valor guardado. Pégalo de nuevo para restaurarlo.`,
     addListEntry: 'Añadir otro',
     removeListEntry: 'Quitar',
     listEntryPlaceholder: 'Introduce un ID',
@@ -3014,6 +3140,9 @@ export const esOverrides = {
       linkedAccounts: 'Cuentas vinculadas',
       unlink: 'Desvincular',
       unlinkFailed: 'No se pudo desvincular la cuenta',
+      unlinkConfirmTitle: '¿Desvincular esta cuenta?',
+      unlinkConfirmDesc: (account, platform) =>
+        `${account} ya no podrá escribir a Thor en ${platform} hasta que se vuelva a vincular.`,
       stepOpen: (platform: string) => `1. Escanea el código con el móvil o abre el bot en ${platform}.`,
       stepSend: '2. Envía al bot este mensaje desde la cuenta que quieres vincular:',
       open: (platform: string) => `Abrir ${platform}`,
@@ -3026,10 +3155,9 @@ export const esOverrides = {
       refused: (platform: string) => `${platform} rechazó la vinculación. Pide un código nuevo e inténtalo otra vez.`,
       qrAlt: (platform: string) => `Código QR del bot compartido de ${platform}`,
       managed: 'Gestionado por Team Gateway',
-      managedNote: (platform: string) =>
-        `Team Gateway gestiona la mensajería en esta instancia, así que el gateway desactiva la conexión directa de ${platform} en cada inicio. Para usarla junto al relay, define GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true en el entorno del gateway (una conexión directa impide que la instancia escale a cero y puede entregar mensajes dos veces).`,
-      managedIntro: 'Las cuentas de este agente se vinculan desde Thor Portal.',
-      openPortal: 'Vincular cuentas en Thor Portal',
+      managedNote: (platform: string) => `Team Gateway gestiona la mensajería en esta instancia, así que el gateway desactiva la conexión directa de ${platform} en cada inicio. Para usarla junto al relay, define GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true en el entorno del gateway (una conexión directa impide que la instancia escale a cero y puede entregar mensajes dos veces).`,
+      managedIntro: 'Las cuentas de este agente se vinculan desde ThorHub.',
+      openPortal: 'Vincular cuentas en ThorHub',
       noNewAccount: (platform: string) =>
         `El código ya no está activo y no apareció ninguna cuenta nueva. Si tu cuenta de ${platform} no aparece, obtén un código nuevo e inténtalo otra vez.`
     },
@@ -3240,8 +3368,7 @@ export const esOverrides = {
     fieldDeliver: 'Entregar a',
     fieldDeliverOnly: 'Entregar solo la carga útil',
     fieldSignature: 'Firma',
-    fieldSignatureHint:
-      'El único esquema de firma que acepta esta ruta. Las entregas de GitHub, GitLab y Linear necesitan su propio esquema.',
+    fieldSignatureHint: 'El único esquema de firma que acepta esta ruta. Las entregas de GitHub, GitLab y Linear necesitan su propio esquema.',
     signatureOptions: {
       generic: 'Genérica (con marca de tiempo)',
       github: 'GitHub',
@@ -3529,7 +3656,8 @@ export const esOverrides = {
     failedSave: 'No se pudo guardar la tarea cron',
     editTitle: 'Editar tarea cron',
     createTitle: 'Nueva tarea cron',
-    editDesc: 'Actualiza la programación, el prompt o el destino. Los cambios se aplican en la próxima ejecución.',
+    editDesc:
+      'Actualiza la programación, el prompt o el destino. Los cambios se aplican en la próxima ejecución.',
     createDesc:
       'Programa un prompt para ejecutarlo automáticamente. Usa sintaxis cron o una frase como "cada 15 minutos".',
     nameLabel: 'Nombre',
@@ -3678,7 +3806,8 @@ export const esOverrides = {
       capabilities: 'Capacidades',
       messaging: 'Mensajería',
       artifacts: 'Artefactos',
-      cron: 'Tareas programadas'
+      cron: 'Tareas programadas',
+      inbox: 'Bandeja de entrada'
     },
     searchAria: 'Buscar sesiones',
     searchPlaceholder: 'Buscar sesiones…',
@@ -3708,7 +3837,8 @@ export const esOverrides = {
       title: 'La base de datos de sesiones está dañada',
       body: (profiles: string) =>
         `Thor no puede leer todo el historial de sesiones de ${profiles}. Los chats que faltan en esta lista no se eliminaron; el archivo donde se guardan está dañado.`,
-      action: 'Sal de Thor en este perfil y luego inspecciona el archivo sin modificarlo, o restaura una instantánea:',
+      action:
+        'Sal de Thor en este perfil y luego inspecciona el archivo sin modificarlo, o restaura una instantánea:',
       guide: 'Guía de recuperación'
     },
     noFilterMatches: 'Ninguna sesión coincide con estos filtros',
@@ -3717,6 +3847,7 @@ export const esOverrides = {
     showMoreIn: (count, label) => `Mostrar ${count} más en ${label}`,
     loading: 'Cargando…',
     loadMore: 'Cargar más',
+    loadOlder: 'Cargar anteriores',
     loadCount: step => `Cargar ${step} más`,
     messageCount: (count: number) => `${count} ${count === 1 ? 'mensaje' : 'mensajes'}`,
     toolCallCount: (count: number) => `${count} ${count === 1 ? 'llamada a herramienta' : 'llamadas a herramientas'}`,
@@ -3729,6 +3860,7 @@ export const esOverrides = {
       copyId: 'Copiar ID',
       export: 'Exportar',
       branchFrom: 'Rama',
+      branchTag: branch => `rama ${branch}`,
       rename: 'Renombrar',
       archive: 'Archivar',
       unarchive: 'Desarchivar',
@@ -3737,6 +3869,8 @@ export const esOverrides = {
       hideTabBar: 'Ocultar barra de pestañas',
       openInNewTab: 'Abrir en una pestaña nueva',
       openInSplit: 'Abrir en vista dividida',
+      alreadyOpen: 'Ya está abierto',
+      openInNewTabAlreadyOpen: 'Abrir en una pestaña nueva, no disponible, ya está abierto',
       copyIdFailed: 'No se pudo copiar el ID de sesión',
       sessionActions: 'Acciones de sesión',
       sessionRunning: 'Sesión en ejecución',
@@ -3745,6 +3879,26 @@ export const esOverrides = {
       finishedUnread: 'Finalizada — sin leer',
       backgroundRunning: 'Tarea en segundo plano en ejecución',
       draftSession: 'Borrador — aún no se ha enviado nada',
+      statusWorking: 'Trabajando',
+      statusNeedsYou: 'Te necesita',
+      statusNeedsInput: 'Necesita entrada',
+      statusDelegatingSimple: count => `${count} en curso`,
+      statusDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagente' : 'subagentes'}`,
+      statusBackgroundSimple: 'En curso',
+      statusBackgroundAdvanced: 'Tarea en segundo plano',
+      popoverWorkingSimple: count => `Escribiendo respuesta · ${count} ${count === 1 ? 'tarea' : 'tareas'} en curso`,
+      popoverWorkingAdvanced: count => `Escribiendo respuesta · ${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
+      popoverDelegatingSimple: count => `Terminando · quedan ${count} ${count === 1 ? 'tarea' : 'tareas'}`,
+      popoverDelegatingAdvanced: count => `${count} ${count === 1 ? 'subagente' : 'subagentes'} en curso`,
+      taskStatusRunning: 'En curso',
+      taskStatusDone: 'Listo',
+      srDelegatingSimple: count => `respuesta lista, ${count} ${count === 1 ? 'tarea' : 'tareas'} aún en curso`,
+      srDelegatingAdvanced: count => `respuesta lista, ${count} ${count === 1 ? 'subagente' : 'subagentes'} aún en curso`,
+      srAllTasksDoneSimple: 'todas las tareas listas',
+      srAllTasksDoneAdvanced: 'todos los subagentes listos',
+      rollupNeedsYou: count => `${count} te necesita`,
+      rollupWorking: count => `${count} trabajando`,
+      rollupRunning: count => `${count} en curso`,
       handoffOrigin: platform => `Transferido desde ${platform}`,
       ownedByProfile: profile => `Perfil: ${profile}`,
       renamed: 'Renombrada',
@@ -3778,6 +3932,7 @@ export const esOverrides = {
     markAllRead: 'Marcar todo como leído'
   },
   composer: {
+    ...portalComposerCopy.es,
     message: 'Mensaje',
     switchingProfile: profile => `Cambiando a ${profile}…`,
     switchingProfileSlow: 'Aún conectando. Los mensajes que envíes ahora esperarán y llegarán a este agente.',
@@ -3786,6 +3941,7 @@ export const esOverrides = {
     placeholderStarting: 'Iniciando Thor...',
     placeholderReconnecting: 'Reconectando con Thor…',
     placeholderFollowUp: 'Enviar seguimiento',
+    browseAllSessions: 'Ver todas las sesiones…',
     newSessionPlaceholders: [
       '¿Qué vamos a construir?',
       'Dale una tarea a Thor',
@@ -3825,6 +3981,7 @@ export const esOverrides = {
     stopDictation: 'Detener dictado',
     transcribingDictation: 'Transcribiendo dictado',
     voiceControls: 'Voz',
+    sessionControls: 'Controles de sesión',
     voiceEngine: 'Motor del chat de voz',
     voiceEngineChained: 'Voz a texto + voz de Thor',
     voiceEngineLive: 'GPT-Live (full-duplex, delega en Thor)',
@@ -3879,26 +4036,20 @@ export const esOverrides = {
         'Poner un prompt en cola para el siguiente turno, o listar/editar/quitar/mover/vaciar los prompts en cola',
       '/steer': 'Insertar un mensaje tras la siguiente llamada a herramienta sin interrumpir',
       '/goal': 'Fijar un objetivo permanente en el que Thor trabaja durante varios turnos hasta cumplirlo',
-      '/heartbeat': 'Configurar un prompt recurrente que vuelve a esta sesión cuando está inactiva',
       '/refine': 'Revisar esta conversación ahora y guardar lo aprendido en memoria/skills',
       '/review':
         'Lanzar un subagente independiente para revisar el trabajo que se acaba de comentar (PR, código, docs)',
       '/loop': 'Volver a ejecutar un prompt a intervalos regulares en esta sesión',
       '/plan': 'Escribir un plan de implementación en markdown en .thor/plans/ sin ejecutar nada',
       '/moa': 'Ejecutar un prompt con el preajuste predeterminado de Mixture of Agents y luego restaurar tu modelo',
-      '/subgoal': 'Añadir o gestionar criterios adicionales del objetivo activo',
       '/status': 'Mostrar el estado de la sesión actual',
-      '/egress': 'Mostrar el estado del proxy de salida de Docker',
       '/context':
         'Mostrar la vista detallada de la ventana de contexto con indicador de uso, desglose por categoría, estadísticas de compresión y rendimiento',
       '/whoami': 'Mostrar tu acceso a los comandos de barra (admin / usuario)',
       '/profile': 'Cambiar el perfil activo de Thor',
-      '/codex-runtime': 'Activar o desactivar el runtime codex app-server para modelos OpenAI/Codex',
       '/personality': 'Establecer una personalidad predefinida',
-      '/battery': 'Mostrar u ocultar un indicador de batería por colores en la barra de estado',
       '/timestamps': 'Mostrar u ocultar las marcas de tiempo [HH:MM] en los mensajes y /history',
       '/diff': 'Mostrar los cambios de git en el directorio de trabajo',
-      '/focus': 'Activar o desactivar la vista de enfoque: solo tu prompt y la respuesta final',
       '/yolo': 'Activar o desactivar YOLO: aprobar automáticamente los comandos peligrosos',
       '/approvals': 'Mostrar o establecer el modo persistente de aprobación de comandos peligrosos',
       '/reasoning': 'Esfuerzo o visualización del razonamiento [<level> [--global]|show|hide|full|clamp]',
@@ -3917,12 +4068,9 @@ export const esOverrides = {
       '/palette': 'Abrir la paleta de comandos aproximada (también Ctrl+P)',
       '/usage':
         'Mostrar el uso de tokens y los límites de frecuencia; `reset` canjea un restablecimiento de límite de Codex acumulado',
-      '/subscription': 'Ver tu plan de Thor y cambiarlo en el navegador',
-      '/topup': 'Mostrar tu saldo de Thor y gestionar la facturación en el portal',
       '/platform': 'Pausar, reanudar o listar una plataforma del gateway que falla',
       '/version': 'Mostrar la versión de Thor Agent',
-      '/debug':
-        'Informe de depuración (versiones, claves de configuración, recuentos de errores; sin texto de registros): muestra primero el aviso de privacidad; /debug upload comparte enlaces',
+      '/debug': 'Informe de depuración (versiones, claves de configuración, recuentos de errores; sin texto de registros): muestra primero el aviso de privacidad; /debug upload comparte enlaces',
       '/model': 'Cambiar el modelo de esta sesión'
     },
     hotkeyDescs: {
@@ -4018,6 +4166,8 @@ export const esOverrides = {
     showStack: 'Mostrar la pila de estado',
     agents: 'Agentes',
     background: count => `${count} en segundo plano`,
+    backgroundTask: 'Tarea en segundo plano',
+    subagent: 'Subagente',
     goalActive: 'Objetivo activo',
     goalBlocked: 'Objetivo bloqueado',
     goalDone: 'Objetivo completado',
@@ -4027,6 +4177,7 @@ export const esOverrides = {
     todos: (done, total) => `Tareas ${done}/${total}`,
     previousTodos: (done, total) => `Tareas anteriores ${done}/${total}`,
     running: 'En ejecución',
+    tasksRunning: count => `${count} tarea${count === 1 ? '' : 's'} en curso`,
     stop: 'Detener',
     dismiss: 'Descartar',
     exit: code => `salida ${code}`,
@@ -4166,6 +4317,10 @@ export const esOverrides = {
       branchOffFrom: base => `Nueva rama desde ${base}`,
       switchTo: branch => `Cambiar a ${branch}`,
       switchFailed: branch => `No se pudo cambiar a ${branch}`,
+      branchInFolder: (branch, folder) => `${branch}, activa en ${folder}`,
+      sessionBranches: count => (count === 1 ? '1 rama' : `${count} ramas`),
+      sessionBranchesTitle: 'Ramas en las que trabaja este chat',
+      mainLane: 'Este chat',
       worktrees: 'Worktrees'
     }
   },
@@ -4262,6 +4417,8 @@ export const esOverrides = {
     openDownloadPage: 'Abrir la página de descarga',
     latestBody: 'Estás usando la versión más reciente.',
     latestBodyBackend: 'El backend está ejecutando la versión más reciente.',
+    latestBodyBackendTrack: track => `El backend está ejecutando la versión más reciente (${track}).`,
+    latestBodyBackendAhead: track => `El backend está por delante de la última versión (${track}).`,
     allSetTitle: 'Todo listo',
     availableTitle: 'Nueva actualización disponible',
     availableBody: 'Hay una nueva versión de Thor lista para instalar.',
@@ -4271,6 +4428,9 @@ export const esOverrides = {
     availableBodyNoChangelog:
       'Hay una versión más reciente lista. Las notas de la versión no están disponibles para este tipo de instalación.',
     updateNow: 'Actualizar ahora',
+    restartToUpdate: 'Reiniciar para actualizar',
+    updateStagedReady: 'Actualización lista — reinicia para aplicar',
+    updatePreparingBackground: 'Preparando actualización en segundo plano…',
     maybeLater: 'Quizá más tarde',
     moreChanges: count => `+ ${count} ${count === 1 ? 'cambio incluido' : 'cambios incluidos'}.`,
     copyFullLog: 'Copiar el registro de cambios completo',
@@ -4287,7 +4447,8 @@ export const esOverrides = {
     copy: 'Copiar',
     copied: 'Copiado',
     done: 'Listo',
-    applyingBody: 'El actualizador de Thor tomará el control en su propia ventana y volverá a abrir Thor al terminar.',
+    applyingBody:
+      'El actualizador de Thor tomará el control en su propia ventana y volverá a abrir Thor al terminar.',
     applyingBodyBackend:
       'El backend remoto está aplicando la actualización y se reiniciará. Thor se reconectará automáticamente cuando vuelva a estar disponible.',
     applyingClose: 'Thor se cerrará para aplicar la actualización.',
@@ -4323,6 +4484,7 @@ export const esOverrides = {
     changeLogOther: 'Otras mejoras',
     changeLogFallbackLabel: 'En esta actualización',
     changeLogFallbackItem: 'Mejoras y correcciones',
+    wait: esUpdateWait,
     applyStatus: {
       preparing: 'Actualizando backend…',
       pulling: 'Actualizando backend…',
@@ -4411,6 +4573,88 @@ export const esOverrides = {
     openLogs: 'Abrir registros'
   },
   onboarding: esOnboarding,
+  pageDescriptions: {
+    library: 'Imágenes, archivos y enlaces que tus agentes crearon o guardaron, todo en un solo lugar.',
+    agent: 'Lo que este agente puede hacer, lo que sabe y cuándo trabaja por su cuenta.',
+    providers: 'Los servicios de IA en los que se ejecutan tus agentes. Inicia sesión con una cuenta o añade una clave.',
+    toolsKeys: 'Claves que permiten a tus agentes usar herramientas externas, como la búsqueda web o la voz.',
+    mainModel: 'El modelo con el que empiezan los chats nuevos y cuánto piensa antes de responder.',
+    behavior: 'Cómo te hablan tus agentes y qué muestran en un chat.',
+    projectsDiscovery:
+      'Dónde trabajan tus agentes en este ordenador y qué carpetas revisa Thor en busca de proyectos.'
+  },
+  freeTier: {
+    providerRowTitle: 'Thor Labs · plan gratuito',
+    providerRowPitch: 'Inicia sesión con una cuenta de Thor Labs para desbloquear más modelos y herramientas.',
+    readyTitle: 'Thor está listo.',
+    readyCaption: 'Gratis · conectores incluidos',
+    begin: 'Empezar',
+    signInInstead: 'Iniciar sesión con una cuenta de Thor Labs',
+    otherProviders: 'Otros proveedores',
+    stripTitle: 'Ya están disponibles la inferencia y los conectores gratuitos de Thor Labs.',
+    stripBody: 'Abre el selector de modelos para probarlos o inicia sesión con una cuenta de Thor Labs.',
+    openModelPicker: 'Abrir selector de modelos',
+    dismiss: 'Descartar',
+    providerName: 'Thor Labs',
+    statusLabel: (model: string) => `Thor Labs · ${model}`,
+    signIn: 'Iniciar sesión',
+    signInHeading: 'Inicia sesión con una cuenta de Thor Labs para desbloquear más modelos y herramientas.',
+    settingUp: 'Configurando la inferencia gratuita…',
+    finishInBrowser: 'Termina en tu navegador',
+    doNotShare: 'No compartas este código.',
+    openPageAgain: 'Abrir la página de nuevo',
+    waiting: 'Esperando el inicio de sesión…',
+    finishingHeading: 'Terminando el inicio de sesión…',
+    finishingBody: 'Aprobado en el navegador. Obteniendo los tokens de tu cuenta.',
+    signedInAsLabel: 'Sesión iniciada como',
+    signedIn: 'Sesión iniciada.',
+    completedBody: 'Tu cuenta ya incluye inferencia y herramientas.',
+    reconnect: 'Reconectar',
+    openConnectors: 'Abrir Conectores',
+    defaultModel: 'Modelo predeterminado',
+    change: 'Cambiar',
+    done: 'Listo',
+    notNow: 'Ahora no',
+    tryAgain: 'Reintentar',
+    didNotComplete: 'No se completó el inicio de sesión',
+    timedOutHeading: 'Ese enlace de inicio de sesión caducó',
+    timedOutBody: 'Empieza de nuevo cuando quieras. Sigues en el servicio gratuito de Thor Labs.',
+    errorBody: 'No se completó el inicio de sesión. Vuelve a intentarlo cuando quieras.',
+    busyHeading: 'Ya casi está',
+    busyBody: (wait: string) =>
+      `Thor no pudo terminar de iniciar tu sesión porque el servicio de Thor Labs está ocupado. Vuelve a intentarlo en ${wait}. Mientras tanto, tu sesión sigue aquí.`,
+    unreachableBody:
+      'Thor no pudo llegar al servicio de Thor Labs para terminar de iniciar tu sesión. Comprueba tu conexión a internet y vuelve a intentarlo. Tu sesión sigue aquí.',
+    alreadySignedInHeading: 'Ya has iniciado sesión.',
+    alreadySignedInBody: 'Este Thor ya tiene la sesión iniciada en una cuenta de Thor Labs.',
+    offer: {
+      heading: 'Sigue adelante con Thor',
+      body: 'Estás usando el uso gratuito. Si sigues usando Thor, empezarás a encontrarte con límites. Inicia sesión con una cuenta gratuita de Thor Labs para tener un uso mayor.',
+      signIn: 'Iniciar sesión',
+      notNow: 'Ahora no'
+    },
+    setupFailed: {
+      gateClosed:
+        'Esta versión de Thor no puede iniciarse sin una cuenta de Thor Labs. Inicia sesión o crea una: es gratis y solo lleva un minuto.',
+      paused:
+        'El uso de Thor sin iniciar sesión está en pausa por un momento. Thor seguirá comprobándolo. Iniciar sesión es gratis y te permite empezar ahora mismo.',
+      rateLimited: (wait: string) =>
+        `Mucha gente está empezando ahora mismo, así que Thor volverá a intentarlo en ${wait}. Iniciar sesión es gratis y te ahorra la espera.`,
+      unreachable:
+        'Thor no pudo llegar al servicio de Thor Labs. Comprueba tu conexión a internet y pulsa Reintentar. O conecta otro proveedor por ahora.',
+      serverError:
+        'El servicio de Thor Labs tuvo un fallo. Pulsa Reintentar en un momento o conecta otro proveedor por ahora.',
+      powRequired:
+        'El servidor de Thor Labs pidió una prueba de trabajo, pero tu agente todavía no la implementa. Inicia sesión o crea una cuenta gratuita de Thor Labs para continuar.',
+      locked:
+        'Esta sesión no puede continuar sin iniciar sesión. Inicia sesión o crea una cuenta gratuita de Thor Labs para seguir.',
+      generic:
+        'Thor no pudo configurar el acceso gratuito sin iniciar sesión. Iniciar sesión es gratis; también puedes conectar otro proveedor.',
+      signInBelow: 'Iniciar sesión es gratis. Elige Thor Labs abajo.',
+      tryAgain: 'Reintentar',
+      retrying: 'Reintentando…'
+    }
+  },
   modelPicker: {
     title: 'Cambiar modelo',
     current: 'actual:',
@@ -4424,7 +4668,7 @@ export const esOverrides = {
     localDownloadsHeading: 'Local',
     noAuthenticatedProviders: 'No hay proveedores autenticados.',
     pro: 'Pro',
-    proNeedsSubscription: 'Los modelos Pro necesitan una suscripción de Thor de pago.',
+    proNeedsSubscription: 'Los modelos Pro necesitan una suscripción de Thor Labs de pago.',
     free: 'Gratis',
     freeTier: 'Nivel gratis',
     priceTitle: 'Precio de entrada / salida por millón de tokens',
@@ -4448,10 +4692,13 @@ export const esOverrides = {
     limitThenWaitLarge: 'modelos grandes en pausa hasta entonces',
     percentUsed: (percent: string) => `${percent} usado`,
     resetsIn: (duration: string) => `se restablece en ${duration}`,
-    usageLevels: { free: 'Gratis', top_tier: 'Grande' },
+    usageFree: 'Gratis',
+    usageBasis: (model: string) => `1× = precio de ${model}`,
+    usageMultiplierTip: (multiplier: string, model: string) =>
+      `Usa unas ${multiplier}× veces el uso de tu plan por solicitud que ${model}.`,
+    usageLessTip: (model: string) => `Usa menos del uso de tu plan por solicitud que ${model}.`,
     sectionRecommended: 'Recomendados',
-    sectionOther: 'Otros modelos',
-    largeFootnote: 'Los modelos grandes también cuentan para tu límite mensual de modelos grandes.'
+    sectionOther: 'Otros modelos'
   },
   modelVisibility: {
     title: 'Modelos',
@@ -4490,9 +4737,12 @@ export const esOverrides = {
       updateFailed: 'No se pudo actualizar la opción del modelo',
       fastFailed: 'No se pudo actualizar el modo rápido',
       daybreak: 'Daybreak',
-      daybreakFailed: 'No se pudo actualizar Daybreak'
+      daybreakFailed: 'No se pudo actualizar Daybreak',
+      extendedContext: (size: string) => `Contexto de ${size}`
     },
     gatewayMenu: {
+      connectionLabel: 'Conexión',
+      inferenceLabel: 'Inferencia',
       gateway: 'Gateway',
       connected: 'Conectado',
       connecting: 'Conectando',
@@ -4506,9 +4756,27 @@ export const esOverrides = {
       connection: label => `Conexión: ${label}`,
       recentActivity: 'Actividad reciente',
       viewAllLogs: 'Ver todos los registros →',
-      messagingPlatforms: 'Plataformas de mensajería'
+      messagingPlatforms: 'Plataformas de mensajería',
+      machineStatus: (machine, status) => `Estado de ${machine}: ${status}`,
+
+      address: 'Dirección',
+      deviceActions: device => `Detalles y acciones del dispositivo: ${device}`,
+      expandAgentsFor: device => `Expandir los agentes de ${device}`,
+      collapseAgentsFor: device => `Contraer los agentes de ${device}`,
+      openInSettings: 'Abrir en ajustes',
+      ordering: 'Orden',
+      troubleshootConnection: 'Solucionar problemas de conexión',
+      viewActivity: 'Ver actividad',
+      reconnectDevice: 'Reconectar este dispositivo',
+      checkAgain: 'Comprobar de nuevo',
+      switchToMachine: 'Cambiar a este gateway',
+      machineSettings: 'Gateways',
+      restartTitle: '¿Reiniciar el gateway?',
+      restartBody: 'Las respuestas en curso en este gateway se detendrán. Vuelve en unos segundos y se reconecta solo.'
     },
     approvalMode: {
+      perProfile: 'Por perfil',
+      perProfileDescription: 'El modo de aprobación se configura por perfil. Abre un bot o perfil para cambiar su modo.',
       title: 'Modo de aprobación',
       ariaLabel: mode => `Modo de aprobación: ${mode}`,
       manual: 'Manual',
@@ -4539,6 +4807,12 @@ export const esOverrides = {
       closeCommandCenter: 'Cerrar Centro de comandos',
       openCommandCenter: 'Abrir Centro de comandos',
       showTerminal: 'Mostrar terminal',
+      promptCacheLive: 'Caché activa',
+      promptCacheCold: 'Caché fría',
+      promptCacheLiveTitle: until =>
+        `La caché del prompt sigue activa hasta las ${until}: tu próximo mensaje la reutiliza, cuesta menos y empieza antes`,
+      promptCacheColdTitle: 'La caché del prompt está fría: tu próximo mensaje vuelve a procesar todo el prompt a precio completo',
+      togglePromptCache: 'Caché del prompt',
       hideTerminal: 'Ocultar terminal',
       gateway: 'Gateway',
       gatewayReady: 'listo',
@@ -4562,6 +4836,7 @@ export const esOverrides = {
       toggleTerminal: 'Terminal',
       toggleTokensPerSecond: 'Tokens por segundo',
       toggleVersion: 'Versión y actualizaciones',
+      toggleFreeTier: 'Plan gratuito',
       toggleWorkspace: 'Espacio de trabajo',
       cacheHitRateTitle:
         'Tasa de aciertos de la caché de prompts en esta sesión: los tokens en caché cuestan menos, así que cuanto más alta, más barato',
@@ -4755,6 +5030,12 @@ export const esOverrides = {
       label: 'Avanzado',
       description:
         'Para desarrolladores. Terminal, archivos, diferencias, barra de estado y diseños, como los configures.'
+    },
+    actions: {
+      switchToAdvanced: 'Cambiar al modo Avanzado',
+      switchToSimple: 'Cambiar al modo Simple',
+      currentlySimple: 'Modo Simple actual',
+      currentlyAdvanced: 'Modo Avanzado actual'
     }
   },
   zones: {
@@ -4764,6 +5045,7 @@ export const esOverrides = {
     hideStripTab: title => `Ocultar ${title}`,
     zoneMenuLabel: title => `Opciones de zona para ${title}`,
     lastTabKeptTitle: 'La última pestaña permanece',
+    resizePanes: 'Cambiar tamaño de los paneles',
     lastTabKeptBody:
       'Esta zona necesita al menos una pestaña visible. Muestra otra pestaña primero, o colapsa toda la barra lateral.',
     toggleStripTab: title => `Alternar pestaña ${title}`,
@@ -4836,6 +5118,7 @@ export const esOverrides = {
     thread: {
       loadingSession: 'Cargando sesión',
       showEarlier: 'Mostrar mensajes anteriores',
+      showNewer: 'Mostrar mensajes más recientes',
       loadingResponse: 'Thor está cargando una respuesta',
       loadingLocalModel: (model: string) => `Cargando ${model} en memoria`,
       processingPrompt: 'Procesando el prompt',
@@ -4847,6 +5130,8 @@ export const esOverrides = {
       thought: 'Pensamiento',
       thoughtBriefly: 'Pensó brevemente',
       thoughtFor: duration => `Pensó durante ${duration}`,
+      worked: 'Trabajó',
+      workedFor: duration => `Trabajó durante ${duration}`,
       turnDuration: duration => `Este turno tomó ${duration}`,
       today: time => `Hoy, ${time}`,
       yesterday: time => `Ayer, ${time}`,
@@ -4858,7 +5143,7 @@ export const esOverrides = {
       dismissError: 'Descartar error',
       responseContinuing: 'Continuando…',
       responseStopped: 'Respuesta detenida',
-      ...esErrorLayers,
+      ...esErrorCard,
       errorCodes: {
         ...esErrorCodes,
         auth: {
@@ -4894,7 +5179,8 @@ export const esOverrides = {
         },
         timeout: {
           title: (provider: string) => `Sin conexión con ${provider}`,
-          body: (provider: string) => `Thor no pudo conectar con ${provider}. Revisa tu conexión y vuelve a intentarlo.`
+          body: (provider: string) =>
+            `Thor no pudo conectar con ${provider}. Revisa tu conexión y vuelve a intentarlo.`
         },
         no_reply: {
           title: 'La respuesta no llegó',
@@ -4977,11 +5263,11 @@ export const esOverrides = {
         },
         free_tier_disabled: {
           title: 'Inicia sesión para seguir chateando',
-          body: 'Inicia sesión con una cuenta de Thor para seguir chateando; es gratis.'
+          body: 'Inicia sesión con una cuenta de Thor Labs para seguir chateando; es gratis.'
         },
         free_tier_rate_limited: {
           title: 'Cupo gratuito agotado',
-          body: 'Se renueva en breve. Inicia sesión con una cuenta de Thor para tener un cupo mayor; es gratis.'
+          body: 'Inicia sesión o regístrate en ThorHub para continuar, o conecta otro proveedor.'
         },
         free_tier_at_capacity: {
           title: 'El nivel gratuito está ocupado',
@@ -4989,11 +5275,11 @@ export const esOverrides = {
         },
         free_tier_model_not_free: {
           title: 'Este modelo requiere iniciar sesión',
-          body: 'Por ahora Thor usa el modelo gratuito. Inicia sesión con una cuenta de Thor para tener más modelos; es gratis.'
+          body: 'Por ahora Thor usa el modelo gratuito. Inicia sesión con una cuenta de Thor Labs para tener más modelos; es gratis.'
         },
         free_tier_route: {
           title: 'Sin acceso al modelo gratuito',
-          body: 'Inicia sesión con una cuenta de Thor (es gratis).'
+          body: 'Inicia sesión con una cuenta de Thor Labs (es gratis) o revisa el ajuste NOUS_INFERENCE_BASE_URL.'
         },
         free_tier_outage: {
           title: 'El modelo gratuito tiene problemas',
@@ -5001,11 +5287,11 @@ export const esOverrides = {
         },
         free_tier_refused: {
           title: 'Inicia sesión para seguir chateando',
-          body: 'Iniciar sesión con una cuenta de Thor es gratis.'
+          body: 'Iniciar sesión con una cuenta de Thor Labs es gratis.'
         },
         usage_window: {
           title: 'Uso incluido agotado',
-          body: 'El uso incluido de tu plan está agotado hasta el reinicio. Añade créditos en /topup para seguir.'
+          body: 'El uso incluido de tu plan está agotado hasta el reinicio. Añade créditos en /billing topup para seguir.'
         }
       },
       errorAuthKinds: {
@@ -5044,6 +5330,7 @@ export const esOverrides = {
       errorRetryScheduledCancel: 'Cancelar',
       errorStartNewSession: 'Iniciar sesión nueva',
       errorSwitchProvider: 'Cambiar proveedor',
+      errorConnectProvider: 'Usar otro proveedor',
       errorChooseModel: 'Elegir un modelo',
       errorCompressConversation: 'Comprimir conversación',
       errorCompressFailed: 'No se pudo comprimir la conversación',
@@ -5051,7 +5338,7 @@ export const esOverrides = {
       errorOpenThorFolderFailed: 'No se pudo abrir la carpeta de Thor',
       errorUpdateApiKey: 'Actualizar clave API',
       errorSignInAgain: (provider: string) => `Volver a iniciar sesión en ${provider}`,
-      errorSignInFreeTier: 'Iniciar sesión con una cuenta de Thor',
+      errorSignInFreeTier: 'Inicia sesión o regístrate en ThorHub',
       errorOauthExpired: (provider: string) =>
         `Tu sesión de ${provider} caducó o se revocó. Vuelve a iniciar sesión para seguir chateando.`,
       errorOpenLogs: 'Abrir registros',
@@ -5067,8 +5354,15 @@ export const esOverrides = {
       copyFullResponse: 'Copiar la respuesta completa',
       readAloudFullResponseHint: 'Mayús+clic: leer la respuesta completa',
       contentRefusedNotice: 'El filtro de seguridad del modelo rechazó este mensaje: prueba con otra consulta.',
+      failedTurnRetry: {
+        before: 'Tu solicitud no se procesó. ',
+        action: 'Envíala de nuevo',
+        after: ' si aún quieres que la lleve a cabo.'
+      },
       editMessage: 'Editar mensaje',
       expandMessage: 'Expandir mensaje',
+      pinPrompts: 'Fijar mensajes',
+      unpinPrompts: 'Desfijar mensajes',
       scrollToBottom: 'Desplazarse hacia abajo',
       stop: 'Detener',
       restorePrevious: 'Restaurar checkpoint anterior',
@@ -5150,6 +5444,7 @@ export const esOverrides = {
       copyPath: 'Copiar ruta',
       failedCalls: (count: number) =>
         `${count} ${count === 1 ? 'llamada a herramienta falló' : 'llamadas a herramientas fallaron'}`,
+      notRecordedCalls: (count: number) => `${count} ${count === 1 ? 'llamada a herramienta más no registrada' : 'llamadas a herramientas más no registradas'}`,
       skillActivity: {
         loading: 'Cargando skill',
         loaded: 'Skill cargada',
@@ -5176,6 +5471,12 @@ export const esOverrides = {
       resultUnavailable: 'Resultado no disponible',
       resultInterrupted: 'Interrumpido',
       memoryWriteNoted: 'Escritura de memoria anotada',
+      previewSummary: size => `Mostrando vista previa (${size} en total)`,
+      previewSummaryUnknown: 'Mostrando vista previa',
+      showAllOutput: 'Mostrar todo',
+      loadingFullOutput: 'Cargando…',
+      loadFullOutputFailed: 'No se pudo cargar la salida completa',
+      retryLoadFullOutput: 'Reintentar',
       actions: {
         read: 'Leyó',
         reading: 'Leyendo',
@@ -5324,10 +5625,11 @@ export const esOverrides = {
     gatewayDisconnected: 'Thor está sin conexión ahora mismo. Reconéctate y vuelve a enviarlo.',
     reconnect: 'Reconectar',
     sudoSendFailed: 'No se pudo enviar la contraseña sudo',
+    sudoRequestClosed: 'El comando dejó de esperar la contraseña. Ejecútalo de nuevo.',
     secretSendFailed: 'No se pudo enviar el secreto',
     sudoTitle: 'Contraseña de administrador',
     sudoDesc:
-      'Revisa el comando antes de introducir tu contraseña de sudo. La contraseña se envía al agente que lo ejecuta y se guarda en caché durante esta sesión.',
+      'Revisa el comando antes de introducir tu contraseña de sudo. Thor la guarda en memoria y se la pasa a sudo, no al modelo, para este comando y para cualquier comando sudo posterior en esta sesión. La salida del comando sigue llegando al modelo.',
     sudoCommandUnavailable: 'Este agente no indicó el comando. Cancela si no puedes verificarlo en la conversación.',
     sudoInstallDesc:
       'Thor necesita tu contraseña de sudo para instalar los paquetes de Bot Screen (TigerVNC + Xfce) en el host del gateway. Solo se envía a ese host.',
@@ -5364,11 +5666,17 @@ export const esOverrides = {
   },
   desktop: {
     audioReadFailed: 'No se pudo leer el audio grabado',
+    sessionOpenFailed: 'No se pudo abrir esta sesión',
     sessionUnavailable: 'Sesión no disponible',
+    sessionOwnerConflictTitle: 'No se pudo abrir este chat',
+    sessionOwnerConflictBody:
+      'Ya hay otro chat abierto con el mismo ID. Ciérralo primero o abre este chat en una ventana nueva.',
     createSessionFailed: 'No se pudo crear una sesión nueva',
     promptFailed: 'Falló el prompt',
     providerCredentialRequired: 'Añade una credencial de proveedor antes de enviar tu primer mensaje.',
     emptySlashCommand: 'comando slash vacío',
+    steerAttachmentsIgnoredBody:
+      'Steer no puede llevar archivos adjuntos; usa /queue o envíalo cuando termine el turno.',
     desktopCommands: 'Comandos de escritorio',
     skillCommandsAvailable: count => `${count} comandos de skill disponibles.`,
     warningLine: message => `advertencia: ${message}`,
@@ -5385,6 +5693,7 @@ export const esOverrides = {
     setProfileFailed: 'No se pudo definir el perfil',
     sttDisabled: 'Voz a texto está deshabilitado en la configuración.',
     stopFailed: 'No se pudo detener',
+    stopRetry: 'Reintentar',
     regenerateFailed: 'No se pudo regenerar',
     editFailed: 'No se pudo editar',
     editTurnUnavailable: 'Este turno ya no está en el historial del servidor (puede haber sido comprimido).',
@@ -5434,6 +5743,8 @@ export const esOverrides = {
     openImage: 'Abrir imagen',
     downloadImage: 'Descargar imagen',
     savingImage: 'Guardando imagen',
+    previousImage: 'Imagen anterior',
+    nextImage: 'Imagen siguiente',
     imagePreviewFailed: 'Falló la vista previa de imagen',
     imageAttach: 'Adjuntar imagen',
     imageWriteFailed: 'No se pudo escribir la imagen en disco.',

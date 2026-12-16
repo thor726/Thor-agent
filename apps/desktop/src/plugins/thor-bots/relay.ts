@@ -293,7 +293,7 @@ function peerCount(connections: RelayConnection[]): number {
 
 /** Human label per connection id, from the registry — the only place that has one.
  *  A `host.profileRoutes()` route carries identity alone, so without this the roster a
- *  peer gateway shows its bots ("@chii on 127-0-0-1-9119", tools/bot_mode_probe.py) and
+ *  peer gateway shows its bots ("@chii on 127-0-0-1-9119", bots/roster_probe.py) and
  *  its refusal text name machines by raw connection id. A build with no registry rejects
  *  the call, and ids stay. */
 async function connectionLabels(): Promise<Map<string, string>> {
@@ -458,12 +458,8 @@ async function syncRelayRosters() {
     relay.rosterClearedFor = null
 
     const agentsByConnection = new Map<string, RelayAgentRow[]>()
-
     // One profiles.list per connection: its routes share a socket and answer one profile set.
-    const firstRoutes = connections.filter(
-      (connection, index) => connections.findIndex(other => other.id === connection.id) === index
-    )
-
+    const firstRoutes = connections.filter((connection, index) => connections.findIndex(other => other.id === connection.id) === index)
     await Promise.all(
       firstRoutes.map(async connection => {
         const agents = await relayAgentsOn(connection, labels)
@@ -592,9 +588,7 @@ async function drainRelayOutboxes() {
         const pending = pendingRelaysFor(sender)
 
         for (const envelope of Array.isArray(res?.envelopes) ? res.envelopes : []) {
-          if (envelope.id && !pending.has(envelope.id)) {
-            pending.set(envelope.id, structuredClone(envelope))
-          }
+          if (envelope.id && !pending.has(envelope.id)) {pending.set(envelope.id, structuredClone(envelope))}
         }
 
         // Every claimed-but-unACKed envelope rides again: a delivery that
@@ -698,9 +692,7 @@ async function settleRelayDelivery(
   }
 
   if (res.status !== 'settled' && res.status !== 'failed') {
-    if (res.status === 'ambiguous') {
-      noteBotAttention(attentionKey, 'unknown_execution')
-    }
+    if (res.status === 'ambiguous') {noteBotAttention(attentionKey, 'unknown_execution')}
 
     return
   }
@@ -778,10 +770,7 @@ async function deliverRelayEnvelope(
     noteBotAttention(attentionKey, reason || error?.message || error)
 
     // A transport exception can follow a committed admission; never settle it as failure.
-    if (!reason || reason === 'runtime_unavailable') {
-      return
-    }
-
+    if (!reason || reason === 'runtime_unavailable') {return}
     await postReply({
       error: String(error?.message || error || 'delivery failed'),
       ...(reason
@@ -810,9 +799,43 @@ function scheduleRelayPushDrain() {
   }, RELAY_PUSH_DEBOUNCE_MS)
 }
 
+function isRelayedBrowserSecondaryWindow(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') {
+    return false
+  }
+
+  const globals = window as Window & {
+    __THOR_AUTH_REQUIRED__?: boolean
+    __THOR_UI_SURFACE__?: string
+    thorDesktop?: unknown
+  }
+
+  const isBrowserHost =
+    document.documentElement?.dataset?.thorDesktopHost === 'browser' ||
+    (!globals.thorDesktop && (globals.__THOR_AUTH_REQUIRED__ === true || globals.__THOR_UI_SURFACE__ === 'webapp'))
+
+  if (!isBrowserHost) {
+    return false
+  }
+
+  const params = new URLSearchParams(window.location.search)
+  const connectionId = params.get('connectionId')?.trim()
+
+  return params.get('win') === 'secondary' && Boolean(connectionId && connectionId !== 'local')
+}
+
 export function startBotRelay() {
   relay.disposed = false
   relay.rosterClearedFor = null
+
+  // A relayed Webapp session pop-out tab connects only to its pinned gateway
+  // through the hub's /api/relay/<id> proxy and must not start the hub-wide
+  // cross-connection bot relay (which dials the hub's local /api/ws). Native
+  // Electron secondary windows still run the relay so closing the main window
+  // does not halt cross-machine bot delivery in surviving pop-outs.
+  if (isRelayedBrowserSecondaryWindow()) {
+    return
+  }
 
   // Source-shape test harnesses evaluate plugin.js without DOM timers —
   // the relay only runs where a real event loop exists.

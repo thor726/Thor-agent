@@ -13,7 +13,7 @@ import sqlite3
 import pytest
 
 from thor_cli import session_schema_history as history
-from thor_state_common import SCHEMA_SQL
+from persistence.sqlite.state.common import SCHEMA_SQL
 
 
 def _declared_now(table: str) -> tuple[str, ...]:

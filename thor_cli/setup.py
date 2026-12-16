@@ -661,12 +661,11 @@ def _run_full_setup(config: dict, thor_home, *, is_existing: bool, imported_from
         _step("tools", "Tools", lambda: setup_tools(config, first_install=not is_existing))])
 
 
-# First-time mode picker: (menu label, setup_quick runner name) — None falls through to Full Setup.
-_FIRST_TIME_MODES = (
-    ("Quick Setup (ThorHub) — ThorHub setup guidance, model + tools (recommended)",
-     "_run_first_time_quick_setup"),
-    ("Full setup — configure every provider, tool & option yourself (bring your own keys)", None),
-    ("Blank Slate — everything off except the bare minimum; opt in to each capability", "_run_blank_slate_setup"),
+# First-time power picker rows beyond setup_quick.first_run_power_rows: (menu label, power key)
+# — "full" falls through to Full Setup, "blank" is Blank Slate.
+_FIRST_TIME_EXTRA_ROWS = (
+    ("Full setup — configure every provider, tool & option yourself (bring your own keys)", "full"),
+    ("Blank Slate — everything off except the bare minimum; opt in to each capability", "blank"),
 )
 
 
@@ -733,14 +732,20 @@ def _run_setup_wizard_impl(args):
         # outside this dict (the import from another process), so reload it.
         imported_from = offer_agent_import(thor_home)
         config = load_config()
-        setup_mode = prompt_choice("How would you like to set up Thor?", [label for label, _ in _FIRST_TIME_MODES], 0)
-        label, runner = _FIRST_TIME_MODES[setup_mode]
-        if runner is not None:
-            from thor_cli import setup_quick
-            # Quick Setup offers to keep a model the import brought (Full setup acknowledges it below).
-            run_args = (config, thor_home, is_existing) + (
-                (imported_from,) if runner == "_run_first_time_quick_setup" else ())
-            _run_setup_steps([(label, lambda: getattr(setup_quick, runner)(*run_args))])
+        from thor_cli import setup_quick
+        # One question: how Thor is powered (imported model / ThorHub key / own provider),
+        # with Full Setup and Blank Slate as the escape hatches. No free-start, no portal.
+        rows = [(label, key) for key, label in setup_quick.first_run_power_rows(config, imported_from)]
+        rows += [(label, key) for label, key in _FIRST_TIME_EXTRA_ROWS]
+        setup_mode = prompt_choice("How do you want to power Thor?", [label for label, _ in rows], 0)
+        label, power = rows[setup_mode]
+        if power != "full":
+            if power == "blank":
+                _run_setup_steps([(label, lambda: setup_quick._run_blank_slate_setup(
+                    config, thor_home, is_existing))])
+            else:
+                _run_setup_steps([(label, lambda: setup_quick._run_first_time_quick_setup(
+                    config, thor_home, is_existing, imported_from, power=power))])
             _record_setup_completed(config)
             return
     _run_full_setup(config, thor_home, is_existing=is_existing, imported_from=imported_from)

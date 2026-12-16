@@ -20,7 +20,7 @@ import type { PresenceSnapshot } from '../../electron/presence'
 
 import { $browserNotificationPermission } from './browser-notification-permission'
 import { $gateway } from './gateway'
-import { $nativeNotifyPrefs, turnDoneNotificationWouldFire } from './native-notifications'
+import { $nativeNotifyPrefs, readHostNotifySupport, turnDoneNotificationWouldFire } from './native-notifications'
 import { mainChatShowing, mainChatShowingStores, presenceView } from './presence-view'
 import { $activeSessionId, $gatewayState, $selectedStoredSessionId } from './session'
 import { $sessionStates } from './session-states'
@@ -109,11 +109,11 @@ export interface PresenceReporterDeps {
   now?: () => number
 }
 
-/** The evidence the settings readout shows: its basis and how long ago the newest input was, or
- *  how long the reporter has been listening when it has seen none. */
+/** The evidence the settings readout shows: its basis and how long ago the newest input was; null
+ *  when none was seen yet. */
 export interface PresenceInputAge {
   basis: PresenceEvidence['basis']
-  idleSeconds: number
+  idleSeconds: null | number
 }
 
 export interface PresenceReporter {
@@ -139,16 +139,7 @@ const usable = (channel: null | PresenceChannel | undefined): channel is Presenc
 export function createPresenceReporter(deps: PresenceReporterDeps): PresenceReporter {
   const now = deps.now ?? (() => performance.now())
   const startedAt = now()
-
-  let snapshot: PresenceSnapshot = {
-    system: false,
-    idleSeconds: null,
-    locked: false,
-    suspended: false,
-    seq: -1,
-    sampledAt: 0
-  }
-
+  let snapshot: PresenceSnapshot = { system: false, idleSeconds: null, locked: false, suspended: false, seq: -1, sampledAt: 0 }
   // Idle seconds as of `snapshotAt`, after the delivery delay.
   let snapshotIdle: null | number = null
   let snapshotAt = startedAt
@@ -157,6 +148,9 @@ export function createPresenceReporter(deps: PresenceReporterDeps): PresenceRepo
   let pendingEvaluate: ReturnType<typeof setTimeout> | null = null
   let wakeAskedAt = Number.NEGATIVE_INFINITY
   const told = new Map<PresenceChannel, Statement>()
+  // The newest statement each connection accepted, with its send order: what it holds after a failure.
+  const confirmed = new Map<PresenceChannel, { order: number; statement: Statement }>()
+  let sent = 0
   // Connections already told `away` in this lock/suspend episode.
   const awayTold = new Set<PresenceChannel>()
 
@@ -173,18 +167,48 @@ export function createPresenceReporter(deps: PresenceReporterDeps): PresenceRepo
     })
   }
 
+  const forget = (channel: PresenceChannel) => {
+    told.delete(channel)
+    confirmed.delete(channel)
+  }
+
   // Checked at the moment of sending, never queued: a connection that is not ready drops the report,
   // and the next evaluation after it is ready sends a fresh one.
   const send = (channel: PresenceChannel, params: ClientActivityParams, statement: Statement) => {
     if (!usable(channel)) {
-      told.delete(channel)
+      forget(channel)
 
       return
     }
 
+    const order = (sent += 1)
     told.set(channel, statement)
-    // A refused or failed report must never reach the user or the connection.
-    channel.request('client.activity', { ...params }).catch(() => undefined)
+    // A refused or failed report must never reach the user or the connection. It was not told,
+    // though: the connection holds the newest statement it accepted (an older one still in flight
+    // or failed is not that), and the next evaluation corrects it again. Only while the failed one
+    // is still the newest statement, so a late failure cannot undo a later report.
+    channel.request('client.activity', { ...params }).then(
+      () => {
+        if ((confirmed.get(channel)?.order ?? 0) < order) {
+          confirmed.set(channel, { order, statement })
+        }
+      },
+      () => {
+        if (told.get(channel) !== statement) {
+          return
+        }
+
+        const held = confirmed.get(channel)?.statement
+
+        if (held) {
+          told.set(channel, held)
+        } else {
+          told.delete(channel)
+        }
+
+        awayTold.delete(channel)
+      }
+    )
   }
 
   // An empty list withdraws everything this connection holds without claiming any input.
@@ -254,7 +278,7 @@ export function createPresenceReporter(deps: PresenceReporterDeps): PresenceRepo
 
     for (const channel of told.keys()) {
       if (!usable(channel)) {
-        told.delete(channel)
+        forget(channel)
       }
     }
 
@@ -345,9 +369,9 @@ export function createPresenceReporter(deps: PresenceReporterDeps): PresenceRepo
   }
 
   const inputAge = (): PresenceInputAge => {
-    const current = evidence()
+    const { basis, idleSeconds } = evidence()
 
-    return { basis: current.basis, idleSeconds: current.idleSeconds ?? (now() - startedAt) / 1000 }
+    return { basis, idleSeconds }
   }
 
   const offSystem = deps.system?.onChange(adopt)
@@ -362,6 +386,9 @@ export function createPresenceReporter(deps: PresenceReporterDeps): PresenceRepo
       for (const statement of told.values()) {
         statement.at = Number.NEGATIVE_INFINITY
       }
+
+      // A reopened connection holds nothing it accepted before.
+      confirmed.clear()
     },
     stop: () => {
       stopped = true
@@ -398,7 +425,8 @@ export function refreshWindowPresence(): void {
 /** Start this window's reporter; called once by the hook that owns the gateway connection. */
 export function startPresenceReporter(): () => void {
   const reporter = createPresenceReporter({
-    // The user sees the reply on screen, or this client's own notification would reach them.
+    // The user sees the reply on screen, or this client would hand its own notification to a host
+    // that can show it.
     canAlert: sessionId =>
       (documentVisible() && documentFocused() && mainChatShowing()) || turnDoneNotificationWouldFire(sessionId),
     focused: documentFocused,
@@ -409,6 +437,10 @@ export function startPresenceReporter(): () => void {
   })
 
   const onView = () => reporter.refresh()
+  let stopped = false
+  // Main's answer about OS notifications decides can_alert in a background window: ask now, not at
+  // the first blur, and read presence again once it is in.
+  void readHostNotifySupport()?.then(() => !stopped && onView())
   const boundStored = () => $sessionStates.get()[$activeSessionId.get() ?? '']?.storedSessionId
   let boundStoredId = boundStored()
   let chatShowing = mainChatShowing()
@@ -458,6 +490,7 @@ export function startPresenceReporter(): () => void {
   windowReporter = reporter
 
   return () => {
+    stopped = true
     offs.forEach(off => off())
     window.removeEventListener('hashchange', onView)
     window.removeEventListener('focus', onView)

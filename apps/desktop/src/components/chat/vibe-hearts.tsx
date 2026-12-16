@@ -3,6 +3,7 @@ import { type CSSProperties } from 'react'
 import { createParticleEmitter, ParticleField, type ParticleFieldConfig } from '@/components/particles/particle-field'
 import { $petActive, flashPetActivity } from '@/store/pet'
 import { $petOverlayActive, forwardPetReaction } from '@/store/pet-overlay'
+import { $portalShell } from '@/store/shell-variant'
 import { $vibeHeartsEnabled } from '@/store/vibe-hearts-enabled'
 
 /**
@@ -36,7 +37,7 @@ const PET_HEART_CONFIG: Partial<ParticleFieldConfig> = {
   bank: [6, 14]
 }
 
-// Pixel-art heart from @thor/ui (14×12), crisp + `currentColor`.
+// Pixel-art heart from @nous-research/ui (14×12), crisp + `currentColor`.
 const HEART_GLYPH = (
   <svg fill="none" shapeRendering="crispEdges" viewBox="0 0 14 12" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -60,6 +61,11 @@ export const playVibeHearts = (count?: number) => emitter.burst(count)
  *  - no pet          → play here (composer)
  */
 export const burstVibeHearts = (count?: number) => {
+  // The portal redesign dropped vibe hearts: no chat, stream or pet caller fires them there.
+  if ($portalShell.get()) {
+    return
+  }
+
   if (!$vibeHeartsEnabled.get()) {
     return
   }

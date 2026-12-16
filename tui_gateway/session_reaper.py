@@ -344,6 +344,23 @@ def _session_lease_is_idle(sid: str, session: dict, now: float) -> bool:
                 or _session_owns_live_wakeup_schedule(session) or _session_owns_pending_process_notification(session))
 
 
+def _reaper_claim_cache_edge(sid: str, session: dict) -> None:
+    """Claim the prompt-cache edge at a lease release (see _release_idle_session_leases)."""
+    agent = session.get("agent") if isinstance(session, dict) else None
+    warmer = getattr(agent, "_prompt_cache_warmer", None)
+    if warmer is None:
+        return
+    action = warmer.claim_edge(releasing=True)
+    if action == "offload":
+        from agent.turn_proactive_prune import offload_cold_history
+        session_id = getattr(agent, "session_id", None) or sid
+        history = agent._session_db.get_messages_as_conversation(session_id, repair_alternation=True)
+        if offload_cold_history(agent, history, session_id) is not history:
+            logger.info("Cache-expiry offload at lease release: session=%s", sid)
+    elif action is not None:
+        logger.info("Cache-expiry compact claim at lease release (no pipeline yet, Phase 3a): session=%s", sid)
+
+
 def _release_idle_session_leases(now: float | None = None) -> int:
     """Release the active-session lease of every idle resident Desktop record; returns the count."""
     now = time.time() if now is None else now
@@ -361,6 +378,14 @@ def _release_idle_session_leases(now: float | None = None) -> int:
         with session.get("history_lock") or contextlib.nullcontext():
             if session.get("_finalized") or not _session_lease_is_idle(sid, session, now):
                 continue
+            # The cache edge is due at release: claim_edge(releasing=True) ends the warming budget now,
+            # so nothing is warmed after it. An offload claim runs the cold prune on the stored
+            # transcript; a compact claim is logged only (the manual-compression pipeline needs the
+            # storage-interface authority, Phase 3a). A failed claim/offload never blocks the release.
+            try:
+                _reaper_claim_cache_edge(sid, session)
+            except Exception:
+                logger.debug("cache-edge claim at lease release failed for %s", sid, exc_info=True)
             if _release_active_session_slot(session):
                 session["_lease_idle_released"] = sid  # the writer identity a re-claim must present
                 released += 1

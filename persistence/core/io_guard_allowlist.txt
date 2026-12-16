@@ -1,0 +1,7 @@
+# Known critical sections that still do SQLite I/O under an in-memory lock.
+#
+# Ratchet (persistence/core/io_guard.py): one entry per section,
+# "<lock> <repo-relative file>:<qualname>". Delete the line with the fix;
+# never add a session_events entry — read storage outside the lock instead.
+# Empty today: io_guard has no live caller until the assembly slice wires
+# check_storage_io into the store holder (sync 3a-2).

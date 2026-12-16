@@ -9,7 +9,7 @@ from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.platforms.event import MessageEvent
 from gateway.run import GatewayRunner
 from gateway.session import SessionSource, build_session_key
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from plugins.platforms.discord.adapter import DiscordAdapter
 from tools import async_delegation as delegation
 

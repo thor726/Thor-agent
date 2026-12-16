@@ -3,7 +3,7 @@ import {
   beginCronJobsRequest,
   commitCronJobsRequest,
   type CronJobsRequest,
-  isCronJobsRequestCurrent,
+  failCronJobsRequest,
   isCronJobsScopeCurrent
 } from '@/store/cron'
 import { type CronJob, getApiRequestConnection, getCronJobs, triggerCronJob } from '@/thor'
@@ -32,7 +32,7 @@ async function refreshForGeneration(profile: string, request: CronJobsRequest): 
 
     return { jobs, refreshError: null, stale: false }
   } catch (refreshError) {
-    if (!isCronJobsRequestCurrent(request)) {
+    if (!failCronJobsRequest(request)) {
       return { jobs: null, refreshError: null, stale: true }
     }
 

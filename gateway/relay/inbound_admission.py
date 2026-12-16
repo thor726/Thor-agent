@@ -2,7 +2,7 @@
 import asyncio
 import logging
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger("gateway.relay.adapter")
 

@@ -33,6 +33,10 @@ describe('buildToolView image handling', () => {
   it('keeps local image paths for the activity renderer to resolve', () => {
     expect(buildToolView(part({ args: { path: '/Users/me/shot.png' } }), '').imageUrl).toBe('/Users/me/shot.png')
     expect(buildToolView(part({ result: { image_path: '/tmp/out.jpg' } }), '').imageUrl).toBe('/tmp/out.jpg')
+    expect(
+      buildToolView(part({ result: { screenshot_path: '/tmp/browser-shot.png' }, toolName: 'browser_exec' }), '')
+        .imageUrl
+    ).toBe('/tmp/browser-shot.png')
   })
 
   it('keeps fetchable data URLs', () => {
@@ -45,6 +49,20 @@ describe('buildToolView image handling', () => {
     const url = 'https://example.com/pic.webp'
 
     expect(buildToolView(part({ result: { url } }), '').imageUrl).toBe(url)
+  })
+
+  it('refuses UNC and remote-host file:// image paths in tool results', () => {
+    expect(
+      buildToolView(part({ result: { screenshot_path: '\\\\attacker.example\\share\\shot.png' }, toolName: 'browser_exec' }), '')
+        .imageUrl
+    ).toBe('')
+    expect(
+      buildToolView(part({ result: { screenshot_path: 'file://attacker.example/share/shot.png' }, toolName: 'browser_exec' }), '')
+        .imageUrl
+    ).toBe('')
+    expect(
+      buildToolView(part({ result: { image_path: '/\\attacker.example\\share\\shot.png' } }), '').imageUrl
+    ).toBe('')
   })
 })
 
@@ -115,10 +133,7 @@ describe('buildToolView error confidence', () => {
         },
         'notice'
       ],
-      [
-        { toolName: 'skill_manage', result: { success: false, error: "batch aborted, ROLLBACK FAILED for 'demo'" } },
-        'error'
-      ],
+      [{ toolName: 'skill_manage', result: { success: false, error: "batch aborted, ROLLBACK FAILED for 'demo'" } }, 'error'],
       [{ result: { success: false, result: { output: { error: { message: 'Connection refused' } } } } }, 'error']
     ]
 
@@ -231,7 +246,9 @@ describe('buildToolView web-search query', () => {
     )
 
     expect(view.searchQuery).toBe('Thor Agent Desktop tool calls')
-    expect(view.searchHits).toEqual([{ snippet: 'Desktop docs', title: 'Thor docs', url: 'https://example.com/docs' }])
+    expect(view.searchHits).toEqual([
+      { snippet: 'Desktop docs', title: 'Thor docs', url: 'https://example.com/docs' }
+    ])
   })
 })
 
@@ -240,32 +257,28 @@ describe('buildToolView browser_navigate title', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs' },
+        args: { url: 'https://thor-agent.nousresearch.com/docs' },
         result: { success: false, error: 'Command timed out after 60 seconds' }
       }),
       ''
     )
 
     expect(view.status).toBe('error')
-    expect(view.title).toContain('raw.githubusercontent.com/thor726/Thor-agent/main/website/docs')
+    expect(view.title).toContain('thor-agent.nousresearch.com/docs')
   })
 
   it('shows opened title on success', () => {
     const view = buildToolView(
       part({
         toolName: 'browser_navigate',
-        args: { url: 'https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs' },
-        result: {
-          success: true,
-          url: 'https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs',
-          title: 'Docs'
-        }
+        args: { url: 'https://thor-agent.nousresearch.com/docs' },
+        result: { success: true, url: 'https://thor-agent.nousresearch.com/docs', title: 'Docs' }
       }),
       ''
     )
 
     expect(view.status).toBe('success')
-    expect(view.title).toContain('raw.githubusercontent.com/thor726/Thor-agent/main/website/docs')
+    expect(view.title).toContain('thor-agent.nousresearch.com/docs')
   })
 })
 

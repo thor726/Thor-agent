@@ -7,7 +7,7 @@ import pytest
 
 from gateway import hosted_room_driver as driver, hosted_rooms
 from gateway.session_group_controls import _group
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tests.tui_gateway.test_hosted_room_service import _FakeRPC
 from tests.tui_gateway.test_hosted_room_stop_replay import _service
 

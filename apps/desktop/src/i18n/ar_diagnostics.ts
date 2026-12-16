@@ -2,9 +2,9 @@ import type { TranslationOverrides } from './define-locale'
 
 export const arDiagnostics = {
   sendDiagnostics: {
-    title: 'إرسال التشخيصات إلى Thor',
+    title: 'إرسال التشخيصات إلى Thor Labs',
     privacyNotice:
-      'سيؤدي هذا إلى رفع حزمة تصحيح إلى التخزين الداخلي لدى Thor (ليست لصيقة عامة). تتضمن معلومات النظام (نظام التشغيل، الإصدارات، المزوّد، وأنواع مفاتيح API المُهيأة — وليس المفاتيح نفسها أبداً) والسجلات الكاملة للوكيل والبوابة وسطح المكتب (حتى 512 كيلوبايت لكل منها، ومن المرجح أن تحتوي على محتوى المحادثات ومخرجات الأدوات ومسارات الملفات). تُحجب الأسرار قبل الرفع. لا يمكن الاطلاع عليها إلا لموظفي Thor ومشرفي Discord المعتمدين، وتُحذف تلقائياً بعد 14 يوماً.',
+      'سيؤدي هذا إلى رفع حزمة تصحيح إلى التخزين الداخلي لدى Thor Labs (ليست لصيقة عامة). تتضمن معلومات النظام (نظام التشغيل، الإصدارات، المزوّد، وأنواع مفاتيح API المُهيأة — وليس المفاتيح نفسها أبداً) والسجلات الكاملة للوكيل والبوابة وسطح المكتب (حتى 512 كيلوبايت لكل منها، ومن المرجح أن تحتوي على محتوى المحادثات ومخرجات الأدوات ومسارات الملفات). تُحجب الأسرار قبل الرفع. لا يمكن الاطلاع عليها إلا لموظفي Thor Labs ومشرفي Discord المعتمدين، وتُحذف تلقائياً بعد 14 يوماً.',
     upload: 'رفع',
     uploading: 'جارٍ الرفع…',
     cancel: 'إلغاء',
@@ -15,11 +15,11 @@ export const arDiagnostics = {
     doneDescription: 'تم رفع الحزمة بشكل خاص. شارك الرابط أدناه في محادثة الدعم لكي يتمكن الفريق من رؤية سجلاتك.',
     failedTitle: 'فشل الرفع',
     failedHint:
-      'يمكنك أيضاً تشغيل `thor debug share --internal` من الطرفية، أو `thor debug share --local` لعرض التقرير دون رفعه.',
+      'يمكنك أيضاً تشغيل `thor debug share --nous` من الطرفية، أو `thor debug share --local` لعرض التقرير دون رفعه.',
     handoffLead: 'تابع النقاش في:',
     links: {
       github: 'GitHub Issues',
-      portal: 'دعم بوابة Thor',
+      portal: 'دعم بوابة Thor Labs',
       discord: 'Discord'
     }
   },
@@ -56,12 +56,18 @@ export const arDiagnostics = {
       disabledMessage: name => `تم تعطيل ${name} MCP. يمكنك إعادة تفعيله في أي وقت من الإمكانات → MCP.`,
       disableFailed: name => `تعذّر تعطيل ${name} MCP.`
     },
+    configIssues: {
+      title: 'مشكلات في config.yaml',
+      message: (count: number) => `عثر Thor على ${count} من المشكلات في config.yaml. قد يتم تجاهل هذه الإعدادات حتى يتم إصلاحها.`
+    },
     errors: {
       elevenLabsNeedsKey: 'يتطلب ElevenLabs STT المفتاح ELEVENLABS_API_KEY.',
       elevenLabsRejectedKey: 'رفض ElevenLabs مفتاح API (401).',
       diskFull: 'القرص ممتلئ — حرّر مساحة ثم أعد المحاولة.',
       methodNotAllowed: 'رفضت خلفية سطح المكتب هذا الطلب (405 Method Not Allowed). جرب إعادة تشغيل Thor Desktop.',
       microphonePermission: 'تم رفض إذن الميكروفون.',
+      errorPage: (status: null | number) =>
+        status === null ? 'أعاد الخادم خطأً. حاول مرة أخرى.' : `أعاد الخادم خطأً (${status}). حاول مرة أخرى.`,
       openaiRejectedApiKey: 'رفض OpenAI مفتاح API.',
       openaiTtsNeedsKey: 'يتطلب OpenAI TTS المفتاح VOICE_TOOLS_OPENAI_KEY أو OPENAI_API_KEY.',
       codeSkewRestartRequired: 'بعد التحديث ما زال هذا الخلفية يشغّل كودا قديما. أعد تشغيله لتحميل الكود الجديد.'
@@ -73,8 +79,7 @@ export const arDiagnostics = {
       microphoneConstraintsUnsupported: 'قيود الميكروفون غير مدعومة على هذا الجهاز.',
       microphoneFailed: 'فشل الميكروفون',
       microphoneInUse: 'الميكروفون مستخدم من تطبيق آخر.',
-      microphoneNeedsHttps:
-        'يحتاج الميكروفون إلى اتصال آمن. افتح Webapp عبر HTTPS، أو عبر نفق SSH إلى 127.0.0.1، لاستخدامه.',
+      microphoneNeedsHttps: 'يحتاج الميكروفون إلى اتصال آمن. افتح Webapp عبر HTTPS، أو عبر نفق SSH إلى 127.0.0.1، لاستخدامه.',
       microphonePermissionDenied: 'تم رفض إذن الميكروفون.',
       microphoneStartFailed: 'تعذر بدء تسجيل الميكروفون.',
       microphoneUnsupported: 'هذا المتصفح لا يدعم تسجيل الميكروفون.',
@@ -95,6 +100,8 @@ export const arDiagnostics = {
       rejectAction: 'رفض',
       accessTitle: 'مطلوب الوصول إلى مجلد',
       accessTitleNamed: session => `مطلوب الوصول إلى مجلد — ${session}`,
+      accessReadBody: folder => `قراءة فقط: ${folder}`,
+      accessReadWriteBody: folder => `قراءة وكتابة: ${folder}`,
       networkTitle: 'مطلوب الوصول إلى موقع',
       networkTitleNamed: session => `مطلوب الوصول إلى موقع — ${session}`,
       allowAction: 'السماح',

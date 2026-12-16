@@ -6,7 +6,7 @@ import types
 import pytest
 
 from agent import conversation_compression as cc
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

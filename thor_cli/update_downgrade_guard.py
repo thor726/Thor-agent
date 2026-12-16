@@ -21,7 +21,8 @@ _RUNTIME_SCHEMA_MARKER = "CREATE TABLE IF NOT EXISTS session_admissions"
 # Where a tree keeps its state-store modules: the root today, the package once they move into it.
 # Literal per-location patterns serve as git pathspecs, fnmatch patterns and Path.glob patterns alike;
 # a ``:(glob)**`` pathspec would also match tests/ and is not honoured by ``rev-list --objects``.
-STATE_MODULES = ("thor_state*.py", "thor_agent/thor_state*.py", "thor_agent/thor_state/*.py")
+STATE_MODULES = ("thor_state*.py", "thor_agent/thor_state*.py", "thor_agent/thor_state/*.py",
+                 "persistence/sqlite/state/*.py")
 _LEDGER_PROBE = ("SELECT EXISTS(SELECT 1 FROM session_admissions) "
                  "OR EXISTS(SELECT 1 FROM worker_executions)")
 _DOCS = "https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs/getting-started/updating#rolling-back-to-an-older-release"
@@ -71,7 +72,7 @@ def target_predates_runtime(git_cmd, root: Path, target_ref: str, *,
 def _has_ledger_rows(db_path: Path) -> bool:
     if not db_path.is_file():
         return False
-    from thor_state_holders import read_only_db_uri
+    from persistence.sqlite.state.holders import read_only_db_uri
     try:
         from thor_cli.sqlite_safe_read import connect_tracked
 
@@ -85,7 +86,7 @@ def _has_ledger_rows(db_path: Path) -> bool:
 def _pre_runtime_snapshot(home: Path) -> str | None:
     """Newest quick snapshot of ``home`` holding a state.db from before the runtime ledger."""
     from thor_cli.backup import _quick_snapshot_root
-    from thor_state_holders import read_only_db_uri
+    from persistence.sqlite.state.holders import read_only_db_uri
     root = _quick_snapshot_root(home)
     for snap in sorted(root.iterdir(), reverse=True) if root.is_dir() else ():
         db = snap / "state.db"

@@ -864,17 +864,27 @@ Prompt caching is automatically enabled when:
 - The provider supports `cache_control` (native Anthropic API or OpenRouter)
 
 ```yaml
-# config.yaml — TTL is configurable: "5m", "1h", or "auto"
+# config.yaml — TTL is configurable: "auto" (default), "5m", or "1h"
 prompt_caching:
-  cache_ttl: "5m"
+  cache_ttl: "auto"
 ```
 
-`"auto"` resolves once per session in `agent/agent_init.py::_init_prompt_cache_config` via `agent/prompt_caching.py::auto_cache_ttl_for_source`: `1h` for human-paced sources, `5m` for `MACHINE_PACED_SOURCES` (subagent, cron, oneshot, webhook, kanban, api, tool, batch). Auxiliary/stub calls (`configured_cache_ttl()`) treat `auto` as `5m`.
+`"auto"` resolves once per session in `agent/agent_init.py::_init_prompt_cache_config` via `agent/prompt_caching.py::auto_start_cache_ttl`: `1h` for human-paced sources, `5m` for `MACHINE_PACED_SOURCES` (subagent, cron, oneshot, webhook, kanban, api, api_server, tool, batch, curator, a2a, msgraph_webhook, gateway_hygiene). Under `auto` a side agent (`side_agent=True`: `/background`, `/btw`, `/refine`) takes `5m`, and a background-review or `/btw` fork routed to a different model is clamped to `5m` like a delegated child. A 1h choice starts on 5m and upgrades once its 5m entry first expires (`prompt_cache_lifecycle/tier.py`: `adaptive_start_tier` / `maybe_upgrade_cache_tier`, at turn start). Auxiliary/stub calls (`configured_cache_ttl()`) treat `auto` as `5m`. The Thor Portal route (`provider: thor`, `llm.thormarket.site`) has a `5m` ceiling (`route_ttl_ceilings`), so its auto sessions stay on 5m.
 
 The CLI shows caching status at startup:
 ```
-💾 Prompt caching: ENABLED (Claude via OpenRouter, 5m TTL)
+💾 Prompt caching: ENABLED (Claude via OpenRouter, auto TTL)
 ```
+
+### Prompt-cache lifecycle (keep-alives, compaction, offload)
+
+The lifecycle (`agent/prompt_cache_lifecycle/`, no config key) is one controller per agent (`PromptCacheWarmer`, from `get_prompt_cache_warmer`) driven by the shared clock (`agent/prompt_cache_clock.py`, the only TTL source). The clock follows the API spec (`classify_route`, two rows): a request with `cache_control` markers is `anthropic_spec` (5m/1h declared as asked, clamped by `route_ttl_ceiling`); every other cached request is `openai_spec` (declared `30m`, a read refreshes to `max(existing, read + 30m)`).
+
+- **Warm**: at `cache_warming_delay_s` (5/6 of the TTL, at least 10 s before expiry) the warmer replays the last request with a minimal output cap, at most `WARM_BUDGET`=3 idle keep-alives per user message. A keep-alive is only sent when `evaluate_economics` says the replay costs less than the rewrite it prevents. While a tool runs, a keep-alive is booked on its run instead. A request whose reply is still generating arms `start_in_flight` right after it is sent. Two real misses in a row (or three of any kind) disable warming for that route for the session, shown on `/context` as `warming_off`; a route switch or `/new` clears it.
+- **Compact / offload**: when the keep-alive budget is over, the warmer claims the cache edge (`claim_edge()`): `compact` when the context is large enough to summarise, else `offload` once the cache is certainly cold. The owners poll `claim_edge()` every `CHECK_INTERVAL_SECONDS` (30 s): the gateway `_cache_edge_watcher` and the TUI session reaper (`claim_edge(releasing=True)` at release). An `offload` claim runs the cold prune (`agent/turn_proactive_prune.offload_cold_history`); a `compact` claim is logged until the manual-compression pipeline lands (Phase 3a). Nothing is sent after a compaction until the next user message.
+- **Cold return**: `turn_start_cold_prune` prunes tool output on return after expiry, and `route_change_offload` runs before every request assembly, so a `/model` or fallback switch offloads before the first request on the new route. `prompt_cache_is_cold` also answers True on `route_changed`.
+- **Learned routes**: `agent/prompt_cache_routes.py` learns marker preferences from folded responses (`_learn` / `observe`); a learned marker preference beats the catalog. The Thor provider sets `prompt_cache_markers_from_catalog=True` (ThorHub's `/v1/models` prices cache writes per model).
+- **`/context`**: the cache line shows the countdown (`warm until …`), the pending tier upgrade (`Tier: 5m until the 5-minute cache first expires, then 1h.`), learned rules (`Learned: …`), and `Keep-alives: off (missed twice).` when warming is disabled.
 
 
 ## Context Pressure Warnings

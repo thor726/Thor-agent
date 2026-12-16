@@ -149,7 +149,7 @@ def handed_off_ref(authority, session_id):
     authority mounts. Its title stays the conversation's, so ``/resume <title>`` and the Bots roster's
     registry lookup open it on that lane (#143286). None for any other row."""
     from gateway.session_contract import SessionRef
-    from thor_state_local_migration import LEGACY_LOCAL_SOURCES, client_label
+    from persistence.sqlite.state.local_migration import LEGACY_LOCAL_SOURCES, client_label
     ref = messaging_owner_ref(authority, SessionRef(authority.profile_id, session_id))
     row = authority.db.get_session(ref.session_id) or {}
     created = row.get('created_source')
@@ -176,7 +176,7 @@ async def conversation_head(runner, session_id):
     history onto the lane while the live conversation stays local, its receipt released (#143286)."""
     import asyncio
     from gateway.session_authorities import active_authority
-    from thor_state_local import handoff_head
+    from persistence.sqlite.state.local import handoff_head
     authority = active_authority(runner)
     db = authority.db if authority is not None else getattr(runner._session_db, '_db', runner._session_db)
     if db is None:

@@ -57,7 +57,9 @@ export function FeaturedProviderRow({
             </span>
           )}
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">{t.onboarding.featuredPitch}</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          {t.onboarding.featuredPitch}
+        </p>
       </div>
       <ChevronRight className="size-4 shrink-0 text-primary transition group-hover:translate-x-0.5" />
     </button>
@@ -113,6 +115,20 @@ export function OpenRouterProviderRow({ onClick }: { onClick: () => void }) {
   return <KeyProviderRow onClick={onClick} pitch={t.onboarding.openRouterPitch} title="OpenRouter" />
 }
 
+/** Signed-in account email for a provider row, from the status the backend
+ *  reports. Falls back to an email-shaped source label. */
+export function connectedAccountEmail(provider: Pick<OAuthProvider, 'status'>): null | string {
+  const direct = provider.status?.email?.trim() || provider.status?.account_email?.trim()
+
+  if (direct) {
+    return direct
+  }
+
+  const label = provider.status?.source_label?.trim()
+
+  return label && label.includes('@') ? label : null
+}
+
 export function ProviderRow({
   onSelect,
   provider
@@ -123,17 +139,23 @@ export function ProviderRow({
   const { t } = useI18n()
   const loggedIn = provider.status?.logged_in
   const Trail = provider.flow === 'external' ? Terminal : ChevronRight
+  const email = connectedAccountEmail(provider)
 
   return (
     <RowButton className={PROVIDER_ROW_CLASS} onClick={() => onSelect(provider)}>
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-[length:var(--conversation-text-font-size)] font-semibold">
-            {providerTitle(provider)}
+            {!loggedIn && provider.sign_in_label
+                ? provider.sign_in_label
+                : providerTitle(provider)}
           </span>
           {loggedIn ? <ConnectedTag /> : null}
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">{t.onboarding.flowSubtitles[provider.flow]}</p>
+        {loggedIn && email ? <p className="mt-0.5 truncate text-xs font-medium text-foreground/85">{email}</p> : null}
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+          {(loggedIn && provider.subtitle) || t.onboarding.flowSubtitles[provider.flow]}
+        </p>
       </div>
       <Trail className="size-4 text-muted-foreground transition group-hover:text-foreground" />
     </RowButton>

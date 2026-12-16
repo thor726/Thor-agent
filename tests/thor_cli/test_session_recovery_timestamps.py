@@ -12,7 +12,7 @@ from pathlib import Path
 
 from thor_cli.session_recovery import recover_session_database
 from thor_cli.timefmt import coerce_epoch
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _damaged_source(path: Path) -> list[float]:

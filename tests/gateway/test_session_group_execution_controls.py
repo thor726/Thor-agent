@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import pytest
 
 from gateway.session_controls import AuthorityConnection
-from thor_state import SessionDB
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 class RoomService:

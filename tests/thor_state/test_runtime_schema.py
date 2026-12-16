@@ -3,9 +3,9 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
-import thor_state_runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.common import SCHEMA_VERSION
+from persistence.sqlite.state import runtime as rt
 
 
 def test_schema_reconciles_existing_sessions_without_losing_history(tmp_path):

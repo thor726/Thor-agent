@@ -24,7 +24,7 @@ def isolated_kanban_home_with_profiles(monkeypatch):
             fh.write("{}\n")  # identity marker: a bare dir is not a profile
     monkeypatch.setenv("THOR_HOME", test_home)
     for mod in list(sys.modules.keys()):
-        if mod.startswith("thor_cli") or mod.startswith("thor_state") or mod == "thor_constants":
+        if mod.startswith("thor_cli") or mod.startswith("persistence.sqlite.state.session_db") or mod == "thor_constants":
             del sys.modules[mod]
     from thor_cli import kanban_db
     from thor_cli import kanban_db_dispatch

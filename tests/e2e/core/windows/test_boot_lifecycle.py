@@ -140,7 +140,10 @@ def test_serve_tree_kill_leaves_no_orphans_and_reboots(tmp_path: Path) -> None:
             assert first.pid in owned, f"ownership scan cannot see serve pid {first.pid} (saw {owned})"
 
             killed = taskkill_tree(first.pid)
-            assert killed.returncode == 0, killed.stderr
+            # taskkill races a tree that is already exiting: the parent can be
+            # gone by the time its child is killed (255, no running instance).
+            # The invariant is the survivor scan below, not the exit code.
+            assert killed.returncode == 0 or b"no running instance" in killed.stderr, killed.stderr
             # Ownership, not ancestry: anything the backend spawned detached (a broken
             # parent link taskkill /T cannot follow) still carries this profile's
             # THOR_HOME / cwd, and is an orphan the Desktop quit leaves behind.

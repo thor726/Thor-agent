@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { approvePairing, getMessagingPlatforms } from './api/messaging'
@@ -5,7 +6,6 @@ import { getAuxiliaryModels, getGlobalModelInfo } from './api/models'
 import { getOfficialSkills, getSkillHubSources } from './api/skills'
 import { getTerminalBackends, getToolsetConfig, selectTerminalBackend } from './api/toolsets'
 import {
-  getMcpCatalog,
   getSkillContent,
   getSkills,
   getThorConfigRecord,
@@ -59,7 +59,7 @@ describe('capability helpers are connection-scoped', () => {
     void getSkills()
     void getToolsets()
     void getThorConfigRecord()
-    void getMcpCatalog()
+    void saveMcpServers({})
     void getUsageAnalytics(30)
 
     for (const call of api.mock.calls) {

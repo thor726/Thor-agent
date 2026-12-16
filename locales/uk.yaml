@@ -386,6 +386,11 @@ gateway:
     more_untracked: "\n... і ще {count}"
     untracked_label: "**Невідстежувані:**"
     truncated_note: "\n... (скорочено — всього {lines} рядків; використайте /diff --stat для зведення)"
+  mute:
+    unmuted: "🔊 Звук увімкнено — я знову слухаю цей чат."
+    usage: "Використання: `/mute [тривалість]` — напр. `/mute`, `/mute 30m`, `/mute 2h`."
+    muted_timed: "🔇 Вимкнено на {remaining}. Я ігноруватиму повідомлення в цьому чаті до того часу — слеш-команди й далі працюють, а повторний `/mute` зніме вимкнення раніше."
+    muted_indefinite: "🔇 Вимкнено. Я ігноруватиму повідомлення в цьому чаті, доки ви знову не надішлете `/mute` — слеш-команди й далі працюють."
   set_home:
     save_failed: "Не вдалося зберегти головний канал: {error}"
     success: "✅ Головний канал встановлено на **{name}** (ID: {chat_id}).\nCron-завдання та міжплатформні повідомлення доставлятимуться сюди."
@@ -436,6 +441,10 @@ gateway:
     source_line: "Джерело: {source}; кількість за категоріями — локальні оцінки."
     hint_all: "Використайте /context all, щоб побачити вартість кожної навички та набору інструментів."
     cache_warm: "Кеш промпту: активний до {until} (залишилось {remaining}; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Кеш промпту: сплив {ago} тому ({ttl}, {confidence}); наступне повідомлення заново обробить увесь промпт."
     cache_maybe_warm: "Кеш промпту: може бути ще активним до {until} (щонайбільше {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Кеш промпту: невідомо (маршрут, сесія або контекст змінилися після останнього кешованого запиту)."
@@ -4025,3 +4034,8 @@ shared:
   undo_rollback:
     list: "↶ Файли, змінені у скасованих ходах: {files}. Виконайте /rollback, щоб переглянути контрольні точки й відновити одну."
     more: "ще {count}"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

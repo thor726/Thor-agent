@@ -11,7 +11,7 @@ it refused ``cancelled``), so no later wake, re-delivery or owner restart admits
 import asyncio
 
 from gateway.session_contract import SessionRef
-from thor_state_runtime import RuntimeStoreError, get_session_admission
+from persistence.sqlite.state.runtime import RuntimeStoreError, get_session_admission
 
 _FIELDS = frozenset({'id', 'profile', 'author_id'})
 

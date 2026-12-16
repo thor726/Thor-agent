@@ -20,19 +20,13 @@ export function serverOwnsComposerQueue(sessionId: string | null | undefined): b
   const connection = $connection.get()
   const wire = connectionWire(route ?? connection)
 
-  if (wire) {
-    return wire === 'canonical'
-  }
+  if (wire) { return wire === 'canonical' }
 
   // Before the owner's socket is ready: a local owner is a native dial, and so is a window whose
   // own socket carries the native-dial marker.
-  if (route?.mode === 'local') {
-    return true
-  }
+  if (route?.mode === 'local') { return true }
 
-  if (route && route.connectionId !== connection?.connectionId) {
-    return false
-  }
+  if (route && route.connectionId !== connection?.connectionId) { return false }
 
   return Boolean(connection?.wsUrl && new URL(connection.wsUrl).searchParams.has('native_dial'))
 }
@@ -242,6 +236,15 @@ const save = (state: QueueState) => {
 
 export const $queuedPromptsBySession = atom<QueueState>(load())
 
+/** A lost (`unknown`) owner card: the turn a restart lost, holding the owner FIFO until Discard. */
+export const isLostQueueEntry = (entry: Pick<QueuedPromptEntry, 'serverStatus'>): boolean =>
+  entry.serverStatus === 'unknown'
+
+/** Whether the owner FIFO behind this composer queue key is paused on a lost turn. */
+export function queuePausedOnLostTurn(queueKey: string): boolean {
+  return ($queuedPromptsBySession.get()[queueKey] ?? []).some(isLostQueueEntry)
+}
+
 /** Drop runtime payloads and rehydrate the atom from localStorage (renderer restart). */
 export const simulateComposerQueueReloadForTests = (): void => {
   frozenQueuedTransportById.clear()
@@ -314,7 +317,8 @@ const mutateSession = (sid: string, op: (queue: QueuedPromptEntry[]) => null | Q
 
 /** Replace one session's queue wholesale (canonical receipt reconciliation),
  *  through the same live-merge path as every other mutation. */
-export const writeSessionQueue = (sid: string, queue: QueuedPromptEntry[]): boolean => mutateSession(sid, () => queue)
+export const writeSessionQueue = (sid: string, queue: QueuedPromptEntry[]): boolean =>
+  mutateSession(sid, () => queue)
 
 if (typeof window !== 'undefined') {
   // Cross-window sync (#46732): every desktop window boots the queue atom from
@@ -688,22 +692,57 @@ export const migrateQueuedPrompts = (fromKey: string | null | undefined, toKey: 
   return true
 }
 
+// Sessions whose owner reports `queue_held` in its pending snapshots: it holds its own FIFO on a
+// Stop (`session.interrupt` `hold_queue`), so a server row can be shown paused. Sessions it holds now
+// are also in `ownerHeld`, so the owner's release (Resume or new input from any window) unparks here.
+const ownerHoldsQueue = new Set<string>()
+const ownerHeld = new Set<string>()
+
+/** Whether the session's owner holds its queue on a Stop (it has said so in a pending snapshot). */
+export const ownerHoldsQueueOf = (key: string | null | undefined): boolean => {
+  const sid = sidOf(key)
+
+  return Boolean(sid && ownerHoldsQueue.has(sid))
+}
+
 /**
  * Park a session's queue after an explicit user halt (Stop / Esc): entries stay
  * visible in the panel but neither auto-drain path sends them. No-op for a
  * session with nothing queued — parking exists to hold back queued turns, and
- * a park with no queue would only linger as a stale gate.
+ * a park with no queue would only linger as a stale gate. Also a no-op when
+ * every entry is an owner's queued row and that owner cannot hold its queue:
+ * it runs the next one after the Stop, and the panel must not say "paused".
  */
 export const parkQueuedPrompts = (key: string | null | undefined): boolean => {
   const sid = sidOf(key)
+  const queue = sid ? queueFor(sid) : []
 
-  if (!sid || queueFor(sid).length === 0) {
+  if (!sid || queue.length === 0 || (!ownerHoldsQueue.has(sid) && queue.every(entry => entry.serverStatus))) {
     return false
   }
 
   setParked(sid, true)
 
   return true
+}
+
+/** Mirror the owner's `queue_held` (pending snapshots): its hold parks the panel, its release
+ *  lifts a park it made. A park this window made for local entries is left alone. */
+export const reconcileOwnerQueueHold = (key: string | null | undefined, held: unknown): void => {
+  const sid = sidOf(key)
+
+  if (!sid || typeof held !== 'boolean') {
+    return
+  }
+
+  ownerHoldsQueue.add(sid)
+
+  if (held) {
+    ownerHeld.add(sid)
+    setParked(sid, true)
+  } else if (ownerHeld.delete(sid)) {
+    setParked(sid, false)
+  }
 }
 
 /** Lift a park (user resumed the queue). Safe to call for any session. */

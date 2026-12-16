@@ -10,12 +10,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
 import { GROUP_CHAT_LOCALES } from './group-chat-locales'
-import {
-  classifyGroupMention,
-  groupMentionComponents,
-  groupMentionText,
-  renderGroupMentionText
-} from './group-mention-text'
+import { classifyGroupMention, groupMentionComponents, groupMentionText, renderGroupMentionText } from './group-mention-text'
 import { useBots } from './i18n'
 import { translateBotsIn } from './i18n-test-helper'
 import type { GroupMember } from './types'
@@ -73,28 +68,22 @@ function TranslatedMentions() {
   const decorate = useMemo(() => groupMentionText(members, b.group), [b.group])
   const { p: Paragraph } = useMemo(() => groupMentionComponents(members, b.group), [b.group])
 
-  return (
-    <>
-      <div>{decorate('@planner @everyone @user')}</div>
-      <Paragraph>@planner @everyone @user</Paragraph>
-    </>
-  )
+  return <>
+    <div>{decorate('@planner @everyone @user')}</div>
+    <Paragraph>@planner @everyone @user</Paragraph>
+  </>
 }
 
 it('updates mention tooltips in both transcript renderers when the locale changes', () => {
   const view = render(<TranslatedMentions />)
 
-  expect(screen.getAllByTitle('Bot in this group chat')).toHaveLength(2)
+  expect(screen.getAllByTitle(GROUP_CHAT_LOCALES.en.mentionBot)).toHaveLength(2)
   selectedLocale.value = 'ja'
   view.rerender(<TranslatedMentions />)
 
-  for (const title of [
-    'このグループチャットのボット',
-    'グループチャットの全員',
-    'あなた — グループチャットは人による対応を待っています'
-  ]) {
+  for (const title of [GROUP_CHAT_LOCALES.ja.mentionBot, GROUP_CHAT_LOCALES.ja.mentionEveryone, GROUP_CHAT_LOCALES.ja.mentionUser]) {
     expect(screen.getAllByTitle(title)).toHaveLength(2)
   }
 
-  expect(screen.queryByTitle('Bot in this group chat')).toBeNull()
+  expect(screen.queryByTitle(GROUP_CHAT_LOCALES.en.mentionBot)).toBeNull()
 })

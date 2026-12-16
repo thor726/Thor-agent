@@ -28,7 +28,7 @@ def isolated_home(tmp_path, monkeypatch):
     from thor_cli import gateway_session_store
 
     def create_titled(title):
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         db = SessionDB()
         try:
             sid = "local-" + "ab" * 32
@@ -75,7 +75,7 @@ class TestCreateTitledSession:
         sid = _create_titled_session("Bot Chat")
         assert sid, "should return a session id"
 
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB()
         try:
@@ -90,7 +90,7 @@ class TestCreateTitledSession:
         sid = _create_titled_session("Bot Chat")
         assert sid
 
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB()
         try:
@@ -181,7 +181,7 @@ class TestChatCFailLoudlyOnStderr:
         main_mod._resolve_continue_arg(args, use_tui=True)
 
         assert args.resume, "resume should be set to the new session id"
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB()
         try:

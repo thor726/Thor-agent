@@ -13,7 +13,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.session_recovery import recover_session_database
 
 _TRUNCATED_JSON = '{"model": "sonnet", "cw'

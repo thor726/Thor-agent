@@ -633,21 +633,26 @@ class TestMemoryManager:
         assert results == {"a": "session a memory", "b": "session b memory"}
 
 class TestPluginMemoryDiscovery:
-    """Memory providers are discovered from plugins/memory/ directory."""
+    """Memory providers are discovered from plugins/memory/ directory.
 
-    def test_discover_finds_providers(self):
-        """discover_memory_providers returns available providers."""
+    No provider ships bundled any more: ByteRover/RetainDB left core for the
+    catalog plugin (sync item 2.8), so discovery finds only user/project/
+    entry-point providers (covered by TestUserInstalledProviderDiscovery).
+    """
+
+    def test_discover_finds_no_bundled_providers(self):
+        """The providers that left core are not discovered as bundled."""
         from plugins.memory import discover_memory_providers
-        providers = discover_memory_providers()
-        names = [name for name, _, _ in providers]
-        assert "byterover" in names  # bundled
+        names = [name for name, _, _ in discover_memory_providers()]
+        assert "byterover" not in names
+        assert "retaindb" not in names
 
-    def test_load_provider_by_name(self):
-        """load_memory_provider returns a working provider instance."""
+    def test_load_removed_bundled_provider_returns_none(self):
+        """load_memory_provider returns None for a provider that left core
+        (until the catalog plugin providing it is installed)."""
         from plugins.memory import load_memory_provider
-        p = load_memory_provider("byterover")
-        assert p is not None
-        assert p.name == "byterover"
+        assert load_memory_provider("byterover") is None
+        assert load_memory_provider("retaindb") is None
 
     def test_load_nonexistent_returns_none(self):
         """load_memory_provider returns None for unknown names."""
@@ -698,16 +703,36 @@ class TestUserInstalledProviderDiscovery:
         assert p.is_available()
 
     def test_bundled_takes_precedence(self, tmp_path, monkeypatch):
-        """Bundled provider wins when user plugin has the same name."""
+        """Bundled provider wins when user plugin has the same name.
+
+        No provider ships bundled any more (item 2.8), so the bundled side is
+        a temp plugins/memory/ tree pointed at by _MEMORY_PLUGINS_DIR.
+        """
         from plugins.memory import load_memory_provider, discover_memory_providers
-        # Create user plugin named "byterover" (same as bundled)
-        plugin_dir = tmp_path / "plugins" / "byterover"
+        bundled_dir = tmp_path / "bundled" / "shadowed"
+        bundled_dir.mkdir(parents=True)
+        (bundled_dir / "__init__.py").write_text(
+            "from agent.memory_provider import MemoryProvider\n"
+            "class Bundled(MemoryProvider):\n"
+            "    @property\n"
+            "    def name(self): return 'shadowed'\n"
+            "    def is_available(self): return True\n"
+            "    def initialize(self, **kw): pass\n"
+            "    def sync_turn(self, *a, **kw): pass\n"
+            "    def get_tool_schemas(self): return []\n"
+            "    def handle_tool_call(self, *a, **kw): return '{}'\n"
+        , encoding="utf-8")
+        (bundled_dir / "plugin.yaml").write_text(
+            "name: shadowed\ndescription: Test bundled provider\n"
+        , encoding="utf-8")
+        # Create user plugin with the same name as the bundled one
+        plugin_dir = tmp_path / "plugins" / "shadowed"
         plugin_dir.mkdir(parents=True)
         (plugin_dir / "__init__.py").write_text(
             "from agent.memory_provider import MemoryProvider\n"
             "class Fake(MemoryProvider):\n"
             "    @property\n"
-            "    def name(self): return 'byterover-FAKE'\n"
+            "    def name(self): return 'shadowed-FAKE'\n"
             "    def is_available(self): return True\n"
             "    def initialize(self, **kw): pass\n"
             "    def sync_turn(self, *a, **kw): pass\n"
@@ -715,17 +740,19 @@ class TestUserInstalledProviderDiscovery:
             "    def handle_tool_call(self, *a, **kw): return '{}'\n"
         , encoding="utf-8")
         monkeypatch.setattr(
+            "plugins.memory._MEMORY_PLUGINS_DIR", tmp_path / "bundled")
+        monkeypatch.setattr(
             "plugins.memory._get_user_plugins_dir",
             lambda: tmp_path / "plugins",
         )
-        # Load should return bundled (name "byterover"), not user (name "byterover-FAKE")
-        p = load_memory_provider("byterover")
+        # Load should return bundled (name "shadowed"), not user ("shadowed-FAKE")
+        p = load_memory_provider("shadowed")
         assert p is not None
-        assert p.name == "byterover"  # bundled wins
+        assert p.name == "shadowed"  # bundled wins
 
         # discover should not duplicate
         providers = discover_memory_providers()
-        count = sum(1 for n, _, _ in providers if n == "byterover")
+        count = sum(1 for n, _, _ in providers if n == "shadowed")
         assert count == 1
 
 

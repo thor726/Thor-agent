@@ -7,6 +7,45 @@ const apiMocks = vi.hoisted(() => ({
   stepUp: vi.fn()
 }))
 
+const gatewayMock = vi.hoisted(() => {
+  const handlers = new Map<string, Set<(event: unknown) => void>>()
+
+  const gateway = {
+    on: vi.fn((eventName: string, handler: (event: unknown) => void) => {
+      let set = handlers.get(eventName)
+
+      if (!set) {
+        set = new Set()
+        handlers.set(eventName, set)
+      }
+
+      set.add(handler)
+
+      return () => set?.delete(handler)
+    })
+  }
+
+  return {
+    count: (eventName: string) => handlers.get(eventName)?.size ?? 0,
+    emit: (eventName: string, event: unknown) => {
+      handlers.get(eventName)?.forEach(handler => handler(event))
+    },
+    gateway,
+    reset: () => {
+      handlers.clear()
+      gateway.on.mockClear()
+    }
+  }
+})
+
+vi.mock('@/store/gateway', async () => {
+  const { atom } = (await vi.importActual('nanostores')) as { atom: (value: unknown) => unknown }
+
+  return {
+    $gateway: atom(gatewayMock.gateway)
+  }
+})
+
 vi.mock('./api', () => ({
   useBillingApi: () => ({
     stepUp: apiMocks.stepUp
@@ -23,6 +62,7 @@ function createWrapper(client: QueryClient) {
 
 beforeEach(() => {
   apiMocks.stepUp.mockReset()
+  gatewayMock.reset()
 })
 
 afterEach(() => {
@@ -30,7 +70,7 @@ afterEach(() => {
 })
 
 describe('useStepUpFlow', () => {
-  it('starts the step-up, cleans up, and invalidates on completion', async () => {
+  it('subscribes for verification, opens the verification URL, cleans up, and invalidates on completion', async () => {
     let resolveStepUp: (value: unknown) => void = () => {}
 
     const stepUpPromise = new Promise(resolve => {
@@ -41,6 +81,12 @@ describe('useStepUpFlow', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries')
 
     apiMocks.stepUp.mockReturnValue(stepUpPromise)
+    Object.defineProperty(window, 'thorDesktop', {
+      configurable: true,
+      value: {
+        openExternal: vi.fn()
+      }
+    })
 
     const { result, unmount } = renderHook(() => useStepUpFlow(), { wrapper: createWrapper(client) })
 
@@ -49,6 +95,26 @@ describe('useStepUpFlow', () => {
     })
 
     expect(result.current.phase).toBe('waiting')
+    expect(gatewayMock.count('billing.step_up.verification')).toBe(1)
+
+    act(() => {
+      gatewayMock.emit('billing.step_up.verification', {
+        payload: {
+          user_code: 'ABCD-1234',
+          verification_url: 'https://portal.nousresearch.com/device'
+        },
+        type: 'billing.step_up.verification'
+      })
+    })
+
+    expect(result.current.phase).toBe('verifying')
+    expect(result.current.verification).toEqual({
+      code: 'ABCD-1234',
+      url: 'https://portal.nousresearch.com/device'
+    })
+
+    result.current.openVerification()
+    expect(window.thorDesktop?.openExternal).toHaveBeenCalledWith('https://portal.nousresearch.com/device')
 
     await act(async () => {
       resolveStepUp({ data: { granted: true, ok: true }, ok: true })
@@ -59,9 +125,9 @@ describe('useStepUpFlow', () => {
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'state'] })
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['billing', 'subscription'] })
     })
-    expect(result.current.phase).toBe('idle')
 
     unmount()
+    expect(gatewayMock.count('billing.step_up.verification')).toBe(0)
   })
 
   it("one flow dismissing never resumes billing refetches during another flow's approval", async () => {

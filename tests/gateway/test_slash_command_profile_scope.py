@@ -61,7 +61,7 @@ async def test_insights_opens_session_db_under_the_routed_home(
     runner, profile_home, monkeypatch
 ):
     import agent.insights as insights_mod
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from gateway.run import _profile_runtime_scope
     from thor_constants import get_thor_home
 

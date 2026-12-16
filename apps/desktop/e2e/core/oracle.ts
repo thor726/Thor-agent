@@ -125,7 +125,16 @@ export async function installDuplicateSampler(page: Page): Promise<void> {
           continue
         }
 
-        const text = viewport.innerText
+        // The branch fork marker quotes the parent chat title: scaffolding
+        // naming another conversation, not a second copy of a message here.
+        const forkMarkers = viewport.querySelectorAll('[data-slot="branch-fork-marker"]')
+        let text = viewport.innerText
+
+        if (forkMarkers.length) {
+          const clone = viewport.cloneNode(true) as HTMLElement
+          clone.querySelectorAll('[data-slot="branch-fork-marker"]').forEach(el => el.remove())
+          text = clone.innerText
+        }
         w.__coreSampler.samples++
         recordLayout(viewport)
         const counts = new Map<string, number>()

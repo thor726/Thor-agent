@@ -2,7 +2,7 @@
 import asyncio
 from pathlib import Path
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 async def discover_commands(authority, actor, params, *, completion=False):

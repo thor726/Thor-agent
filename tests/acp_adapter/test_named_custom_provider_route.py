@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 from acp_adapter.session import SessionManager
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _agent(**attrs):

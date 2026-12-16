@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 
+import { usePaneVisible } from '@/components/pane-shell/pane-visibility'
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { ChevronLeft, ChevronRight } from '@/lib/icons'
@@ -16,6 +17,7 @@ const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce
  *  is hidden, or the user prefers reduced motion. One pick renders bare. */
 export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const { t } = useI18n()
+  const visible = usePaneVisible()
   const c = t.catalog
   const track = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
@@ -25,9 +27,7 @@ export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const go = (next: number) => {
     const node = track.current
 
-    if (!node) {
-      return
-    }
+    if (!node) {return}
 
     const target = (next + count) % count
     node.scrollTo({ left: target * node.clientWidth, behavior: reducedMotion() ? 'auto' : 'smooth' })
@@ -38,28 +38,20 @@ export function CatalogFeaturedSlider({ slides }: { slides: ReactNode[] }) {
   const onScroll = () => {
     const node = track.current
 
-    if (node && node.clientWidth) {
-      setIndex(Math.round(node.scrollLeft / node.clientWidth))
-    }
+    if (node && node.clientWidth) {setIndex(Math.round(node.scrollLeft / node.clientWidth))}
   }
 
   useEffect(() => {
-    if (count < 2 || held || reducedMotion()) {
-      return
-    }
+    if (!visible || count < 2 || held || reducedMotion()) {return}
 
     const timer = window.setInterval(() => {
-      if (!document.hidden) {
-        go(index + 1)
-      }
+      if (!document.hidden) {go(index + 1)}
     }, SLIDE_MS)
 
     return () => window.clearInterval(timer)
-  })
+  }, [count, held, index, visible])
 
-  if (count < 2) {
-    return <>{slides[0]}</>
-  }
+  if (count < 2) {return <>{slides[0]}</>}
 
   return (
     <div

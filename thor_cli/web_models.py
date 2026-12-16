@@ -5,12 +5,30 @@ from __future__ import annotations
 import math
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, Field, SecretStr, StrictBool, StrictInt, field_validator
+from pydantic import BaseModel, ConfigDict, Field, SecretStr, StrictBool, StrictInt, field_validator
+
+
+UNSETTABLE_CONFIG_BLOCKS: tuple[tuple[str, ...], ...] = (("personalities",), ("agent", "personalities"))
 
 
 class ConfigUpdate(BaseModel):
     config: dict
     profile: Optional[str] = None
+    # Keys to remove before the merge, each a path of segments
+    # (``["personalities", "poet"]``): the deep merge can add and change
+    # entries but never drop one.
+    unset: list[list[str]] = Field(default_factory=list)
+
+    @field_validator("unset")
+    @classmethod
+    def _only_unsettable_entries(cls, paths: list[list[str]]) -> list[list[str]]:
+        """One named entry of an allowed block per path; anything else (a whole
+        section, a setting) refuses the request before anything is written."""
+        for path in paths:
+            if not path or tuple(path[:-1]) not in UNSETTABLE_CONFIG_BLOCKS or not path[-1].strip():
+                raise ValueError(f"cannot unset {'.'.join(path) or '(empty path)'}: only an entry of "
+                                 + ", ".join(".".join(block) for block in UNSETTABLE_CONFIG_BLOCKS))
+        return paths
 
 class EnvVarUpdate(BaseModel):
     key: str
@@ -283,6 +301,12 @@ class SessionImport(BaseModel):
     sessions: list[dict[str, Any]]
     profile: Optional[str] = None
 
+class ProjectMembershipEdit(BaseModel):
+    """Explicit tri-state project membership update on ``PATCH /api/sessions/{id}``."""
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["assigned", "detached", "auto"]
+    project_id: Optional[str] = None
+
 class SessionRename(BaseModel):
     request_id: Optional[str] = None
     expected_revision: Optional[StrictInt] = Field(None, ge=0)
@@ -293,6 +317,7 @@ class SessionRename(BaseModel):
     pinned: Optional[StrictBool] = None  # durable "keep" (Desktop pins); exempt from auto_archive
     # Read-state watermark (sessions.last_read_at): True = unread, False = read now, None = leave.
     unread: Optional[StrictBool] = None
+    project_membership: Optional[ProjectMembershipEdit] = None
     profile: Optional[str] = None  # session owned by another profile (opens its state.db)
 
 class SessionOwnerBackfill(BaseModel):

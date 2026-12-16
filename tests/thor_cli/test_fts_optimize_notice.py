@@ -10,7 +10,7 @@ def test_update_notice_offers_v1_trigram_tool_calls_rebuild(tmp_path, monkeypatc
     """A deployed v1 trigram projection still receives the opt-in notice."""
     from thor_cli import update_cmd
     import thor_constants
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     db_path = tmp_path / "state.db"
     db_path.touch()
@@ -23,23 +23,24 @@ def test_update_notice_offers_v1_trigram_tool_calls_rebuild(tmp_path, monkeypatc
         """
     )
 
-    class FakeSessionDB:
-        def __init__(self, **_kwargs):
-            self._conn = conn
+    from contextlib import contextmanager
+    import persistence_assembly
 
-        def close(self):
+    class FakeHandle:
+        def ready(self):
             pass
 
-        _db_needs_fts_storage_upgrade = staticmethod(
-            thor_state.SessionDB._db_needs_fts_storage_upgrade
-        )
-        _db_has_legacy_inline_fts = staticmethod(thor_state.SessionDB._db_has_legacy_inline_fts)
+        class maintenance:
+            @staticmethod
+            def search_index_layout():
+                return SimpleNamespace(drift=["trigram"], legacy_inline=False, rebuild_interrupted=False)
+
+    @contextmanager
+    def fake_reader(path):
+        yield FakeHandle()
 
     monkeypatch.setattr(thor_constants, "get_thor_home", lambda: tmp_path)
-    monkeypatch.setattr(thor_state, "SessionDB", FakeSessionDB)
-    # Report a large state.db without patching Path.stat globally: a
-    # 1-arg lambda on the class breaks pathlib.exists(follow_symlinks=...)
-    # for every caller in the process (pytest's own teardown included).
+    monkeypatch.setattr(persistence_assembly, "open_persistence_reader", fake_reader)
     real_stat = update_cmd.Path.stat
 
     def _stat(path, *args, **kwargs):
@@ -64,9 +65,9 @@ def test_doctor_collects_structural_fts_upgrade_status(
 ):
     """Real read-only collection must ignore forged or lagging version markers."""
     from thor_cli import doctor_state
-    from thor_state_dbfile import collect_state_db_stats
-    from thor_state_fts import _expected_vtable_sql
-    from thor_state_common import FTS_SQL, FTS_TRIGRAM_SQL
+    from persistence.sqlite.state.dbfile import collect_state_db_stats
+    from persistence.sqlite.state.fts import _expected_vtable_sql
+    from persistence.sqlite.state.common import FTS_SQL, FTS_TRIGRAM_SQL
 
     db_path = tmp_path / "state.db"
     with sqlite3.connect(db_path) as conn:
@@ -104,9 +105,9 @@ def test_doctor_collects_structural_fts_upgrade_status(
 @pytest.mark.parametrize("progress, pending", [(0, True), (10, False)])
 def test_doctor_collects_pending_rebuild_with_settled_layout(tmp_path, monkeypatch, progress, pending):
     from thor_cli import doctor_state
-    from thor_state_dbfile import collect_state_db_stats
-    from thor_state_fts import _expected_vtable_sql
-    from thor_state_common import FTS_SQL, FTS_TRIGRAM_SQL
+    from persistence.sqlite.state.dbfile import collect_state_db_stats
+    from persistence.sqlite.state.fts import _expected_vtable_sql
+    from persistence.sqlite.state.common import FTS_SQL, FTS_TRIGRAM_SQL
 
     db_path = tmp_path / "state.db"
     with sqlite3.connect(db_path) as conn:

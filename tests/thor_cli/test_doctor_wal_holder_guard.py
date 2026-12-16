@@ -57,7 +57,7 @@ def test_doctor_names_retired_wal_holders_instead_of_healthy_state_db(tmp_path, 
     health probe is another opener) nor checkpoint under --fix."""
     from thor_cli import doctor
     from thor_cli import doctor_state
-    import thor_state_dbfile
+    from persistence.sqlite.state import dbfile as thor_state_dbfile
 
     db = tmp_path / "state.db"
     db.write_bytes(b"")

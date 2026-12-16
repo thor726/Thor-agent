@@ -17,9 +17,9 @@ import { capabilityScoped, type ProfileScope, profileScoped, STARTUP_REQUEST_TIM
 // side of that budget).
 const MODEL_INFO_REQUEST_TIMEOUT_MS = 5_000
 
-export function getGlobalModelInfo(profile?: null | string): Promise<ModelInfoResponse> {
+export function getGlobalModelInfo(profile?: ProfileScope): Promise<ModelInfoResponse> {
   return thorApi<ModelInfoResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/info',
     timeoutMs: MODEL_INFO_REQUEST_TIMEOUT_MS
   })
@@ -64,12 +64,12 @@ export function getGlobalModelOptions(
 export interface RecommendedDefaultModel {
   provider: string
   model: string
-  /** True/false for Thor (free vs paid tier); null for other providers. */
+  /** True/false for Nous (free vs paid tier); null for other providers. */
   free_tier: boolean | null
 }
 
 // Recommended default model for a freshly-authenticated provider. Mirrors the
-// curation `thor model` does — for Thor it honors the free/paid tier so a
+// curation `thor model` does — for Nous it honors the free/paid tier so a
 // free user gets a free model instead of a paid default.
 export function getRecommendedDefaultModel(provider: string, profile?: ProfileScope): Promise<RecommendedDefaultModel> {
   return window.thorDesktop.api<RecommendedDefaultModel>({
@@ -94,26 +94,26 @@ export function setGlobalModel(
   })
 }
 
-export function getAuxiliaryModels(profile?: null | string): Promise<AuxiliaryModelsResponse> {
+export function getAuxiliaryModels(profile?: ProfileScope): Promise<AuxiliaryModelsResponse> {
   return thorApi<AuxiliaryModelsResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/auxiliary'
   })
 }
 
-export function getMoaModels(profile?: null | string): Promise<MoaConfigResponse> {
+export function getMoaModels(profile?: ProfileScope): Promise<MoaConfigResponse> {
   return thorApi<MoaConfigResponse>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/moa'
   })
 }
 
 export function saveMoaModels(
   body: MoaConfigResponse,
-  profile?: null | string
+  profile?: ProfileScope
 ): Promise<MoaConfigResponse & { ok: boolean }> {
   return thorApi<MoaConfigResponse & { ok: boolean }>({
-    ...profileScoped(profile),
+    ...capabilityScoped(profile),
     path: '/api/model/moa',
     method: 'PUT',
     body

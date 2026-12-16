@@ -6,9 +6,9 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_repair as repair
-from thor_state import SessionDB
-from thor_state_fts import drop_retired_cjk_index
+from persistence.sqlite.state import repair
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.fts import drop_retired_cjk_index
 from tests.thor_state import test_fts_cjk_index_retirement as retirement
 from tests.thor_state.test_fts_cjk_index_retirement import (
     _cjk_residue,
@@ -127,7 +127,7 @@ def test_a_full_temporary_volume_is_neither_healthy_nor_damage(cjk_db, monkeypat
     """The probe judges a copy of the store; a copy that does not fit says nothing either way about the store."""
     import argparse
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     from thor_cli import sessions_cmd
 
     before = _store_snapshot(cjk_db)
@@ -265,7 +265,7 @@ def test_retirement_succeeds_beside_an_index_whose_tokenizer_is_missing(cjk_db):
 @pytest.mark.parametrize("mode", [0o400, 0o000], ids=["read-only", "unopenable"])
 def test_a_copy_failing_its_final_scan_is_not_reported_as_damage(cjk_db, monkeypatch, mode):
     """Copy and retirement succeed; the copy then turns read-only or unopenable, so only its own scan fails."""
-    import thor_state_fts
+    from persistence.sqlite.state import fts as thor_state_fts
 
     retire = thor_state_fts.drop_retired_cjk_index
     frozen = []

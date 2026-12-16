@@ -3,6 +3,7 @@ import { defineFieldCopy } from '@/app/settings/field-copy'
 import type { TranslationOverrides } from './define-locale'
 import { zhHantDelegationRouting } from './zh-hant_delegation_routing'
 import { zhHantMemoryLayers } from './zh-hant_memory_layers'
+import { zhHantPersonalities } from './zh-hant_personalities'
 import { zhHantUpdateChannel } from './zh-hant_update_channel'
 
 export const zhHantSettings = {
@@ -17,7 +18,13 @@ export const zhHantSettings = {
   },
 
   settings: {
+    connections: {
+      updateAllConfirmTitle: '要在所有地方更新 Thor 嗎？',
+      updateAllConfirmDesc: 'Thor 會在以下每一項上更新並重新啟動。正在執行的回合會停止，直到它恢復。',
+      updateSkippedTargetChanged: '未更新：它現在指向的位址與你確認的不同'
+    },
     memoryLayers: zhHantMemoryLayers,
+    personalities: zhHantPersonalities,
     subpages: {
       appearanceTheme: '主題',
       appearanceTypography: '字體與縮放',
@@ -72,7 +79,9 @@ export const zhHantSettings = {
     plugins: {
       openFolder: '開啟桌面外掛資料夾',
       installModal: {
-        installUncertain: 'Thor 已停止等待安裝結果，但外掛可能仍在安裝中。請關閉此視窗，重新掃描外掛清單後再嘗試安裝。',
+        runInBackground: '在背景執行',
+        installUncertain:
+          'Thor 已停止等待安裝結果，但外掛可能仍在安裝中。請關閉此視窗，重新掃描外掛清單後再嘗試安裝。',
         installFromGit: '從 Git 安裝',
         reviewRepository: '檢查儲存庫',
         repoPlaceholder: 'https://github.com/owner/repo',
@@ -82,7 +91,7 @@ export const zhHantSettings = {
         serverNotConnected: (server, reason) => `MCP 伺服器 ${server} 未連線${reason ? `：${reason}` : '。'}`,
         verified: '已驗證',
         unverified: '未驗證',
-        reviewedByNous: '已由 Thor 審核。',
+        reviewedByNous: '已由 Thor Labs 審核。',
         installsAndEnables: profile => `安裝到 ${profile}，並立即啟用。`,
         installsOnly: profile => `安裝到 ${profile}。`,
         advanced: '進階',
@@ -129,9 +138,12 @@ export const zhHantSettings = {
       keybinds: '鍵盤快捷鍵',
       keysTools: '工具',
       keysSettings: '設定',
+      keysCustom: '自訂',
       mcp: 'MCP',
-      archivedChats: '已封存聊天',
+      archivedChats: '已封存對話',
       sessions: '工作階段',
+      usage: '用量',
+      system: '系統',
       backup: '備份與移轉',
       backupOnly: '備份',
       about: '關於',
@@ -183,6 +195,14 @@ export const zhHantSettings = {
       optional: '（選填）',
       createdOn: date => `新增於 ${date}`,
       deleteAction: '移除已儲存項目',
+      editAction: '編輯已儲存項目',
+      editTitle: '編輯已儲存項目',
+      editDescription: '已儲存的密鑰不會再次顯示。將密鑰欄位留空即可保留已儲存的值。',
+      editConfirm: '儲存變更',
+      saving: '正在儲存…',
+      updated: '已更新儲存項目',
+      keepSecretPlaceholder: '留空則保持不變',
+      editUnsupported: '此版本的 Thor 尚無法編輯已儲存項目。請更新 Thor，或刪除此項目後重新新增。',
       otpField: '驗證器金鑰',
       otpPlaceholder: 'Base32 金鑰或 otpauth:// 連結',
       otpHint: '啟用兩步驟驗證時網站顯示的「設定金鑰」。儲存後 Thor 會自動產生驗證碼。',
@@ -239,6 +259,10 @@ export const zhHantSettings = {
           label: '背景工作完成',
           description: '背景終端機指令已完成。'
         },
+        inbox: {
+          label: '排程工作結果',
+          description: '排程工作已完成，結果已送達收件匣。'
+        },
         credits: {
           label: '額度提醒',
           description: '額度存取被暫停或恢復。'
@@ -258,6 +282,15 @@ export const zhHantSettings = {
           insecure: '需要 HTTPS，例如 Tailscale serve。使用一般 HTTP 時只有分頁標題會閃爍。',
           unsupported: '此瀏覽器無法顯示通知。分頁標題仍會閃爍。'
         }
+      },
+      phonePresence: {
+        title: '此電腦（手機通知）',
+        description: '此視窗告訴 Thor 你是否在這裡。如何處理由手機通知外掛決定。',
+        unsupported: '在此後端上，手機通知不受你的活動影響。',
+        disconnected: '未連線。',
+        watchingComputer: (time: string) => `當此視窗中開啟對話時，Thor 會得知你上次使用這台電腦的時間。上次輸入在 ${time} 前。`,
+        watchingWindow: (time: string) => `當此視窗中開啟對話時，Thor 會得知你上次使用此視窗的時間。上次輸入在 ${time} 前。`,
+        watchingWindowNoInput: '當此視窗中開啟對話時，Thor 會得知你上次使用此視窗的時間。尚未偵測到任何輸入。'
       },
       test: '傳送測試通知',
       testTitle: 'Thor',
@@ -291,9 +324,16 @@ export const zhHantSettings = {
     modeOptions: {
       light: { label: '明亮', description: '明亮的桌面介面' },
       dark: { label: '深色', description: '降低眩光的工作區' },
-      system: { label: '跟隨系統', description: '跟隨作業系統外觀' }
+      system: { label: '自動', description: '跟隨作業系統外觀' }
     },
     appearance: {
+      redesign: {
+        toolViewTitle: '工具呼叫',
+        toolViewDesc: '簡潔模式會隱藏原始工具資料；技術模式會顯示完整輸入/輸出。',
+        product: '簡潔',
+        introSplashTitle: '歡迎畫面',
+        embedsTitle: '連結預覽'
+      },
       chatTextScaleTitle: '聊天文字大小',
       chatTextScaleDesc: '相對於介面縮放調整對話文字和訊息輸入框的字級。側邊欄與控制項大小保持不變。',
       title: '外觀',
@@ -365,7 +405,7 @@ export const zhHantSettings = {
         '設定聊天訊息和輸入框的文字方向。「自動」依每段的第一個字母判斷；混合文字排列不對時，可手動選擇方向。程式碼一律從左到右顯示。',
       textDirection: { auto: '自動', rtl: '從右到左', ltr: '從左到右' },
       introSplashTitle: '開場標識',
-      introSplashDesc: '空白對話中顯示的字標和提示語。',
+      introSplashDesc: '空白對話中顯示的標誌和提示語。',
       modelPricingTitle: '模型價格',
       modelPricingDesc: '在模型選擇器中顯示每百萬 token 的輸入、輸出和快取讀取價格。',
       reactionsTitle: '訊息回應',
@@ -796,7 +836,10 @@ export const zhHantSettings = {
     },
     about: {
       updates: '更新',
-      channel: zhHantUpdateChannel
+      channel: zhHantUpdateChannel,
+      prestageTitle: '在背景準備更新',
+      prestageDesc: '在 Thor 執行時下載並準備應用程式更新，讓重新啟動只需幾秒鐘。',
+      prestageFailed: '無法儲存背景更新設定'
     },
     config: {
       minimizeToTrayTitle: '最小化至系統匣',
@@ -916,7 +959,8 @@ export const zhHantSettings = {
       localTitle: '本機閘道',
       localDesc: '在 localhost 啟動私有 Thor 後端。這是預設方式，可離線使用。',
       remoteTitle: '遠端閘道',
-      remoteDesc: '將此桌面殼層連線至遠端 Thor 後端。託管閘道使用 OAuth 或帳號密碼；自託管閘道也可使用工作階段 Token。',
+      remoteDesc:
+        '將此桌面殼層連線至遠端 Thor 後端。託管閘道使用 OAuth 或帳號密碼；自託管閘道也可使用工作階段 Token。',
       remoteUrlTitle: '遠端 URL',
       remoteUrlDesc: '遠端儀表板後端的基礎 URL。支援路徑前綴，例如 /thor。',
       probing: '正在檢查此閘道的驗證方式…',
@@ -1002,7 +1046,7 @@ export const zhHantSettings = {
         'SSH 驗證失敗。請將金鑰載入 ssh-agent（ssh-add），或在 ~/.ssh/config 中設定 IdentityFile——Thor 以非互動方式執行 ssh。',
       sshErrHostKey: '自上次連線以來主機金鑰已變更。請確認這是預期的，然後執行 ssh-keygen -R <host> 並重新連線。',
       sshErrNotInstalled:
-        '遠端主機上未安裝 Thor。請在遠端安裝（curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | sh）或設定 Thor 路徑。',
+        '遠端主機上未安裝 Thor。請在遠端安裝（curl -fsSL https://thor-agent.nousresearch.com/install.sh | sh）或設定 Thor 路徑。',
       sshErrPlatform: '不支援的遠端平台。Thor Desktop 的 SSH 模式支援 Linux、macOS 和 Windows 遠端主機。',
       sshErrTimeout: 'SSH 連線逾時。主機可能無法存取或處於睡眠狀態。',
       sshErrUpdateRequired: '使用 Desktop SSH 連線前，請更新遠端主機上的 Thor。',
@@ -1011,7 +1055,7 @@ export const zhHantSettings = {
       sshErrUnknown: 'SSH 連線失敗。',
       webAccess: {
         title: '網頁存取',
-        intro: '用手機或其他電腦，以你的 Thor 帳戶登入並開啟這台電腦上的 Thor。登入的人可以在這台電腦上執行指令。',
+        intro: '用手機或其他電腦，以你的 Thor Labs 帳戶登入並開啟這台電腦上的 Thor。登入的人可以在這台電腦上執行指令。',
         failed: '無法變更網頁存取',
         running: '執行中',
         stopped: '已停止',
@@ -1020,7 +1064,7 @@ export const zhHantSettings = {
         restartNeeded: '需要重新啟動',
         unavailable: '無法使用',
         notRunningDetail: '啟動後即可從其他裝置開啟 Thor。',
-        needsThor: '請先在「供應商」中登入你的 Thor 帳戶。',
+        needsThorLabs: '請先在「供應商」中登入你的 Thor Labs 帳戶。',
         runningLan: '在同一網路中的裝置上開啟此網址。',
         runningPublic: '透過你的網址提供服務。',
         runningLocal: '只有這台電腦可以開啟。要從其他裝置開啟，請先停止，再重新啟動。',
@@ -1035,7 +1079,7 @@ export const zhHantSettings = {
         startStages: {
           preparing: '正在準備網頁應用程式。建置可能需要幾分鐘。',
           building: '正在建置網頁應用程式，可能需要幾分鐘。',
-          registering: '正在為此位址設定 Thor 登入。',
+          registering: '正在為此位址設定 Thor Labs 登入。',
           restarting: '正在重新啟動閘道以提供網頁應用程式。'
         },
         startElapsed: time => `已經過 ${time}`,
@@ -1048,17 +1092,49 @@ export const zhHantSettings = {
         noLan: '這台電腦沒有其他裝置可以連到的網路位址。',
         modePublic: '我自己的網址',
         modePublicDetail: port =>
-          `你已有的 HTTPS 網址（例如 Tailscale Serve 或通道），並轉送到 http://127.0.0.1:${port}。`
+          `你已有的 HTTPS 網址（例如 Tailscale Serve 或通道），並轉送到 http://127.0.0.1:${port}。`,
+        multiAccount: providers =>
+          `透過 ${providers} 登入可能允許多個帳戶進入。每個登入的人都以你的身分操作，使用相同的聊天、記憶、代理和終端機。請為每個人提供獨立的設定檔或 Thor 執行個體。`,
+        multiAccountDocs: '每個 Thor 只有一個擁有者'
+      },
+      userDevice: {
+        section: '你的電腦',
+        title: '在此電腦上執行',
+        description:
+          '允許你其他機器上和 Thor Cloud 中的代理在這台電腦上執行命令、讀取和編輯檔案以及使用應用程式。Thor 的命令核准仍然適用。',
+        modes: { off: '關閉', ask: '每次詢問', always: '一律允許' },
+        status: (os, shell) => `${os} · ${shell}`,
+        noGitBash:
+          '需要 Git for Windows 才能在此執行命令。請從 git-scm.com 安裝，然後重新啟動 Thor。',
+        computerUseOn: '電腦操控可用。',
+        computerUseOff: '此電腦未安裝電腦操控。',
+        failed: '無法變更此設定'
       }
     },
     keys: {
       loading: '正在載入 API 金鑰和憑證...',
       failedLoad: 'API 金鑰載入失敗',
-      empty: '此類別尚未有任何設定。'
+      empty: '此類別尚未有任何設定。',
+      customTitle: '自訂金鑰',
+      customHint:
+        '.env 中、Thor 本身未定義的環境變數。可用於技能、指令碼、MCP 伺服器或你自己的工具。',
+      addCustomKey: '新增自訂金鑰',
+      customKeyName: '變數名稱',
+      customKeyNamePlaceholder: '例如 MY_SERVICE_API_KEY',
+      customKeyExists: '已存在同名的變數。',
+      invalidKeyName: '僅能使用字母、數字和底線（必須以字母或底線開頭）。',
+      add: '新增'
     },
     search: {
       placeholder: '搜尋所有設定...',
-      pill: '搜尋'
+      pill: '搜尋',
+      menuPlaceholder: '搜尋設定...',
+      menuLabel: '搜尋設定',
+      appearancePlaceholder: '搜尋外觀...',
+      advancedPlaceholder: '搜尋進階設定...',
+      noResults: query => `沒有符合「${query}」的設定。`,
+      searchAll: '搜尋所有設定',
+      agentPrefix: '代理程式'
     },
     profileScope: {
       appliesTo: '套用至',
@@ -1147,6 +1223,8 @@ export const zhHantSettings = {
       moaAggregator: '聚合模型',
       moaAggregatorBilled: '執行模型 · 整個運行在此計費',
       moaReferenceHint: '默認每輪僅建議一次',
+      moaNotConnected: '未連接',
+      moaOpenProviders: '開啟提供方',
       tasks: {
         vision: { label: '視覺', hint: '圖片分析' },
         compression: { label: '壓縮', hint: '上下文壓縮' },
@@ -1291,6 +1369,18 @@ export const zhHantSettings = {
       perMonth: amount => `${amount}/月`,
       creditsPerMonth: amount => `${amount} 額度/月`,
       usageLabel: label => `${label}用量`,
+      freeTier: {
+        signIn: '登入',
+        title: '你正在使用 Thor Labs 免費服務',
+        message: '登入 Thor Labs 帳戶以解鎖更多模型和工具。',
+        caption: '使用 nous/welcome，包含連接器。登入後會保留連接器，並增加需要帳戶的工具和其他所有模型。',
+        name: 'Thor Labs · 免費服務',
+        footnote: '免費服務沒有餘額，無需付款。登入 Thor Labs 帳戶後才會顯示支付與用量。',
+        plan: '免費服務',
+        model: '模型',
+        connectors: '連接器',
+        included: '已包含'
+      },
       amountValidation: {
         reloadTo: '儲值金額',
         greaterThanThreshold: '儲值金額必須大於門檻。',
@@ -1332,9 +1422,9 @@ export const zhHantSettings = {
         invoices: '發票',
         plan: '方案',
         paymentAndCredits: '支付與額度',
-        usage: '用量'
+        usage: '方案限制'
       },
-      usage: { title: '用量' },
+      usage: { title: '方案限制' },
       buyCredits: {
         customAmount: '自訂儲值金額',
         title: '立即購買額度',
@@ -1393,8 +1483,8 @@ export const zhHantSettings = {
       state: {
         notice: {
           loggedOut: {
-            title: '連接你的 Thor 帳戶',
-            message: '登入你的 Thor 帳戶，即可在此查看餘額、方案和用量。',
+            title: '連接你的 Thor Labs 帳戶',
+            message: '登入你的 Thor Labs 帳戶，即可在此查看餘額、方案和用量。',
             action: '登入'
           },
           openPortal: '開啟入口網站 ↗',
@@ -1534,6 +1624,14 @@ export const zhHantSettings = {
       removeKeyManaged: provider => `${provider} 由 API 金鑰設定。請從 API Keys 中移除。`,
       removedTitle: '帳號已移除',
       removedMessage: provider => `${provider} 已移除。`,
+      revokeFailedTitle: '已移除本機憑證 — 遠端撤銷失敗',
+      revokeFailedMessage: provider => `已移除 ${provider} 的本機登入，但遠端撤銷失敗。`,
+      revokeFailedMessageWithUrl: (provider, url) => `已移除 ${provider} 的本機登入，但遠端撤銷失敗。請在 ${url} 撤銷存取權。`,
+      manageConnections: '管理已連結的應用程式',
+      signOutLocal: '在此裝置上登出',
+      disconnectAccount: '中斷帳戶連結',
+      signOutConfirm: '登入此帳戶的其他裝置將保持連線。',
+      disconnectConfirm: '這會在服務提供者處撤銷 Thor 的存取權，並移除此裝置上的憑證。',
       failedRemove: provider => `無法移除 ${provider}`,
       noProviderKeys: '沒有可用的提供方 API 金鑰。',
       searchKeys: '搜尋提供方…',
@@ -1575,6 +1673,10 @@ export const zhHantSettings = {
       updateDirFailed: '無法更新預設目錄',
       clearDirFailed: '無法清除預設目錄'
     },
+    backup: {
+      unavailableHere:
+        '此代理無法使用：它的設定儲存在遠端設定中，而不是其機器上的設定檔，而備份與轉移需要複製該檔案。'
+    },
     toolsets: {
       loadingConfig: '正在載入設定',
       savedTitle: '憑證已儲存',
@@ -1599,13 +1701,13 @@ export const zhHantSettings = {
       activeBackend: '目前後端',
       activeBackendHint: '這是你目前使用的後端',
       useBackend: '使用此後端',
-      thorIncluded: '包含在 Thor 訂閱中；登入 Thor Portal 即可啟用。',
-      thorAuthNeededTitle: '登入 Thor Portal',
-      thorAuthNeededMessage: provider => `已儲存 ${provider}，但在登入 Thor Portal 之前不會啟用。`,
+      thorIncluded: '包含在 Thor Labs 訂閱中；登入 ThorHub 即可啟用。',
+      thorAuthNeededTitle: '登入 ThorHub',
+      thorAuthNeededMessage: provider => `已儲存 ${provider}，但在登入 ThorHub 之前不會啟用。`,
       thorAuthSignIn: '登入',
-      thorAuthDoneTitle: '已連接 Thor Portal',
+      thorAuthDoneTitle: '已連接 ThorHub',
       thorAuthDoneMessage: '訂閱後端現已啟用。',
-      thorAuthFailed: 'Thor Portal 登入未完成',
+      thorAuthFailed: 'ThorHub 登入未完成',
       noApiKeyRequired: '不需要 API 金鑰。',
       postSetupHint: step => `此後端需要一次性安裝 (${step})。將在此機器上執行，可能需要幾分鐘。`,
       postSetupInstalledHint: '已安裝。僅在出現問題時才需要重新執行安裝。',
@@ -1649,6 +1751,10 @@ export const zhHantSettings = {
         needsSetupConfirmAction: '仍然選擇'
       },
       browserRealProfile: {
+        unavailable:
+          '無法使用：執行 Thor 的機器沒有將 Chrome、Edge、Brave 或 Chromium 設為預設瀏覽器，因此沒有可複製的設定檔。雲端代理永遠不會有。',
+        unavailableNoProfile:
+          '尚無法使用：執行 Thor 的機器上的預設瀏覽器從未開啟過，因此沒有可複製的設定檔。請先開啟一次以建立設定檔，再回來。',
         label: '使用我的真實瀏覽器設定檔',
         description:
           '將預設瀏覽器的登入資訊與 Cookie 複製到受管理的快照中，代理使用該快照進行瀏覽，應用程式內瀏覽器也會用它們登入。絕不會直接開啟你的真實設定檔。將套用於新工作階段。',
@@ -1688,7 +1794,7 @@ export const zhHantSettings = {
     localDownloadsHeading: '本地',
     noAuthenticatedProviders: '沒有已驗證的提供方。',
     pro: 'Pro',
-    proNeedsSubscription: 'Pro 模型需要付費 Thor 訂閱。',
+    proNeedsSubscription: 'Pro 模型需要付費 Thor Labs 訂閱。',
     free: '免費',
     freeTier: '免費層',
     priceTitle: '每百萬 Token 的輸入/輸出價格',
@@ -1712,10 +1818,12 @@ export const zhHantSettings = {
     limitThenWaitLarge: '在此之前大型模型已暫停',
     percentUsed: percent => `已用 ${percent}`,
     resetsIn: duration => `${duration}後重設`,
-    usageLevels: { free: '免費', top_tier: '大' },
+    usageFree: '免費',
+    usageBasis: model => `1× = ${model} 的價格`,
+    usageMultiplierTip: (multiplier, model) => `每次請求消耗的方案用量約為 ${model} 的 ${multiplier}×。`,
+    usageLessTip: model => `每次請求消耗的方案用量少於 ${model}。`,
     sectionRecommended: '推薦',
-    sectionOther: '其他模型',
-    largeFootnote: '大型模型也會消耗你的每月大型模型額度。'
+    sectionOther: '其他模型'
   },
 
   modelVisibility: {

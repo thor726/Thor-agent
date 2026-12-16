@@ -23,7 +23,7 @@ from aiohttp import web
 from gateway.config import PlatformConfig
 from gateway.platforms.api_server import APIServerAdapter
 from thor_cli.subcommands import peer as peer_cmd
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 API_KEY = "sk-peer-e2e-key-123456"
 

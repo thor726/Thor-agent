@@ -12,7 +12,7 @@ from gateway.run import GatewayRunner
 from gateway.session_authority import SessionAuthority, initialize_session_authority
 from gateway.session_ingress_context import native_callback
 from thor_constants import get_thor_home
-from thor_state_runtime import list_session_admissions
+from persistence.sqlite.state.runtime import list_session_admissions
 from tests.gateway._plugin_adapter_loader import load_plugin_adapter
 
 

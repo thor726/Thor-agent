@@ -17,8 +17,8 @@ import time
 
 import pytest
 
-from thor_state import SessionDB, classify_persistence_error
-from thor_state_errors import is_sqlite_lock_error
+from persistence.sqlite.state.session_db import SessionDB, classify_persistence_error
+from persistence.sqlite.state.errors import is_sqlite_lock_error
 from tests.waiting import wait_until
 
 
@@ -46,7 +46,7 @@ def _hold_writer_mutex(db, hold_s):
 
 
 def test_refused_within_patience_and_classified_as_in_process_contention(db):
-    from thor_state_write import WriterMutexTimeout
+    from persistence.sqlite.state.write import WriterMutexTimeout
 
     holder, release = _hold_writer_mutex(db, hold_s=5)
     try:
@@ -70,11 +70,11 @@ def test_refused_within_patience_and_classified_as_in_process_contention(db):
 
 
 def test_refusal_names_the_in_process_holder_without_sql_or_values(db, caplog):
-    from thor_state_write import WriterMutexTimeout
+    from persistence.sqlite.state.write import WriterMutexTimeout
 
     holder, release = _hold_writer_mutex(db, hold_s=5)
     try:
-        with caplog.at_level(logging.WARNING, logger="thor_state"), pytest.raises(WriterMutexTimeout):
+        with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"), pytest.raises(WriterMutexTimeout):
             db._write_sql("UPDATE sessions SET title = ? WHERE id = ?", ("secret-title-value", "owned"),
                           patience_s=0.05)
     finally:
@@ -101,7 +101,7 @@ def test_holder_record_is_cleared_after_release(db):
 
 def test_queued_token_delta_survives_a_mutex_refusal(db, monkeypatch, caplog):
     """The token writer applies queued deltas with routine patience; a refusal must requeue, not drop."""
-    caplog.set_level(logging.DEBUG, logger="thor_state")
+    caplog.set_level(logging.DEBUG, logger="persistence.sqlite.state.session_db")
     for name in ("_WRITE_PATIENCE_S", "_TRANSCRIPT_WRITE_PATIENCE_S"):
         monkeypatch.setattr(SessionDB, name, 0.05)
     holder, release = _hold_writer_mutex(db, hold_s=5)

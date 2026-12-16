@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { Unstable_TriggerItem } from '@assistant-ui/core'
 import { act, renderHook } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
@@ -124,9 +125,9 @@ describe('directive scope is a browse mode, not text to maintain', () => {
   it('pasting into an open @url: scope consumes it instead of stacking', () => {
     const editor = typed('refer to @url:')
 
-    paste(editor, 'https://github.com/thor726/thor-agent/pull/74533')
+    paste(editor, 'https://github.com/NousResearch/thor-agent/pull/74533')
 
-    expect(composerPlainText(editor)).toBe('refer to @url:`https://github.com/thor726/thor-agent/pull/74533`')
+    expect(composerPlainText(editor)).toBe('refer to @url:`https://github.com/NousResearch/thor-agent/pull/74533`')
     expect(editor.textContent).not.toContain('@url:@url:')
   })
 

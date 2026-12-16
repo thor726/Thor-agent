@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import threading
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from gateway.config import GatewayConfig, Platform
 from gateway.session import SessionSource, SessionStore
 

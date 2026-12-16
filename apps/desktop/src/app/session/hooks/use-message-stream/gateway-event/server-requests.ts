@@ -45,6 +45,7 @@ import { requestScrollToBottom } from '@/store/thread-scroll'
 import { $toursEnabled } from '@/store/tours'
 
 import { approval } from './approval-request'
+import { DEVICE_REQUEST_HANDLERS } from './device-requests'
 import {
   declineIfSessionStopped,
   type Handler,
@@ -52,8 +53,6 @@ import {
   type ServerRequestContext,
   str
 } from './server-request-context'
-
-export type { ServerRequestContext } from './server-request-context'
 
 /** The preview engine, loaded on demand so ~25KB of page-injectable source stays
  *  off the boot path (dev: a fresh copy per action so edits reach the guest — see
@@ -457,10 +456,9 @@ const previewRead: Handler = ({ request, sessionId }) => {
   // A browser host has no pop-out and no readable surface to forward to, so
   // asking would only wait out the pop-out timeout before the same answer.
   void (async () => {
-    const result =
-      hasLivePreviewSurface(owner) || !hostHas('webviewPreview')
-        ? await readActivePreview(opts, owner)
-        : ((await requestPopoutPreviewRead(opts, owner)) ?? (await readActivePreview(opts, owner)))
+    const result = hasLivePreviewSurface(owner) || !hostHas('webviewPreview')
+      ? await readActivePreview(opts, owner)
+      : ((await requestPopoutPreviewRead(opts, owner)) ?? (await readActivePreview(opts, owner)))
 
     answerValue(request, result)
   })()
@@ -820,6 +818,7 @@ const setupBeat: Handler = ctx => {
 
 /** Method → handler. Every `ServerRequestMap` key the desktop answers. */
 export const SERVER_REQUEST_HANDLERS: Record<string, Handler> = {
+  ...DEVICE_REQUEST_HANDLERS,
   approval,
   clarify,
   'display.install.sudo': displayInstallSudo,

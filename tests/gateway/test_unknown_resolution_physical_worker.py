@@ -10,8 +10,8 @@ import psutil
 import pytest
 
 from thor_cli.process_identity import worker_birth
-from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state import runtime as rt
 
 
 def hello(process):
@@ -22,8 +22,8 @@ def hello(process):
 def _local_reset(db, epoch, logical, child):
     """Publish a local policy receipt and a reset child so the physical transcript
     differs from the logical owner (the managed-worker layout after ``/new``)."""
-    from thor_state_local import commit_local_session
-    from thor_state_local_lineage import reset_local_target
+    from persistence.sqlite.state.local import commit_local_session
+    from persistence.sqlite.state.local_lineage import reset_local_target
     from gateway.config import Platform
     from gateway.session import SessionEntry, SessionSource
     from gateway.session_lifecycle import _now

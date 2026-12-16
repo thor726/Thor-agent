@@ -23,13 +23,27 @@ export const jaApproval: Partial<ApprovalCopy> = {
     title: 'フォルダーアクセス',
     readOnly: '読み取り専用',
     readWrite: '読み取り/書き込み',
+    timedOut: folder =>
+      `リクエストがタイムアウトしました — フォルダー ${folder} へのアクセスは許可されませんでした。Thor にもう一度試すよう依頼してください。`,
     alwaysTitle: 'このフォルダーを常に許可しますか？',
     alwaysDescription:
       'フォルダーがこのプロファイルのサンドボックスに追加されます。Thor はどのチャットでも再度尋ねません。'
   },
   network: {
     title: 'サイトへのアクセス',
+    timedOut: site =>
+      `リクエストがタイムアウトしました — ${site} へのアクセスは許可されませんでした。Thor にもう一度試すよう依頼してください。`,
     alwaysTitle: 'このサイトを常に許可しますか？',
-    alwaysDescription: 'サイトがこのプロファイルの許可済みサイトに追加されます。Thor はどのチャットでも再度尋ねません。'
+    alwaysDescription:
+      'サイトがこのプロファイルの許可済みサイトに追加されます。Thor はどのチャットでも再度尋ねません。'
+  },
+  device: {
+    title: 'このコンピューターで実行しますか？',
+    allowOnce: '今回のみ許可',
+    allowSession: 'このチャットで許可',
+    deny: '拒否',
+    badge: 'あなたのコンピューター',
+    badgeHint: 'エージェントのマシンではなく、あなたのコンピューターで実行されました。',
+    sendFailed: '回答を送信できませんでした'
   }
 }

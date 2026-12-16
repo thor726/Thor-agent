@@ -71,7 +71,7 @@ def test_finalize_settles_session_before_a_successor_can_take_over(tmp_path, mon
     the flush's unconditional ``end_session`` stamps the successor's interval and
     this test fails."""
     from thor_cli import active_sessions
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     home = tmp_path / ".thor"
     monkeypatch.setenv("THOR_HOME", str(home))

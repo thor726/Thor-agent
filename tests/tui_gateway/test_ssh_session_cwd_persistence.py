@@ -12,7 +12,7 @@ import contextlib
 import pytest
 
 from tui_gateway import server
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 class _ImmediateThread:

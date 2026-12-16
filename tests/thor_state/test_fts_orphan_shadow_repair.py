@@ -7,7 +7,7 @@ shadows must survive untouched.
 
 import sqlite3
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _orphan_family(db_path, family: str) -> None:

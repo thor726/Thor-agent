@@ -19,9 +19,7 @@ function queryPath(route: string, values: Record<string, boolean | null | string
   const query = new URLSearchParams()
 
   for (const [key, value] of Object.entries(values)) {
-    if (value !== null && value !== undefined) {
-      query.set(key, String(value))
-    }
+    if (value !== null && value !== undefined) {query.set(key, String(value))}
   }
 
   return `${route}?${query.toString()}`
@@ -74,6 +72,7 @@ export function createBrowserFilesBridge({
   | 'readFileDataUrl'
   | 'readFileDataUrlForAttach'
   | 'readFileText'
+  | 'renamePath'
   | 'saveGatewayFile'
   | 'saveImageFromUrl'
 > {
@@ -131,11 +130,22 @@ export function createBrowserFilesBridge({
         })
       ).href
     },
-    readDir: (path: string) => fsGet<Awaited<ReturnType<Window['thorDesktop']['readDir']>>>('list', path),
+    readDir: (path: string) =>
+      fsGet<Awaited<ReturnType<Window['thorDesktop']['readDir']>>>('list', path),
     readFileDataUrl: readDataUrl,
     readFileDataUrlForAttach: readDataUrl,
     readFileText: (path: string) =>
       fsGet<Awaited<ReturnType<Window['thorDesktop']['readFileText']>>>('read-text', path),
+    renamePath: async (path: string, newName: string) => {
+      const result = await api<{ ok?: boolean; path?: string }>({
+        body: { name: newName, path },
+        method: 'POST',
+        path: '/api/fs/rename',
+        profile: currentProfile()
+      })
+
+      return { path: result?.path || path }
+    },
     saveGatewayFile: async payload => {
       const target = owner(payload.connectionId)
 

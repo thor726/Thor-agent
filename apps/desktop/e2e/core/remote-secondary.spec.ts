@@ -4,7 +4,7 @@
  * default profile only) and has a second, REMOTE connection registered in
  * connections.json — a real `thor serve` the test spawns under a different
  * HOME/THOR_HOME (./remote-helpers.ts) that hosts the bot profile. The user
- * opens that bot from the Bots roster, so the chat is owned by the remote
+ * opens that bot from the sidebar agent list, so the chat is owned by the remote
  * secondary while the window's primary stays local. Only the LLM is faked.
  *
  * Attaching an image that exists only on the client must reach the remote
@@ -193,13 +193,14 @@ test('bot on a remote secondary connection: a client-only image reaches it as by
       )
     })
 
-    await test.step('open the remote bot from the Bots roster', async () => {
-      await page
-        .getByRole('button', { name: 'Bots', exact: true })
-        .or(page.getByRole('tab', { name: 'Bots', exact: true }))
+    await test.step('open the remote bot from the agent list', async () => {
+      // The portal shell lists every gateway's agents in the sidebar; the
+      // remote bot is its own group under the remote gateway.
+      const row = page
+        .getByRole('group', { name: BOT + ' · ' + REMOTE_LABEL, exact: true })
+        .getByRole('button', { name: new RegExp('^' + BOT) })
         .first()
-        .click()
-      const row = page.locator(`[data-slot="bots-roster"] [data-roster-key="${REMOTE_ID}::${BOT}"]`)
+
       await expect(row, 'the remote connection enumerated its bot').toBeVisible({ timeout: 60_000 })
       await row.click()
       // The bot's canonical chat is resumed on a socket to the REMOTE backend, scoped to the bot profile.
@@ -230,7 +231,7 @@ test('bot on a remote secondary connection: a client-only image reaches it as by
         .filter({ visible: true })
         .first()
         .click()
-      await page.getByRole('menuitem', { name: /image/i }).first().click()
+      await page.getByRole('menuitem', { name: /files and photos|image/i }).first().click()
       const chip = page.locator('[data-slot="composer-root"]').getByText(`shot-${nonce}.png`).first()
       await expect(chip).toBeVisible()
       provider.script(U1, [{ text: [`${A1} `, 'saw ', 'it'] }])

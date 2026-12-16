@@ -685,7 +685,7 @@ def test_an_unfetched_release_is_judged_from_github(installation, tmp_path, monk
     responses[f"{api}/git/trees/{release}"] = (200, {"truncated": False, "tree": [
         {"path": "thor_state.py", "type": "blob"}, {"path": "thor_state_common.py", "type": "blob"},
         {"path": "run_agent.py", "type": "blob"}]})
-    responses[f"/thor726/thor-agent/{release}/thor_state.py"] = (200, "from thor_state_common import *\n")
+    responses[f"/thor726/thor-agent/{release}/thor_state.py"] = (200, "from persistence.sqlite.state.common import *\n")
     responses[f"/thor726/thor-agent/{release}/thor_state_common.py"] = (
         200, "SCHEMA_SQL = 'CREATE TABLE IF NOT EXISTS sessions (id)'\n")
     if ledgered:
@@ -765,7 +765,7 @@ def test_a_release_with_the_state_store_inside_the_package_is_judged_by_its_pack
     """After the state store moves under ``thor_agent/`` a root compat shell stays behind. The
     verdict must come from the package's modules, which a top-level tree listing does not show."""
     from thor_cli import source_check
-    from thor_state_common import SCHEMA_SQL
+    from persistence.sqlite.state.common import SCHEMA_SQL
 
     _root, _linked, home, _base, sha, responses, requests, _git = installation
     shell, store = "thor_state.py", "thor_agent/thor_state/common.py"
@@ -795,7 +795,7 @@ def test_unknown_runtime_verdict_expires_but_definite_verdict_does_not(installat
     tree = f"/repos/fixture/fork/git/trees/{sha}"
     module = f"/fixture/fork/{sha}/thor_state_common.py"
     responses[tree] = (200, {"tree": [{"path": "thor_state_common.py", "type": "blob"}]})
-    from thor_state_common import SCHEMA_SQL
+    from persistence.sqlite.state.common import SCHEMA_SQL
     responses[module] = (200, SCHEMA_SQL if runtime else "SCHEMA_SQL = 'old schema'")
     failed_path = tree if failure == "tree" else module
     good = responses[failed_path]

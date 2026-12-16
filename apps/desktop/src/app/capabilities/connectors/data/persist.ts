@@ -2,21 +2,21 @@ import { queryClient } from '@/lib/query-client'
 import { readJson, writeJson } from '@/lib/storage'
 import { type ProfileScope, profileScopeKey } from '@/thor'
 
-import { MCP_CATALOG_KEY } from '../../mcp/mcp-status'
 import type { LocalServerInput } from '../types'
 
 import { CONNECTOR_LIFETIMES, type ConnectorRead, CONNECTORS_QUERY_ROOT } from './keys'
 
-export type PersistedRead = 'bundled' | 'servers' | ConnectorRead
+export type PersistedRead = 'servers' | ConnectorRead
 
-const persists = (read: PersistedRead): boolean =>
-  read === 'bundled' || read === 'servers' || CONNECTOR_LIFETIMES[read].persist
+const persists = (read: PersistedRead): boolean => read === 'servers' || CONNECTOR_LIFETIMES[read].persist
 
 const STORAGE_PREFIX = 'thor.connectors.v4.'
 
+const IDENTITY_KEY = 'thor.connectors.identity.v4'
+
 const PERSIST_MAX_BYTES = 256 * 1024
 
-type PersistedIdentity = 'signed-in'
+type PersistedIdentity = 'guest' | 'signed-in'
 
 interface PersistedEntry {
   at: number
@@ -26,7 +26,6 @@ interface PersistedEntry {
 type PersistedValue = PersistedEntry['data']
 
 interface PersistedBlob {
-  bundled?: PersistedEntry
   catalog?: PersistedEntry
   identity: PersistedIdentity
   list?: PersistedEntry
@@ -36,11 +35,10 @@ interface PersistedBlob {
 
 const keyFor = (scopeKey: string) => `${STORAGE_PREFIX}${scopeKey}`
 
-// No guest identity exists anymore (the Nous free tier is retired), so the
-// connector cache has one identity class. Blobs written under the old 'guest'
-// identity never match and are re-fetched once.
-function currentIdentity(): PersistedIdentity {
-  return 'signed-in'
+const identityOf = (hasGuest: boolean): PersistedIdentity => (hasGuest ? 'guest' : 'signed-in')
+
+function currentIdentity(): PersistedIdentity | null {
+  return readJson<PersistedIdentity>(IDENTITY_KEY)
 }
 
 const READS: ReadonlySet<PersistedValue> = new Set(Object.keys(CONNECTOR_LIFETIMES))
@@ -64,7 +62,6 @@ function readBlob(scopeKey: string): PersistedBlob | null {
 }
 
 const SLOTS = {
-  bundled: 'bundled',
   catalog: 'catalog',
   list: 'list',
   servers: 'servers'
@@ -95,6 +92,10 @@ export interface QuerySeed<T> {
 }
 
 export function seedOptions<T>(scopeKey: ProfileScope, read: PersistedRead, slug?: string): QuerySeed<T> {
+  if (currentIdentity() === null) {
+    return {}
+  }
+
   const blob = readBlob(profileScopeKey(scopeKey))
   const entry = blob ? entryOf(blob, read, slug) : undefined
 
@@ -127,7 +128,7 @@ function trimmed(blob: PersistedBlob): PersistedBlob {
 function store(scopeKey: string, read: PersistedRead, slug: string | undefined, entry: PersistedEntry): void {
   const identity = currentIdentity()
 
-  if (!persists(read) || size(entry) > PERSIST_MAX_BYTES) {
+  if (identity === null || !persists(read) || size(entry) > PERSIST_MAX_BYTES) {
     return
   }
 
@@ -153,16 +154,11 @@ interface ReadTarget {
   slug: string | undefined
 }
 
-/* oxlint-disable anti-slop/no-runtime-typeof -- SAFETY: a react-query key is typed `readonly unknown[]`; this function is the one boundary that parses one into a ReadTarget. */
 function targetOf(queryKey: readonly unknown[]): null | ReadTarget {
   const [root, scopeKey, read, slug] = queryKey
 
   if (typeof scopeKey !== 'string') {
     return null
-  }
-
-  if (root === MCP_CATALOG_KEY[0]) {
-    return { read: 'bundled', scopeKey, slug: undefined }
   }
 
   if (root !== CONNECTORS_QUERY_ROOT || !READS.has(read)) {
@@ -172,7 +168,6 @@ function targetOf(queryKey: readonly unknown[]): null | ReadTarget {
   // SAFETY: READS holds exactly the CONNECTOR_LIFETIMES keys, and `read` is one of them by the check above.
   return { read: read as ConnectorRead, scopeKey, slug: typeof slug === 'string' ? slug : undefined }
 }
-/* oxlint-enable anti-slop/no-runtime-typeof */
 
 const WRITE_DELAY_MS = 500
 
@@ -218,6 +213,7 @@ export function startConnectorPersistence(): () => void {
     timer ??= setTimeout(flush, WRITE_DELAY_MS)
   })
 
+
   return () => {
     stopCache()
 
@@ -241,7 +237,6 @@ function isSeed(value: PersistedValue): value is ServerSeed {
   // SAFETY: an object here; the two field checks below are what make it a ServerSeed.
   const seed = value as Partial<ServerSeed>
 
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- SAFETY: `seed` is a value read back from localStorage; this line is where it becomes a ServerSeed.
   return typeof seed.name === 'string' && typeof seed.enabled === 'boolean'
 }
 

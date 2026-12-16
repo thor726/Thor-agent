@@ -7,7 +7,7 @@ installs get their steward's update command (#75153).
 
 from unittest.mock import patch
 
-import thor_state_wal as thor_state
+from persistence.sqlite.state import wal as thor_state
 
 
 def _hint_for(method):

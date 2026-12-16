@@ -1,13 +1,12 @@
 /**
- * Every gateway's default profile has a door in the condensed profile menu
- * (#106017, #131632). A second registered gateway puts the sidebar rail in fleet mode,
- * which drops the default ↔ all home pill; past the condensed threshold the
- * menu is then the only way to reach a default by pointer. It listed every
- * AT-REST gateway's default (the remote's, or "This device") but never the
- * ACTIVE gateway's own, so on the usual setup the local default vanished
- * while the remote one stayed.
+ * Every gateway's default profile has a door in the portal sidebar's agent
+ * list. The redesign lists each gateway's agents as their own groups, the
+ * default included, on both sides of a switch: the active gateway's default
+ * is marked current, and the at-rest gateway's default stays reachable by
+ * pointer. (The classic shell's condensed fleet menu is the same door in
+ * another shape; this spec drives the shell that ships by default.)
  *
- * Real app, real local backend, real second `thor serve` registered as a
+ * Real app, real local backend, real second thor serve registered as a
  * remote connection; checked from both sides of a switch.
  */
 
@@ -58,29 +57,21 @@ function writeConnectionsRegistry(userDataDir: string, url: string, token: strin
   )
 }
 
-const trigger = (page: Page) => page.locator('[data-slot="profile-rail"] [data-slot="profile-dropdown"]')
+// The default profile's agent group, named for its gateway: the active one
+// carries aria-current, the at-rest one is a plain group with its own row.
+const defaultGroup = (page: Page, gateway: string) =>
+  page.getByRole('group', { name: 'Thor · ' + gateway, exact: true })
 
-async function openMenu(page: Page) {
-  await expect(trigger(page), 'the fleet rail condensed to its menu').toBeVisible()
-  await trigger(page).click()
-  const menu = page.getByRole('menu')
-  await expect(menu).toBeVisible()
+const agentGroup = (page: Page, label: string, gateway: string) =>
+  page.getByRole('group', { name: label + ' · ' + gateway, exact: true })
 
-  return menu
+async function expectActiveDefault(page: Page, gateway: string, where: string) {
+  const group = defaultGroup(page, gateway)
+  await expect(group, where + ': the active gateway default has a group').toBeVisible({ timeout: 90_000 })
+  await expect(group, where + ': the active gateway default is current').toHaveAttribute('aria-current', 'true')
 }
 
-/** The active gateway's own default: a checked radio row with the home glyph. */
-async function expectActiveDefault(page: Page, where: string) {
-  const menu = await openMenu(page)
-  const home = menu.getByRole('menuitemradio', { name: 'default', exact: true })
-  await expect(home, `${where}: the active gateway's default has a row`).toBeVisible()
-  await expect(home).toHaveAttribute('aria-checked', 'true')
-  await expect(home.locator('.codicon-home')).toHaveCount(1)
-
-  return menu
-}
-
-test("the condensed fleet menu lists the active gateway's default on both sides of a switch (#131632)", async () => {
+test("the agent list lists the active gateway's default on both sides of a switch (#131632)", async () => {
   test.setTimeout(240_000)
   const provider = await startScriptedProvider()
   const clientBox = createCoreSandbox('fleet-default-client')
@@ -98,33 +89,26 @@ test("the condensed fleet menu lists the active gateway's default on both sides 
     await waitForInteractive(app, page)
 
     await test.step('on This device: its default is listed beside the remote one', async () => {
-      await expect(trigger(page)).toContainText('default')
-      const menu = await expectActiveDefault(page, 'This device active')
-      await expect(menu.getByRole('menuitemradio', { name: LOCAL_NAMED[0], exact: true })).toBeVisible()
-      const remoteDefault = menu.getByRole('menuitem', { name: `default · ${REMOTE_LABEL}` })
+      await expectActiveDefault(page, 'This device', 'This device active')
+      await expect(agentGroup(page, LOCAL_NAMED[0]!, 'This device')).toBeVisible()
+      const remoteDefault = defaultGroup(page, REMOTE_LABEL)
       await expect(remoteDefault, 'the at-rest remote lists its default').toBeVisible({ timeout: 90_000 })
-      await remoteDefault.click()
+      await expect(remoteDefault).not.toHaveAttribute('aria-current', 'true')
+      await remoteDefault.getByRole('button', { name: /^Thor/ }).first().click()
     })
 
-    await test.step(`on ${REMOTE_LABEL}: its default is listed beside This device`, async () => {
+    await test.step('on ' + REMOTE_LABEL + ': its default is listed beside This device', async () => {
       await expect
-        .poll(
-          async () => {
-            const menu = await openMenu(page)
-            const atRestLocal = await menu
-              .locator('[data-slot="profile-dropdown-gateway"][data-connection-id="local"]')
-              .count()
-            await page.keyboard.press('Escape')
-
-            return atRestLocal
-          },
-          { message: `the window re-homed onto ${REMOTE_LABEL}`, timeout: 120_000, intervals: [1_000, 2_000] }
-        )
-        .toBe(1)
-
-      const menu = await expectActiveDefault(page, `${REMOTE_LABEL} active`)
-      await expect(menu.getByRole('menuitemradio', { name: REMOTE_NAMED[0], exact: true })).toBeVisible()
-      await expect(menu.getByRole('menuitem', { name: /^This device/ }), 'This device at rest').toBeVisible()
+        .poll(async () => defaultGroup(page, REMOTE_LABEL).getAttribute('aria-current'), {
+          message: 'the window re-homed onto ' + REMOTE_LABEL,
+          timeout: 120_000,
+          intervals: [1_000, 2_000]
+        })
+        .toBe('true')
+      await expectActiveDefault(page, REMOTE_LABEL, REMOTE_LABEL + ' active')
+      await expect(agentGroup(page, REMOTE_NAMED[0]!, REMOTE_LABEL)).toBeVisible()
+      await expect(defaultGroup(page, 'This device'), 'This device at rest').toBeVisible()
+      await expect(defaultGroup(page, 'This device')).not.toHaveAttribute('aria-current', 'true')
     })
   } finally {
     await app.close().catch(() => undefined)

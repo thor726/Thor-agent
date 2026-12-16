@@ -11,7 +11,7 @@ import json
 from unittest.mock import MagicMock
 
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from acp_adapter.session import SessionManager
 
 

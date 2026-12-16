@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { renderHook } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,7 +35,7 @@ describe('createBillingApi', () => {
       monthly_cap: null,
       ok: true,
       org_name: 'Nous',
-      portal_url: 'https://llm.thormarket.site/billing',
+      portal_url: 'https://portal.nousresearch.com/billing',
       role: 'OWNER'
     } satisfies BillingStateResponse
 
@@ -52,7 +53,7 @@ describe('createBillingApi', () => {
       error: {
         kind: 'no_payment_method',
         message: 'No saved card.',
-        portal_url: 'https://llm.thormarket.site/billing',
+        portal_url: 'https://portal.nousresearch.com/billing',
         retry_after: 30
       },
       ok: false
@@ -66,7 +67,7 @@ describe('createBillingApi', () => {
       refusal: {
         kind: 'no_payment_method',
         message: 'No saved card.',
-        portalUrl: 'https://llm.thormarket.site/billing',
+        portalUrl: 'https://portal.nousresearch.com/billing',
         retryAfter: 30
       }
     })
@@ -79,7 +80,7 @@ describe('createBillingApi', () => {
       message: 'Monthly spend cap reached.',
       ok: false,
       payload: { remainingUsd: '4.50' },
-      portal_url: 'https://llm.thormarket.site/billing'
+      portal_url: 'https://portal.nousresearch.com/billing'
     })
 
     const api = createBillingApi(requestGatewayMock)
@@ -91,7 +92,7 @@ describe('createBillingApi', () => {
         kind: 'monthly_cap_exceeded',
         message: 'Monthly spend cap reached.',
         payload: { remainingUsd: '4.50' },
-        portalUrl: 'https://llm.thormarket.site/billing'
+        portalUrl: 'https://portal.nousresearch.com/billing'
       }
     })
     expect(requestGatewayMock).toHaveBeenCalledWith('billing.auto_reload', {

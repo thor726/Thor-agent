@@ -44,7 +44,7 @@ def test_run_backup_prunes_older_default_named_zips_but_not_others(tmp_path, mon
 def test_import_restores_the_session_store_with_its_message_uids(tmp_path, monkeypatch):
     """A backup ships state.db as a SQLite snapshot and an import puts it back byte-for-byte: the durable
     message ids come back with the rows."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     thor_home = tmp_path / ".thor"
     thor_home.mkdir()

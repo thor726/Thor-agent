@@ -23,7 +23,7 @@ from tests.conformance.persistence._harness import (
 CLAIMANT = r"""
 import sys, time
 from pathlib import Path
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 db_path = Path({db_path!r})
 barrier = Path({barrier!r})
@@ -48,7 +48,7 @@ N_CLAIMANTS = 8
 
 
 def test_exactly_one_claimant_wins(tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db_path = tmp_path / "state.db"
     barrier = tmp_path / "go"

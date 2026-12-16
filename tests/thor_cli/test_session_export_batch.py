@@ -1,4 +1,4 @@
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_export_all_batches_message_reads_without_changing_export_rows(tmp_path, monkeypatch):

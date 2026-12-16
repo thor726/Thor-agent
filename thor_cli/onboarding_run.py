@@ -51,7 +51,31 @@ def latch_first_install() -> bool:
     return True
 
 
-def set_run(value: bool, *, mark_profile_offered: bool = False) -> None:
+def guide_state() -> dict:
+    """The setup guide durable place: its step and whether a run has started, from the root
+    config onboarding section. Defaults are a fresh guide that has not started."""
+    from thor_cli.config_effective import load_user_config_effective
+
+    section = load_user_config_effective(_root_config()).get("onboarding")
+    section = section if isinstance(section, dict) else {}
+    step = section.get("step")
+    return {"step": step if step in ("preferences", "model") else "preferences",
+            "started": section.get("started") is True}
+
+
+def ack_free_tier_notice() -> None:
+    """Record that the free-tier notice (the onboarding intro) was shown."""
+    from thor_cli import config as config_mod
+
+    path = _root_config()
+    with config_mod._CONFIG_LOCK:
+        config = config_mod.read_user_config_raw(path)
+        section = config_mod._ensure_dict(config, "onboarding")
+        config_mod._ensure_dict(section, "seen")["free_tier_notice"] = True
+        config_mod.atomic_config_write(path, config)
+
+
+def set_run(value: bool, *, mark_profile_offered: bool = False, step: str | None = None) -> None:
     """Persist ``onboarding.run`` (and, with *mark_profile_offered*, ``onboarding.seen.profile_build_offered``)
     in the root ``config.yaml`` as one write, keeping every other key and comment. A failed write raises."""
     from agent.onboarding import PROFILE_BUILD_FLAG
@@ -62,6 +86,12 @@ def set_run(value: bool, *, mark_profile_offered: bool = False) -> None:
         config = config_mod.read_user_config_raw(path)
         section = config_mod._ensure_dict(config, "onboarding")
         section["run"] = value
+        if step in ("preferences", "model"):
+            section["step"] = step
+            section["started"] = True
+        elif not value:
+            section["step"] = "preferences"
+            section["started"] = False
         if mark_profile_offered:
             config_mod._ensure_dict(section, "seen")[PROFILE_BUILD_FLAG] = True
         config_mod.atomic_config_write(path, config)

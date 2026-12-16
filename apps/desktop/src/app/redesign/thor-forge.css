@@ -1,0 +1,336 @@
+/* Thor Forge — the Desktop shell's own visual language.
+ *
+ * Black #07070d and gold #FFD700, the hammer and the lightning bolt, angular
+ * chamfered panels instead of soft pills: the same identity ThorHub and
+ * ThorUI wear, composed for Desktop. This sheet loads last among the
+ * redesign sheets and restyles composition, not behaviour: every route,
+ * data-nav-spot, aria label, keybind and panel toggle stays exactly where
+ * the shell put it. Classic never reads it (every rule is portal-scoped).
+ */
+
+:root[data-shell='portal'] {
+  --thor-forge-black: #07070d;
+  --thor-forge-gold: #ffd700;
+  --thor-forge-gold-deep: #8a6d00;
+  --thor-forge-chamfer: polygon(
+    0 0,
+    calc(100% - 10px) 0,
+    100% 10px,
+    100% 100%,
+    10px 100%,
+    0 calc(100% - 10px)
+  );
+  --thor-forge-chamfer-sm: polygon(
+    0 0,
+    calc(100% - 6px) 0,
+    100% 6px,
+    100% 100%,
+    6px 100%,
+    0 calc(100% - 6px)
+  );
+}
+
+:root[data-shell='portal']:not(.dark) {
+  --thor-forge-gold: #8a6d00;
+}
+
+/* ── Command spine: the global rail ─────────────────────────────────────── */
+
+:root[data-shell='portal'] [data-slot='global-nav'].portal-rail {
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--thor-forge-gold) 7%, transparent), transparent 220px),
+    linear-gradient(90deg, transparent calc(100% - 1px), color-mix(in srgb, var(--thor-forge-gold) 45%, transparent) calc(100% - 1px));
+}
+
+:root[data-shell='portal'] .portal-nav-header {
+  height: auto;
+  min-height: 2.75rem;
+  align-items: flex-start;
+  padding-block-end: 0.625rem;
+  border-block-end: 1px solid color-mix(in srgb, var(--thor-forge-gold) 35%, transparent);
+}
+
+:root[data-shell='portal'] .thor-nav-brand-block {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 0.125rem;
+  opacity: var(--nav-label-opacity);
+  transform: translateX(var(--nav-label-x));
+}
+
+:root[data-shell='portal'] .portal-nav-brand {
+  flex: none;
+  font-size: 1.375rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] .thor-nav-tagline {
+  overflow: hidden;
+  color: var(--thor-forge-gold);
+  font-family: var(--portal-font-signal);
+  font-size: 0.625rem;
+  letter-spacing: 0.22em;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:root[data-shell='portal'] .thor-nav-hammer-badge {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--thor-forge-gold) 55%, transparent);
+  background: var(--thor-forge-black);
+  clip-path: var(--thor-forge-chamfer-sm);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+
+:root[data-shell='portal'] .thor-nav-hammer-badge:hover {
+  border-color: var(--thor-forge-gold);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--thor-forge-gold) 40%, transparent), 0 0 18px color-mix(in srgb, var(--thor-forge-gold) 25%, transparent);
+}
+
+:root[data-shell='portal'] .thor-nav-hammer-badge:focus-visible {
+  outline: var(--portal-focus-ring-width) solid var(--portal-focus-ring-color);
+  outline-offset: var(--portal-focus-ring-offset);
+}
+
+:root[data-shell='portal'] .thor-nav-section-label {
+  padding: 0.75rem 0.625rem 0.25rem;
+  color: color-mix(in srgb, var(--thor-forge-gold) 85%, var(--portal-text-primary));
+  font-family: var(--portal-font-signal);
+  font-size: 0.625rem;
+  letter-spacing: 0.28em;
+  line-height: 1.4;
+  opacity: var(--nav-label-opacity);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+:root[data-shell='portal'] [data-collapsed='true'] .thor-nav-section-label {
+  display: none;
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row {
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer-sm);
+  font-family: var(--portal-font-display);
+  font-size: 0.9375rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row::before {
+  position: absolute;
+  inset-block: 6px;
+  inset-inline-start: 0;
+  width: 3px;
+  background: transparent;
+  clip-path: polygon(0 0, 100% 18%, 100% 100%, 0 82%);
+  content: '';
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row:is([aria-current='page'], [aria-expanded='true']) {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--thor-forge-gold) 26%, transparent),
+    color-mix(in srgb, var(--thor-forge-gold) 8%, transparent) 70%,
+    transparent
+  );
+  color: var(--portal-text-primary);
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row:is([aria-current='page'], [aria-expanded='true'])::before {
+  background: var(--thor-forge-gold);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--thor-forge-gold) 65%, transparent);
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row-icon {
+  border: 1px solid color-mix(in srgb, var(--thor-forge-gold) 30%, transparent);
+  background: color-mix(in srgb, var(--thor-forge-black) 55%, transparent);
+  clip-path: var(--thor-forge-chamfer-sm);
+  padding: 0.3125rem;
+  box-sizing: content-box;
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-nav-row:is([aria-current='page'], [aria-expanded='true']) .portal-nav-row-icon {
+  border-color: var(--thor-forge-gold);
+  color: var(--thor-forge-gold);
+}
+
+:root[data-shell='portal'] [data-slot='global-nav'] .portal-rail-divider {
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--thor-forge-gold) 55%, transparent), transparent);
+}
+
+/* ── Stage frame: corner brackets over the workspace ────────────────────── */
+
+:root[data-shell='portal'] [data-tree-group] > [data-zone-body] {
+  position: relative;
+}
+
+:root[data-shell='portal'] [data-slot='composer-root'] {
+  position: relative;
+}
+
+/* ── Forge console: the composer ────────────────────────────────────────── */
+
+:root[data-shell='portal'] [data-portal-composer] [data-slot='composer-surface'],
+:root[data-shell='portal'] [data-slot='composer-dock'] [data-slot='composer-root'] {
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer);
+}
+
+:root[data-shell='portal'] .portal-composer-edge {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--thor-forge-gold) 85%, transparent) 18%,
+    var(--thor-forge-gold) 50%,
+    color-mix(in srgb, var(--thor-forge-gold) 85%, transparent) 82%,
+    transparent
+  );
+}
+
+:root[data-shell='portal'] [data-slot='composer-root']:focus-within .portal-composer-edge {
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--thor-forge-gold) 70%, transparent));
+}
+
+/* ── Page headers and cards ─────────────────────────────────────────────── */
+
+:root[data-shell='portal'] .portal-page-header h1,
+:root[data-shell='portal'] [data-page-surface] h1 {
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] .portal-page-header-block {
+  border-block-end: 2px solid color-mix(in srgb, var(--thor-forge-gold) 60%, transparent);
+  padding-block-end: 1rem;
+}
+
+:root[data-shell='portal'] :is(.discovery-welcome-card, [data-slot='card']) {
+  border: 1px solid color-mix(in srgb, var(--thor-forge-gold) 28%, transparent);
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer);
+}
+
+/* ── Welcome and landing hero ───────────────────────────────────────────── */
+
+:root[data-shell='portal'] .thor-welcome-hero {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-inline: var(--discovery-welcome-inset, 2rem);
+}
+
+:root[data-shell='portal'] .thor-welcome-hero .discovery-welcome-eyebrow {
+  color: var(--thor-forge-gold);
+  letter-spacing: 0.3em;
+}
+
+:root[data-shell='portal'] .discovery-welcome-title {
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] .discovery-welcome-place {
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer-sm);
+}
+
+:root[data-shell='portal'] .discovery-welcome-places > li[data-active] .discovery-welcome-place {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--thor-forge-gold) 22%, transparent),
+    color-mix(in srgb, var(--thor-forge-gold) 6%, transparent)
+  );
+  box-shadow: inset 3px 0 0 var(--thor-forge-gold);
+}
+
+:root[data-shell='portal'] .discovery-welcome-glyph {
+  color: var(--thor-forge-gold);
+}
+
+:root[data-shell='portal'] .discovery-welcome-action[data-size] {
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer-sm);
+  font-family: var(--portal-font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] .discovery-landing-greeting {
+  position: relative;
+}
+
+:root[data-shell='portal'] .thor-landing-mark {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-block-end: 1rem;
+}
+
+:root[data-shell='portal'] .thor-landing-tagline {
+  color: var(--thor-forge-gold);
+  font-family: var(--portal-font-signal);
+  font-size: 0.6875rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+
+/* ── Status chips and floating surfaces ─────────────────────────────────── */
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-chip'] > *,
+:root[data-shell='portal'] [data-slot='portal-status-bar-toggle'] {
+  border: 1px solid color-mix(in srgb, var(--thor-forge-gold) 35%, transparent);
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer-sm);
+}
+
+:root[data-shell='portal'] [data-slot='portal-status-bar-toggle'] > span {
+  mask: none;
+  clip-path: polygon(55% 0, 15% 55%, 42% 55%, 30% 100%, 85% 42%, 55% 42%);
+  background: var(--thor-forge-gold);
+}
+
+:root[data-shell='portal']
+  :is(
+    [data-slot='dialog-content'],
+    [data-slot='dropdown-menu-content'],
+    [data-slot='dropdown-menu-sub-content'],
+    [data-slot='context-menu-content'],
+    [data-slot='context-menu-sub-content'],
+    [data-slot='select-content'],
+    [data-slot='popover-content']
+  ) {
+  border: 1px solid color-mix(in srgb, var(--thor-forge-gold) 30%, transparent);
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer);
+}
+
+/* ── Buttons and tabs ───────────────────────────────────────────────────── */
+
+:root[data-shell='portal'] :is(button, a)[data-size][data-variant='default'] {
+  border-radius: 0;
+  clip-path: var(--thor-forge-chamfer-sm);
+  font-family: var(--portal-font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+:root[data-shell='portal'] [data-zone-tabstrip] [role='tab'][data-active='true'] {
+  box-shadow: inset 0 -2px 0 var(--thor-forge-gold);
+}

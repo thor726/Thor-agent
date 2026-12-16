@@ -11,6 +11,7 @@ import { triggerHaptic } from '@/lib/haptics'
 import { billingCtaLabel, clearBillingBlock, runBillingRecovery, setBillingBlock } from '@/store/billing-block'
 import { clearSettledClarifyRequest } from '@/store/clarify'
 import { setSessionCompacting } from '@/store/compaction'
+import { refreshBackgroundProcesses } from '@/store/composer-status'
 import { notify } from '@/store/notifications'
 import { continueReplyPause, endContinuedReplyPause, markReplyPaused } from '@/store/paused-replies'
 import { flashPetActivity, markPetUnread, setPetActivity } from '@/store/pet'
@@ -21,12 +22,14 @@ import { refreshSupportedSessionControlAfterTurn } from '@/store/session-control
 import { $focusedStoredSessionId } from '@/store/session-focus'
 import { $sessionStates } from '@/store/session-states'
 import { lightDesktopMessagingCompletion } from '@/store/session-unread'
+import { noteTaskFinished } from '@/store/starter-ideas'
 import { pruneFinishedSessionSubagents } from '@/store/subagents'
 import { clearActiveSessionTodos } from '@/store/todos'
 
 import { continueStoppedReply } from '../interrupted-reply'
 import { segmentStamp } from '../segment-identity'
 
+import { oweTurnEndReport } from './turn-end-report'
 import type { GatewayEventContext } from './types'
 
 function firstBillingLine(text: string): string {
@@ -91,7 +94,7 @@ function turnFailure(payload: GatewayEventPayload | undefined, finalText: string
   return {
     error: coerceGatewayText(payload.error).trim() || finalText || 'Thor reported an error',
     partial: Boolean(payload.partial),
-    surface: parseErrorSurface(payload.error_surface)
+    surface: parseErrorSurface(payload.error_surface, coerceGatewayText(payload.error) || finalText)
   }
 }
 
@@ -436,12 +439,10 @@ export function handleMessageStreamEvent(ctx: GatewayEventContext): boolean {
     const finalText = coerceGatewayText(payload?.text) || coerceGatewayText(payload?.rendered)
 
     // This turn's end-of-turn report is still to come, and may arrive after the
-    // next turn's message.start (ClientSessionState.turnEndReportOwed). Not when
+    // next turn's message.start (ClientSessionState.turnEndReportsOwed). Not when
     // the report already settled the turn ahead of this frame (#119569): the turn
     // is then neither live nor stopped here.
-    deps.updateSessionState(sessionId, state =>
-      (state.turnLive || state.interrupted) && !state.turnEndReportOwed ? { ...state, turnEndReportOwed: true } : state
-    )
+    deps.updateSessionState(sessionId, state => oweTurnEndReport(state))
 
     // The view mirrors this runtime only while bound to it (settled-turns.ts).
     noteTurnSettled(sessionId, deps.activeSessionIdRef.current === sessionId)
@@ -511,6 +512,14 @@ export function handleMessageStreamEvent(ctx: GatewayEventContext): boolean {
       if (isActiveEvent) {
         setCurrentUsage(current => mergeUsage(current, payload.usage))
       }
+    }
+
+    // A turn may have left background work running without a terminal
+    // tool.complete ever arriving: re-read the process list at turn end.
+    void refreshBackgroundProcesses(sessionId)
+
+    if (payload?.status === 'complete' && finalText.trim()) {
+      noteTaskFinished(sessionId)
     }
 
     // Refresh only the structured-control sessions already proven capable.

@@ -15,8 +15,8 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_dbfile import collect_state_db_stats, count_db_holders
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.dbfile import collect_state_db_stats, count_db_holders
 
 
 @pytest.fixture()

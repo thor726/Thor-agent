@@ -2,7 +2,7 @@
 import pytest
 
 from agent.title_generator import _persist_session_title
-from thor_state_runtime import RuntimeStoreError, mutate_worker_execution
+from persistence.sqlite.state.runtime import RuntimeStoreError, mutate_worker_execution
 from tests.thor_state.test_runtime_worker_lifecycle import setup_store
 
 

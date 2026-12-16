@@ -26,7 +26,7 @@ import pytest
 import tools.approval as approval_module
 from tools import approval_context
 from cli import ThorCLI
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 SESSION_ID = "yolo_persist_session"

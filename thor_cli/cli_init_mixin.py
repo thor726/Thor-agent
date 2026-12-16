@@ -12,7 +12,7 @@ import queue
 import threading
 from datetime import datetime
 from thor_cli.fallback_config import get_fallback_chain
-from thor_state_ids import new_session_id
+from persistence.sqlite.state.ids import new_session_id
 from pathlib import Path
 from rich.console import Console
 from typing import Any, Dict, List, Optional
@@ -138,6 +138,8 @@ class CLIInitMixin:
         self.resume_display = display.get("resume_display", "full")  # "full" | "minimal"
         self.bell_on_complete = display.get("bell_on_complete", False)
         self.bell_on_prompt = display.get("bell_on_prompt", False)  # bell when a blocking modal opens
+        self.program_status_enabled = bool(display.get("program_status", True))
+        self.program_resume_enabled = bool(display.get("program_resume", True))
         self.show_reasoning = display.get("show_reasoning", True)
         self.reasoning_full = display.get("reasoning_full", False)
         _configure_output_history(
@@ -437,7 +439,7 @@ class CLIInitMixin:
             # the store before relying on resume.
             self._session_db_unavailable = True
             logger.warning("Failed to initialize SessionDB — session will NOT be indexed for search: %s", e)
-            from thor_state_user_copy import describe_storage_failure, storage_failure_details
+            from persistence.sqlite.state.user_copy import describe_storage_failure, storage_failure_details
             from agent.i18n import t
             failure = describe_storage_failure(e)
             def _present_store_warning():
@@ -486,7 +488,7 @@ class CLIInitMixin:
         from thor_cli.gateway_session_store import GatewaySessionStore
         store = getattr(self, "_session_db", None)
         if not isinstance(store, GatewaySessionStore) or not getattr(self, "_gateway_session_open", False):
-            from thor_state_ids import new_session_id
+            from persistence.sqlite.state.ids import new_session_id
             return new_session_id(now)
         from thor_cli.gateway_owner_restart import through_owner_restart
         if branch_of:

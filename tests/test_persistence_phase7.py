@@ -13,7 +13,7 @@ import process_identity
 import session_keys
 import session_rescue
 import storage_limits
-import thor_state_pidns
+from persistence.sqlite.state import pidns as thor_state_pidns
 from persistence.core.keys import (
     profile_from_session_key_namespace,
     session_key_profile,
@@ -65,7 +65,7 @@ def test_holder_process_is_dead():
 
 
 def test_thor_state_dead_holder_alias():
-    from thor_state import _compression_lock_holder_process_is_dead
+    from persistence.sqlite.state.session_db import _compression_lock_holder_process_is_dead
 
     assert _compression_lock_holder_process_is_dead("garbage") is False
     assert _compression_lock_holder_process_is_dead(f"pid={os.getpid()}") is False

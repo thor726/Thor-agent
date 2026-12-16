@@ -35,15 +35,16 @@ import {
   type CoreSandbox,
   createCoreSandbox,
   currentSessionId,
+  dismissWelcome,
   DESKTOP_ROOT,
   freePort,
-  thorCli,
   launchCoreApp,
   recordWebSockets,
   REPO_ROOT,
   sandboxProcesses,
   send,
   storedSessionForMarker,
+  thorCli,
   waitForInteractive,
   webappLaunchLink,
   writeProviderHome
@@ -163,7 +164,7 @@ test('the gateway serves the Webapp and runs every turn its browser sends', asyn
     await assertTranscriptOracle(page, ws, provider, { sessionId, expectUserMarkers: [U(1)] }, 'webapp turn')
 
     // Reload resumes the chat on the same gateway.
-    await page.reload()
+    await page.reload().catch(() => page.reload())
     await expect(composer(page)).toBeVisible({ timeout: 120_000 })
     await expect(page.getByText(A(1)).first()).toBeVisible({ timeout: 60_000 })
     expect(backendProcesses(sandbox).map(proc => proc.pid)).toEqual([gateway.pid])
@@ -173,7 +174,7 @@ test('the gateway serves the Webapp and runs every turn its browser sends', asyn
     process.kill(gateway.pid, 'SIGKILL')
     await expect.poll(() => alive(gateway.pid), { timeout: 30_000 }).toBe(false)
     webappLaunchLink(sandbox)
-    await page.reload()
+    await page.reload().catch(() => page.reload())
     await expect(composer(page)).toBeVisible({ timeout: 120_000 })
     provider.script(U(2), [{ text: [`${A(2)} `, 'after ', 'the ', 'gateway ', 'came ', 'back'] }])
     await send(page, `${U(2)} still there`, 'Enter', ws)
@@ -190,7 +191,7 @@ test('the gateway serves the Webapp and runs every turn its browser sends', asyn
     // Signing out replaces the browser credential: the tab loses access.
     const signedOut = thorWebapp(sandbox, '--sign-out')
     expect(signedOut.code, signedOut.output).toBe(0)
-    await page.reload()
+    await page.reload().catch(() => page.reload())
     await expect(composer(page)).toBeHidden({ timeout: 60_000 })
   } finally {
     await browser?.close().catch(() => undefined)
@@ -256,7 +257,7 @@ test('a Webapp tab opened on a named profile runs and reads that profile', async
     await expect(page.getByText(A(1)).first()).toBeVisible({ timeout: 120_000 })
     await expect(ended).toHaveCount(0)
 
-    await page.reload()
+    await page.reload().catch(() => page.reload())
     await expect(composer(page)).toBeVisible({ timeout: 120_000 })
     expect(new URL(page.url()).searchParams.get('profile')).toBe('p2')
     await expect(page.getByText(A(1)).first()).toBeVisible({ timeout: 60_000 })
@@ -501,12 +502,13 @@ test('signing out of a Webapp behind sign-in signs the browser out', async () =>
     expect(signedOut.output).toMatch(/closed [1-9]\d* browser connections?\./)
     expect(signedOut.output).toContain('Every browser login behind sign-in has ended')
     expect((await page.request.get(`${origin}/api/sessions`)).status()).toBe(401)
-    await page.reload()
+    await page.reload().catch(() => page.reload())
     await expect(page).toHaveURL(/\/login/, { timeout: 60_000 })
     await expect(composer(page)).toBeHidden()
 
     expect((await signIn()).status()).toBe(200)
     await page.goto(`${origin}/`)
+    await dismissWelcome(page)
     await expect(composer(page)).toBeVisible({ timeout: 120_000 })
   } finally {
     await browser?.close().catch(() => undefined)

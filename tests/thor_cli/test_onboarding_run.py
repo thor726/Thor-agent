@@ -10,7 +10,7 @@ import pytest
 
 from thor_cli import onboarding_run, profiles
 from thor_cli.config import read_user_config_raw
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture
@@ -108,3 +108,12 @@ def test_named_profile_launch_uses_the_root_file(root, monkeypatch):
     (work / "config.yaml").write_text("onboarding:\n  run: true\n", encoding="utf-8")
     onboarding_run.set_run(False)
     assert onboarding_run.should_run() is False
+
+
+def test_guide_step_round_trips_and_clears_on_finish(root):
+    assert onboarding_run.guide_state() == {"step": "preferences", "started": False}
+    onboarding_run.set_run(True, step="model")
+    assert onboarding_run.guide_state() == {"step": "model", "started": True}
+    assert onboarding_run.should_run() is True
+    onboarding_run.set_run(False)
+    assert onboarding_run.guide_state() == {"step": "preferences", "started": False}

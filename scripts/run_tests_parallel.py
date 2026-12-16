@@ -164,6 +164,15 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # subprocesses). The remaining 28 include 24 replay-mutation params
     # that each run the replay twice, so ~1550s expected; 1800s headroom.
     "tests/ci/test_update_ci_routing.py": 1800.0,
+    # CI 49726582229 (Python 2/3, 32 workers): both files SIGKILL'd at the
+    # 600 s flat cap with every reached test passing. error_classifier is
+    # 139 tests and was past 93% at the kill; 900 s is the kill point plus
+    # 50% headroom. managed_worker_lineage spawns a real gateway daemon per
+    # case (7 cases, 3 done + 2 xfail at the kill; healthy cached duration
+    # 242 s unloaded, but the shard did not restore the cache so the flat
+    # cap applied); 1200 s covers the remaining cases at the measured rate.
+    "tests/agent/test_error_classifier.py": 900.0,
+    "tests/gateway/test_managed_worker_lineage.py": 1200.0,
     # 19 real-PowerShell tests; 18 passed in ~290s (~17s each, cold
     # windows.ps1 starts under 16-worker load). The last test's own
     # deadlines sum to ~360s worst case, so ~650s worst case for the
@@ -222,9 +231,24 @@ _FILE_TIMEOUT_OVERRIDES: dict[str, float] = {
     # ~300 s is ~5500 s; 7200 s headroom, the same bound as the three-cell crash
     # files.
     "tests/e2e/core/windows_update/test_pause_durable.py": 7200.0,
-    # gateway_across_update: passed at 3550.2 s, 50 s under the flat cap — a flake
-    # waiting for a slower runner; 5400 s is the kill point plus 50% headroom.
-    "tests/e2e/core/windows_update/test_gateway_across_update.py": 5400.0,
+    # gateway_across_update: CI 49324278092 hit the old 5400 s cap mid-first-update (install 1958 s + gateway-phase lock queue; a sibling waited 2948 s), no assertion failure. Same worst case as siblings (install ~1900 + lock cap 3600 + updates/teardown ~700), so 7200 s.
+    "tests/e2e/core/windows_update/test_gateway_across_update.py": 7200.0,
+    # pause_custody: CI 49617712646 SIGKILL'd it at the 3600 s flat cap (six
+    # cells, a real install plus a real gateway restart per cell, no assertion
+    # failure; 35 sibling tests passed). It never entered this table, so it
+    # kept the flat cap its sibling pause_durable outgrew at rc.12. Same worst
+    # case (install ~1900 s + gateway-phase lock queue + cells/teardown), so
+    # 7200 s, the pause_durable bound.
+    "tests/e2e/core/windows_update/test_pause_custody.py": 7200.0,
+    # update_spares_other_installs: two real installs plus an update behind
+    # the job-wide lock; passed CI 49617712646 but carries the same flat-cap
+    # risk its siblings hit at rc.10-rc.13 and again in that run. Same worst
+    # case, so 7200 s before it becomes the next killed file.
+    "tests/e2e/core/windows_update/test_update_spares_other_installs.py": 7200.0,
+    # upgrade_over_old_gateway: eleven tests over an old-release install plus
+    # update behind the job-wide lock; passed CI 49617712646 on the flat cap
+    # with the same worst case as its siblings, so 7200 s.
+    "tests/e2e/core/windows_update/test_upgrade_over_old_gateway.py": 7200.0,
     # update_lock_tree: passed at 3222.2 s, 378 s margin; runtimes swung by
     # thousands of seconds between rc.10/rc.11/rc.12 (damaged_checkout 2330 s
     # then 5403 s), so a 10% margin is not a bound. rc.13 run 47231143019

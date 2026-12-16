@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { atom } from 'nanostores'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type * as ProfileTagModule from '@/app/chat/profile-tag'
 import type * as SessionStore from '@/store/session'
 import type * as SessionStatesStore from '@/store/session-states'
 import type * as ThorModule from '@/thor'
@@ -72,7 +73,10 @@ vi.mock('@/i18n', () => ({
     }
   })
 }))
-vi.mock('@/app/chat/profile-tag', () => ({ ProfileTag: () => null }))
+vi.mock('@/app/chat/profile-tag', async importOriginal => ({
+  ...(await importOriginal<typeof ProfileTagModule>()),
+  ProfileTag: () => null
+}))
 vi.mock('@/app/chat/session-drag', () => ({ startSessionDrag: vi.fn() }))
 vi.mock('@/thor', async importOriginal => ({
   ...(await importOriginal<typeof ThorModule>()),

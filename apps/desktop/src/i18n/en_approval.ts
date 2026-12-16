@@ -29,12 +29,24 @@ export const enApproval: ApprovalCopy = {
     title: 'Folder access',
     readOnly: 'Read only',
     readWrite: 'Read and write',
+    timedOut: folder =>
+      `The request timed out — access to the folder ${folder} was not granted. Ask Thor to try again.`,
     alwaysTitle: 'Always allow this folder?',
     alwaysDescription: 'The folder is added to this profile’s sandbox. Thor won’t ask again for it in any chat.'
   },
   network: {
     title: 'Website access',
+    timedOut: site => `The request timed out — access to ${site} was not granted. Ask Thor to try again.`,
     alwaysTitle: 'Always allow this site?',
     alwaysDescription: 'The site is added to this profile’s allowed sites. Thor won’t ask again for it in any chat.'
+  },
+  device: {
+    title: 'Run on your computer?',
+    allowOnce: 'Allow once',
+    allowSession: 'Allow for this chat',
+    deny: 'Deny',
+    badge: 'Your computer',
+    badgeHint: 'This ran on your computer, not where the agent runs.',
+    sendFailed: 'Could not send your answer'
   }
 }

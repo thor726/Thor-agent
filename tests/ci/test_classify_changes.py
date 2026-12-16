@@ -450,10 +450,6 @@ CASES = {
     ),
     # Catalog entry data runs the catalog tests INSTEAD of the Python suite.
     "catalog entry → catalog only": (["plugin-catalog/foo.yaml"], _lanes(catalog=True)),
-    "catalog entry + email map → catalog only": (
-        ["plugin-catalog/foo.yaml", "contributors/emails/a@example.com"],
-        _lanes(catalog=True),
-    ),
     # The rules README is mirrored by a docs-page test, so it keeps the suite.
     "catalog README → python": (["plugin-catalog/README.md"], _lanes(python=True)),
     # Its code examples are held to the plugin API by a Python test.
@@ -828,7 +824,6 @@ def test_catalog_lane_runs_every_test_that_reads_the_shipped_catalog():
     for must in (
         "tests/thor_cli/test_plugin_catalog.py",
         "tests/scripts/test_validate_plugin_catalog.py",
-        "tests/scripts/test_contributor_map.py",
         "tests/website/test_extract_plugins.py",
     ):
         assert must in files

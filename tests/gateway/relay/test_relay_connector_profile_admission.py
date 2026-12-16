@@ -108,7 +108,7 @@ def _replies(outgoing, chat_id):
 
 
 def _requests(authority):
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     rows = []
     for sid in list(authority.sessions):
         rows += list_session_admissions(authority.db, session_id=sid, pending_only=False)
@@ -162,7 +162,7 @@ def _reserve_homes(tmp_path, monkeypatch, names):
     root.mkdir(mode=0o700)
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
     monkeypatch.setenv('THOR_HOME', str(root))
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, 'DEFAULT_DB_PATH', thor_state._IMPORT_DEFAULT_DB_PATH)
     homes = [('default', root)]
     for name in names:
@@ -178,7 +178,7 @@ async def test_multiplexed_gateway_admits_a_connector_stamped_profile_into_its_o
     from gateway.run_runtime import initialize_gateway_runtime
     from gateway.runtime_ownership import process_ownership
     from gateway.session_envelope import restore_native
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     root, homes = _reserve_homes(tmp_path, monkeypatch, names=('work',))
     work = homes[1][1]

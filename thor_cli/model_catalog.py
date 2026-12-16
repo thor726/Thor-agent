@@ -290,6 +290,29 @@ def refresh_interval_seconds() -> float:
     return max(60.0, _load_catalog_config()["ttl_hours"] * 3600.0)
 
 
+def _openrouter_configured() -> bool:
+    """True when this profile actually uses OpenRouter (key, mirror, or selected provider).
+
+    The gateway's background refresh must not contact a provider the user never
+    configured: a long-lived session on another provider would otherwise egress
+    to the OpenRouter host every TTL window for a picker nobody opened.
+    """
+    try:
+        from agent.secret_scope import get_secret_str
+        if (get_secret_str("OPENROUTER_API_KEY", "") or "").strip():
+            return True
+        if (get_secret_str("OPENROUTER_BASE_URL", "") or "").strip():
+            return True
+    except Exception:
+        pass
+    try:
+        from thor_cli.config import load_config_readonly
+        model = (load_config_readonly() or {}).get("model") or {}
+        return str(model.get("provider") or "").strip().lower() == "openrouter"
+    except Exception:
+        return False
+
+
 def refresh_catalogs() -> bool:
     """Force-refresh every remote catalog the picker reads (manifest, OpenRouter live list, and the
     OpenRouter models (the only live reader besides the manifest), writing each disk cache so the
@@ -299,12 +322,13 @@ def refresh_catalogs() -> bool:
         return False
     clear_fetch_backoff()  # provider overrides are re-asked too, not only the forced manifest
     catalog = get_catalog(force_refresh=True)
-    try:
-        from thor_cli.models import fetch_openrouter_models
+    if _openrouter_configured():
+        try:
+            from thor_cli.models import fetch_openrouter_models
 
-        fetch_openrouter_models(force_refresh=True)
-    except Exception:
-        logger.debug("provider catalog refresh failed", exc_info=True)
+            fetch_openrouter_models(force_refresh=True)
+        except Exception:
+            logger.debug("provider catalog refresh failed", exc_info=True)
     return bool(catalog)
 
 

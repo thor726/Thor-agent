@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli import session_recovery
 from thor_cli import session_schema_history
 from thor_cli.session_lost_and_found import (

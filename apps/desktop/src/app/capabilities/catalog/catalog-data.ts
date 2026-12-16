@@ -49,12 +49,15 @@ export interface CatalogEntry {
   /** 1-based curated hero rank from the catalog feed (`catalog-curation.json`). */
   featured?: number
   search: string
+  /** Name and identifier in search form (see `searchText`), for name-first ranking. */
+  searchNames: string[]
+  /** Tools, commands, category, author and tags in search form, the ranker's metadata tier. */
+  searchMetadata: string
 }
 
 // The public domain redirects here without CORS headers on the redirect.
 // Use the docs' actual static host, not GitHub's API or repository endpoints.
-// Raw GitHub copy of the generated docs API (no docs host is deployed for this fork).
-const CATALOG_BASE = 'https://raw.githubusercontent.com/thor726/Thor-agent/main/website/static/api'
+const CATALOG_BASE = 'https://nousresearch.github.io/thor-agent/docs/api'
 /** A download with no new bytes for this long is aborted (inactivity, not total time). */
 const CATALOG_STALL_MS = 60_000
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -87,7 +90,27 @@ function webUrl(value: unknown): string | null {
 export const catalogLabel = (value: string) =>
   value.includes('.') ? value : value.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
 
+/** The author line beside the source badge: empty when there is no author or it would only repeat the badge. */
+export const catalogAuthor = ({ author, source }: Pick<CatalogEntry, 'author' | 'source'>) =>
+  author.toLowerCase() === catalogLabel(source).toLowerCase() ? '' : author
+
 const isoDate = (value: unknown) => (Number.isFinite(Date.parse(text(value))) ? text(value) : undefined)
+
+/** Search form of text or a query: lowercase, `-`/`_` read as spaces, whitespace collapsed. */
+export function searchText(value: string) {
+  const lower = value.toLowerCase()
+
+  // Most names are already plain words; skip the regex pass over a 100k-row feed when nothing changes.
+  return /[-_\s]/.test(lower) ? lower.replace(/[-_\s]+/g, ' ').trim() : lower
+}
+
+/** Name and identifier in search form, once each (they are usually the same slug). */
+function searchNames(name: string, identifier: string) {
+  const byName = searchText(name)
+  const byIdentifier = identifier === name ? byName : searchText(identifier)
+
+  return byIdentifier === byName ? [byName] : [byName, byIdentifier]
+}
 
 /** Where an entry points: install id, source/docs links, artwork. */
 function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: string) {
@@ -103,8 +126,7 @@ function catalogLinks(kind: CatalogKind, row: any, rawName: string, source: stri
         : null,
     sourceUrl: webUrl(row.repo || row.sourceUrl),
     docsUrl:
-      webUrl(row.docsUrl) ||
-      (text(row.docsPath) ? `${CATALOG_ORIGIN}/docs/user-guide/skills/${text(row.docsPath)}` : null),
+      webUrl(row.docsUrl) || (text(row.docsPath) ? `${CATALOG_ORIGIN}/docs/user-guide/skills/${text(row.docsPath)}` : null),
     imageUrl: curationOwnsArtwork(kind, row) ? officialCatalogArtwork(kind, row) : catalogImageUrl(row.image),
     screenshots:
       kind === 'plugins'
@@ -172,6 +194,8 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
     ...catalogSignals(kind, row),
     search: [
       name,
+      identifier,
+      catalogLabel(name),
       description,
       text(row.overview),
       author,
@@ -188,7 +212,12 @@ function catalogEntry(kind: CatalogKind, row: any): CatalogEntry {
     ]
       .filter(Boolean)
       .join(' ')
-      .toLowerCase()
+      .toLowerCase(),
+    // Normalized once here, off the typing path: per-keystroke normalization of a 100k-row feed
+    // cost ~180 ms on a one-letter search. The display label (`catalogLabel`) normalizes to the
+    // same text as the name, so name and identifier cover it.
+    searchNames: searchNames(name, identifier),
+    searchMetadata: searchText([...tools, ...commands, category, categoryLabel, author, ...tags].filter(Boolean).join(' '))
   }
 }
 
@@ -270,9 +299,7 @@ export async function fetchCatalog(kind: CatalogKind): Promise<CatalogEntry[]> {
     // Chromium can turn our abort into "The user aborted a request." The
     // controller, not that browser-dependent exception name, owns the cause.
     if (controller.signal.aborted) {
-      throw new Error(
-        `Catalog download timed out after ${CATALOG_STALL_MS / 1000} seconds without progress. Please try again.`
-      )
+      throw new Error(`Catalog download timed out after ${CATALOG_STALL_MS / 1000} seconds without progress. Please try again.`)
     }
 
     throw error
@@ -296,18 +323,40 @@ const catalogQuery = (kind: CatalogKind) =>
     retry: false
   })
 
-export function useCatalog(kind: CatalogKind) {
+export function useCatalog(kind: CatalogKind, wanted = true) {
   return useQuery({
     ...catalogQuery(kind),
     // A failed catalog stays parked across remounts (tab switches) until the
-    // user explicitly chooses Try again.
-    enabled: query => query.state.status !== 'error'
+    // user explicitly chooses Try again. A page that lists only what is installed never asks.
+    enabled: query => wanted && query.state.status !== 'error'
   })
 }
 
 /** Warm a catalog while the browser is idle so switching tabs doesn't pay the fetch + parse. */
 export function prefetchCatalogWhenIdle(kind: CatalogKind) {
-  const id = requestIdleCallback(() => void queryClient.prefetchQuery(catalogQuery(kind)), { timeout: 5_000 })
+  const prefetch = () => void queryClient.prefetchQuery(catalogQuery(kind))
 
-  return () => cancelIdleCallback(id)
+  if (typeof window.requestIdleCallback === 'function') {
+    let cancelled = false
+
+    const id = window.requestIdleCallback(() => {
+      if (!cancelled) {
+        prefetch()
+      }
+    }, { timeout: 5_000 })
+
+    return () => {
+      cancelled = true
+
+      if (typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(id)
+      }
+    }
+  }
+
+  const id = window.setTimeout(prefetch, 0)
+
+  return () => {
+    window.clearTimeout(id)
+  }
 }

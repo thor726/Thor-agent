@@ -15,7 +15,7 @@ from thor_cli.session_export import iter_user_prompt_records
 from thor_cli.session_export_html import generate_multi_session_html_export
 from thor_cli.session_export_md import _iso_timestamp
 from thor_cli.sessions_cmd import _cmd_list
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.fixture

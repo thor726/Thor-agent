@@ -14,7 +14,7 @@ import time
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 SESSION_ID = "20260301_120000_abc123"
 

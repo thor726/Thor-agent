@@ -7,7 +7,7 @@ import type {
   ToolsetModelsResponse
 } from '@/types/thor'
 
-import { capabilityScoped, type ProfileScope, profileScoped, thorApi } from './client'
+import { capabilityScoped, type ProfileScope } from './client'
 
 // The optional trailing `profile` on every capability fetcher below is the
 // Capabilities view's profile-scope override: it lets the Skills/Tools/MCP
@@ -75,8 +75,8 @@ export interface SelectToolsetProviderResponse {
   /** Present when the selection was scoped to one web capability. */
   capability?: string
   /** Present (true) when a managed ThorHub row was selected but the ThorHub
-   *  entitlement is missing — the row won't activate until the user signs
-   *  in to ThorHub. */
+   *  entitlement is missing — the row won't activate until the user adds
+   *  their ThorHub key in Settings → Providers. */
   needs_thorhub_auth?: boolean
   /** The managed feature key (e.g. "browser") when needs_thorhub_auth is set. */
   feature?: string
@@ -128,16 +128,16 @@ export function selectTerminalBackend(
   })
 }
 
-export function getComputerUseStatus(): Promise<ComputerUseStatus> {
-  return thorApi<ComputerUseStatus>({
-    ...profileScoped(),
+export function getComputerUseStatus(profile?: ProfileScope): Promise<ComputerUseStatus> {
+  return window.thorDesktop.api<ComputerUseStatus>({
+    ...capabilityScoped(profile),
     path: '/api/tools/computer-use/status'
   })
 }
 
-export function grantComputerUsePermissions(): Promise<ActionResponse> {
-  return thorApi<ActionResponse>({
-    ...profileScoped(),
+export function grantComputerUsePermissions(profile?: ProfileScope): Promise<ActionResponse> {
+  return window.thorDesktop.api<ActionResponse>({
+    ...capabilityScoped(profile),
     path: '/api/tools/computer-use/permissions/grant',
     method: 'POST'
   })

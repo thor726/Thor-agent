@@ -34,6 +34,7 @@ from tests.fakes.providers.vertex import PROJECT, REGION, SA_EMBEDDED_PROJECT, F
 
 pytestmark = [
     pytest.mark.platforms("linux"),  # cleanup finds this home's processes through /proc
+    pytest.mark.live_system_guard_bypass,  # cleanup SIGTERMs only this home's processes
 ]
 
 BG_MARK = "VERTEXBG"

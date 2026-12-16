@@ -23,7 +23,7 @@ _HOLDER = (
 
 
 def _seeded_db(tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=tmp_path / "state.db")
     db.create_session("old", "cli")

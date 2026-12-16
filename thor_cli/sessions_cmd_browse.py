@@ -4,7 +4,7 @@ delete-with-confirmation; numbered-list fallback when curses is unavailable (Win
 from typing import Optional
 
 from thor_cli.timefmt import relative_time as _relative_time
-from thor_state_errors import SessionActiveWriteGuardError
+from persistence.sqlite.state.errors import SessionActiveWriteGuardError
 
 
 def _session_status_tag(status: Optional[str]) -> str:

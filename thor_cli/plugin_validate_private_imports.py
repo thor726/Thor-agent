@@ -263,7 +263,7 @@ def private_import_findings(plugin_dir: Path) -> list[str]:
 # facade + sibling files. Calling one of their private methods (``db._execute_write(...)``,
 # ``runner._evict_cached_agent(...)``) couples the plugin to core internals exactly like a private
 # import, but no import names it, so the import pass above cannot see it.
-_CORE_HANDLE_SOURCES = ("thor_state.py", "thor_state_*.py", "run_agent.py", "agent/turn_*.py",
+_CORE_HANDLE_SOURCES = ("persistence/sqlite/state/session_db.py", "persistence/sqlite/state/*.py", "thor_state.py", "thor_state_*.py", "run_agent.py", "agent/turn_*.py",
                         "gateway/run.py", "gateway/run_*.py", "thor_cli/plugins.py")
 
 

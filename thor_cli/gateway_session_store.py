@@ -72,6 +72,7 @@ class GatewaySessionStore:
         self.snapshots: dict[str, dict] = {}
         self.current: dict | None = None
         self._reader = None
+        self._reader_handles = None
         self._create_parameters = None
 
     def __bool__(self):
@@ -79,7 +80,11 @@ class GatewaySessionStore:
 
     def close_reader(self):
         """Release this viewer's SQLite handles before offline maintenance; keep its RPC store."""
-        if self._reader is not None:
+        if self._reader_handles is not None:
+            self._reader_handles.close()
+            self._reader_handles = None
+            self._reader = None
+        elif self._reader is not None:
             self._reader.close()
             self._reader = None
 
@@ -92,10 +97,17 @@ class GatewaySessionStore:
             path = get_thor_home() / "state.db"
             if not path.exists():
                 return None
+            from contextlib import ExitStack
+
+            handles = ExitStack()
             try:
-                from thor_state import SessionDB
-                self._reader = SurfaceLabelReader(SessionDB(db_path=path, read_only=True))
+                from persistence_assembly import open_persistence_reader
+                db = handles.enter_context(open_persistence_reader(path))
+                db.ready()
+                self._reader = SurfaceLabelReader(db)
+                self._reader_handles = handles
             except Exception as exc:  # health: allow BLE001 -- reads find nothing; retried on the next read
+                handles.close()
                 logger.debug("read-only state.db unavailable: %s", exc)
         return self._reader
 
@@ -104,7 +116,7 @@ class GatewaySessionStore:
             raise AttributeError(name)
         if name in _READS:
             if name in {"sanitize_title", "session_yolo_enabled"}:
-                from thor_state import SessionDB
+                from persistence.sqlite.state.session_db import SessionDB
                 return getattr(SessionDB, name)
             db = self._db()
             if db is None:
@@ -269,7 +281,7 @@ class GatewaySessionStore:
         from agent.context_compressor import history_before_user_originated_turn, retryable_user_text
         from agent.message_content import flatten_message_text
         from agent.session_persistence import _is_ephemeral_scaffolding
-        from thor_state_rewind import (
+        from persistence.sqlite.state.rewind import (
             _HISTORY_CHANGED, RewindOutcome, RewindTargetUnavailableError, _comparison_content, _user_indices)
         snapshot = self.call("session.resume", session_id=session_id)
         durable = [m for m in snapshot.get("messages") or [] if not m.get("archived")]  # the live rows
@@ -431,18 +443,49 @@ class SurfaceLabelReader:
     """
 
     def __init__(self, db):
+        # A persistence handle (live) or an injected raw store (tests): the
+        # label-filtered reads go through the typed sessions repository
+        # either way; other public reads forward to the wrapped store.
         self._wrapped = db
         self._has_column = False
+        self._sessions = None
 
     def __getattr__(self, name):
         return getattr(self._wrapped, name)
+
+    def _read_ctx(self, *args, **kwargs):
+        # Internal read callers address the raw store; a persistence handle
+        # exposes it as ``session_db`` and blocks underscore forwarding.
+        raw = getattr(self._wrapped, "session_db", self._wrapped)
+        return raw._read_ctx(*args, **kwargs)
+
+    @property
+    def _repo(self):
+        if self._sessions is None:
+            from persistence_assembly import repository_for
+
+            self._sessions = repository_for(self._wrapped, "sessions")
+        return self._sessions
+
+    @staticmethod
+    def _typed(call):
+        """Run a typed-repository read, preserving the dict-shape surface's
+        error contract: a store failure the repository translated re-raises
+        as its chained original (callers swallow ``sqlite3.Error``)."""
+        import sqlite3
+
+        try:
+            return call()
+        except Exception as exc:
+            if isinstance(exc.__cause__, sqlite3.Error):
+                raise exc.__cause__ from exc
+            raise
 
     def _has_created_source_column(self) -> bool:
         """Read-only opens don't migrate, so ``created_source`` may be missing. Only "present" is
         cached: a lock or I/O error is not proof of absence, and another connection may add it."""
         if not self._has_column:
-            rows = self._wrapped._read_all("PRAGMA table_info(sessions)")
-            self._has_column = any(row[1] == "created_source" for row in rows)
+            self._has_column = self._typed(self._repo.records_created_surface)
         return self._has_column
 
     def _expand(self, requested):
@@ -476,26 +519,71 @@ class SurfaceLabelReader:
         return call(live, limit, offset, surfaces)
 
     def search_sessions(self, source=None, limit=20, offset=0, **kw):
-        return self._labelled(
-            source, limit, offset,
-            lambda src, lim, off, surfaces: self._wrapped.search_sessions(
-                source=src, limit=lim, offset=off, local_created_sources=surfaces, **kw))
+        from persistence.conversation.sessions import SessionWindow
+
+        def call(src, lim, off, surfaces):
+            entries = self._typed(lambda: self._repo.search_sessions(
+                sources=(src,) if isinstance(src, str) else tuple(src) if src else None,
+                workspace_key=kw.get("workspace_key"),
+                local_created_sources=tuple(surfaces) if surfaces else None,
+                skip_launch_stubs=bool(kw.get("skip_launch_stubs", False)),
+                window=SessionWindow(limit=lim if lim is not None and lim >= 0 else None, offset=off)))
+            return [{**entry.session.as_session_row(), "last_active": entry.last_active}
+                    for entry in entries]
+
+        return self._labelled(source, limit, offset, call)
 
     def list_sessions_rich(self, source=None, sources=None, limit=20, offset=0, **kw):
+        from persistence.conversation.sessions import SessionOrder, SessionQuery, SessionWindow
+
+        def call(src, lim, off, surfaces):
+            query = SessionQuery(
+                sources=tuple(src) if src else None,
+                exclude_sources=tuple(kw.get("exclude_sources") or ()),
+                cwd_prefix=kw.get("cwd_prefix"),
+                include_children=bool(kw.get("include_children", False)),
+                min_message_count=int(kw.get("min_message_count") or 0),
+                project_compression_tips=bool(kw.get("project_compression_tips", True)),
+                order=SessionOrder.LAST_ACTIVE if kw.get("order_by_last_active") else SessionOrder.STARTED_AT,
+                include_archived=bool(kw.get("include_archived", False)),
+                archived_only=bool(kw.get("archived_only", False)),
+                id_query=kw.get("id_query"),
+                search_text=kw.get("search_query"),
+                include_pinned=bool(kw.get("include_pinned", False)),
+                session_key=kw.get("session_key"),
+                include_hidden=bool(kw.get("include_hidden", False)),
+                include_subagents=bool(kw.get("include_subagents", False)),
+                local_created_sources=tuple(surfaces) if surfaces else None,
+                workspace_key=kw.get("workspace_key"))
+            entries = self._typed(lambda: self._repo.list_sessions(
+                query,
+                SessionWindow(limit=lim if lim is not None and lim >= 0 else None, offset=off),
+                compact_rows=bool(kw.get("compact_rows", False))))
+            return [entry.as_list_row() for entry in entries]
+
         requested = sources if sources else ([source] if source else None)
         if not requested:
-            return self._wrapped.list_sessions_rich(limit=limit, offset=offset, **kw)
-        return self._labelled(
-            requested, limit, offset,
-            lambda src, lim, off, surfaces: self._wrapped.list_sessions_rich(
-                sources=src, limit=lim, offset=off, local_created_sources=surfaces, **kw))
+            return call(None, limit, offset, None)
+        return self._labelled(requested, limit, offset, call)
 
     def session_count(self, source=None, sources=None, **kw):
+        from persistence.conversation.sessions import SessionCountQuery
+
         expanded = self._expand(sources or source)
         if expanded is None:
-            return self._wrapped.session_count(source=source, sources=sources, **kw)
-        live, surfaces = expanded
-        return self._wrapped.session_count(sources=live, local_created_sources=surfaces, **kw)
+            live, surfaces = (sources or ([source] if source else None)), None
+        else:
+            live, surfaces = expanded
+        return self._typed(lambda: self._repo.count_sessions(SessionCountQuery(
+            sources=tuple(live) if live else None,
+            exclude_sources=tuple(kw.get("exclude_sources") or ()),
+            cwd_prefix=kw.get("cwd_prefix"),
+            min_message_count=int(kw.get("min_message_count") or 0),
+            include_archived=bool(kw.get("include_archived", False)),
+            archived_only=bool(kw.get("archived_only", False)),
+            exclude_children=bool(kw.get("exclude_children", False)),
+            include_subagents=bool(kw.get("include_subagents", False)),
+            local_created_sources=tuple(surfaces) if surfaces else None)))
 
 
 _CANONICAL_LOCAL_ID = re.compile(r"^local-([0-9a-f]{8})[0-9a-f]{56}$")

@@ -255,10 +255,27 @@ def refresh_reasoning_caps_async(provider: Optional[str]) -> None:
 
 _OPENROUTER_CATALOG_URL = "https://openrouter.ai/api/v1/models"
 
+
+def openrouter_catalog_url() -> str:
+    """The OpenRouter ``/models`` catalog URL for the endpoint actually configured.
+
+    ``OPENROUTER_BASE_URL`` is the user's mirror override (the resolver routes
+    inference there), so catalog reads must go to the same host — fetching the
+    canonical host behind a mirror's back is egress to a provider endpoint the
+    user did not select.
+    """
+    try:
+        from agent.secret_scope import get_secret_str
+        mirror = (get_secret_str("OPENROUTER_BASE_URL", "") or "").strip().rstrip("/")
+    except Exception:
+        mirror = ""
+    return f"{mirror}/models" if mirror else _OPENROUTER_CATALOG_URL
+
+
 _OPENROUTER_CAPS = _CapsSource(
     "_openrouter_reasoning_caps_cache", "_openrouter_reasoning_caps_failed_at",
     "_openrouter_caps_disk_checked", "_openrouter_caps_warm_started",
-    lambda: _OPENROUTER_CATALOG_URL,
+    openrouter_catalog_url,
 )
 # ThorHub serves OpenRouter's catalog schema, so the same parser and contract apply. Its own
 # cache because the two catalogs list different models (and different capabilities for shared ids).

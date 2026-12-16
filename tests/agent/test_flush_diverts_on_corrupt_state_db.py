@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from types import SimpleNamespace
 
-from thor_state import SessionDB, StateDbCorruptError
+from persistence.sqlite.state.session_db import SessionDB, StateDbCorruptError
 from run_agent import AIAgent
 
 

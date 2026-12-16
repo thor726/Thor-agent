@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { MotionGlobalConfig } from 'motion/react'
 import { createElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { NotificationStack } from '@/components/notifications'
-import { I18nProvider, type Locale, TRANSLATIONS, type Translations } from '@/i18n'
+import { I18nProvider, type Locale, resolveTranslations, TRANSLATIONS } from '@/i18n'
 import { $setupReadyTick, notifySetupReady } from '@/store/live-sync'
 import { $notifications, clearNotifications } from '@/store/notifications'
 import { $desktopOnboarding, refreshOnboarding } from '@/store/onboarding'
@@ -51,9 +52,11 @@ afterEach(() => {
 })
 
 describe('useStatusSnapshot', () => {
-  it.each(Object.entries(TRANSLATIONS) as [Locale, Translations][])(
+  it.each(Object.keys(TRANSLATIONS) as Locale[])(
     'localizes and deduplicates shared-profile warnings in %s',
-    async (locale: Locale, copy: Translations): Promise<void> => {
+    async (locale: Locale): Promise<void> => {
+      // The wording the active shell renders (the redesign by default).
+      const copy = resolveTranslations(locale)
       const warning: string = copy.notifications.sharedProfileWarning
 
       expect(warning).toBeTypeOf('string')
@@ -134,7 +137,7 @@ describe('useStatusSnapshot', () => {
     await flushAsync()
 
     expect(getStatus).toHaveBeenCalledOnce()
-    // One refresh round = setup.status + setup.runtime_check.
+    // One refresh round = setup.status + setup.runtime_check + free_tier.status.
     expect(requestGateway).toHaveBeenCalledTimes(2)
   })
 
@@ -280,7 +283,7 @@ describe('useStatusSnapshot', () => {
     renderHook(() => useStatusSnapshot('open', requestGateway))
     await flushAsync()
 
-    // Open runs the readiness legs once: setup.status, setup.runtime_check.
+    // Open runs the readiness legs once: setup.status, setup.runtime_check, free_tier.status.
     expect(getStatus).toHaveBeenCalledOnce()
     expect(requestGatewayMock).toHaveBeenCalledTimes(2)
 
@@ -306,8 +309,8 @@ describe('useStatusSnapshot', () => {
       await vi.advanceTimersByTimeAsync(1)
     })
 
-    // The periodic tick is status-only: readiness arrives by `setup.ready`
-    // push plus the one-shots on open and on return.
+    // The periodic tick is status-only: readiness and the free-tier verdict
+    // arrive by `setup.ready` push plus the one-shots on open and on return.
     expect(getStatus).toHaveBeenCalledTimes(2)
     expect(requestGatewayMock).toHaveBeenCalledTimes(2)
   })
@@ -490,6 +493,7 @@ describe('useStatusSnapshot', () => {
     })
 
     const methods = requestGatewayMock.mock.calls.map(([method]) => method)
+    expect(methods.filter(method => method === 'free_tier.status')).toHaveLength(0)
     expect(methods.filter(method => method === 'setup.runtime_check')).toHaveLength(1)
     expect(methods.filter(method => method === 'setup.status')).toHaveLength(1)
     expect(getStatus).not.toHaveBeenCalled()

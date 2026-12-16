@@ -20,7 +20,8 @@ export const frDelegationRouting: DelegationRoutingTranslations = {
   plugin: 'Plugin',
   pluginMissing: 'Routes de modèle et Routes de profil proviennent du plugin Advanced Delegation.',
   pluginDisabled: 'Advanced Delegation est installé mais désactivé pour ce profil.',
-  pluginNotLoaded: "Advanced Delegation est activé, mais Thor ne l'a pas encore chargé. Redémarrez Thor pour terminer.",
+  pluginNotLoaded:
+    "Advanced Delegation est activé, mais Thor ne l'a pas encore chargé. Redémarrez Thor pour terminer.",
   installPlugin: 'Installer le plugin',
   installUnavailable:
     "Advanced Delegation n'est pas encore dans le catalogue de plugins. Installez-le depuis Capacités › Plugins.",
@@ -84,6 +85,10 @@ export const frDelegationRouting: DelegationRoutingTranslations = {
     'Ce modèle n’est pas listé pour Daybreak sur votre compte. Désactivez-le ou choisissez un autre modèle.',
   daybreakNeedsPlugin:
     'Votre plugin Advanced Delegation ne gère pas encore les routes Daybreak. Mettez-le à jour ou désactivez ceci.',
+  contextLabel: 'Contexte',
+  contextStandard: 'Standard',
+  contextExtended: (size: string) => `Étendu (${size})`,
+  contextHint: 'Une fenêtre de contexte plus grande pour cette route uniquement ; consomme davantage votre forfait à chaque tour.',
   optional: 'facultatif',
   errors: { required: 'Obligatoire', spaces: "Pas d'espaces", duplicate: 'Une autre route utilise déjà ce nom' },
   saveRoute: 'Enregistrer la route',

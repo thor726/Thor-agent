@@ -2,7 +2,7 @@
 import runpy
 
 from gateway.session_authority import SessionAuthority
-from thor_state_runtime import list_session_admissions
+from persistence.sqlite.state.runtime import list_session_admissions
 
 schedule = SessionAuthority._schedule
 

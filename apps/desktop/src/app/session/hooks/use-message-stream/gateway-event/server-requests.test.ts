@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { registerPreviewNav } from '@/app/chat/right-rail/preview-nav'
@@ -14,8 +15,8 @@ import { $sessionStates, $sessionTiles, dropSessionState, publishSessionState } 
 import { $toursEnabled } from '@/store/tours'
 import type { SessionInfo } from '@/types/thor'
 
+import type { ServerRequestContext } from './server-request-context'
 import { handleServerRequest, previewSessionRoute, requestNamesActiveSession } from './server-requests'
-import type { ServerRequestContext } from './server-requests'
 
 vi.mock('@/lib/tour', () => ({ runTour: vi.fn(async () => ({ ok: true })) }))
 
@@ -144,11 +145,45 @@ describe('approval request routing', () => {
           { id: 'approve:sandbox-card-1', text: 'Allow' },
           { id: 'reject:sandbox-card-1', text: 'Deny' }
         ],
-        body: 'C:\\docs',
+        body: 'Read and write: C:\\docs',
         kind: 'approval',
         title: expect.stringMatching(/^Folder access needed — /)
       })
     )
+  })
+
+  it('says in the folder notification that the request is to read and write the folder', () => {
+    // The notification's Allow button answers the card, so it says what the card says.
+    deliver(
+      'approval',
+      {
+        access: 'read_write',
+        choices: ['once', 'always', 'deny'],
+        command: '',
+        description: 'Allow read and write access to C:\\docs',
+        kind: 'access',
+        path: 'C:\\docs',
+        request_id: 'sandbox-card-7',
+        session_id: 'session-rw'
+      },
+      'session-b'
+    )
+
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: 'Read and write: C:\\docs' }))
+  })
+
+  it('says "Read only" for a read-only folder, and names the folder alone when the request gives no level', () => {
+    const folder = { choices: ['once', 'deny'], command: '', kind: 'access', path: 'C:\\ref' }
+
+    deliver(
+      'approval',
+      { ...folder, access: 'read', request_id: 'sandbox-card-8', session_id: 'session-ro' },
+      'session-b'
+    )
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: 'Read only: C:\\ref' }))
+
+    deliver('approval', { ...folder, request_id: 'sandbox-card-9', session_id: 'session-bare' }, 'session-b')
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ body: 'C:\\ref' }))
   })
 
   it.each([
@@ -172,6 +207,43 @@ describe('approval request routing', () => {
     expect(respond).not.toHaveBeenCalled()
     expect(sessionApprovalRequests('session-n').get()).toEqual([])
     expect(notify).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [
+      'folders',
+      'a run of spaces inside',
+      { kind: 'access', path: 'C:\\Project  Files' },
+      { kind: 'access', path: 'C:\\Project Files' }
+    ],
+    ['folders', 'a space at the end', { kind: 'access', path: 'C:\\docs ' }, { kind: 'access', path: 'C:\\docs' }],
+    [
+      'sites',
+      'a run of spaces inside',
+      { host: 'example.com', kind: 'network', label: 'Web  search' },
+      { host: 'example.com', kind: 'network', label: 'Web search' }
+    ]
+  ])('names two %s that differ only by %s differently in the notification', (what, how, first, second) => {
+    // The operating system draws the notification, and its Allow button answers the card. Where a
+    // run of spaces is drawn as one blank, the two names must still not read the same.
+    const drawn = (text: string) => text.replace(/[ \t\n]+/g, ' ').trim()
+    const id = `${what}-${how.length}`
+
+    deliver(
+      'approval',
+      { ...first, command: '', request_id: `card-${id}-1`, session_id: `session-${id}-1` },
+      'session-b'
+    )
+    deliver(
+      'approval',
+      { ...second, command: '', request_id: `card-${id}-2`, session_id: `session-${id}-2` },
+      'session-b'
+    )
+
+    const [one, two] = notify.mock.calls.map(([notice]) => drawn(String(notice.body)))
+
+    expect(notify).toHaveBeenCalledTimes(2)
+    expect(one).not.toBe(two)
   })
 
   it('parks a site card with its label and names the site in the notification', () => {

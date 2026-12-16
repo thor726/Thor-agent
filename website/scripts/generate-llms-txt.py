@@ -136,7 +136,6 @@ SECTIONS: list[tuple[str, list[tuple[str, str, str | None]]]] = [
         ("guides/github-pr-review-agent", "GitHub PR Review Agent", None),
     ]),
     ("Developer Guide", [
-        ("developer-guide/contributing", "Contributing", None),
         ("developer-guide/architecture", "Architecture", None),
         ("developer-guide/agent-loop", "Agent Loop", None),
         ("developer-guide/prompt-assembly", "Prompt Assembly", None),

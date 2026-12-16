@@ -46,13 +46,9 @@ export function useSkinCommand() {
       const normalized = arg.toLowerCase()
       const targetName = ALIASES[normalized] || normalized
 
-      // Name first, label second: a label match on an earlier theme must not
-      // shadow the alias-resolved name. `thor` is the Nous theme's label, so
-      // a single-pass `name || label` find picked Nous over Classic Thor
-      // (alias `thor -> classic`).
-      const target =
-        availableThemes.find(t => t.name.toLowerCase() === targetName) ??
-        availableThemes.find(t => t.label.toLowerCase() === normalized)
+      const target = availableThemes.find(
+        t => t.name.toLowerCase() === targetName || t.label.toLowerCase() === normalized
+      )
 
       if (!target) {
         return `Unknown desktop theme: ${arg}\nAvailable: ${availableThemes.map(t => t.name).join(', ')}`

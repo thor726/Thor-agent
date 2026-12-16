@@ -14,8 +14,8 @@ from gateway.platforms.api_server import APIServerAdapter
 from gateway.session import SessionStore
 from gateway.session_authority import initialize_session_authority
 from gateway.session_api import restore_api_session
-from thor_state import SessionDB
-from thor_state_runtime import claim_session_input, list_session_admissions
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import claim_session_input, list_session_admissions
 
 
 _OWNER = ContextVar("test_api_unknown_owner", default="owner")

@@ -28,7 +28,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 # ---------------------------------------------------------------------------

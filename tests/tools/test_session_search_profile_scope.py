@@ -11,7 +11,7 @@ import pytest
 
 from gateway.session_policy import _ACTIVE_POLICY, SURFACES, LocalSessionPolicy
 from thor_constants import reset_thor_home_override, set_thor_home_override
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tools.session_search_tool import session_search
 
 

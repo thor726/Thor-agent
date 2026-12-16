@@ -64,7 +64,7 @@ EXCLUDED = (
     "**/vendor/conformance/**", "website/docs/user-guide/skills/bundled/**",
     "website/docs/user-guide/skills/optional/**", "website/docs/reference/*skills-catalog.md",
     "website/docs/developer-guide/plugins/public-api.md", "website/docs/developer-guide/gateway-command-parity.md",
-    "optional-skills/mlops/**", "skills/mlops/**", "locales/**", "contributors/**",
+    "optional-skills/mlops/**", "skills/mlops/**", "locales/**",
     "scripts/move/**", "tests/scripts/test_move_*", "node_modules/**", "**/node_modules/**",
 )
 #: Root names that also mean something else (THOR_HOME dirs, MCP methods, other projects' packages).

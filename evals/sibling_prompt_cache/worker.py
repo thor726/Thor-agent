@@ -40,7 +40,7 @@ os.chdir(ws)
 sys.path.insert(0, TREE)
 
 import agent.turn_response_check as trc
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 from tools.delegate_tool import delegate_task
 

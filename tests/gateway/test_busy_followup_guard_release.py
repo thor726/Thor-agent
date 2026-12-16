@@ -35,7 +35,7 @@ from gateway.platforms.base import BasePlatformAdapter, SendResult
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.run import GatewayRunner
 from gateway.session import SessionSource, SessionStore
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 class _Adapter(BasePlatformAdapter):

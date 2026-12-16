@@ -6,9 +6,9 @@ import sqlite3
 
 import pytest
 
-import thor_state
+from persistence.sqlite.state import session_db as thor_state
 from thor_cli import sessions_cmd
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 _CJK_TRIGGERS = ("messages_fts_cjk_insert", "messages_fts_cjk_delete", "messages_fts_cjk_update")
 

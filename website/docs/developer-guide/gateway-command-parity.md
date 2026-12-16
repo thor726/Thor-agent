@@ -26,7 +26,7 @@ narrower routes (`thor_cli/gateway_chat_commands.py`).
 setting to this local session (its next turn and `config.get`), saving config.yaml only where the
 handler does; `client-local (cli_only)` commands are terminal/UI features of a client.
 
-104 registry commands: 28 control, 19 read, 57 refused.
+103 registry commands: 27 control, 19 read, 57 refused.
 
 | Command | Gateway (`slash.exec`) | Classic CLI | Ink | Desktop | ACP | Notes |
 |---|---|---|---|---|---|---|
@@ -44,7 +44,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/busy` | control | ThorCLI._handle_busy_command | canonical route | unavailable: terminal | slash.exec | per-session setting (gateway handler) |
 | `/clear` | refused | ThorCLI._cmd_clear | local | action: new | session.mutate reset | client-local (cli_only) |
 | `/codex-runtime` (/codex_runtime) | control | ThorCLI._handle_codex_runtime | slash.exec | slash.exec | slash.exec | per-session setting (gateway handler) |
-| `/commands` | read | messaging-only: unknown command | slash.exec | action: help | slash.exec | messaging-only |
+| `/commands` | read | messaging-only: unknown command | slash.exec | slash.exec | slash.exec | messaging-only |
 | `/compress` (/compact) | refused | ThorCLI._manual_compress | canonical route | action: compress | session.mutate compress |  |
 | `/config` | refused | ThorCLI.show_config | canonical route | action: config | slash.exec: refused | client-local (cli_only) |
 | `/context` (/ctx) | read | ThorCLI._show_context_breakdown | slash.exec | slash.exec | slash.exec | TUI session: main's live /context with the category table |
@@ -63,7 +63,6 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/goal` | control | ThorCLI._handle_goal_command | slash.exec | slash.exec | slash.exec |  |
 | `/handoff` | refused | ThorCLI._handle_handoff_command | slash.exec: refused | action: handoff | slash.exec: refused | client-local (cli_only) |
 | `/hatch` (/generate-pet) | refused | ThorCLI._handle_hatch_command | slash.exec: refused | action: hatch | slash.exec: refused | client-local (cli_only) |
-| `/heartbeat` (/hb) | control | ThorCLI._handle_heartbeat_command | slash.exec | slash.exec | slash.exec |  |
 | `/help` | read | ThorCLI._cmd_help | local | action: help | local |  |
 | `/history` | refused | ThorCLI.show_history | local | action: history | slash.exec: refused | client-local (cli_only) |
 | `/image` | refused | ThorCLI._handle_image_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
@@ -75,9 +74,11 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/kanban` | read (list/show/stats/assignees/context/runs/log/diagnostics) | ThorCLI._handle_kanban_command | slash.exec | unavailable: advanced | slash.exec |  |
 | `/learn` | control | ThorCLI._handle_learn_command | slash.exec | slash.exec | slash.exec |  |
 | `/loop` (/proactive) | control | ThorCLI._handle_loop_command | slash.exec | slash.exec | slash.exec |  |
+| `/mcp` | refused | ThorCLI._cmd_mcp | slash.exec: refused | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/memory` | read (bare / `pending`) | ThorCLI._handle_memory_command | slash.exec | slash.exec | slash.exec |  |
 | `/moa` | control | ThorCLI._cmd_moa | slash.exec | slash.exec | slash.exec |  |
 | `/model` | refused | ThorCLI._handle_model_switch | canonical route | picker: model | session.mutate model |  |
+| `/mute` | refused | unknown command | slash.exec: refused | slash.exec: refused | slash.exec: refused |  |
 | `/new` (/reset) | refused | ThorCLI._cmd_new | local | action: new | session.mutate reset |  |
 | `/palette` | refused | ThorCLI._open_command_palette | slash.exec: refused | action: palette | slash.exec: refused | client-local (cli_only) |
 | `/paste` | refused | ThorCLI._handle_paste_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
@@ -95,9 +96,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/reasoning` | control | ThorCLI._handle_reasoning_command | canonical route | action: reasoning | slash.exec | per-session setting (gateway handler) |
 | `/redraw` | refused | ThorCLI._cmd_redraw | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/refine` | control | ThorCLI._handle_refine_command | slash.exec | slash.exec | slash.exec |  |
-| `/reload` | refused | ThorCLI._cmd_reload | canonical route | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
-| `/reload-mcp` (/reload_mcp) | refused | ThorCLI._confirm_and_reload_mcp | canonical route | unavailable: advanced | slash.exec: refused |  |
-| `/reload-skills` (/reload_skills) | refused | ThorCLI._cmd_reload_skills | commands.catalog, skills.reload | unavailable: advanced | slash.exec: refused |  |
+| `/reload` | refused | ThorCLI._cmd_reload | canonical route | unavailable: advanced | slash.exec: refused |  |
 | `/restart` | refused | messaging-only: unknown command | slash.exec: refused | unavailable: terminal | slash.exec: refused | messaging-only |
 | `/resume` | refused | ThorCLI._handle_resume_command | local | picker: session | slash.exec: refused | switches the messaging chat's session; local clients resume by id |
 | `/retry` | refused | ThorCLI._cmd_retry | canonical route | action: retry | session.mutate rewind + resubmit |  |
@@ -105,7 +104,7 @@ handler does; `client-local (cli_only)` commands are terminal/UI features of a c
 | `/rewind` | refused | ThorCLI._handle_rewind_command | local | unavailable: terminal | slash.exec: refused | client-local (cli_only) |
 | `/rollback` | refused | ThorCLI._handle_rollback_command | rollback.diff, rollback.list, rollback.restore | action: rollback | slash.exec: refused | restores filesystem checkpoints |
 | `/save` | refused | ThorCLI.save_conversation | canonical route | action: save | slash.exec: refused | the gateway handler writes its file on the gateway host; Desktop saves `session.export` text through its own dialog |
-| `/sessions` | refused | ThorCLI._handle_sessions_command | local | picker: session | slash.exec: refused | messaging origin-scoped listing (`/sessions all` needs a messaging admin) |
+| `/sessions` | refused | ThorCLI._handle_sessions_command | local | slash.exec: refused | slash.exec: refused | messaging origin-scoped listing (`/sessions all` needs a messaging admin) |
 | `/sethome` (/set-home) | refused | messaging-only: unknown command | slash.exec: refused | unavailable: terminal | slash.exec: refused | messaging-only |
 | `/skills` | read (bare/`pending`/`diff`; `approve`/`reject`/`approval` control; hub refused) | ThorCLI._cmd_skills | slash.exec; sidecar: skills.manage | slash.exec | slash.exec | client-local (cli_only) |
 | `/skin` | refused | ThorCLI._handle_skin_command | config.get, config.set | action: skin | slash.exec: refused | client-local (cli_only) |

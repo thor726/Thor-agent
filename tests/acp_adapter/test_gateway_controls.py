@@ -3,7 +3,7 @@ import pytest
 
 from acp_adapter.server import ThorACPAgent
 from thor_cli.gateway_client import GatewayClientError
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 @pytest.mark.asyncio

@@ -166,7 +166,7 @@ async def test_rewritten_message_keeps_its_callback_provenance_and_is_admitted(m
     from gateway.session_authority import SessionAuthority, initialize_session_authority
     from gateway.session_ingress_context import capture_provenance, native_callback, register_transport_home
     from thor_constants import get_thor_home
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     from plugins.platforms.discord.adapter import DiscordAdapter
 
     async def rewrite(name, **_kwargs):

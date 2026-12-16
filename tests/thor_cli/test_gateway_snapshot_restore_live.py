@@ -122,7 +122,7 @@ def _default_profile_state(home):
 
 def _legacy_row(home):
     """A pre-authority CLI row the gateway has not imported yet, as the old in-process CLI wrote it."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(home / "state.db")
     try:
         db.create_session("legacy-cli", source="cli", model="fixture")
@@ -161,7 +161,7 @@ def test_snapshot_restore_rejoins_the_restored_authority(local_gateway, multiple
     assert store.get_messages_as_conversation(sid) == history_before
     old_reader = store._reader
     assert old_reader is not None
-    from thor_state_registry import acquire
+    from persistence.sqlite.state.registry import acquire
     shared_reader = acquire(home / "state.db")
     before = discover_gateway_endpoint(home).endpoint
     assert before is not None
@@ -197,7 +197,9 @@ def test_snapshot_restore_rejoins_the_restored_authority(local_gateway, multiple
     finally:
         cli._release_active_session()
     assert store.connection is not connection and not store.connection.final
-    assert old_reader._wrapped._conn is None and shared_reader._conn is None
+    with pytest.raises(RuntimeError, match="used after close"):
+        old_reader._wrapped.session_db
+    assert shared_reader._conn is None
     assert cli.agent is None
     from thor_cli import gateway_tools
     assert gateway_tools._view.connection is store.connection  # /agents, /stop and the status bar

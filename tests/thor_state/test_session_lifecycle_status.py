@@ -7,8 +7,8 @@ the delete wiring the picker's 'd' key relies on.
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_sessions import (
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.sessions import (
     SESSION_STATUS_COMPLETE,
     SESSION_STATUS_EMPTY,
     SESSION_STATUS_ERROR,

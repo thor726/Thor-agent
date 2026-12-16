@@ -13,6 +13,14 @@ export const ruBoot = {
       startingDesktopConnection: 'Запуск подключения приложения',
       startingThorDesktop: 'Запуск Thor Desktop…'
     },
+    // Тексты запуска Webapp: вкладка браузера не называет десктопное приложение (lib/boot-copy).
+    webapp: {
+      ready: 'Thor готов',
+      steps: {
+        startingConnection: 'Запуск подключения',
+        startingThor: 'Запускаем Thor…'
+      }
+    },
     errors: {
       backgroundExited: 'Фоновый процесс Thor завершён.',
       backgroundExitedDuringStartup: 'Фоновый процесс Thor завершился при запуске.',

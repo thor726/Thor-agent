@@ -8,12 +8,12 @@ from dataclasses import asdict
 
 import pytest
 
-from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state import runtime as rt
 
 
 def _local_session(db, epoch, cwd):
-    from thor_state_local import commit_local_session
+    from persistence.sqlite.state.local import commit_local_session
     from gateway.config import Platform
     from gateway.session import SessionEntry, SessionSource
     from gateway.session_lifecycle import _now

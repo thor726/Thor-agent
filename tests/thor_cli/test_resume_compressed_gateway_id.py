@@ -63,7 +63,7 @@ def _gateway_store(loop, authority, tmp_path):
     from thor_cli.gateway_client import GatewayClientError
     from thor_cli.gateway_connection import GatewayConnection, SessionState
     from thor_cli.gateway_session_store import GatewaySessionStore
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     states = {}
     connection = types.SimpleNamespace(final=False, launch_api_key=None, launch_api_key_typed=False,
                                        state=lambda sid: states.setdefault(sid, SessionState(sid)))
@@ -137,7 +137,7 @@ def test_resume_of_a_compressed_root_addresses_the_receipt_owner(rig, path, monk
 
 def test_the_tip_segment_alone_still_has_no_receipt(rig):
     """The receipt check is not weakened: addressing the physical segment is still refused by name."""
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     with pytest.raises(RuntimeStoreError) as refused:
         _gateway_accepts(rig, 'seg-3')
     assert refused.value.reason == 'storage_unavailable'

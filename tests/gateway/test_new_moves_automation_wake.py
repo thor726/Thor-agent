@@ -18,7 +18,7 @@ async def test_new_moves_a_queued_wake_to_the_fresh_session(monkeypatch, settles
     from gateway.session_authority import initialize_session_authority
     from gateway.session_automation import admit_route_wake
     from gateway.session_results import execution_result
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     from plugins.platforms.discord.adapter import DiscordAdapter
 
     monkeypatch.setenv('DISCORD_ALLOWED_USERS', '42')

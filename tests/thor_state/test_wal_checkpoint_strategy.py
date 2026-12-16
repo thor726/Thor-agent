@@ -12,7 +12,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 class TrackingConnection:
@@ -80,7 +80,7 @@ class TestTryWalCheckpointPassive:
         mock_conn.execute.side_effect = sqlite3.OperationalError("disk I/O error")
         db._conn = mock_conn
         try:
-            with caplog.at_level(logging.WARNING, logger="thor_state"):
+            with caplog.at_level(logging.WARNING, logger="persistence.sqlite.state.session_db"):
                 db._try_wal_checkpoint()
         finally:
             db._conn = real_conn

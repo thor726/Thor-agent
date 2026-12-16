@@ -20,8 +20,8 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.common import SCHEMA_VERSION
 
 LEGACY_SQL = """
     CREATE TABLE session_model_usage (

@@ -160,9 +160,9 @@ def test_recover_closes_owned_db_when_unexpected_exception_escapes(
             raise KeyboardInterrupt
 
     db = InterruptingDB()
-    monkeypatch.setattr("thor_state_registry.acquire", lambda: db)
+    monkeypatch.setattr("persistence.sqlite.state.registry.acquire", lambda: db)
     monkeypatch.setattr(
-        "thor_state_registry.release_or_close", lambda _: setattr(db, "released", True)
+        "persistence.sqlite.state.registry.release_or_close", lambda _: setattr(db, "released", True)
     )
 
     with pytest.raises(KeyboardInterrupt):

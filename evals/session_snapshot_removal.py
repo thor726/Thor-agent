@@ -13,7 +13,7 @@ home.mkdir(parents=True, exist_ok=True)
 from agent.agent_init import _init_session_state
 from agent.session_persistence import SessionPersistenceMixin
 from thor_cli.cli_session_mixin import CLISessionMixin
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 with SessionDB(db_path=home / "state.db") as db:
     agent = SessionPersistenceMixin()

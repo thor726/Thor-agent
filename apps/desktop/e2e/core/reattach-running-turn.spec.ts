@@ -352,6 +352,9 @@ test('a tool completion redelivered under a newer seq renders one tool row', asy
     await page.screenshot({ path: test.info().outputPath('redelivered-turn.png') })
     await assertTranscriptOracle(page, ws, provider, session, 'redelivered tool completion')
     await page.screenshot({ path: test.info().outputPath('redelivered-tool-row.png') })
+    // A settled turn folds its tool rows into the Worked-for line; open it
+    // so the row itself can be counted.
+    await viewport(page).locator('[data-slot="aui_turn-work-summary"] button').first().click()
     const rows = viewport(page).locator('[data-tool-row]').filter({ hasText: `core-${tag}` })
     await expect(rows).toHaveCount(1)
   })

@@ -20,7 +20,7 @@ from agent.conversation_compression import (
     _mark_compressor_working_attempt,
     compress_context,
 )
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _build_agent(tmp_path: Path, session_id: str):

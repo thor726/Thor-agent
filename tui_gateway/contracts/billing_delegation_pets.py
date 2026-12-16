@@ -212,6 +212,7 @@ class SubscriptionStateResult(Result):
 
     ok: bool
     logged_in: bool
+    paid_plan: bool | None = None
     is_admin: bool | None = None
     can_change_plan: bool | None = None
     org_name: str | None = None
@@ -366,14 +367,14 @@ class BillingStepUpResult(BillingEnvelope):
 
 
 method("billing.step_up", params=BillingStepUpParams, result=BillingStepUpResult,
-       doc="Request the billing:manage scope (Remote Spending); on ThorHub always declined — there is no billing API and no step-up flow.")
+       doc="Run the billing:manage device flow; the URL/code arrive via billing.step_up.verification.")
 
 
 # ── delegation / subagent.steer ───────────────────────────────────────────────────────────────
 
 
 class ActiveSubagent(OpenModel):
-    """One live child from ``tools/delegate_tool_registry.py::list_active_subagents`` (the record
+    """One live child from ``agent/subagents/registry.py::list_active_subagents`` (the record
     is extended by the child runner — ``missed_steer`` etc. — so it stays open)."""
 
     subagent_id: str

@@ -554,14 +554,19 @@ def scan_sessions(limit: Optional[int] = None, progress_callback: Optional[Any] 
     total)`` fires every ``progress_every`` sessions so background scans can publish
     intermediate snapshots.
     """
+    from contextlib import ExitStack
+
+    handles = ExitStack()
     try:
-        from thor_state import SessionDB
+        from persistence_assembly import open_persistence_reader, profile_scope
 
         # The scan only reads. A writable open here was a second writer connection (schema
         # init, write lock, close-time checkpoint) beside the dashboard's own store on every
         # scan, and counted toward the "live SessionDB handles" precursor (#100896).
-        db = SessionDB(read_only=True)
+        db = handles.enter_context(open_persistence_reader(profile_scope().profile_dir))
+        db.ready()
     except Exception as exc:
+        handles.close()
         return {"sessions": [], "aggregate": {}, "error": f"Could not open SessionDB: {exc}", "scan_meta": _scan_meta("failed", 0)}
 
     previous_checkpoint = load_checkpoint()
@@ -612,7 +617,7 @@ def scan_sessions(limit: Optional[int] = None, progress_callback: Optional[Any] 
                     pass  # Advisory — a broken publisher must never abort the scan.
         _write_json(CHECKPOINT_FILE, {"schema_version": _CHECKPOINT_SCHEMA_VERSION, "generated_at": int(time.time()), "sessions": checkpoint_sessions})
     finally:
-        db.close()
+        handles.close()
     return {
         "sessions": sessions,
         "aggregate": aggregate_stats(sessions),

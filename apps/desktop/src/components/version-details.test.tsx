@@ -117,6 +117,16 @@ describe('VersionDetails', () => {
     }
   })
 
+  it('renders nothing when the caller names the versions and no build rows remain', (): void => {
+    const { container } = render(
+      <I18nProvider configClient={null} initialLocale="en">
+        <VersionDetails showVersions={false} version={baseVersion} />
+      </I18nProvider>
+    )
+
+    expect(container.querySelector('dl')).toBeNull()
+  })
+
   it('opens the commit URL via the system-browser bridge without opening a preview tab', async () => {
     const openExternal: Mock<Window['thorDesktop']['openExternal']> = vi
       .fn<Window['thorDesktop']['openExternal']>()
@@ -134,7 +144,7 @@ describe('VersionDetails', () => {
 
     await waitFor(() => {
       expect(openExternal).toHaveBeenCalledWith(
-        'https://github.com/thor726/thor-agent/commit/d233b6d7a9c5b79288e48dfb3b29e2ead106ac73'
+        'https://github.com/NousResearch/thor-agent/commit/d233b6d7a9c5b79288e48dfb3b29e2ead106ac73'
       )
     })
     expect($previewTabs.get()).toHaveLength(0)

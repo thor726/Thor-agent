@@ -238,18 +238,28 @@ test('transcript oracle holds across every transition', async () => {
     let sessionP2: OracleTarget = { sessionId: '', profile: 'p2', expectUserMarkers: [] }
 
     await test.step('non-default profile on the shared host backend: one socket per session', async () => {
-      await page
-        .getByRole('button', { name: 'Bots', exact: true })
-        .or(page.getByRole('tab', { name: 'Bots', exact: true }))
-        .first()
-        .click()
-      const row = page.locator('[data-slot="bots-roster"] [data-roster-key="local::p2"]')
-      await expect(row).toBeVisible({ timeout: 60_000 })
-      await row.click()
-      // The tab is named by its title; its status dot carries the draft state.
-      await expect(
-        page.getByRole('tab', { exact: true, name: 'P2', selected: true }).getByLabel(/Draft/)
-      ).toBeVisible({ timeout: 60_000 })
+      // Portal: the p2 agent card in the Chats sidebar opens its draft chat.
+      // Classic: the Bots roster row for local::p2 does the same.
+      const rosterRow = page.locator('[data-slot="bots-roster"] [data-roster-key="local::p2"]')
+      const agentCard = page.getByRole('button', { name: /p2/ }).filter({ visible: true }).first()
+
+      if (await agentCard.isVisible().catch(() => false)) {
+        await agentCard.click()
+      } else {
+        await page
+          .getByRole('button', { name: 'Bots', exact: true })
+          .or(page.getByRole('tab', { name: 'Bots', exact: true }))
+          .first()
+          .click()
+        await expect(rosterRow).toBeVisible({ timeout: 60_000 })
+        await rosterRow.click()
+      }
+
+      // The tab is named by its title; classic carries the draft state on
+      // its status dot, portal shows the selected P2 tab over its draft.
+      await expect(page.getByRole('tab', { exact: true, name: 'P2', selected: true })).toBeVisible({
+        timeout: 60_000
+      })
       provider.script(U(9), [{ text: words(A(9), 'profile', 'two', 'first') }])
       await send(page, `${U(9)} on p2`, 'Enter', ws)
       await finished(U(9))

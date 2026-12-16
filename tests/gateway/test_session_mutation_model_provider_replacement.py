@@ -35,7 +35,7 @@ async def pick(tmp_path, monkeypatch, before, after, provider, *, request=None, 
     from gateway.session_mutation_model import prepare_model
     from gateway.session_policy import build_policy, bind_launch_key, restore_policy
     from gateway.run_turn_prepare import _resolve_policy_agent_runtime
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     monkeypatch.setenv('THOR_HOME', str(thor_home or tmp_path))
     (tmp_path / 'config.yaml').write_text(json.dumps(before))
     private = {}
@@ -104,7 +104,7 @@ async def test_legacy_provider_respelling_picks_new_endpoint(tmp_path, monkeypat
 @pytest.mark.asyncio
 @pytest.mark.parametrize('bypass', ['ignore_user_config', 'safe_mode'])
 async def test_config_only_pick_does_not_import_profile_provider(tmp_path, monkeypatch, bypass):
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.runtime import RuntimeStoreError
     with peers() as (_a, au, b, bu):
         before = {'model': {'provider':'custom', 'base_url':au,'default':'original'}}
         after = {**before, 'providers': {'reviewprovider':{'base_url':bu,'api_key':'profile-only-key'}}}

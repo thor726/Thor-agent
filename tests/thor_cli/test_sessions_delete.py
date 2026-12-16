@@ -4,11 +4,15 @@ import pytest
 
 def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
     import thor_cli.main as main_mod
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     captured = {}
 
     class FakeDB:
+        # The writable door binds through the registry, which keys release on db_path.
+        def __init__(self, db_path=None):
+            self.db_path = db_path
+
         def resolve_session_id(self, session_id):
             captured["resolved_from"] = session_id
             return "20260315_092437_c9a6ff"
@@ -23,7 +27,7 @@ def test_sessions_delete_accepts_unique_id_prefix(monkeypatch, capsys):
         def close(self):
             captured["closed"] = True
 
-    monkeypatch.setattr(thor_state, "SessionDB", lambda *args, **kwargs: FakeDB())
+    monkeypatch.setattr(thor_state, "SessionDB", lambda *args, **kwargs: FakeDB(kwargs.get("db_path")))
     monkeypatch.setattr(
         sys,
         "argv",
@@ -45,9 +49,9 @@ def test_sessions_delete_with_unfinished_turn_points_to_discard(tmp_path, monkey
     """P3: the ledger's session_busy / unknown_execution refusal is a user-facing answer (exit 1
     with what to do), not an uncaught RuntimeStoreError traceback."""
     import thor_cli.main as main_mod
-    import thor_state
-    import thor_state_runtime as rt
-    from thor_state import SessionDB
+    from persistence.sqlite.state import session_db as thor_state
+    from persistence.sqlite.state import runtime as rt
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(tmp_path / 'state.db')
     db.create_session('s1', source='cli')
@@ -73,7 +77,7 @@ def _run_prune(monkeypatch, capsys, argv_tail, candidates=None, skipped_open=0, 
     """Run `thor sessions <sub> <argv_tail>` (prune/archive) against a FakeDB, capturing
     the filter kwargs passed to list_prune_candidates. Auto-confirms."""
     import thor_cli.main as main_mod
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     seen = {}
     rows = candidates if candidates is not None else [

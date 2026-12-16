@@ -6,9 +6,9 @@ pin/archive/rename got ``permission_denied`` and the read-only mount ``not_found
 """
 import json
 
-import thor_state_runtime as rt
-from thor_state import SessionDB
-from thor_state_mutation_binding import BINDING_PREFIX, bindings_agree, binding_names, import_history_control
+from persistence.sqlite.state import runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.mutation_binding import BINDING_PREFIX, bindings_agree, binding_names, import_history_control
 
 
 def _bound(profile, subject='owner'):

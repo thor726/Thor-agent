@@ -1,10 +1,11 @@
+// @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { reconnectMovedCloudAgent } from '@/app/settings/cloud-team-change'
 import { $connection } from '@/store/session'
 import { clearWebappSession, seedWebappSession } from '@/test/webapp-session'
-import { browserOpensWebappWindows } from '@/test/webapp-windows'
+import { browserOpensWebappWindows, stubBroadcastChannels } from '@/test/webapp-windows'
 
+import { disposeActiveBrowserClientLogs } from './browser-client-logs'
 import { installBrowserDesktopBridge } from './browser-desktop-bridge'
 import { desktopGit } from './desktop-git'
 import { openLink } from './external-link'
@@ -22,6 +23,7 @@ const mutableWindow = () => window as unknown as MutableWindow
 
 afterEach(() => {
   const win = mutableWindow()
+  disposeActiveBrowserClientLogs()
   delete win.__THOR_AUTH_REQUIRED__
   delete win.__THOR_BASE_PATH__
   delete win.__THOR_DASHBOARD_PROFILE__
@@ -43,37 +45,6 @@ describe('browser-hosted Desktop bridge', () => {
     expect(installBrowserDesktopBridge()).toBe(true)
 
     await expect(mutableWindow().thorDesktop!.fetchLinkTitle('https://example.com/some-article')).resolves.toBe('')
-    expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('refuses cloud-team reconnection without a native connection registry', async () => {
-    seedWebappSession('served-token')
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    expect(installBrowserDesktopBridge()).toBe(true)
-    const desktop = mutableWindow().thorDesktop!
-    const logout = vi.spyOn(desktop, 'oauthLogoutConnectionConfig')
-    const signIn = vi.spyOn(desktop.cloud, 'agentSignIn')
-
-    await expect(
-      reconnectMovedCloudAgent(
-        desktop,
-        {
-          id: 'cloud-agent',
-          kind: 'cloud',
-          label: 'Cloud agent',
-          url: 'https://agent.example.com',
-          authMode: 'oauth',
-          org: 'old-team',
-          tokenSet: false,
-          tokenPreview: null
-        },
-        'new-team',
-        () => true
-      )
-    ).resolves.toBe(false)
-    expect(logout).not.toHaveBeenCalled()
-    expect(signIn).not.toHaveBeenCalled()
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
@@ -165,7 +136,8 @@ describe('browser-hosted Desktop bridge', () => {
     const first = await win.thorDesktop!.getGatewayWsUrl('worker-a')
     const second = await win.thorDesktop!.getGatewayWsUrlFor!({ connectionId: 'local', profile: 'worker-a' })
 
-    const wsUrl = (result: typeof first) => (typeof result === 'string' ? result : result.ok ? result.wsUrl : '')
+    const wsUrl = (result: typeof first) =>
+      typeof result === 'string' ? result : result.ok ? result.wsUrl : ''
 
     const firstUrl = new URL(wsUrl(first))
     const secondUrl = new URL(wsUrl(second))
@@ -372,17 +344,13 @@ describe('browser-hosted Desktop bridge', () => {
       'file:///etc/passwd',
       'not a url'
     ]) {
-      for (const opener of openers) {
-        await opener(url)
-      }
+      for (const opener of openers) {await opener(url)}
     }
 
     expect(open).not.toHaveBeenCalled()
 
     for (const url of ['https://example.com/a b', 'http://127.0.0.1:3000/', 'mailto:someone@example.com']) {
-      for (const opener of openers) {
-        await opener(url)
-      }
+      for (const opener of openers) {await opener(url)}
     }
 
     expect(open.mock.calls).toEqual(
@@ -420,19 +388,16 @@ describe('browser-hosted Desktop bridge', () => {
     seedWebappSession('served-token')
     vi.stubGlobal(
       'fetch',
-      vi
-        .fn()
-        .mockImplementation(
-          async (url: URL) =>
-            new Response(
-              JSON.stringify(
-                url.pathname.endsWith('/api/webapp/socket-ticket')
-                  ? { ticket: 'research-ticket' }
-                  : { profiles: [{ name: 'default' }, { name: 'research' }] }
-              ),
-              { status: 200 }
-            )
+      vi.fn().mockImplementation(async (url: URL) =>
+        new Response(
+          JSON.stringify(
+            url.pathname.endsWith('/api/webapp/socket-ticket')
+              ? { ticket: 'research-ticket' }
+              : { profiles: [{ name: 'default' }, { name: 'research' }] }
+          ),
+          { status: 200 }
         )
+      )
     )
 
     expect(installBrowserDesktopBridge()).toBe(true)
@@ -508,6 +473,29 @@ describe('browser-hosted Desktop bridge', () => {
       .mockResolvedValueOnce(new Response(JSON.stringify({ worktrees }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ diff: 'working diff' }), { status: 200 }))
       .mockResolvedValueOnce(new Response(JSON.stringify({ ok: true }), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            home: '/srv',
+            repos: [
+              { label: 'scanned-app', last_active: 0, root: '/srv/scanned-app', sessions: 0 },
+              { label: '', last_active: 5, root: '/srv/from-session', sessions: 2 }
+            ],
+            scan_enabled: true
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            repos: [{ label: 'session-only', last_active: 5, root: '/srv/session-only', sessions: 1 }],
+            scan_enabled: false
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(new Response(JSON.stringify({ detail: 'No such API endpoint' }), { status: 404 }))
 
     vi.stubGlobal('fetch', fetchMock)
     expect(installBrowserDesktopBridge()).toBe(true)
@@ -521,7 +509,9 @@ describe('browser-hosted Desktop bridge', () => {
     expect(new Headers(listInit.headers).get('X-Thor-Session-Token')).toBe('served-token')
 
     $connection.set({ profile: 'active-profile' } as never)
-    await expect(git.review.diff('/srv/my repo', 'a b.txt', 'uncommitted', null, false)).resolves.toBe('working diff')
+    await expect(git.review.diff('/srv/my repo', 'a b.txt', 'uncommitted', null, false)).resolves.toBe(
+      'working diff'
+    )
     const [diffUrl] = fetchMock.mock.calls[1] as [URL, RequestInit]
     expect(diffUrl.searchParams.get('profile')).toBe('active-profile')
     expect(diffUrl.searchParams.get('file')).toBe('a b.txt')
@@ -535,9 +525,19 @@ describe('browser-hosted Desktop bridge', () => {
     expect(stageInit.method).toBe('POST')
     expect(JSON.parse(String(stageInit.body))).toEqual({ file: null, path: '/srv/my repo' })
 
-    const requestCount = fetchMock.mock.calls.length
+    await expect(git.scanRepos(['/srv'])).resolves.toEqual([
+      { label: 'scanned-app', root: '/srv/scanned-app' },
+      { label: 'from-session', root: '/srv/from-session' }
+    ])
+    const [scanUrl, scanInit] = fetchMock.mock.calls[3] as [URL, RequestInit]
+    expect(scanUrl.pathname).toBe('/thor/api/chat/workspaces')
+    expect(scanUrl.searchParams.get('scan')).toBe('1')
+    expect(scanUrl.searchParams.get('profile')).toBe('active-profile')
+    expect(new Headers(scanInit.headers).get('X-Thor-Session-Token')).toBe('served-token')
+
+    // Host discovery disabled or older gateway lacking /api/chat/workspaces degrades cleanly to [].
     await expect(git.scanRepos(['/srv'])).resolves.toEqual([])
-    expect(fetchMock).toHaveBeenCalledTimes(requestCount)
+    await expect(git.scanRepos(['/srv'])).resolves.toEqual([])
   })
 
   it('keeps recovery and filesystem bridge methods safe in browser mode', async () => {
@@ -545,9 +545,9 @@ describe('browser-hosted Desktop bridge', () => {
     seedWebappSession('served-token')
     $connection.set({ profile: 'active-files' } as never)
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ path: '/tmp/example.txt', text: 'hello' }), { status: 200 }))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ path: '/tmp/example.txt', text: 'hello' }), { status: 200 })
+    )
 
     vi.stubGlobal('fetch', fetchMock)
 
@@ -562,6 +562,51 @@ describe('browser-hosted Desktop bridge', () => {
     expect(requestUrl.searchParams.get('path')).toBe('/tmp/example.txt')
     expect(requestUrl.searchParams.get('profile')).toBe('active-files')
     expect(new Headers(init.headers).get('X-Thor-Session-Token')).toBe('served-token')
+  })
+
+  it('captures redacted browser warnings, errors, and structured client logs in getRecentLogs while keeping revealLogs disabled', async () => {
+    const win = mutableWindow()
+    seedWebappSession('served-token')
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    expect(installBrowserDesktopBridge()).toBe(true)
+
+    const warnPayload = { detail: 'keep-original-ref' }
+    console.warn('gateway warning Bearer tok_secret_warn_12345678', warnPayload)
+    console.error('failed GET /api/ws?ticket=ws_secret_999&profile=work sk-ant-secret1234567890')
+    win.thorDesktop!.logLine?.('[boot] renderer.ready +42ms (120ms)')
+    win.thorDesktop!.reportRendererError?.({
+      boundary: 'chat',
+      componentStack: 'at ChatView\n  at App',
+      label: 'main',
+      message: 'boom token=boundary_secret_777'
+    })
+
+    // Original console methods still receive untouched arguments.
+    expect(warnSpy).toHaveBeenCalledWith('gateway warning Bearer tok_secret_warn_12345678', warnPayload)
+    expect(errorSpy).toHaveBeenCalledWith('failed GET /api/ws?ticket=ws_secret_999&profile=work sk-ant-secret1234567890')
+
+    const recent = await win.thorDesktop!.getRecentLogs()
+    expect(recent.path).toBe('')
+    const joined = recent.lines.join('\n')
+    expect(joined).toContain('gateway warning')
+    expect(joined).toContain('failed GET /api/ws?')
+    expect(joined).toContain('[boot] renderer.ready +42ms (120ms)')
+    expect(joined).toContain('[error-boundary:chat]')
+    expect(joined).not.toContain('tok_secret_warn_12345678')
+    expect(joined).not.toContain('ws_secret_999')
+    expect(joined).not.toContain('sk-ant-secret1234567890')
+    expect(joined).not.toContain('boundary_secret_777')
+
+    expect((await win.thorDesktop!.revealLogs()).ok).toBe(false)
+
+    // Canceled navigation / bfcache restore fires beforeunload while keeping the tab alive:
+    // client log capture must continue recording afterwards.
+    window.dispatchEvent(new Event('beforeunload'))
+    console.warn('post-beforeunload warning')
+    const afterUnload = await win.thorDesktop!.getRecentLogs()
+    expect(afterUnload.lines.join('\n')).toContain('post-beforeunload warning')
   })
 
   // Downloads and media elements cannot send the session header, and the
@@ -614,8 +659,7 @@ describe('browser-hosted Desktop bridge', () => {
     $connection.set(await win.thorDesktop!.getConnectionFor!({ connectionId: 'local', profile: 'research' }))
 
     const pending = downloadGatewayMediaFile('file:///srv/reports/a%20b.pdf', {
-      sessionId: 'origin-session',
-      profile: 'research'
+      sessionId: 'origin-session', profile: 'research'
     })
 
     $connection.set({ mode: 'remote', profile: 'switched-profile' } as never)
@@ -645,12 +689,9 @@ describe('browser-hosted Desktop bridge', () => {
 
     fetchMock.mockImplementation(async () => new Response(null, { status: 404 }))
     await expect(downloadGatewayMediaFile('/srv/missing.pdf')).rejects.toThrow('404')
-    await expect(
-      win.thorDesktop!.saveGatewayFile!({
-        connectionId: 'another-host',
-        path: '/srv/reports/a b.pdf'
-      })
-    ).rejects.toThrow('No connection with id "another-host"')
+    await expect(win.thorDesktop!.saveGatewayFile!({
+      connectionId: 'another-host', path: '/srv/reports/a b.pdf'
+    })).rejects.toThrow('No connection with id "another-host"')
     expect(downloads).toHaveLength(1)
   })
 
@@ -714,7 +755,10 @@ describe('browser-hosted Desktop bridge', () => {
 
     expect(installBrowserDesktopBridge()).toBe(true)
 
-    const path = await win.thorDesktop!.saveImageBuffer(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), '.png')
+    const path = await win.thorDesktop!.saveImageBuffer(
+      new Uint8Array([0x89, 0x50, 0x4e, 0x47]),
+      '.png'
+    )
 
     expect(path).toBe('/srv/thor/images/upload.png')
     const [requestUrl, init] = fetchMock.mock.calls[0] as [URL, RequestInit]
@@ -770,9 +814,9 @@ describe('browser-hosted Desktop bridge', () => {
     seedWebappSession('served-token')
     $connection.set({ profile: 'drop-profile' } as never)
 
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValue(new Response(JSON.stringify({ path: '/srv/thor/uploads/drop.txt' }), { status: 200 }))
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ path: '/srv/thor/uploads/drop.txt' }), { status: 200 })
+    )
 
     vi.stubGlobal('fetch', fetchMock)
 
@@ -855,7 +899,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(await srcdocOf(based)).toBe(based)
   })
 
-  it("puts the about:srcdoc base inside the page's own <head>, so the head keeps its attributes", async () => {
+  it('puts the about:srcdoc base inside the page\'s own <head>, so the head keeps its attributes', async () => {
     const win = mutableWindow()
     seedWebappSession('served-token')
     const blobs: Blob[] = []
@@ -877,9 +921,7 @@ describe('browser-hosted Desktop bridge', () => {
     }
 
     // A base before <head> would open an implicit head, and the authored tag's attributes would be lost.
-    const report =
-      '<!DOCTYPE html><HTML lang="en"><Head id="report-assets" data-x="1"><title>r</title></Head><body><a href="#sec">x</a></body></HTML>'
-
+    const report = '<!DOCTYPE html><HTML lang="en"><Head id="report-assets" data-x="1"><title>r</title></Head><body><a href="#sec">x</a></body></HTML>'
     const withHead = await parsedSrcdocOf(report)
     expect(withHead.srcdoc).toBe(report.replace('data-x="1">', 'data-x="1"><base href="about:srcdoc">'))
     expect(withHead.doc.compatMode).toBe('CSS1Compat')
@@ -916,7 +958,10 @@ describe('browser-hosted Desktop bridge', () => {
 
     expect(installBrowserDesktopBridge()).toBe(true)
 
-    const staged = await win.thorDesktop!.saveImageBuffer(new TextEncoder().encode('<h1>preview</h1>'), '.html')
+    const staged = await win.thorDesktop!.saveImageBuffer(
+      new TextEncoder().encode('<h1>preview</h1>'),
+      '.html'
+    )
 
     expect(staged).toBe('blob:http://127.0.0.1:9119/preview')
     expect(createObjectURL).toHaveBeenCalledTimes(1)
@@ -927,9 +972,7 @@ describe('browser-hosted Desktop bridge', () => {
     expect(wrapper).toContain('sandbox="allow-scripts"')
     expect(wrapper).not.toContain('allow-same-origin')
     expect(wrapper).not.toContain('<h1>preview</h1>')
-    expect(wrapper).toContain(
-      'data-preview-html="&lt;base href=&quot;about:srcdoc&quot;&gt;&lt;h1&gt;preview&lt;/h1&gt;"'
-    )
+    expect(wrapper).toContain('data-preview-html="&lt;base href=&quot;about:srcdoc&quot;&gt;&lt;h1&gt;preview&lt;/h1&gt;"')
     expect(wrapper).not.toMatch(/\ssrc="data:/)
 
     await win.thorDesktop!.openPreviewInBrowser!(staged)
@@ -1116,10 +1159,7 @@ describe('browser-hosted Desktop bridge', () => {
   it('buffers early host-shell output until Desktop registers its terminal data listener', async () => {
     const win = mutableWindow()
     seedWebappSession('served-token')
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ticket: 'shell-ticket' })))
-    )
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => new Response(JSON.stringify({ ticket: 'shell-ticket' }))))
 
     class PromptWebSocket {
       static readonly OPEN = 1
@@ -1213,17 +1253,25 @@ describe('browser-hosted Desktop bridge', () => {
   it("reports a failed mint as the route's own answer", async () => {
     const win = mutableWindow()
     seedWebappSession('served-token')
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"detail":"gateway unavailable"}', { status: 503 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('{"detail":"gateway unavailable"}', { status: 503 }))
+    )
 
     expect(installBrowserDesktopBridge()).toBe(true)
 
-    await expect(win.thorDesktop!.getGatewayWsUrl('worker-a')).rejects.toThrow('503: {"detail":"gateway unavailable"}')
+    await expect(win.thorDesktop!.getGatewayWsUrl('worker-a')).rejects.toThrow(
+      '503: {"detail":"gateway unavailable"}'
+    )
   })
 
   it("rejects a dial whose ticket mint fails instead of dialing the Webapp's credential-free socket URL", async () => {
     const win = mutableWindow()
     seedWebappSession('served-token')
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{"detail":"gateway unavailable"}', { status: 503 })))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('{"detail":"gateway unavailable"}', { status: 503 }))
+    )
     expect(installBrowserDesktopBridge()).toBe(true)
     const desktop = win.thorDesktop!
     const connection = await desktop.getConnection('worker-a')
@@ -1239,23 +1287,65 @@ describe('browser-hosted Desktop bridge', () => {
       seedWebappSession('served-token')
       vi.stubGlobal(
         'fetch',
-        vi
-          .fn()
-          .mockImplementation(
-            (_url: URL, init: RequestInit) =>
-              new Promise((_resolve, reject) =>
-                init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
-              )
-          )
+        vi.fn().mockImplementation(
+          (_url: URL, init: RequestInit) =>
+            new Promise((_resolve, reject) =>
+              init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
+            )
+        )
       )
 
       expect(installBrowserDesktopBridge()).toBe(true)
 
       const minted = win.thorDesktop!.getGatewayWsUrl('worker-a')
-      const settled = expect(minted).rejects.toThrow('aborted')
-      await vi.advanceTimersByTimeAsync(30_000)
+      const settled = expect(minted).rejects.toThrow('Request timed out after 20000ms')
+      await vi.advanceTimersByTimeAsync(20_000)
       await settled
     } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('deduplicates ambient cue claims across browser tabs on the same base path', async () => {
+    vi.useFakeTimers()
+    window.localStorage.clear()
+    const channels = stubBroadcastChannels()
+
+    try {
+      const win = mutableWindow()
+      win.__THOR_BASE_PATH__ = '/thor'
+      seedWebappSession('served-token')
+      expect(installBrowserDesktopBridge()).toBe(true)
+      const tabA = win.thorDesktop!.claimAmbientCue
+
+      // Simulate a second browser tab booting the same bridge on the same origin/base path.
+      Reflect.deleteProperty(win, 'thorDesktop')
+      expect(installBrowserDesktopBridge()).toBe(true)
+      const tabB = win.thorDesktop!.claimAmbientCue
+
+      const claimSettled = async <T>(pending: Promise<T>): Promise<T> => {
+        await vi.advanceTimersByTimeAsync(50)
+
+        return pending
+      }
+
+      const [aSound, bSound] = await claimSettled(Promise.all([tabA('sound:session-1'), tabB('sound:session-1')]))
+      expect(Number(aSound) + Number(bSound)).toBe(1)
+      expect(channels.size).toBe(0)
+
+      // Distinct keys succeed independently across tabs.
+      await expect(claimSettled(tabB('sound:session-2'))).resolves.toBe(true)
+
+      // Sound TTL expires after 1s, while speech claims stay deduplicated for the 10-minute window.
+      const [aSpeak, bSpeak] = await claimSettled(Promise.all([tabA('speak:turn:t1'), tabB('speak:turn:t1')]))
+      expect(Number(aSpeak) + Number(bSpeak)).toBe(1)
+
+      await vi.advanceTimersByTimeAsync(1_000)
+      await expect(claimSettled(tabB('sound:session-1'))).resolves.toBe(true)
+      await expect(claimSettled(tabB('speak:turn:t1'))).resolves.toBe(false)
+      expect(channels.size).toBe(0)
+    } finally {
+      window.localStorage.clear()
       vi.useRealTimers()
     }
   })

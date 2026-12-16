@@ -352,7 +352,7 @@ def run_py(sb: Sandbox, code: str, *args: str, thor_home: Path | None = None,
 
 SEED_SESSIONS = """
 import sys
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 prefix, n = sys.argv[1], int(sys.argv[2])
 db = SessionDB()
 for i in range(n):

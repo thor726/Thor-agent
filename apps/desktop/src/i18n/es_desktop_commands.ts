@@ -23,12 +23,14 @@ export const esDesktopCommands = {
   processesHeader: (count: string) => `Procesos en segundo plano (${count}):`,
   configHeader: 'Configuración (pantalla, aprobaciones, pegado y voz; no se muestra nada más):',
   configDefaults: '(valores predeterminados)',
-  configFooter: 'Cambia los ajustes en Ajustes, o edita config.yaml con `thor config edit` en el host de la pasarela.',
+  configFooter:
+    'Cambia los ajustes en Ajustes, o edita config.yaml con `thor config edit` en el host de la pasarela.',
   historyHeader: (count: string) => `Historial de la conversación (${count} mensajes):`,
   historyEmpty: 'Todavía no hay mensajes.',
   historyYou: 'Tú',
   historyThor: 'Thor',
   saveUsage: 'uso: /save [json|md|html] [filename] [redact]',
+  backupUsage: 'uso: /backup export [profile] | /backup import — /backup snapshot se ejecuta en la terminal',
   saveLegacyRefused:
     'No guardado: esta pasarela no puede exportar una copia censurada, con nombre o que no sea JSON. Actualiza la pasarela o ejecuta /save sin opciones para escribir el JSON sin procesar en el host de la pasarela.',
   savedOnHost: (path: string) => `Guardado en el host de la pasarela: ${path}`,

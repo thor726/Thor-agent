@@ -163,8 +163,8 @@ async def test_failed_reservation_closes_unpublished_child_and_a_later_build_can
     monkeypatch,
     offline_children,
 ):
-    from thor_state import SessionDB
-    from thor_state_registry import stats
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.registry import stats
 
     connection, parent_ref = await _connect(tmp_path, monkeypatch, "sub-1")
     published = []

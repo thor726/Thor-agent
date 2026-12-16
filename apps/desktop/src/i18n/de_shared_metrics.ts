@@ -7,26 +7,26 @@ export const deSharedMetrics = {
   collectedActivity: 'Sitzungen: Dauer, Ergebnis, Fehlertyp, aktive Zeit pro Tag',
   collectedModels: 'Modelle: welche, Token-Summen',
   collectedNames:
-    'Funktionen: integrierte Tools, Befehle, App-Bereiche und Einstellungen, die genutzt oder abgeschaltet werden',
+    'Funktionen: genutzte integrierte Tools, Befehle und App-Bereiche sowie geänderte oder abgeschaltete Einstellungen',
   collectedMilestones:
     'Einrichtung: welche Schritte abgeschlossen sind, Anbieterverbindungen, wie viele Skills, Plugins und Jobs',
-  collectedReliability: 'App-Zustand: Abstürze, Start- und Antwortgeschwindigkeit, Updates, Messaging-Verbindungen',
+  collectedReliability: 'App-Zustand: Abstürze, Start- und Antwortgeschwindigkeit, Updates, Messaging-Verbindungen, wie viele Gateways welcher Art du verbindest, wie sie sich anmelden und starten und ob die Verbindung klappt',
   collectedUsage:
     'Agentenqualität: verfehlte Bearbeitungen, fehlerhafte Tool-Aufrufe, festgefahrene Schleifen, Kosten pro Aufgabe',
   collectedMachine: 'Gerät: Betriebssystem, RAM-Bereich, GPU-Typ, Thor-Version, Nutzung lokaler Modelle',
   sending:
-    'Wenn Sie teilen, sendet Thor Statistiken einmal täglich mit einer zufälligen ID für dieses Profil an Thor. Abgesehen von einem einmaligen Hinweis, dass Thor installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
+    'Wenn Sie teilen, sendet Thor Statistiken einmal täglich mit einer zufälligen ID für dieses Profil an Thor Labs. Abgesehen von einem einmaligen Hinweis, dass Thor installiert wurde, werden Statistiken von vor Ihrer Zustimmung nie gesendet. Sie können das jederzeit in den Einstellungen ändern.',
   readDocs: 'Alle Details lesen',
-  share: 'Mit Thor teilen',
+  share: 'Mit Thor Labs teilen',
   off: 'Nein, danke',
   saveFailed: 'Ihre Auswahl konnte nicht gespeichert werden',
-  sendLabel: 'Nutzungsstatistiken mit Thor teilen',
+  sendLabel: 'Nutzungsstatistiken mit Thor Labs teilen',
   sendDesc:
     'Nur Zählwerte, einmal täglich mit einer zufälligen ID für dieses Profil gesendet. Niemals Ihre Nachrichten, Dateien, Pfade oder Fehlertexte.',
   unavailable: 'Aktualisieren Sie das Thor-Backend, um diese Einstellung zu ändern.',
   stripBody: 'Nur Zählwerte. Niemals Ihre Nachrichten oder Dateien.',
   stripReaskBody:
     'Wir fragen noch einmal: Eine frühere Version konnte „Nein danke“ speichern, bevor Sie diese Frage gesehen haben.',
-  stripChoices: { share: 'Mit Thor teilen', off: 'Nein danke' },
+  stripChoices: { share: 'Mit Thor Labs teilen', off: 'Nein danke' },
   stripDetails: 'Details'
 }

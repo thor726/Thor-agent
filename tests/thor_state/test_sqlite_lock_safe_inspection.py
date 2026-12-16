@@ -273,7 +273,7 @@ def test_probe_and_connect_do_not_race(tmp_path, clean_registry, monkeypatch):
 def test_session_db_read_only_is_tracked(tmp_path, clean_registry, monkeypatch):
     """End-to-end: a real read-only SessionDB blocks byte-probes."""
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db_path = tmp_path / "state.db"
     seed = SessionDB(db_path=db_path)
@@ -304,8 +304,8 @@ def test_repair_connections_are_tracked_for_byte_probe_safety(tmp_path, clean_re
     the repair still believed it owned.
     """
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
-    from thor_state import SessionDB
-    from thor_state_repair import _connect_repair_durable, _repair_conn
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.repair import _connect_repair_durable, _repair_conn
 
     db_path = tmp_path / "state.db"
     seed = SessionDB(db_path=db_path)
@@ -336,7 +336,7 @@ def test_byte_probe_never_cancels_the_repair_exclusion(tmp_path, clean_registry)
     the exclusion keeps holding; if the probe were allowed through, its ``close()``
     would cancel the lock and the intruder would commit into the file mid-repair.
     """
-    import thor_state_repair as repair
+    from persistence.sqlite.state import repair
 
     db_path = tmp_path / "state.db"
     _make_db(db_path, "DELETE")

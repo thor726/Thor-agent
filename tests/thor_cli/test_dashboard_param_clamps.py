@@ -22,7 +22,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
     monkeypatch.setenv("THOR_DASHBOARD_SESSION_TOKEN", "clamp-test-token")
     from thor_cli import web_server
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
 
     monkeypatch.setattr(thor_state, "DEFAULT_DB_PATH", tmp_path / "state.db")
     # The owner initializes storage, not GET requests or an unrelated lifespan.

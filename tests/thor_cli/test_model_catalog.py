@@ -433,10 +433,32 @@ class TestRefreshCadence:
         with patch.object(model_catalog, "_load_catalog_config", return_value={
             "enabled": True, "url": "http://master", "ttl_hours": 1.0, "providers": {},
         }), patch.object(model_catalog, "get_catalog", return_value=_valid_manifest()) as gc, \
+             patch.object(model_catalog, "_openrouter_configured", return_value=True), \
              patch("thor_cli.models.fetch_openrouter_models") as orm:
             assert model_catalog.refresh_catalogs() is True
         gc.assert_called_once_with(force_refresh=True)
         orm.assert_called_once_with(force_refresh=True)
+
+    def test_refresh_catalogs_skips_unconfigured_openrouter(self):
+        """Background refresh must not egress to a provider the user never configured."""
+        from thor_cli import model_catalog
+
+        with patch.object(model_catalog, "_load_catalog_config", return_value={
+            "enabled": True, "url": "http://master", "ttl_hours": 1.0, "providers": {},
+        }), patch.object(model_catalog, "get_catalog", return_value=_valid_manifest()), \
+             patch.object(model_catalog, "_openrouter_configured", return_value=False), \
+             patch("thor_cli.models.fetch_openrouter_models") as orm:
+            assert model_catalog.refresh_catalogs() is True
+        orm.assert_not_called()
+
+    def test_openrouter_catalog_url_follows_mirror(self, monkeypatch):
+        """Catalog reads go to the configured mirror host, never the canonical host behind it."""
+        from thor_cli.models_reasoning_caps import openrouter_catalog_url
+
+        monkeypatch.setenv("OPENROUTER_BASE_URL", "http://127.0.0.1:9999/v1/")
+        assert openrouter_catalog_url() == "http://127.0.0.1:9999/v1/models"
+        monkeypatch.delenv("OPENROUTER_BASE_URL")
+        assert openrouter_catalog_url() == "https://openrouter.ai/api/v1/models"
 
 
 class TestIntegrationWithModelsModule:
@@ -778,11 +800,16 @@ class TestManifestMatchesInRepoLists:
             ]
         assert "inclusionai/ling-3.0-flash:free" in manifest_ids
 
-    def test_thorhub_lists_thorhub_served_muse_spark_but_not_contributor_twins(self):
-        """ThorHub serves plain muse-spark 1.2/1.3; only the -contributor twins are OpenRouter-only."""
+    def test_thorhub_row_excludes_muse_spark(self):
+        """ThorHub never sold muse-spark via /portal/models or /v1/models
+        (verified live 2026-12-10: 22 models, no muse-spark), so neither the
+        plain versions nor the -contributor twins belong in its picker row.
+        The old assertion that ThorHub serves them was stale — the row used
+        to be derived from OPENROUTER_MODELS. See
+        tests/thor_cli/test_thorhub_picker_no_upstream_models.py."""
         from thor_cli.models_catalog_static import _PROVIDER_MODELS
 
         thorhub = _PROVIDER_MODELS["thor"]
         for version in ("1.2", "1.3"):
-            assert f"meta/muse-spark-{version}" in thorhub
+            assert f"meta/muse-spark-{version}" not in thorhub
             assert f"meta/muse-spark-{version}-contributor" not in thorhub

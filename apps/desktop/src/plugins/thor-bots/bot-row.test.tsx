@@ -20,27 +20,40 @@ import type * as ThorSdk from '@thor/plugin-sdk'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BotRow, GroupRow } from './bot-row'
+import { $botMeta, botMetaKey } from './data'
 import { $groupChats } from './group-chat'
 import { translateBotsIn } from './i18n-test-helper'
+import type * as ScreenOpen from './screen-open'
 import type { RosterRow } from './types'
 
-const { ensureAgent, ensureBotMetadata, notifyError, openRosterBot, requestProfile, warmAgent, warmProfile } =
-  vi.hoisted(() => ({
-    ensureAgent: vi.fn(),
-    ensureBotMetadata: vi.fn(),
-    notifyError: vi.fn(),
-    openRosterBot: vi.fn(),
-    requestProfile: vi.fn(),
-    warmAgent: vi.fn(),
-    warmProfile: vi.fn()
-  }))
+const {
+  ensureAgent,
+  ensureBotMetadata,
+  notify,
+  notifyError,
+  openRosterBot,
+  requestProfile,
+  toggleBotScreenAutoOpen,
+  warmAgent,
+  warmProfile
+} = vi.hoisted(() => ({
+  ensureAgent: vi.fn(),
+  ensureBotMetadata: vi.fn(),
+  notify: vi.fn(),
+  notifyError: vi.fn(),
+  openRosterBot: vi.fn(),
+  requestProfile: vi.fn(),
+  toggleBotScreenAutoOpen: vi.fn(),
+  warmAgent: vi.fn(),
+  warmProfile: vi.fn()
+}))
 
 vi.mock('@thor/plugin-sdk', async importOriginal => {
   const sdk = await importOriginal<typeof ThorSdk>()
 
   return {
     ...sdk,
-    host: { ...sdk.host, ensureAgent, notifyError, requestProfile, warmAgent, warmProfile },
+    host: { ...sdk.host, ensureAgent, notify, notifyError, requestProfile, warmAgent, warmProfile },
     // The plugin bundle normally lands via `ctx.i18n.register` at load, so
     // without this every localized label in the row renders empty.
     usePluginI18n: () => translateBotsIn('en')
@@ -58,6 +71,13 @@ vi.mock('./canonical-chat', () => ({
 
 vi.mock('./roster-actions', () => ({ openRosterBot }))
 
+vi.mock('./screen-open', async importOriginal => {
+  const actual = await importOriginal<typeof ScreenOpen>()
+  toggleBotScreenAutoOpen.mockImplementation((bot: RosterRow) => actual.toggleBotScreenAutoOpen(bot))
+
+  return { ...actual, toggleBotScreenAutoOpen }
+})
+
 const noop = () => undefined
 
 function renderRow(bot: RosterRow) {
@@ -68,6 +88,7 @@ function renderRow(bot: RosterRow) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  $botMeta.set({})
   ensureBotMetadata.mockResolvedValue({ pinned: true })
   openRosterBot.mockResolvedValue(true)
   // A save reads the bot's server namespace (profiles.list) before writing it.
@@ -143,16 +164,13 @@ describe('the row delegates the open and claims no activation authority', () => 
     expect(openRosterBot.mock.calls).toEqual([[bot, { intent: 'in-place' }]])
   })
 
-  it.each([{ metaKey: true }, { ctrlKey: true }])(
-    'modifier click %j opens the Bot Chat as a stacked tab',
-    modifiers => {
-      const bot = { connectionId: 'local', name: 'research' } as RosterRow
+  it.each([{ metaKey: true }, { ctrlKey: true }])('modifier click %j opens the Bot Chat as a stacked tab', modifiers => {
+    const bot = { connectionId: 'local', name: 'research' } as RosterRow
 
-      fireEvent.click(renderRow(bot), modifiers)
+    fireEvent.click(renderRow(bot), modifiers)
 
-      expect(openRosterBot.mock.calls).toEqual([[bot, { intent: 'tab' }]])
-    }
-  )
+    expect(openRosterBot.mock.calls).toEqual([[bot, { intent: 'tab' }]])
+  })
 
   it('never resolves a remote default into the same-named local bot', async () => {
     const bot = {
@@ -176,7 +194,7 @@ describe('the menu opens the same forever-chat a row click does', () => {
     const bot = { name: 'alpha' } as RosterRow
 
     fireEvent.contextMenu(renderRow(bot))
-    fireEvent.click(await screen.findByText('Open bot chat'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: translateBotsIn('en')('bot.openBotChat') }))
 
     expect(openRosterBot.mock.calls).toEqual([[bot]])
   })
@@ -185,7 +203,7 @@ describe('the menu opens the same forever-chat a row click does', () => {
     const bot = { name: 'alpha' } as RosterRow
 
     fireEvent.contextMenu(renderRow(bot))
-    fireEvent.click(await screen.findByText('Open bot chat in new tab'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: translateBotsIn('en')('bot.openBotChatInNewTab') }))
 
     expect(openRosterBot.mock.calls).toEqual([[bot, { intent: 'tab' }]])
   })
@@ -224,6 +242,84 @@ describe('context-menu mutations hydrate the alias first', () => {
   })
 })
 
+describe('Screen auto-open menu switch shares toggleBotScreenAutoOpen with Redesign', () => {
+  const aliasBot = {
+    connectionId: 'remote-a',
+    name: 'worker',
+    remoteSource: true,
+    route: { connectionId: 'remote-a', mode: 'remote', profile: 'worker', targetProfile: 'backend-worker' },
+    sourceScoped: true
+  } as RosterRow
+
+  it('delegates to toggleBotScreenAutoOpen, persists screenAutoOpen on and off, and shows the matching toasts', async () => {
+    const t = translateBotsIn('en')
+    ensureBotMetadata.mockResolvedValueOnce({ screenAutoOpen: false, title: 'Worker Bot' })
+
+    const row = renderRow(aliasBot)
+    fireEvent.contextMenu(row)
+
+    const enableItem = await screen.findByRole('menuitemcheckbox', { name: t('screen.autoOpenMenu') })
+    expect(enableItem.getAttribute('aria-checked')).toBe('false')
+
+    fireEvent.click(enableItem)
+
+    expect(toggleBotScreenAutoOpen).toHaveBeenCalledExactlyOnceWith(aliasBot)
+    await vi.waitFor(() =>
+      expect(requestProfile.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(true)
+    )
+    expect($botMeta.get()[botMetaKey(aliasBot)]?.screenAutoOpen).toBe(true)
+    const [, , enableParams] = requestProfile.mock.calls.find(([, method]) => method === 'profiles.configure')!
+    expect(enableParams).toMatchObject({ name: 'backend-worker', ui_meta: { 'thor-bots': { screenAutoOpen: true } } })
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      kind: 'info',
+      message: t('screen.autoOpenOnToast', 'Worker Bot')
+    })
+
+    toggleBotScreenAutoOpen.mockClear()
+    notify.mockClear()
+    requestProfile.mockClear()
+    ensureBotMetadata.mockResolvedValueOnce({ screenAutoOpen: true, title: 'Worker Bot' })
+
+    fireEvent.contextMenu(row)
+
+    const disableItem = await screen.findByRole('menuitemcheckbox', { name: t('screen.autoOpenMenu') })
+    expect(disableItem.getAttribute('aria-checked')).toBe('true')
+
+    fireEvent.click(disableItem)
+
+    expect(toggleBotScreenAutoOpen).toHaveBeenCalledExactlyOnceWith(aliasBot)
+    await vi.waitFor(() =>
+      expect(requestProfile.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(true)
+    )
+    expect($botMeta.get()[botMetaKey(aliasBot)]?.screenAutoOpen).toBe(false)
+    const [, , disableParams] = requestProfile.mock.calls.find(([, method]) => method === 'profiles.configure')!
+    expect(disableParams).toMatchObject({
+      name: 'backend-worker',
+      ui_meta: { 'thor-bots': { screenAutoOpen: false } }
+    })
+    expect(notify).toHaveBeenCalledExactlyOnceWith({
+      kind: 'info',
+      message: t('screen.autoOpenOffToast', 'Worker Bot')
+    })
+  })
+
+  it('surfaces metadata load errors without persisting when ensureBotMetadata rejects', async () => {
+    const t = translateBotsIn('en')
+    const failure = new Error('gateway offline')
+    ensureBotMetadata.mockRejectedValueOnce(failure)
+
+    fireEvent.contextMenu(renderRow(aliasBot))
+    fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: t('screen.autoOpenMenu') }))
+
+    expect(toggleBotScreenAutoOpen).toHaveBeenCalledExactlyOnceWith(aliasBot)
+    await vi.waitFor(() => expect(notifyError).toHaveBeenCalledTimes(1))
+    expect(notifyError).toHaveBeenCalledExactlyOnceWith(failure, t('bot.metadataLoadFailed'))
+    expect(notify).not.toHaveBeenCalled()
+    expect($botMeta.get()[botMetaKey(aliasBot)]).toBeUndefined()
+    expect(requestProfile.mock.calls.some(([, method]) => method === 'profiles.configure')).toBe(false)
+  })
+})
+
 describe('age label reflects the last worker run, not only the last conversation (#105874)', () => {
   const nowSec = () => Date.now() / 1000
 
@@ -255,17 +351,8 @@ describe('age label reflects the last worker run, not only the last conversation
 it('offers Disband for a Desktop-run group chat, matching its header action', async () => {
   const onDisband = vi.fn()
   const members = [{ name: 'builder' }]
-  render(
-    <GroupRow
-      active={false}
-      group="Local team"
-      members={members}
-      needsYou={false}
-      onDisband={onDisband}
-      onNewSection={noop}
-      onOpen={noop}
-    />
-  )
+  render(<GroupRow active={false} group="Local team" members={members} needsYou={false}
+    onDisband={onDisband} onNewSection={noop} onOpen={noop} />)
   fireEvent.contextMenu(screen.getByRole('button', { name: /Local team,/ }))
   fireEvent.click(await screen.findByRole('menuitem', { name: 'Disband' }))
   expect(onDisband).toHaveBeenCalledExactlyOnceWith({ name: 'Local team', members })

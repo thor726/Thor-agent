@@ -29,7 +29,7 @@ def home(tmp_path, monkeypatch):
     return h
 
 def _db(profile_dir):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     return SessionDB(db_path=profile_dir / "state.db")
 

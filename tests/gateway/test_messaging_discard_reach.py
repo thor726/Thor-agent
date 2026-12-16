@@ -36,13 +36,13 @@ async def test_discard_after_resume_into_a_cold_conversation_resolves_its_lost_t
     from gateway.session_authority import initialize_session_authority
     from gateway.session_ingress_context import native_callback, register_transport_home
     from thor_constants import get_thor_home
-    from thor_state_runtime import claim_session_input, get_session_admission
+    from persistence.sqlite.state.runtime import claim_session_input, get_session_admission
     from tests.gateway.test_command_bypass_active_session import _StubAdapter
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setenv('TELEGRAM_ALLOWED_USERS', '42')
     monkeypatch.setattr('gateway.run._thor_home', tmp_path)
-    monkeypatch.setattr('thor_state.DEFAULT_DB_PATH', tmp_path / 'state.db')  # conftest repoints it per test
+    monkeypatch.setattr('persistence.sqlite.state.session_db.DEFAULT_DB_PATH', tmp_path / 'state.db')  # conftest repoints it per test
     runner = GatewayRunner(GatewayConfig(multiplex_profiles=False, sessions_dir=tmp_path / 'sessions'))
     adapter = _StubAdapter(PlatformConfig(enabled=True, token='fixture', typing_indicator=False), Platform.TELEGRAM)
     sent = []

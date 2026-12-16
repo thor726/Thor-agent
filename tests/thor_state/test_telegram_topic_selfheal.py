@@ -11,7 +11,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 CHAT = "208214988"

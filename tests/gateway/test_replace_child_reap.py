@@ -180,7 +180,7 @@ async def test_start_gateway_replace_reaps_old_gateway_children_posix(
     class _CleanExitRunner:
         def __init__(self, config):
             from gateway.session import SessionStore
-            from thor_state import SessionDB
+            from persistence.sqlite.state.session_db import SessionDB
             from thor_constants import get_thor_home
             self.session_store = SessionStore(get_thor_home() / 'sessions', config)
             self._session_db = SessionDB(get_thor_home() / 'state.db')

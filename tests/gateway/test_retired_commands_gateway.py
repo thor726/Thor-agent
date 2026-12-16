@@ -1,0 +1,52 @@
+"""A retired slash name in a chat answers its rename line and never reaches a handler or the agent."""
+
+from unittest.mock import AsyncMock
+
+import pytest
+
+from gateway.session import build_session_key
+from tests.gateway.test_unknown_command import _make_event, _make_runner, _make_source
+from thor_cli.commands import RETIRED_COMMANDS, retired_command_notice
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("typed", sorted(RETIRED_COMMANDS))
+async def test_idle_chat_answers_retired_name(typed):
+    runner = _make_runner()
+    runner._run_agent = AsyncMock(side_effect=AssertionError("retired command reached the agent"))
+    result = await runner._handle_message(_make_event(f"/{typed.replace('-', '_')} telegram"))
+    assert result == retired_command_notice(typed)
+
+
+@pytest.mark.asyncio
+async def test_busy_chat_answers_retired_name_without_queueing():
+    runner = _make_runner()
+    key = build_session_key(_make_source())
+    runner._running_agents[key] = AsyncMock()
+    typed = "reload-mcp"
+    result = await runner._handle_message(_make_event(f"/{typed}"))
+    assert result == retired_command_notice(typed)
+    assert key not in runner._pending_messages
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("text", ["/platform", "/platform list"])
+async def test_chat_platform_shows_adapter_status(text):
+    """Thor's live /platform (not upstream's /platforms) still answers adapter status."""
+    runner = _make_runner()
+    runner._failed_platforms = {}
+    result = await runner._handle_message(_make_event(text))
+    assert result is not None and "Unknown command" not in result
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("typed, retired", [("/reload-mcp", "reload-mcp"), ("/go", "reload-skills")])
+async def test_quick_alias_cannot_claim_or_reach_a_retired_name(typed, retired):
+    """A quick alias named like a retired command, or targeting one, still only answers the notice."""
+    runner = _make_runner()
+    runner._run_agent = AsyncMock(side_effect=AssertionError("retired command reached the agent"))
+    runner._hm_quick_commands = lambda: {
+        "reload-mcp": {"type": "alias", "target": "/status"},
+        "go": {"type": "alias", "target": "/reload-skills"}}
+    result = await runner._handle_message(_make_event(typed))
+    assert result == retired_command_notice(retired)

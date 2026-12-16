@@ -279,7 +279,7 @@ class TestStatusEndpointTopology:
         except ImportError:
             pytest.skip("fastapi/starlette not installed")
 
-        import thor_state
+        from persistence.sqlite.state import session_db as thor_state
         from thor_constants import get_thor_home
         from thor_cli.web_server import app, _SESSION_HEADER_NAME, _SESSION_TOKEN
 

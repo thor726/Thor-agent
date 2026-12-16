@@ -16,7 +16,8 @@ import {
   sectionFieldEntries,
   setConfigField,
   setNested,
-  stripToolsetLabel
+  stripToolsetLabel,
+  voiceFieldVisible
 } from './helpers'
 
 describe('settings helpers', () => {
@@ -109,9 +110,7 @@ describe('settings helpers', () => {
 
   it('Reasoning Blocks shows and writes the local key a local /reasoning saved', () => {
     // After a local `/reasoning hide`: the local key wins on every local surface.
-    const config: ThorConfigRecord = {
-      display: { show_reasoning: true, platforms: { cli: { show_reasoning: false } } }
-    }
+    const config: ThorConfigRecord = { display: { show_reasoning: true, platforms: { cli: { show_reasoning: false } } } }
 
     expect(configFieldValue(config, 'display.show_reasoning')).toBe(false)
     const next = setConfigField(config, 'display.show_reasoning', true)
@@ -127,10 +126,7 @@ describe('settings helpers', () => {
 
   it('Reasoning Blocks reads a quoted local value as the gateway does', () => {
     const shown = (value: unknown) =>
-      configFieldValue(
-        { display: { show_reasoning: true, platforms: { cli: { show_reasoning: value } } } } as ThorConfigRecord,
-        'display.show_reasoning'
-      )
+      configFieldValue({ display: { show_reasoning: true, platforms: { cli: { show_reasoning: value } } } } as ThorConfigRecord, 'display.show_reasoning')
 
     for (const off of ['false', 'False', '0', 'no', 'off', ' false ']) {
       expect(shown(off)).toBe(false)
@@ -185,6 +181,17 @@ describe('settings helpers', () => {
 
   describe('enumOptionsFor — backend selector dropdowns', () => {
     const config: ThorConfigRecord = {}
+
+    it('keeps the managed Nous subscription selectable for TTS and STT', () => {
+      // The runtime routes ``nous`` through its OpenAI audio path, so it is a
+      // real selection even though it is not a native OpenAI provider name.
+      // Without it in the display list, switching away from Nous erased the
+      // option for good (the select could only show the current value).
+      expect(enumOptionsFor('tts.provider', 'edge', config)).toContain('nous')
+      expect(enumOptionsFor('stt.provider', 'local', config)).toContain('nous')
+      expect(enumOptionsFor('tts.provider', 'nous', config)).toContain('nous')
+      expect(enumOptionsFor('stt.provider', 'nous', config)).toContain('nous')
+    })
 
     it('narrows OpenAI TTS voice suggestions to what the selected model supports', () => {
       // gpt-4o-mini-tts (and unset/unknown models): full 13-voice set.
@@ -304,6 +311,35 @@ describe('settings helpers', () => {
       // deepinfra is a listed built-in: it appears once, as the native provider.
       expect(opts!.filter(o => o === 'deepinfra')).toHaveLength(1)
       expect(opts).toContain('myasr')
+    })
+  })
+
+  describe('voiceFieldVisible — managed Nous subscription', () => {
+    it('shows the openai TTS fields while Nous is selected', () => {
+      const config: ThorConfigRecord = {
+        tts: { provider: 'nous', openai: { model: 'gpt-4o-mini-tts', voice: 'alloy' }, edge: {} }
+      }
+
+      expect(voiceFieldVisible('tts.openai.model', config)).toBe(true)
+      expect(voiceFieldVisible('tts.openai.voice', config)).toBe(true)
+      expect(voiceFieldVisible('tts.edge.voice', config)).toBe(false)
+    })
+
+    it('shows the openai STT fields while Nous is selected', () => {
+      const config: ThorConfigRecord = {
+        stt: { enabled: true, provider: 'nous', openai: { model: 'whisper-1' }, local: {} }
+      }
+
+      expect(voiceFieldVisible('stt.openai.model', config)).toBe(true)
+      // The managed gateway has no OpenAI Realtime WebSocket.
+      expect(voiceFieldVisible('stt.openai.streaming_model', config)).toBe(false)
+      expect(voiceFieldVisible('stt.local.model', config)).toBe(false)
+    })
+
+    it('still hides every STT sub-field when Nous is selected but STT is off', () => {
+      const config: ThorConfigRecord = { stt: { enabled: false, provider: 'nous', openai: {} } }
+
+      expect(voiceFieldVisible('stt.openai.model', config)).toBe(false)
     })
   })
 

@@ -38,8 +38,20 @@ export const frNotices = {
       'Thor peut empêcher la mise en veille pendant qu’une tâche s’exécute. L’écran s’éteint toujours, et sur batterie l’ordinateur peut quand même se mettre en veille.',
     action: 'Empêcher la veille pendant le travail'
   },
+  freePlanLimit: {
+    title: 'Vous avez épuisé votre quota gratuit',
+    body: time =>
+      (time ? `Votre quota gratuit sera renouvelé à ${time}. ` : '') +
+      'À partir de 20 $ US par mois, les forfaits incluent un quota utilisable avec tous les modèles et donnent accès à Thor dans le cloud, qui continue de travailler même lorsque votre ordinateur est éteint.',
+    status: time => (time ? `Quota gratuit épuisé · Renouvellement à ${time}` : 'Quota gratuit épuisé'),
+    viewPlans: 'Voir les forfaits',
+    sendWhenResets: 'Envoyer au renouvellement du quota',
+    sendsAt: time => `Envoi prévu à ${time}`,
+    welcomeBack: 'Vous revoilà ! Souhaitez-vous que j’envoie votre message précédent ?',
+    sendPrompt: 'Envoyer le message précédent'
+  },
   billingBlock: {
-    titleThorhub: 'Plus de crédits Thor',
+    titleThorhub: 'Plus de crédits Thor Labs',
     titleProvider: provider => `Plus de crédits — ${provider}`,
     fallbackMessage: 'Votre compte est à court de crédits. Ajoutez-en pour continuer.',
     openBilling: 'Ouvrir la facturation',
@@ -48,5 +60,5 @@ export const frNotices = {
   }
 } satisfies Pick<
   TranslationOverrides,
-  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock'
+  'remoteDisplayBanner' | 'butterbar' | 'promptNotices' | 'keepAwakeOffer' | 'billingBlock' | 'freePlanLimit'
 >

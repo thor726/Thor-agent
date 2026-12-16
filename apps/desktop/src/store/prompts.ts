@@ -76,7 +76,7 @@ function keyedPromptStore<T extends KeyedPrompt>(): PromptStore<T> {
   }
 }
 
-// Approval is queue-backed on the backend (`tools/approval.py`): `requestId` is
+// Approval is queue-backed on the backend (`approval/gate.py`): `requestId` is
 // the QUEUE entry's id (what `approval.pending` / `approval.received` /
 // `approval.respond` key on), stable across delivery paths. The live prompt
 // arrives as an `approval` server request whose id is `serverRequestId`; the
@@ -120,8 +120,47 @@ export type ApprovalTarget = ApprovalAccessTarget | ApprovalNetworkTarget
 
 type ApprovalKindFields = Pick<ApprovalRequest, 'kind' | 'risk' | 'target'>
 
+// Code points that draw nothing, end the line or reorder the text around them: controls, format
+// characters (zero-width, bidirectional marks, overrides and isolates), unassigned and private-use
+// code points, line and paragraph separators, and the blank glyphs. A card shows them as escapes,
+// as the gateway does for a command (agent/redact_approval_display.py).
+const HIDDEN_CHARS = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu
+
+function escapeHiddenChar(char: string): string {
+  const code = char.codePointAt(0) ?? 0
+  const hex = code.toString(16)
+
+  return code < 0x100
+    ? `\\x${hex.padStart(2, '0')}`
+    : code < 0x10000
+      ? `\\u${hex.padStart(4, '0')}`
+      : `\\U${hex.padStart(8, '0')}`
+}
+
+/** The sender's sentence about a request, as the user reads it: trimmed, with hidden characters
+ *  made visible. */
 const wireText = (value: unknown): string | undefined =>
-  typeof value === 'string' && value.trim() ? value.trim() : undefined
+  typeof value === 'string' && value.trim() ? value.trim().replace(HIDDEN_CHARS, escapeHiddenChar) : undefined
+
+// A space separator other than U+0020 is drawn like a space, and U+2423 is the mark `nameText`
+// puts where a space would not be seen: in a name both are shown as escapes.
+const LOOKALIKE_SPACES = /(?! )[\p{Zs}\u2423]/gu
+
+/** A folder, a site or a site's label as the user reads it: the name whole, so that two names
+ *  that differ only in spacing never read the same. Nothing is trimmed; a space at either end is
+ *  shown as "␣". A name of white space only is no name. */
+const nameText = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim()
+    ? value
+        .replace(HIDDEN_CHARS, escapeHiddenChar)
+        .replace(LOOKALIKE_SPACES, escapeHiddenChar)
+        .replace(/^ +| +$/g, spaces => '\u2423'.repeat(spaces.length))
+    : undefined
+
+/** `name` for a place that may draw a run of spaces as one blank (a system notification, a
+ *  toast): each space after the first of a run becomes a no-break space, which is always drawn. */
+export const withSpaceRuns = (name: string): string =>
+  name.replace(/ {2,}/g, spaces => ` ${'\u00a0'.repeat(spaces.length - 1)}`)
 
 /** The kind, target and risk an approval payload carries (live request params,
  *  `approval.pending` entries, resume snapshots). Missing or unknown kinds read
@@ -135,14 +174,14 @@ export function approvalKindFields(raw: Record<string, unknown> | null | undefin
   const fields: ApprovalKindFields = { kind: raw.kind, ...(risk ? { risk } : {}) }
 
   if (raw.kind === 'access') {
-    const path = wireText(raw.path)
+    const path = nameText(raw.path)
     const access = raw.access === 'read' || raw.access === 'read_write' ? raw.access : undefined
 
     return path ? { ...fields, target: { path, ...(access ? { access } : {}) } } : fields
   }
 
-  const host = wireText(raw.host)
-  const label = wireText(raw.label)
+  const host = nameText(raw.host)
+  const label = nameText(raw.label)
 
   return host ? { ...fields, target: { host, ...(label ? { label } : {}) } } : fields
 }
@@ -532,10 +571,10 @@ export const sessionApprovalRequest = (sessionId: string | null) =>
  *  not about the turn's tool rows, so they never stand in for them. */
 export const sessionCommandApprovalPending = (sessionId: string | null) =>
   computed($approvalQueues, all => (all[keyFor(sessionId)] ?? EMPTY_APPROVALS).some(isCommandApproval))
-/** A session's sudo card, else the app-level one (a Bot Screen package install is raised with no
- *  session: it belongs to the connection, not to a turn, so whichever chat is focused shows it). */
+/** One key's sudo card. The sessionless one (a Bot Screen package install) renders in the app
+ *  shell (`AppPromptOverlays`), which is mounted outside any chat. */
 export const sessionSudoRequest = (sessionId: string | null) =>
-  computed(sudo.$all, all => all[keyFor(sessionId)] ?? (sessionId ? (all[keyFor(null)] ?? null) : null))
+  computed(sudo.$all, all => all[keyFor(sessionId)] ?? null)
 export const sessionSecretRequest = (sessionId: string | null) =>
   computed(secret.$all, all => all[keyFor(sessionId)] ?? null)
 

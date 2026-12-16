@@ -11,6 +11,7 @@ export const enCatalog: CatalogTranslations = {
   newest: 'Newest',
   recentlyUpdated: 'Recently updated',
   mostUsed: 'Most used',
+  relevance: 'Relevance',
   updateAvailable: 'Update',
   updatesAvailable: (count: number) => `Updates · ${count}`,
   alphabetical: 'Name',
@@ -31,6 +32,10 @@ export const enCatalog: CatalogTranslations = {
   install: 'Install',
   installed: 'Installed',
   searchSkills: 'Search skills',
+  searchCategories: 'Search categories',
+  noCategoryMatches: (query: string) => `No categories match “${query}”.`,
+  clearSearch: 'Clear search',
+  showAllCategories: (count: number) => `Show all ${count}`,
   searchPlugins: 'Search plugins',
   allSources: 'All sources',
   allCategories: 'All categories',
@@ -68,8 +73,8 @@ export const enCatalog: CatalogTranslations = {
   slideOf: (index: number, count: number) => `${index} of ${count}`,
   tierLabels: { official: 'Official', verified: 'Verified', community: 'Community' },
   tiers: {
-    official: { title: 'Official Plugins', blurb: 'Built and maintained by Thor Labs.' },
-    verified: { title: 'Verified Plugins', blurb: 'From the company behind the integration, verified by Thor.' }
+    official: { title: 'Official Plugins', blurb: 'Built and maintained by Thor Labs Research.' },
+    verified: { title: 'Verified Plugins', blurb: 'From the company behind the integration, verified by Thor Labs.' }
   },
   moreToExplore: 'More to explore',
   moreToExploreBlurb: 'Smaller corners of the catalog, all in one place.',
@@ -91,22 +96,10 @@ export const enCatalog: CatalogTranslations = {
     toolCount: (count: number) => `${count} ${count === 1 ? 'tool' : 'tools'}`,
     callCount: (count: string, calls: number) => `${count} ${calls === 1 ? 'call' : 'calls'}`,
     themes: {
-      work: {
-        label: 'Browse, work and automate',
-        blurb: 'Drive the browser and desktop, edit files, run code and schedule work.'
-      },
-      create: {
-        label: 'See, hear and create',
-        blurb: 'Look at images and video, transcribe voice and generate media.'
-      },
-      recall: {
-        label: 'Memory and knowledge',
-        blurb: 'What Thor remembers, and the skills and history it can search.'
-      },
-      connect: {
-        label: 'Connect and reach out',
-        blurb: 'Accounts, other agents, the smart home and search beyond the web.'
-      },
+      work: { label: 'Browse, work and automate', blurb: 'Drive the browser and desktop, edit files, run code and schedule work.' },
+      create: { label: 'See, hear and create', blurb: 'Look at images and video, transcribe voice and generate media.' },
+      recall: { label: 'Memory and knowledge', blurb: 'What Thor remembers, and the skills and history it can search.' },
+      connect: { label: 'Connect and reach out', blurb: 'Accounts, other agents, the smart home and search beyond the web.' },
       more: { label: 'More tools', blurb: 'Everything else this profile can switch on.' }
     }
   }

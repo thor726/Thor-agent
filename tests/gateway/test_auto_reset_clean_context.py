@@ -28,7 +28,7 @@ from __future__ import annotations
 
 from gateway.config import GatewayConfig, Platform
 from gateway.session import SessionSource, SessionStore
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 # ---------------------------------------------------------------------------

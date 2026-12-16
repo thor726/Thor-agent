@@ -18,7 +18,7 @@ from unittest.mock import patch
 import pytest
 
 from agent.context_engine import ContextEngine
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 UID_LEN = 32
 

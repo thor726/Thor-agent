@@ -20,7 +20,7 @@ def main():
         os.environ["THOR_HOME"] = directory
         from fastapi import FastAPI
         from fastapi.testclient import TestClient
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
         from thor_cli.web_routers.sessions import manage_router
 
         sid = "generated-tool-heavy"

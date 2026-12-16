@@ -11,6 +11,8 @@ import pytest
 
 def _row(text="I will inspect the files."):
     return {
+        "id": 1,
+        "session_id": "sid",
         "role": "assistant",
         "content": "",
         "reasoning": f"Private summary.\n\n{text}",
@@ -131,7 +133,7 @@ def test_rest_pages_bind_the_history_owner_for_messages_and_around(
 ):
     from thor_cli import config as config_mod
     from thor_cli.web_routers import sessions
-    import thor_state_timeline
+    from persistence.sqlite.state import timeline as thor_state_timeline
 
     row = _row()
     homes = {name: tmp_path / name for name in ("visible", "hidden")}
@@ -166,7 +168,7 @@ def test_rest_pages_bind_the_history_owner_for_messages_and_around(
     monkeypatch.setattr(
         thor_state_timeline,
         "get_session_messages_around",
-        lambda *args, **kwargs: {"messages": [row], "pagination": {}},
+        lambda *args, **kwargs: {"messages": [row], "pagination": {"row_id": 1, "limit": 120, "returned": 1, "offset": 0, "total": 1, "has_older": False, "has_newer": False}},
     )
 
     async def exercise():
@@ -196,7 +198,7 @@ def test_unscoped_rest_history_uses_custom_home_of_its_database(monkeypatch, tmp
     from thor_cli import config as config_mod
     from thor_cli.web_routers import sessions
     from thor_constants import reset_thor_home_override, set_thor_home_override
-    import thor_state_timeline
+    from persistence.sqlite.state import timeline as thor_state_timeline
 
     custom, default = tmp_path / "custom", tmp_path / "default"
     monkeypatch.setattr(
@@ -230,7 +232,7 @@ def test_unscoped_rest_history_uses_custom_home_of_its_database(monkeypatch, tmp
     monkeypatch.setattr(
         thor_state_timeline,
         "get_session_messages_around",
-        lambda *args, **kwargs: {"messages": [row], "pagination": {}},
+        lambda *args, **kwargs: {"messages": [row], "pagination": {"row_id": 1, "limit": 120, "returned": 1, "offset": 0, "total": 1, "has_older": False, "has_newer": False}},
     )
 
     async def exercise():

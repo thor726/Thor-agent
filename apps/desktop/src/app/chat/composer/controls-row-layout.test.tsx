@@ -24,7 +24,7 @@ function controlsRow() {
         canSubmit={true}
         conversation={{
           active: false,
-          level: 0,
+          levelStore: { get: () => 0, listen: () => () => {}, subscribe: () => () => {} } as never,
           muted: false,
           onEnd: vi.fn(),
           onStart: vi.fn(),

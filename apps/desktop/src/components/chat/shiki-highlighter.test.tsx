@@ -85,7 +85,7 @@ describe('a reply survives a failed shiki-block chunk load (#95995)', () => {
     }
   })
 
-  it('re-throws a genuine render error so markdown-render still catches it', () => {
+  it('re-throws a genuine render error so markdown-render still catches it', async () => {
     // Same mock, different error: only the chunk-load failure class is ours to
     // degrade. A real render bug must keep its trip to the message-level
     // boundary (logged with a component stack, HugeTextFallback if it throws
@@ -94,8 +94,34 @@ describe('a reply survives a failed shiki-block chunk load (#95995)', () => {
 
     const spy = vi.spyOn(console, 'error').mockImplementation(() => undefined)
 
+    // React 19 delivers a boundary re-throw to the next boundary, not to
+    // render()'s caller: record what reaches the message-level boundary.
+    const { Component } = await import('react')
+    const caught: unknown[] = []
+
+    class RecordingBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
+      state = { failed: false }
+
+      static getDerivedStateFromError() {
+        return { failed: true }
+      }
+
+      componentDidCatch(error: unknown) {
+        caught.push(error)
+      }
+
+      render() {
+        return this.state.failed ? null : this.props.children
+      }
+    }
+
     try {
-      expect(() => render(<LazyShiki code="const a = 1" language="typescript" />)).toThrow('grammar tokenizer exploded')
+      render(
+        <RecordingBoundary>
+          <LazyShiki code="const a = 1" language="typescript" />
+        </RecordingBoundary>
+      )
+      expect(caught.map(error => (error as Error).message)).toEqual(['grammar tokenizer exploded'])
     } finally {
       spy.mockRestore()
       chunkError.message =

@@ -13,7 +13,7 @@ import json
 import os
 import subprocess
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 TIMEOUT_SECONDS = 30
 _LOCAL_BACKENDS = frozenset({'', 'local'})

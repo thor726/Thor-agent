@@ -218,7 +218,7 @@ class TestNativeStreamingThrottling:
         # Many 1-char deltas — fire-and-forget sends every change.
         for ch in "abcdefghij":  # 10 chars total
             consumer.on_delta(ch)
-            await asyncio.sleep(0.015)
+            await asyncio.sleep(0.05)  # loaded runners collapse 15ms deltas into <3 frames
         consumer.finish()
         await task
 

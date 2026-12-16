@@ -1,7 +1,6 @@
-import { JsonRpcGatewayError } from '@thor/shared'
+// @vitest-environment jsdom
+import { JsonRpcGatewayError, LIVENESS_REPROBE_DELAY_MS } from '@thor/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { LIVENESS_REPROBE_DELAY_MS } from '@/lib/gateway-liveness-policy'
 
 // Connection lifecycle for registry-scoped secondary gateways:
 //
@@ -787,12 +786,7 @@ describe('secondary stalled-dial budget', () => {
     ]) {
       closeSecondaryGateways()
       gatewayMocks.instances.length = 0
-
-      const getConnectionFor = vi
-        .fn()
-        .mockResolvedValueOnce(descriptorFor('homelab', 'bot-a'))
-        .mockRejectedValue(new Error(permanent))
-
+      const getConnectionFor = vi.fn().mockResolvedValueOnce(descriptorFor('homelab', 'bot-a')).mockRejectedValue(new Error(permanent))
       installDesktop({ getConnectionFor })
 
       await ensureGatewayForAgent('homelab', 'bot-a')

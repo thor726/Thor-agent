@@ -3,11 +3,13 @@ import { act, cleanup, fireEvent, render as renderUi, screen, waitFor } from '@t
 import type { ReactNode } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { RICH_INPUT_SLOT } from '@/app/chat/composer/rich-editor'
 import { handleApprovalKey, releaseApprovalKey } from '@/lib/keybinds/approval-keys'
 import { $gateway } from '@/store/gateway'
 import {
   $approvalRequest,
   APPROVAL_RESPOND_REQUEST_TIMEOUT_MS,
+  approvalKindFields,
   type ApprovalRequest,
   clearAllPrompts,
   sessionApprovalRequests,
@@ -462,6 +464,17 @@ describe('folder and site approval cards', () => {
     expect((await screen.findByRole('tooltip')).textContent).toContain('Until the sandbox is switched off')
   })
 
+  it('never puts the bidirectional control characters of a site name on screen as they came', () => {
+    // U+202E makes the text after it read right to left, so the name on the card would differ
+    // from the host the answer is for. A card's fields come through approvalKindFields.
+    setSite(approvalKindFields({ host: 'evil.example\u202Emoc.buhtig', kind: 'network' }))
+    const { container } = render(<PendingApprovalStack />)
+    const shown = container.querySelector('[data-slot="tool-approval-target"]')?.textContent
+
+    expect(shown).not.toMatch(/[\u202A-\u202E\u2066-\u2069]/)
+    expect(shown).toContain('evil.example\\u202emoc.buhtig')
+  })
+
   it('offers no Allow on a folder card whose request names no folder', () => {
     // A card that names nothing to allow must not be answerable with a grant: such a request
     // is refused and never parked.
@@ -479,6 +492,31 @@ describe('folder and site approval cards', () => {
     render(<PendingApprovalStack />)
 
     expect(screen.queryByText('dangerous command')).toBeNull()
+  })
+
+  it.each([
+    ['a folder', () => setAccess(approvalKindFields({ access: 'read', kind: 'access', path: '/srv/Project  Files' }))],
+    ['a site', () => setSite(approvalKindFields({ host: 'example.com', kind: 'network', label: 'Web  search' }))]
+  ])('draws %s with its spaces as they are, on the card and in the Always allow dialog', async (_name, park) => {
+    // Ordinary text joins a run of spaces into one, and "/srv/Project  Files" would read as
+    // "/srv/Project Files", which is another folder.
+    park()
+    const { container } = render(<PendingApprovalStack />)
+    const name = /Project {2}Files|Web {2}search/
+
+    // The white-space values that draw every space of a text.
+    const keepsSpaces = /^(pre|pre-wrap|break-spaces)$/
+
+    const drawnAsWritten = (root: ParentNode) =>
+      Array.from(root.querySelectorAll('[data-slot="tool-approval-target"] *'))
+        .filter(element => name.test(element.textContent ?? '') && !element.children.length)
+        .map(element => keepsSpaces.test(getComputedStyle(element).whiteSpace))
+
+    expect(drawnAsWritten(container)).toEqual([true])
+
+    fireEvent.click(screen.getByRole('button', { name: 'Always allow…' }))
+
+    expect(drawnAsWritten(await screen.findByRole('dialog'))).toEqual([true])
   })
 
   it('names a read-only folder as read only', () => {
@@ -614,6 +652,108 @@ describe('folder and site approval cards', () => {
     })
 
     await waitFor(() => expect(respond).toHaveBeenCalledWith({ choice: 'deny' }))
+  })
+
+  describe('the Enter key', () => {
+    /** One Enter keydown that starts on `target`, as the app's key handler sees it. */
+    function pressEnterOn(target: Element) {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, key: 'Enter' })
+      const listener = (keydown: Event) => handleApprovalKey(keydown as KeyboardEvent)
+
+      target.addEventListener('keydown', listener)
+      act(() => {
+        fireEvent(target, event)
+      })
+      target.removeEventListener('keydown', listener)
+      releaseApprovalKey()
+
+      return event
+    }
+
+    const settle = () => act(() => new Promise<void>(resolve => setTimeout(resolve, 300)))
+
+    it.each([
+      ['a folder card', setAccess],
+      ['a site card', setSite]
+    ])('sends no answer for %s when Enter starts in an empty composer or on the page', async (_name, park) => {
+      // The card can outlive its turn: an Enter meant for something else must not allow anything.
+      mockGateway()
+      const respond = liveApproval()
+      park()
+
+      const { container } = render(
+        <>
+          <PendingApprovalStack />
+          <div data-slot={RICH_INPUT_SLOT} data-testid="composer" />
+        </>
+      )
+
+      pressEnterOn(screen.getByTestId('composer'))
+      pressEnterOn(container)
+      await settle()
+
+      expect(respond).not.toHaveBeenCalled()
+      expect(sessionApprovalRequests('sess-1').get()).toHaveLength(1)
+    })
+
+    it('answers neither a folder card in front nor a command card behind it', async () => {
+      mockGateway()
+      const folder = liveApproval()
+      const command = liveApproval('srq-command')
+      setAccess()
+      setApprovalRequest({
+        command: 'rm -rf build',
+        description: 'd',
+        requestId: 'cmd',
+        serverRequestId: 'srq-command',
+        sessionId: 'sess-1'
+      })
+      const { container } = render(<PendingApprovalStack />)
+
+      pressEnterOn(container)
+      await settle()
+
+      expect(folder).not.toHaveBeenCalled()
+      expect(command).not.toHaveBeenCalled()
+      expect(sessionApprovalRequests('sess-1').get()).toHaveLength(2)
+    })
+
+    it('still allows when Enter is pressed on the focused Allow button', async () => {
+      mockGateway()
+      const respond = liveApproval()
+      setSite()
+      render(<PendingApprovalStack />)
+      const allow = screen.getByRole('button', { name: /^Allow/ })
+
+      allow.focus()
+
+      // A browser presses the focused button on Enter unless a handler took the key.
+      if (!pressEnterOn(allow).defaultPrevented) {
+        fireEvent.click(allow)
+      }
+
+      await waitFor(() => expect(respond).toHaveBeenCalledWith({ choice: 'once' }))
+      expect(respond).toHaveBeenCalledTimes(1)
+    })
+
+    it('still denies with Escape and then Enter in the reason form', async () => {
+      mockGateway()
+      const respond = liveApproval()
+      setAccess()
+      render(<PendingApprovalStack />)
+
+      act(() => {
+        handleApprovalKey(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true }))
+      })
+      releaseApprovalKey()
+
+      // A browser submits the form on Enter in its text field unless a handler took the key.
+      if (!pressEnterOn(reasonField()).defaultPrevented) {
+        fireEvent.submit(reasonField().closest('form')!)
+      }
+
+      await waitFor(() => expect(respond).toHaveBeenCalledWith({ choice: 'deny' }))
+    })
   })
 
   it('carries the reason on the approval.respond fallback of a restored card', async () => {

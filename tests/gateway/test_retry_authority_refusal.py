@@ -32,7 +32,7 @@ def served(tmp_path, monkeypatch):
     root.mkdir(mode=0o700)
     monkeypatch.setattr(Path, 'home', lambda: tmp_path)
     monkeypatch.setenv('THOR_HOME', str(root))
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     monkeypatch.setattr(thor_state, 'DEFAULT_DB_PATH', thor_state._IMPORT_DEFAULT_DB_PATH)
     homes = [('default', root)]
     config = GatewayConfig()
@@ -94,7 +94,7 @@ async def test_retry_into_a_draining_authority_keeps_the_exchange(served):
 async def test_retry_into_a_full_fifo_keeps_the_exchange(served, monkeypatch):
     runner, root = served
     source, sid, sent = await _exchange(runner, root)
-    import thor_state_runtime
+    from persistence.sqlite.state import runtime as thor_state_runtime
     monkeypatch.setattr(thor_state_runtime, 'ADMISSION_QUEUE_MAX', 0)
 
     reply = await _retry(runner, root, source)
@@ -124,7 +124,7 @@ async def _admitting_exchange(runner, root, rows=None):
 
 
 def _queued_texts(authority, sid):
-    import thor_state_runtime
+    from persistence.sqlite.state import runtime as thor_state_runtime
     rows = thor_state_runtime.list_session_admissions(authority.db, session_id=authority.logical_owner(sid))
     return [row['payload']['text'] for row in rows if row['status'] == 'queued']
 

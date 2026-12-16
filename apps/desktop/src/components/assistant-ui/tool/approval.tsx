@@ -55,6 +55,7 @@ import { $showToolActivity } from '@/store/tool-activity'
 import { setToolDisclosureOpen } from '@/store/tool-view'
 
 import { isApprovalActivity } from './approval-activity'
+import { DeviceConsentStack } from './device-consent'
 import { toolEntryDisclosureId } from './fallback-model/targets'
 import { isToolCallPart, summarizeToolRun } from './run-summary'
 
@@ -91,6 +92,8 @@ export const PendingApprovalStack: FC = () => {
       {/* The run summary explains a command approval; a folder or site card is not about the turn's tools. */}
       <ApprovalActivity floating={placement === 'floating'} visible={requests.some(isCommandApproval)} />
       <ApprovalQueue floating={placement === 'floating'} requests={requests} total={total} />
+      {/* A remote agent asking to act on this computer (Ask every time) waits in the same place. */}
+      <DeviceConsentStack />
     </motion.section>
   )
 }
@@ -254,6 +257,10 @@ interface ApprovalCardProps {
   stack: CardStackAction
 }
 
+// A folder or a site is drawn with its spaces as they are: ordinary text joins a run of spaces
+// into one, and two names that differ only in spacing would read the same.
+const NAME_STYLE = { whiteSpace: 'pre-wrap' } as const
+
 /** The folder or site a folder / site card names, plus its risk line. */
 function ApprovalTargetLines({ request }: { request: ApprovalRequest }) {
   const { t } = useI18n()
@@ -265,7 +272,9 @@ function ApprovalTargetLines({ request }: { request: ApprovalRequest }) {
     <div className="grid gap-0.5 px-2.5 py-2 text-xs leading-relaxed" data-slot="tool-approval-target">
       {access ? (
         <p className="m-0 min-w-0 [overflow-wrap:anywhere]">
-          <span className="font-mono text-(--ui-text-primary)">{access.path}</span>
+          <span className="font-mono text-(--ui-text-primary)" style={NAME_STYLE}>
+            {access.path}
+          </span>
           {access.access && (
             <span className="text-(--ui-text-secondary)">
               {' · '}
@@ -275,7 +284,9 @@ function ApprovalTargetLines({ request }: { request: ApprovalRequest }) {
         </p>
       ) : network ? (
         <p className="m-0 min-w-0 [overflow-wrap:anywhere]">
-          <span className="font-mono text-(--ui-text-primary)">{networkTargetName(network)}</span>
+          <span className="font-mono text-(--ui-text-primary)" style={NAME_STYLE}>
+            {networkTargetName(network)}
+          </span>
         </p>
       ) : (
         request.description.trim() && <p className="m-0 min-w-0 break-words">{request.description.trim()}</p>
@@ -446,10 +457,11 @@ const AccessApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, s
               {copy.alwaysAllowMenu}
             </Button>
           )}
+          {/* No Enter shortcut here: this card can outlive its turn, and an Enter meant for something else must
+              not allow a folder or a site. Enter on the focused button still presses it. */}
           <Tip label={copy.allowHint}>
-            <Button data-approval-run="" disabled={busy} onClick={() => void respond('once')} size="sm">
+            <Button disabled={busy} onClick={() => void respond('once')} size="sm">
               {submitting === 'once' ? <Loader2 className="size-3 animate-spin" /> : copy.allow}
-              <span className="opacity-60">↵</span>
             </Button>
           </Tip>
         </div>

@@ -8,6 +8,8 @@ export const enBackupTransfer: BackupTransferTranslations = {
   backupTitle: 'Back up this agent',
   backupHelp:
     'One file with everything: every profile, settings, memory, skills, schedules, chat history and keys. Keep it private.',
+  unavailableHere:
+    'Not available for this agent: its settings live in remote configuration instead of a settings file on its computer, and backup and transfer copy that file.',
   backup: 'Back up',
   backupRunning: 'Backing up…',
   backupSaved: 'Saved.',
@@ -16,24 +18,24 @@ export const enBackupTransfer: BackupTransferTranslations = {
   transferTitle: 'Transfer to Thor Cloud',
   transferHelp: 'Replace a Thor Cloud agent with this one. Nothing on this computer changes.',
   signInTitle: 'Sign in to Thor Cloud',
-  signInHelp: 'Use the Thor account your cloud agents belong to.',
+  signInHelp: 'Use the Thor Labs account your cloud agents belong to.',
   signIn: 'Sign in',
-  signInWebappHelp: 'Sign in to Thor Portal under Settings ▸ Providers, then come back here.',
+  signInWebappHelp: 'Sign in to Thor Market under Settings ▸ Providers, then come back here.',
   openProviders: 'Open Providers',
   pickOrg: 'Choose a team',
   chooseAgent: 'Choose the cloud agent to replace',
   provisioning: 'Setting up…',
   down: 'Offline',
   noAgentsTitle: 'No cloud agents yet',
-  noAgentsHelp: 'Create one in the Thor Portal, then come back here.',
+  noAgentsHelp: 'Create one in the Thor Market, then come back here.',
   openPortal: 'Open portal',
   newAgentTitle: 'New cloud agent',
-  newAgentHelp: 'Create one in the Thor Portal, then come back here.',
+  newAgentHelp: 'Create one in the Thor Market, then come back here.',
   confirmTitle: agent => `Replace ${agent} with this agent?`,
   replacesTitle: 'Replaced on the cloud agent',
   replaces: ['Memory', 'Persona', 'Skills', 'Conversations', 'Scheduled jobs', 'Settings', 'API keys and logins'],
   keepsTitle: 'The cloud agent keeps',
-  keeps: ['Its Thor Portal sign-in', 'Its model and provider', 'Thor Cloud tools', 'Its scheduler settings'],
+  keeps: ['Its Thor Market sign-in', 'Its model and provider', 'Thor Cloud tools', 'Its scheduler settings'],
   botNote: agent =>
     `Messaging bots (Telegram, Discord…) come over switched off on ${agent}, so this computer keeps answering. Switch them over on the Messaging page when you're ready.`,
   undoNote: agent => `A backup of ${agent} is taken first, so you can undo.`,
@@ -47,6 +49,8 @@ export const enBackupTransfer: BackupTransferTranslations = {
   doneHelp: agent => `${agent} is now this agent.`,
   botsOff: (bots, agent) =>
     `${bots} came over switched off on ${agent}. When you're ready, switch them over on the Messaging page: off here, on there.`,
+  routinesPaused: (count, agent) =>
+    `${count} ${count === 1 ? 'scheduled job' : 'scheduled jobs'} came over paused on ${agent}, so each still runs only here. When you're ready, move them on the Scheduled jobs page: pause here, resume there.`,
   gatewayDown: agent =>
     `The files arrived, but ${agent} did not start again, so its bots and scheduled jobs are not running. Restart it from the Thor Cloud portal, or run \`thor gateway start\` on it.`,
   undo: 'Undo',

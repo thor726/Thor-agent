@@ -13,7 +13,7 @@ description: >-
   HTTPS and sends your queries and record ids there under your key (every call spends Patsnap credits);
   gets only PATSNAP_API_KEY from your profile and sends it in a request header, never in the URL; no
   local processes, files or telemetry.
-maintainer: thor726
+maintainer: Thor Labs
 tier: community
 category: tools
 docs_url: https://github.com/thor726/thor-labs-plugins/tree/main/patsnap

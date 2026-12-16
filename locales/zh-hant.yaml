@@ -386,6 +386,11 @@ gateway:
     more_untracked: "\n... 還有 {count} 個"
     untracked_label: "**未追蹤：**"
     truncated_note: "\n...（已截斷 — 共 {lines} 行；使用 /diff --stat 查看摘要）"
+  mute:
+    unmuted: "🔊 已取消靜音 — 我又在聽這個聊天了。"
+    usage: "用法：`/mute [時長]` — 例如 `/mute`、`/mute 30m`、`/mute 2h`。"
+    muted_timed: "🔇 已靜音 {remaining}。在此之前我會忽略這個聊天中的訊息 — 斜線命令仍然可用，再次傳送 `/mute` 可提前解除。"
+    muted_indefinite: "🔇 已靜音。在你再次傳送 `/mute` 之前，我會忽略這個聊天中的訊息 — 斜線命令仍然可用。"
   set_home:
     save_failed: "無法儲存主頻道：{error}"
     success: "✅ 主頻道已設定為 **{name}**（ID：{chat_id}）。\n排程任務和跨平台訊息將傳送至此處。"
@@ -436,6 +441,10 @@ gateway:
     source_line: "來源：{source}；各類別數量為本機估算值。"
     hint_all: "使用 /context all 查看各技能與各工具集的成本。"
     cache_warm: "提示詞快取：有效至 {until}（剩餘 {remaining}；{ttl}，{confidence}）。"
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "提示詞快取：已於 {ago} 前過期（{ttl}，{confidence}）；下一則訊息將重新處理完整提示詞。"
     cache_maybe_warm: "提示詞快取：可能仍有效至 {until}（最多再 {remaining}；{ttl}，{confidence}）。"
     cache_unknown_moved: "提示詞快取：未知（自上次快取請求以來，路由、工作階段或上下文已變更）。"
@@ -4025,3 +4034,8 @@ shared:
   undo_rollback:
     list: "↶ 已復原回合中變更的檔案：{files}。執行 /rollback 列出檢查點並還原其中一個。"
     more: "另外 {count} 個"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

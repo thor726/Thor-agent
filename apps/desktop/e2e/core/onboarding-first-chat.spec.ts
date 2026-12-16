@@ -45,11 +45,9 @@ const A = (n: number) => `A${n}-${nonce}`
 test('onboarding (custom endpoint) then first chat renders exactly once', async () => {
   const provider = await startScriptedProvider()
   const sandbox = createCoreSandbox('onboard')
-  // A fresh desktop install starts the first-run onboarding chat on the free trial, and once a
-  // provider is configured it starts it on that provider at the next launch (#137522, #137807). This
-  // spec covers the provider setup a user without the trial gets, then plain chats: no guest trial,
-  // onboarding recorded as done.
-  fs.writeFileSync(path.join(sandbox.thorHome, 'config.yaml'), 'nous:\n  guest: false\nonboarding:\n  run: false\n')
+  // A fresh desktop install with no provider configured opens the setup
+  // guide; its model step is the connect-a-provider door. No guest trial.
+  fs.writeFileSync(path.join(sandbox.thorHome, 'config.yaml'), 'nous:\n  guest: false\n')
   const { app, page } = await launchCoreApp(coreAppEnv(sandbox))
   const ws = recordWebSockets(page)
 
@@ -57,32 +55,35 @@ test('onboarding (custom endpoint) then first chat renders exactly once', async 
     await installDuplicateSampler(page)
 
     await test.step('first-run onboarding: custom endpoint', async () => {
-      // The onboarding surface masks the whole app until it finishes.
-      const openKeyForm = page
-        .locator('[data-glass-opaque]')
-        .filter({ visible: true })
-        .getByRole('button', { name: /api key/i })
+      // The setup guide masks the app: preferences, then the model step's
+      // provider door opens the manual provider flow.
+      const guide = page.getByRole('dialog', { name: /set up your agent/i })
+      await expect(guide).toBeVisible({ timeout: 180_000 })
+      await guide.getByRole('button', { name: /^continue$/i }).click()
+      await guide.getByRole('button', { name: /connect a provider/i }).click()
+
+      // The provider flow is a dialog over the guide, not a glass-opaque
+      // surface: scope to whichever dialog is up.
+      const surface = page.getByRole('dialog').filter({ visible: true })
+      const openKeyForm = surface.getByRole('button', { name: /api key/i })
 
       await expect(openKeyForm).toHaveCount(1, { timeout: 180_000 })
       await openKeyForm.click()
-      await page
-        .locator('[data-glass-opaque]')
-        .filter({ visible: true })
-        .getByRole('button', { name: /custom endpoint/i })
-        .click()
+      await surface.getByRole('button', { name: /custom endpoint/i }).click()
 
       // The endpoint URL is the form's only plain-text input (API keys are password inputs).
-      const form = page
-        .locator('[data-glass-opaque]')
-        .filter({ visible: true })
-        .filter({ has: page.locator('input[type="text"]') })
+      const form = surface.filter({ has: page.locator('input[type="text"]') })
 
       await expect(form).toHaveCount(1)
       await form.locator('input[type="text"]').fill(provider.url)
       await form.getByRole('button', { name: /connect/i }).click()
-      // The overlay unmounts only after the backend probed the endpoint, saved
-      // the assignment and confirmed the runtime is ready; waitForInteractive
-      // fails while any full-viewport fixed layer still covers the composer.
+      // The provider flow unmounts only after the backend probed the endpoint
+      // and saved the assignment; the guide then returns at its model step,
+      // ready to finish. waitForInteractive fails while any full-viewport
+      // fixed layer still covers the composer.
+      const finish = guide.getByRole('button', { name: /finish setup/i })
+      await expect(finish).toBeEnabled({ timeout: 120_000 })
+      await finish.click()
       await waitForInteractive(app, page)
     })
 

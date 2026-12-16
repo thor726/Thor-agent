@@ -78,8 +78,13 @@ def session_owned_by_profile(config: Any, profile: Optional[str], session_id: An
         home = dict(_multiplex_profile_homes(config)).get(profile)
         if home is None:
             return False
-        from thor_state import SessionDB
-        db = SessionDB(Path(home) / "state.db", read_only=True)
+        from contextlib import ExitStack
+
+        from persistence_assembly import open_persistence_reader
+
+        handles = ExitStack()
+        db = handles.enter_context(open_persistence_reader(Path(home) / "state.db"))
+        db.ready()
     except Exception as exc:
         logger.debug("wake: session ownership check unavailable for %s/%s: %s", profile, session_id, exc)
         return False
@@ -90,7 +95,7 @@ def session_owned_by_profile(config: Any, profile: Optional[str], session_id: An
         return False
     finally:
         with contextlib.suppress(Exception):
-            db.close()
+            handles.close()
     return bool(row) and (row.get("profile_name") or profile) == profile
 
 
@@ -139,7 +144,7 @@ async def deliver_wake(adapter: Any, *, text: str, session_id: str = "", source:
         runner = getattr(adapter, "gateway_runner", None)
         if runner is not None:
             from gateway.session_automation import admit_route_wake
-            from thor_state_runtime import RuntimeStoreError
+            from persistence.sqlite.state.runtime import RuntimeStoreError
             category = {"notification_category": notification_category} if notification_category != "result" else {}
             try:
                 if await admit_route_wake(runner, adapter, source, text, "kanban-wake", category):

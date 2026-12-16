@@ -127,9 +127,9 @@
       "version": "0.2-6"
     },
     "libcurl": {
-      "sha256": "2011bb9709261bb3d5ecaa6672faa333be14cf48ad4af37031e3e365309557ac",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libc/libcurl/libcurl_8.23.0_aarch64.deb",
-      "version": "8.23.0"
+      "sha256": "41f4d75427079c5bdd135aed0fe6a76d6e4ef5ec68a19db09037c380d86ba18c",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libc/libcurl/libcurl_8.24.0_aarch64.deb",
+      "version": "8.24.0"
     },
     "libdav1d": {
       "sha256": "18716edc2e9caf2e71a6be7702e66517fbc069b8e24d6a7b6fa00bda6e6d241b",
@@ -197,9 +197,9 @@
       "version": "5.8.5"
     },
     "libmp3lame": {
-      "sha256": "59f70ad8885578063bcbea3b11e74fb69e2416ca036b47aa255c1fa4f074565e",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libm/libmp3lame/libmp3lame_4.0-1_aarch64.deb",
-      "version": "4.0-1"
+      "sha256": "a7d6c13c198f719d519e06e324436bea2f9d8dd4b3433e5acba1d8dfe744255d",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libm/libmp3lame/libmp3lame_4.1_aarch64.deb",
+      "version": "4.1"
     },
     "libmpg123": {
       "sha256": "883b104faae53820b2e758363300ccf99e28f627a263d766af61ae07b73b07b3",
@@ -437,9 +437,9 @@
       "version": "4.3.0"
     },
     "vulkan-loader-generic": {
-      "sha256": "ab1bcfa696e275c5486c46bbaf845133adddd8a8f9f8a2e9ac1b8b4ef422db93",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/v/vulkan-loader-generic/vulkan-loader-generic_1.4.370_aarch64.deb",
-      "version": "1.4.370"
+      "sha256": "1c290db79fa8e73601db9bf13f1de6ba70b03b541ac98ac9b7d7e83f71a22bcd",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/v/vulkan-loader-generic/vulkan-loader-generic_1.4.371_aarch64.deb",
+      "version": "1.4.371"
     },
     "xvidcore": {
       "sha256": "2f358b11fd750935b43ac19f09bb7c4228e007079426e0b73ee8bae1ddf26fc1",

@@ -13,6 +13,7 @@ export interface WebAccessStatus {
     reason: null | string
     state: 'off' | 'serving' | 'starting' | 'stopped' | 'unavailable'
     url: null | string
+    multi_account_sign_in?: string[]
   }
   lan_address: null | string
   /** Who the configured web app serves; `local` is a loopback bind, reachable from this computer only. */

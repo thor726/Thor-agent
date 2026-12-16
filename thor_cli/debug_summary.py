@@ -40,7 +40,7 @@ _MAX_SHAPE_DEPTH = 2
 # only segments that exist as modules on disk are kept (see _module_path).
 _KNOWN_LOGGER_ROOTS = frozenset({
     "acp_adapter", "agent", "cli", "cron", "gateway", "thor", "thor_cli", "thor_constants",
-    "thor_logging", "thor_platform", "thor_state", "model_tools", "pm", "plugins",
+    "thor_logging", "thor_platform", "persistence.sqlite.state.session_db", "model_tools", "pm", "plugins",
     "providers", "run_agent", "toolsets", "tools", "tui_gateway", "asyncio", "httpx", "httpcore",
     "openai", "anthropic", "urllib3", "websockets", "aiohttp", "uvicorn", "fastapi", "mcp"})
 

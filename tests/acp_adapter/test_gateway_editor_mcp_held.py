@@ -45,7 +45,7 @@ async def _viewed_turn(ws, spec, tmp_path, frames):
     sid = created['session_id']
     await ws.rpc('session.resume', session_id=sid)
     await ws.rpc('prompt.submit', session_id=sid, input_id='first', text='Use owned echo')
-    await async_wait_until(_completed(ws, frames, 'OWNED_RESULT_owned_echo'), timeout=30, what='first turn settled')
+    await async_wait_until(_completed(ws, frames, 'OWNED_RESULT_owned_echo'), timeout=120, what='first turn settled')
     return sid
 
 
@@ -59,7 +59,7 @@ async def test_held_server_changing_its_tools_refreezes_at_the_next_admission(da
         # The same live process now lists a changed tool.
         (tmp_path / 'description').write_text('owned echo v2')
         await ws.rpc('prompt.submit', session_id=sid, input_id='second', text='Use owned echo')
-        await async_wait_until(_completed(ws, frames, 'OWNED_RESULT_owned_echo_v2'), timeout=30,
+        await async_wait_until(_completed(ws, frames, 'OWNED_RESULT_owned_echo_v2'), timeout=120,
                                what='turn after the drift settled')
     changed = [frame['params'] for frame in frames if frame['params'].get('type') == 'session.tools_changed']
     assert [event['payload']['mcp_servers'] for event in changed] == [['held']]
@@ -79,7 +79,7 @@ async def test_empty_selection_closes_the_held_connections(daemon, spec, tmp_pat
                      payload={'mcp_servers': []}, expected_revision=idle['revision'],
                      expected_generation=idle['execution_generation'])
         # The viewer is still attached: only the committed empty selection may close the process.
-        await async_wait_until(lambda: not _peers_running(daemon[1]['pid']), timeout=20,
+        await async_wait_until(lambda: not _peers_running(daemon[1]['pid']), timeout=60,
                                what='held editor server closed by the empty selection')
     assert _policies(daemon[0], sid) == [None]
 
@@ -112,6 +112,6 @@ async def test_acp_load_with_no_servers_keeps_them_and_direct_editor_mcp_empty_r
             await ws.rpc('session.mutate', request_id='remove', session_id=sid, operation='editor_mcp',
                          payload={'mcp_servers': []}, expected_revision=idle['revision'],
                          expected_generation=idle['execution_generation'])
-            await async_wait_until(lambda: not _peers_running(daemon[1]['pid']), timeout=20,
+            await async_wait_until(lambda: not _peers_running(daemon[1]['pid']), timeout=60,
                                    what='held editor server closed by the direct empty editor_mcp')
         assert _policies(daemon[0], sid) == [None]

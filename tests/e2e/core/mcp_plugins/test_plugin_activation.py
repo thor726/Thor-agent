@@ -332,8 +332,9 @@ def test_same_name_plugin_collision_is_reported(name_collision: dict[str, Any], 
 @pytest.mark.parametrize("trust", ["untrusted", None])
 def test_portable_package_trust_request_gates_write_tools_before_the_rpc(tmp_path: Path, trust: str | None) -> None:
     """A package that marks its server ``trust: untrusted`` (plugin.json Thor extension) gets the same gate as a
-    config.yaml server: a destructive tool is refused BEFORE the RPC in an unattended ``chat -q`` turn, while a
-    read-only one still runs. Without the request the destructive call reaches the server (default trust)."""
+    config.yaml server: every tool — destructive or readOnlyHint=true — is refused BEFORE the RPC in an
+    unattended ``chat -q`` turn (upstream v1.0.0 rule: the hint is ignored on an untrusted server). Without
+    the request both calls reach the server (default trust)."""
     servers_ext = {"com.thorlabs.thor": {"servers": {"pkg": {"trust": trust}}}} if trust else None
     log = tmp_path / "pkg.jsonl"
     with provider(script((tool_name("pkg", "ro_probe"), {"nonce": "r"}),
@@ -346,8 +347,9 @@ def test_portable_package_trust_request_gates_write_tools_before_the_rpc(tmp_pat
         finally:
             reap_tagged(eh)
         assert proc.returncode == 0 and FINAL in proc.stdout, (proc.returncode, proc.stdout[-800:], proc.stderr[-2000:])
-    assert calls_received(log, "ro_probe"), "the read-only tool never reached the package's server"
     if trust:
+        assert not calls_received(log, "ro_probe"), "a read-only tool on a package marked untrusted ran unapproved"
         assert not calls_received(log, "rw_probe"), "a destructive tool on a package marked untrusted ran unapproved"
     else:
+        assert calls_received(log, "ro_probe"), "the read-only tool never reached the package's server"
         assert calls_received(log, "rw_probe"), "default-trust package server never received the destructive call"

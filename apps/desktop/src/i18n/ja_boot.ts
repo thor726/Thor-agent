@@ -13,6 +13,14 @@ export const jaBoot = {
       startingDesktopConnection: 'デスクトップ接続を開始中',
       startingThorDesktop: 'Thor Desktop を起動中…'
     },
+    // Webapp の起動時テキスト：ブラウザータブはデスクトップアプリを名乗らない（lib/boot-copy）。
+    webapp: {
+      ready: 'Thor の準備ができました',
+      steps: {
+        startingConnection: '接続を開始中',
+        startingThor: 'Thor を起動中…'
+      }
+    },
     errors: {
       backgroundExited: 'Thor バックグラウンドプロセスが終了しました。',
       backgroundExitedDuringStartup: '起動中に Thor バックグラウンドプロセスが終了しました。',
@@ -43,11 +51,11 @@ export const jaBoot = {
       signOutAndSignIn: 'サインアウトして再サインイン',
       remoteFailureHint:
         '「ゲートウェイ設定」でゲートウェイの URL とサインインを確認するか、ローカルゲートウェイに切り替えてください。',
-      cloudDownTitle: 'Thor Cloud エージェントが停止しています',
+      cloudDownTitle: 'Thor Labs Cloud エージェントが停止しています',
       cloudDownDescription:
-        'このゲートウェイが接続している Thor 管理のクラウドエージェントがサーバーエラーを返しています。ここから再起動することはできません。ステータスを確認するか、ローカルゲートウェイに切り替えるか、サポートに連絡してください。',
+        'このゲートウェイが接続している Thor Labs 管理のクラウドエージェントがサーバーエラーを返しています。ここから再起動することはできません。ステータスを確認するか、ローカルゲートウェイに切り替えるか、サポートに連絡してください。',
       cloudDownHint:
-        '下のボタンから Thor Portal（インスタンスの状態と操作）を開くか、Discord でサポートを受けられます。',
+        '下のボタンから ThorHub（インスタンスの状態と操作）を開くか、Discord でサポートを受けられます。',
       cloudDownCheckPortal: 'Portal のステータスを確認',
       cloudDownDiscord: 'Discord でサポートを受ける',
       hideRecentLogs: '最近のログを非表示',

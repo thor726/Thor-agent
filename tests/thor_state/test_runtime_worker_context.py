@@ -2,8 +2,8 @@
 import pytest
 
 from agent.runtime_session_store import RuntimeSessionStore, WorkerPersistenceError
-from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_worker_execution, register_worker_execution
 
 
 def test_worker_context_preserves_authority_identity_and_prompt_receipts(tmp_path):

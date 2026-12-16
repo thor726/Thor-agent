@@ -377,7 +377,7 @@ def test_deleting_the_onboarding_chat_ends_its_run_and_closes_the_flag(root):
     onboarding_record.start(db, "onb", FACTS)
 
     assert _call("session.delete", {"session_id": "onb"})["result"] == {"deleted": "onb"}
-    assert _call("onboarding.state")["result"] == {"run": False, "eligible": False, "session_id": None, "run_id": None}
+    assert _call("onboarding.state")["result"] == {"run": False, "eligible": False, "step": "preferences", "started": False, "session_id": None, "run_id": None}
 
 
 def test_the_onboarding_facts_are_read_in_the_default_profile(root, client, monkeypatch):

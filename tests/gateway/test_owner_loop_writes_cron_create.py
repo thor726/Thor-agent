@@ -11,8 +11,8 @@ from gateway import run, session_cron
 from gateway.config import GatewayConfig
 from gateway.session import SessionStore
 from gateway.session_authority import SessionAuthority
-from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch, list_session_admissions
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import begin_runtime_epoch, list_session_admissions
 
 
 def test_cron_submit_creation_commit_waits_off_the_owner_loop(tmp_path, monkeypatch):

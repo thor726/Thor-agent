@@ -26,7 +26,7 @@ export type { ThorOpenTarget }
 // Native OS notifications (Electron `Notification`), separate from the in-app
 // toast feed in `notifications.ts`. Each kind toggles independently.
 export type NativeNotificationKind =
-  'approval' | 'backgroundDone' | 'credits' | 'input' | 'plugin' | 'turnDone' | 'turnError'
+  'approval' | 'backgroundDone' | 'credits' | 'inbox' | 'input' | 'plugin' | 'turnDone' | 'turnError'
 
 export const NATIVE_NOTIFICATION_KINDS: readonly NativeNotificationKind[] = [
   'approval',
@@ -34,6 +34,7 @@ export const NATIVE_NOTIFICATION_KINDS: readonly NativeNotificationKind[] = [
   'turnDone',
   'turnError',
   'backgroundDone',
+  'inbox',
   'credits',
   'plugin'
 ]
@@ -54,6 +55,7 @@ const DEFAULT_PREFS: NativeNotificationPrefs = {
     approval: true,
     backgroundDone: true,
     credits: true,
+    inbox: true,
     input: true,
     plugin: true,
     turnDone: true,
@@ -226,24 +228,63 @@ export interface NativeNotificationInput {
 
 /** Every guard dispatch applies before its throttle: the preference and kind, the post-connect quiet
  *  interval and the focus/active-session condition. Reads only, so it can be asked ahead of time. */
-function nativeNotificationPasses({
-  global,
-  kind,
-  sessionId
-}: Pick<NativeNotificationInput, 'global' | 'kind' | 'sessionId'>) {
+function nativeNotificationPasses({ global, kind, sessionId }: Pick<NativeNotificationInput, 'global' | 'kind' | 'sessionId'>) {
   const prefs = $nativeNotifyPrefs.get()
 
   return prefs.enabled && prefs.kinds[kind] && !withinNativeNotifyBaseline() && shouldFire(kind, sessionId, global)
 }
 
-/** Whether this client's turn-done notification for `sessionId` would reach the user if the turn
- *  ended now: dispatch's own guards, and in a browser the live permission the browser bridge checks.
- *  The throttle is not predicted (asking must not spend it). */
+// Main's answer to whether it can show an OS notification, asked once per window (bridge); false
+// until it arrives.
+const hostNotifySupport = new WeakMap<NonNullable<Window['thorDesktop']>, { known: Promise<void>; supported: boolean }>()
+
+/** Ask main, once per window, whether it can show OS notifications. Resolves when the answer is in
+ *  (never rejects); undefined where there is nothing to ask (no bridge, or a browser, which checks
+ *  its permission live). */
+export function readHostNotifySupport(): Promise<void> | undefined {
+  const bridge = window.thorDesktop
+
+  if (!bridge?.notify || isBrowserHostedDesktop()) {
+    return undefined
+  }
+
+  let entry = hostNotifySupport.get(bridge)
+
+  if (!entry) {
+    const created = { known: Promise.resolve(), supported: false }
+    created.known = (bridge.notifySupported?.() ?? Promise.resolve(false)).then(
+      supported => void (created.supported = supported === true),
+      () => undefined
+    )
+    hostNotifySupport.set(bridge, (entry = created))
+  }
+
+  return entry.known
+}
+
+/** Whether the host could show a notification handed to it now. Not known yet counts as no. */
+function hostCanNotify(): boolean {
+  const bridge = window.thorDesktop
+
+  if (!bridge?.notify) {
+    return false
+  }
+
+  if (isBrowserHostedDesktop()) {
+    return browserNotificationsAllowed()
+  }
+
+  void readHostNotifySupport()
+
+  return hostNotifySupport.get(bridge)?.supported === true
+}
+
+/** Whether this client's turn-done notification for `sessionId` passes every guard dispatch applies
+ *  before handing it to the host, and the host could show it: in a browser the live permission the
+ *  browser bridge checks, on Desktop main's OS notification support. The dispatch throttle is not
+ *  predicted (asking must not spend it), nor whether the OS then displays it. */
 export function turnDoneNotificationWouldFire(sessionId: string): boolean {
-  return (
-    nativeNotificationPasses({ kind: 'turnDone', sessionId }) &&
-    (!isBrowserHostedDesktop() || browserNotificationsAllowed())
-  )
+  return nativeNotificationPasses({ kind: 'turnDone', sessionId }) && hostCanNotify()
 }
 
 /** Returns true when the notification passed every guard and was handed to the

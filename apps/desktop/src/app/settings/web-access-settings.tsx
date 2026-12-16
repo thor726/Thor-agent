@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { type ReactElement, useEffect, useState } from 'react'
+import { type ReactElement, type ReactNode, useEffect, useState } from 'react'
 
 import { $apiRequestScope } from '@/api/client'
 import { formatElapsed, useElapsedSeconds } from '@/components/chat/activity-timer'
@@ -12,9 +12,10 @@ import { useI18n } from '@/i18n'
 import type { WebAccessTranslations } from '@/i18n/types_gateway_host'
 import { ExternalLink } from '@/lib/external-link'
 import { hostHas } from '@/lib/host-capabilities'
-import { Globe, Loader2, Network } from '@/lib/icons'
+import { AlertTriangle, Globe, Loader2, Network } from '@/lib/icons'
 import { notify, notifyError } from '@/store/notifications'
 import { $connection } from '@/store/session'
+import { usePortalShell } from '@/store/shell-variant'
 import {
   getWebAccessStatus,
   restartWebAccess,
@@ -28,6 +29,7 @@ import {
 
 import { CONTROL_TEXT } from './constants'
 import { ListRow, Pill, SectionHeading, SettingsContent, SettingsSection, SettingsSkeleton } from './primitives'
+import { SettingsCard, SettingsGroup, SettingsOverview, SettingsPageDescription } from './settings-card'
 
 const RESTART_POLL_MS = 1500
 const RESTART_TIMEOUT_MS = 90_000
@@ -37,6 +39,8 @@ const RESTART_TIMEOUT_MS = 90_000
 const STATUS_POLL_MS = 10_000
 // While a Start builds and registers, the status names its step: read it often enough to follow.
 const START_PROGRESS_POLL_MS = 1000
+// Thor has one owner: why a sign-in that admits several accounts warrants a warning, and what to do instead.
+const ONE_OWNER_DOCS_URL = 'https://thor-agent.nousresearch.com/docs/user-guide/features/web-dashboard#one-owner-per-thor'
 
 /**
  * The config says what the gateway serves from its next start; the gateway says what it serves now.
@@ -105,7 +109,7 @@ class RestartFailed extends Error {
  *  until the old gateway exits it still answers with what it served before. A restart (`restartPid`)
  *  that exits first leaves the old gateway serving, so the wait ends there with its reason. */
 async function waitForRestart(restartPid?: number): Promise<WebAccessStatus> {
-  for (const deadline = Date.now() + RESTART_TIMEOUT_MS; Date.now() < deadline;) {
+  for (const deadline = Date.now() + RESTART_TIMEOUT_MS; Date.now() < deadline; ) {
     await new Promise(resolve => setTimeout(resolve, RESTART_POLL_MS))
     // The backend answering this may be the gateway being restarted.
     const status = await getWebAccessStatus().catch(() => null)
@@ -139,12 +143,7 @@ export function WebAccessSettings(): ReactElement | null {
   // backend nor shows anything.
   const available = useWebAccessAvailable()
 
-  const {
-    data: status,
-    dataUpdatedAt,
-    error,
-    refetch
-  } = useQuery({
+  const { data: status, dataUpdatedAt, error, refetch } = useQuery({
     enabled: available,
     queryFn: getWebAccessStatus,
     queryKey: key,
@@ -321,53 +320,116 @@ function WebAccessForm({ queryKey, readAt, status, w }: FormProps): ReactElement
   // A saved change the gateway has not applied yet: restart it, and nothing else.
   const restart = () => void run('restart', restartWebAccess)
 
+  const statusPill = <Pill tone={phase === 'serving' ? 'success' : 'muted'}>{pillLabel(phase, busy, w)}</Pill>
+
+  const rows = (
+    <>
+      {/* A web app served on this computer only has no network address to choose until it stops. */}
+      {status.mode !== 'local' && (
+        <WhereRow
+          lanUrl={lanUrl}
+          locked={phase !== 'off' || busy !== null}
+          mode={mode}
+          onMode={setMode}
+          onPublicUrl={setPublicUrl}
+          port={status.port}
+          publicUrl={publicUrl}
+          w={w}
+        />
+      )}
+      <ListRow
+        action={
+          <Button
+            disabled={busy !== null || (phase === 'off' && !ready)}
+            onClick={phase === 'off' ? start : phase.startsWith('pending') ? restart : stop}
+            size="sm"
+            variant={phase === 'off' ? 'default' : 'outline'}
+          >
+            {busy && <Loader2 className="animate-spin" />}
+            {phase === 'off' ? w.start : phase.startsWith('pending') ? w.restartGateway : w.stop}
+          </Button>
+        }
+        description={stage ? <StartProgress elapsed={elapsed} stage={stage} w={w} /> : describe(phase, status, w)}
+        title={phase === 'serving' ? <ExternalLink href={url} native showExternalIcon>{url}</ExternalLink> : url || w.title}
+      />
+      <MultiAccountNotice status={status} w={w} />
+    </>
+  )
+
   return (
     <SettingsContent>
-      <SectionHeading icon={Network} page title={w.title} />
-      <p className="mb-4 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">{w.intro}</p>
-      <SettingsSection
-        aside={<Pill tone={phase === 'serving' ? 'success' : 'muted'}>{pillLabel(phase, busy, w)}</Pill>}
-        icon={Globe}
-        title={w.title}
-      >
-        {/* A web app served on this computer only has no network address to choose until it stops. */}
-        {status.mode !== 'local' && (
-          <WhereRow
-            lanUrl={lanUrl}
-            locked={phase !== 'off' || busy !== null}
-            mode={mode}
-            onMode={setMode}
-            onPublicUrl={setPublicUrl}
-            port={status.port}
-            publicUrl={publicUrl}
-            w={w}
-          />
-        )}
-        <ListRow
-          action={
-            <Button
-              disabled={busy !== null || (phase === 'off' && !ready)}
-              onClick={phase === 'off' ? start : phase.startsWith('pending') ? restart : stop}
-              size="sm"
-              variant={phase === 'off' ? 'default' : 'outline'}
-            >
-              {busy && <Loader2 className="animate-spin" />}
-              {phase === 'off' ? w.start : phase.startsWith('pending') ? w.restartGateway : w.stop}
-            </Button>
-          }
-          description={stage ? <StartProgress elapsed={elapsed} stage={stage} w={w} /> : describe(phase, status, w)}
-          title={
-            phase === 'serving' ? (
-              <ExternalLink href={url} native showExternalIcon>
-                {url}
-              </ExternalLink>
-            ) : (
-              url || w.title
-            )
-          }
-        />
-      </SettingsSection>
+      <WebAccessSectionFrame intro={w.intro} statusPill={statusPill} title={w.title}>
+        {rows}
+      </WebAccessSectionFrame>
     </SettingsContent>
+  )
+}
+
+function WebAccessSectionFrame({
+  children,
+  intro,
+  statusPill,
+  title
+}: {
+  children: ReactNode
+  intro: string
+  statusPill: ReactNode
+  title: string
+}) {
+  const redesign = usePortalShell()
+
+  if (redesign) {
+    return (
+      <>
+        <SettingsPageDescription>{intro}</SettingsPageDescription>
+        <SettingsOverview>
+          <SettingsGroup meta={statusPill} title={title}>
+            <SettingsCard>{children}</SettingsCard>
+          </SettingsGroup>
+        </SettingsOverview>
+      </>
+    )
+  }
+
+  return (
+    <>
+      <SectionHeading icon={Network} page title={title} />
+      <p className="mb-4 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">{intro}</p>
+      <SettingsSection aside={statusPill} icon={Globe} title={title}>
+        {children}
+      </SettingsSection>
+    </>
+  )
+}
+
+type MultiAccountProps = { status: WebAccessStatus; w: WebAccessTranslations }
+
+/** The served sign-in can let in more than one account, and every one of them acts as the owner. It
+ *  follows what the gateway serves now, so a saved Stop a running chat held off keeps the warning. */
+function MultiAccountNotice({ status, w }: MultiAccountProps): ReactElement | null {
+  const providers = status.gateway.multi_account_sign_in ?? []
+
+  if (status.gateway.state !== 'serving' || providers.length === 0) {
+    return null
+  }
+
+  return (
+    <ListRow
+      description={
+        <>
+          {w.multiAccount(providers.join(', '))}{' '}
+          <ExternalLink href={ONE_OWNER_DOCS_URL} showExternalIcon>
+            {w.multiAccountDocs}
+          </ExternalLink>
+        </>
+      }
+      title={
+        <Pill tone="warn">
+          <AlertTriangle />
+          {w.multiAccountDocs}
+        </Pill>
+      }
+    />
   )
 }
 
@@ -466,7 +528,7 @@ function pillLabel(phase: Phase, busy: Busy, w: WebAccessTranslations): string {
 
 function describe(phase: Phase, status: WebAccessStatus, w: WebAccessTranslations): string {
   const descriptions: Record<Phase, string> = {
-    off: status.thorhub_signed_in ? w.notRunningDetail : w.needsThor,
+    off: status.thorhub_signed_in ? w.notRunningDetail : w.needsThorLabs,
     pendingOff: w.pendingOff,
     pendingOn: w.pendingOn,
     serving: status.mode === 'public' ? w.runningPublic : status.mode === 'local' ? w.runningLocal : w.runningLan,

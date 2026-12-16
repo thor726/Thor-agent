@@ -35,7 +35,7 @@ WRITE_SECONDS = 8.0
 # every session so the harness knows an upper bound at any instant.
 _WRITER = r"""
 import sys, time
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 deadline = time.monotonic() + float(sys.argv[1])
 db = SessionDB()
 n = 0

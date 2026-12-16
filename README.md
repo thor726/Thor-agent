@@ -9,13 +9,13 @@
 <p align="center">
   <a href="https://thor726.github.io/Thor-agent/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentation"></a>
   <a href="https://github.com/thor726/thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/thor726/Thor-agent"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
+  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
   <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-red?style=for-the-badge" alt="中文"></a>
   <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
   <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-orange?style=for-the-badge" alt="Español"></a>
 </p>
 
-**The self-improving AI agent by [Thor Labs](https://github.com/thor726/Thor-agent).** It's the only agent with a built-in learning loop — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations, and builds a deepening model of who you are across sessions. Run it on a $5 VPS, a GPU cluster, or serverless infrastructure that costs nearly nothing when idle. It's not tied to your laptop — talk to it from Telegram while it works on a cloud VM.
+**The self-improving AI agent by [Thor Labs](https://github.com/thor726).** It's the only agent with a built-in learning loop — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations, and builds a deepening model of who you are across sessions. Run it on a $5 VPS, a GPU cluster, or serverless infrastructure that costs nearly nothing when idle. It's not tied to your laptop — talk to it from Telegram while it works on a cloud VM.
 
 Use any model you want — [ThorHub](https://llm.thormarket.site), OpenRouter, OpenAI, your own endpoint, and [many others](https://thor726.github.io/Thor-agent/docs/integrations/providers). Switch with `thor model` — no code changes, no lock-in.
 
@@ -173,7 +173,6 @@ All documentation lives at **[the documentation site](https://thor726.github.io/
 | [Cron Scheduling](https://thor726.github.io/Thor-agent/docs/user-guide/features/cron)              | Scheduled tasks with platform delivery                     |
 | [Context Files](https://thor726.github.io/Thor-agent/docs/user-guide/features/context-files)       | Project context that shapes every conversation             |
 | [Architecture](https://thor726.github.io/Thor-agent/docs/developer-guide/architecture)             | Project structure, agent loop, key classes                 |
-| [Contributing](https://thor726.github.io/Thor-agent/docs/developer-guide/contributing)             | Development setup, PR process, code style                  |
 | [CLI Reference](https://thor726.github.io/Thor-agent/docs/reference/cli-commands)                  | All commands and flags                                     |
 | [Environment Variables](https://thor726.github.io/Thor-agent/docs/reference/environment-variables) | Complete env var reference                                 |
 
@@ -210,15 +209,6 @@ What gets imported from OpenClaw:
 
 ---
 
-## Contributing
-
-We welcome contributions! See the [Contributing Guide](https://thor726.github.io/Thor-agent/docs/developer-guide/contributing) for development setup, code style, and PR process.
-
-Start with the [PM developer workflow](website/docs/reference/package-management.md#developer-workflow)
-for activation, daily use, dependency changes, and leaving the environment.
-[Development Setup](CONTRIBUTING.md#development-setup) covers the separate test environment and verification commands.
-
----
 
 ## Community
 
@@ -233,4 +223,4 @@ for activation, daily use, dependency changes, and leaving the environment.
 
 MIT — see [LICENSE](LICENSE).
 
-Built by [Thor Labs](https://github.com/thor726/Thor-agent).
+Built by [Thor Labs](https://github.com/thor726).

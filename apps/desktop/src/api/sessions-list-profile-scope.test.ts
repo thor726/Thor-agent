@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 /**
  * A Bot Mode list read names the selected bot's profile in its selector
  * (`recents_profile` / `profile`). The request's own profile must name the
@@ -8,7 +9,12 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { listAllProfileSessions, listSidebarSessions, resetSidebarBatchCapability, setApiRequestProfile } from '@/thor'
+import {
+  listAllProfileSessions,
+  listSidebarSessions,
+  resetSidebarBatchCapability,
+  setApiRequestProfile
+} from '@/thor'
 
 describe('single-profile list reads carry that profile as the request scope', () => {
   let api: ReturnType<typeof vi.fn>

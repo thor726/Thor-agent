@@ -18,7 +18,8 @@ import {
 import { $notifications, clearNotifications } from '@/store/notifications'
 import { endReplyPause, markReplyPaused } from '@/store/paused-replies'
 import { reconcilePendingSubmissions } from '@/store/pending-submissions'
-import { $connection, setSessionsLoading } from '@/store/session'
+import { $connection, $sessions, setSessionsLoading } from '@/store/session'
+import type { SessionInfo } from '@/types/thor'
 
 import type { QueueEditState } from '../composer-utils'
 import type { ChatBarProps } from '../types'
@@ -118,56 +119,27 @@ describe('useComposerQueue park integration', () => {
   it('admits native Queue through submit and retains an uncertain draft without a local replay', async () => {
     $connection.set({ mode: 'local', wsUrl: 'ws://localhost/api/ws?native_dial=unminted' } as ThorConnection)
     const draftRef = { current: 'durable queue' }
-
-    const clearDraft = vi.fn(() => {
-      draftRef.current = ''
-    })
-
+    const clearDraft = vi.fn(() => { draftRef.current = '' })
     const onSubmit = vi.fn<ChatBarProps['onSubmit']>().mockResolvedValue(false)
 
-    const hook = renderHook(
-      ({ busy }) =>
-        useComposerQueue({
-          activeQueueSessionKey: SESSION_KEY,
-          attachments: [],
-          busy,
-          clearDraft,
-          draftRef,
-          focusInput: () => undefined,
-          loadIntoComposer: () => undefined,
-          onCancel: vi.fn(),
-          onSteer: undefined,
-          onSubmit,
-          queueEditRef: { current: null },
-          queueSessionKey: SESSION_KEY,
-          sessionId: 'rt-session-queue-hook'
-        }),
-      { initialProps: { busy: true } }
-    )
+    const hook = renderHook(({ busy }) => useComposerQueue({
+      activeQueueSessionKey: SESSION_KEY, attachments: [], busy, clearDraft, draftRef,
+      focusInput: () => undefined, loadIntoComposer: () => undefined, onCancel: vi.fn(), onSteer: undefined,
+      onSubmit, queueEditRef: { current: null }, queueSessionKey: SESSION_KEY, sessionId: 'rt-session-queue-hook'
+    }), { initialProps: { busy: true } })
 
     try {
-      await act(async () => {
-        await hook.result.current.queueCurrentDraft()
-      })
-      expect(onSubmit).toHaveBeenCalledWith(
-        'durable queue',
-        expect.objectContaining({ fromQueue: true, storedSessionId: SESSION_KEY })
-      )
+      await act(async () => { await hook.result.current.queueCurrentDraft() })
+      expect(onSubmit).toHaveBeenCalledWith('durable queue', expect.objectContaining({ fromQueue: true, storedSessionId: SESSION_KEY }))
       expect(draftRef.current).toBe('durable queue')
       expect(getQueuedPrompts(SESSION_KEY)).toEqual([])
       onSubmit.mockResolvedValue(true)
-      await act(async () => {
-        await hook.result.current.queueCurrentDraft()
-      })
+      await act(async () => { await hook.result.current.queueCurrentDraft() })
       expect(clearDraft).toHaveBeenCalledTimes(1)
       hook.rerender({ busy: false })
-      await act(async () => {
-        await Promise.resolve()
-      })
+      await act(async () => { await Promise.resolve() })
       expect(onSubmit).toHaveBeenCalledTimes(2)
-    } finally {
-      $connection.set(null)
-    }
+    } finally { $connection.set(null) }
   })
 
   it('does not clear the next session draft when a queue ACK arrives after navigation', async () => {
@@ -176,43 +148,19 @@ describe('useComposerQueue park integration', () => {
     const clearDraft = vi.fn()
     const draftRef = { current: 'same text' }
 
-    const hook = renderHook(
-      ({ key }) =>
-        useComposerQueue({
-          activeQueueSessionKey: key,
-          attachments: [],
-          busy: true,
-          clearDraft,
-          draftRef,
-          focusInput: () => undefined,
-          loadIntoComposer: () => undefined,
-          onCancel: vi.fn(),
-          onSteer: undefined,
-          onSubmit: () =>
-            new Promise<boolean>(resolve => {
-              accept = resolve
-            }),
-          queueEditRef: { current: null },
-          queueSessionKey: key,
-          sessionId: key
-        }),
-      { initialProps: { key: 'outgoing' } }
-    )
+    const hook = renderHook(({ key }) => useComposerQueue({
+      activeQueueSessionKey: key, attachments: [], busy: true, clearDraft, draftRef,
+      focusInput: () => undefined, loadIntoComposer: () => undefined, onCancel: vi.fn(), onSteer: undefined,
+      onSubmit: () => new Promise<boolean>(resolve => { accept = resolve }), queueEditRef: { current: null }, queueSessionKey: key, sessionId: key
+    }), { initialProps: { key: 'outgoing' } })
 
     try {
       let pending: boolean | Promise<boolean> = false
-      act(() => {
-        pending = hook.result.current.queueCurrentDraft()
-      })
+      act(() => { pending = hook.result.current.queueCurrentDraft() })
       hook.rerender({ key: 'incoming' })
-      await act(async () => {
-        accept(true)
-        await pending
-      })
+      await act(async () => { accept(true); await pending })
       expect(clearDraft).not.toHaveBeenCalled()
-    } finally {
-      $connection.set(null)
-    }
+    } finally { $connection.set(null) }
   })
 
   it('reschedules rejected foreground drains to a bounded stop and keeps manual recovery', async () => {
@@ -323,6 +271,30 @@ describe('useComposerQueue park integration', () => {
     }
   })
 
+  // The composer's key is the chat's lineage root; a compressed chat's pause is marked under the id its
+  // runtime shows (the compression tip).
+  it('holds a compressed chat\'s queue while its reply is paused under its tip id', async () => {
+    $sessions.set([{ _lineage_root_id: SESSION_KEY, id: 'compression-tip' } as SessionInfo])
+    enqueueQueuedPrompt(SESSION_KEY, { attachments: [], text: 'after the continuation' })
+    markReplyPaused('compression-tip')
+
+    try {
+      const { onSubmit } = renderQueueHook()
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(onSubmit).not.toHaveBeenCalled()
+
+      act(() => endReplyPause('compression-tip'))
+
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+    } finally {
+      endReplyPause('compression-tip')
+      $sessions.set([])
+    }
+  })
+
   // A gateway-owned queue would admit the send into the owner's FIFO at once and
   // draw it in the thread as the next turn's prompt: a visible row between the
   // paused reply and its continuation, so the reply read "Response stopped".
@@ -376,6 +348,103 @@ describe('useComposerQueue park integration', () => {
       expect(onCancel).not.toHaveBeenCalled()
       expect(onSubmit).not.toHaveBeenCalled()
       expect(getQueuedPrompts(SESSION_KEY)).toHaveLength(1)
+    } finally {
+      endReplyPause(SESSION_KEY)
+    }
+  })
+
+  // The queue panel's row buttons call sendQueuedNow / steerQueuedNow themselves (queue-slot.tsx).
+  it.each([
+    ['while the reply waits for its continuation', false],
+    ['while the continuation runs', true]
+  ])("holds a queued row against the panel's send and steer buttons %s", async (_phase, busy) => {
+    enqueueQueuedPrompt(SESSION_KEY, { attachments: [], text: 'after the continuation' })
+    markReplyPaused(SESSION_KEY)
+    const onSteer = vi.fn(async () => true)
+    const onCancel = vi.fn()
+
+    try {
+      const { hook, onSubmit } = renderQueueHook({ busy, onCancel, onSteer })
+      const [head] = getQueuedPrompts(SESSION_KEY)
+
+      await act(async () => {
+        expect(await hook.result.current.sendQueuedNow(head.id)).toBe(false)
+        expect(await hook.result.current.steerQueuedNow(head.id)).toBe(false)
+      })
+
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(onCancel).not.toHaveBeenCalled()
+      expect(onSteer).not.toHaveBeenCalled()
+      expect(getQueuedPrompts(SESSION_KEY)).toHaveLength(1)
+
+      // Once the pause is over the queue drains by itself.
+      act(() => endReplyPause(SESSION_KEY))
+      hook.rerender({ busy: false })
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1))
+      expect(onCancel).not.toHaveBeenCalled()
+    } finally {
+      endReplyPause(SESSION_KEY)
+    }
+  })
+
+  // The actions ask the store as they run: the panel can still hold the pair it was handed before the reply paused.
+  it('holds a queued row against send and steer actions handed out before the reply paused', async () => {
+    enqueueQueuedPrompt(SESSION_KEY, { attachments: [], text: 'after the continuation' })
+    const onSteer = vi.fn(async () => true)
+    const onCancel = vi.fn()
+
+    try {
+      const { hook, onSubmit } = renderQueueHook({ busy: true, onCancel, onSteer })
+      const [head] = getQueuedPrompts(SESSION_KEY)
+      const { sendQueuedNow, steerQueuedNow } = hook.result.current
+
+      act(() => markReplyPaused(SESSION_KEY))
+
+      await act(async () => {
+        expect(await sendQueuedNow(head.id)).toBe(false)
+        expect(await steerQueuedNow(head.id)).toBe(false)
+      })
+
+      expect(onCancel).not.toHaveBeenCalled()
+      expect(onSteer).not.toHaveBeenCalled()
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(getQueuedPrompts(SESSION_KEY)).toHaveLength(1)
+    } finally {
+      endReplyPause(SESSION_KEY)
+    }
+  })
+
+  // A second Enter falls back to send-now's interrupt when its steer is refused. The reply can pause while that
+  // steer is still being answered, and the interrupt would then stop the continuation.
+  it('does not interrupt the continuation when a steer asked before the pause is refused', async () => {
+    const entry = enqueueQueuedPrompt(SESSION_KEY, { attachments: [], text: 'after the continuation' })!
+
+    let answer: (accepted: boolean) => void = () => {}
+
+    const onSteer = vi.fn(() => new Promise<boolean>(resolve => (answer = resolve)))
+    const onCancel = vi.fn()
+
+    try {
+      const { hook, onSubmit } = renderQueueHook({ busy: true, onCancel, onSteer })
+
+      let delivered: Promise<unknown> = Promise.resolve()
+
+      await act(async () => {
+        delivered = hook.result.current.deliverQueuedNow(entry.id)
+        await Promise.resolve()
+      })
+      expect(onSteer).toHaveBeenCalledTimes(1)
+
+      act(() => markReplyPaused(SESSION_KEY))
+
+      await act(async () => {
+        answer(false)
+        expect(await delivered).toBe(false)
+      })
+
+      expect(onCancel).not.toHaveBeenCalled()
+      expect(onSubmit).not.toHaveBeenCalled()
+      expect(getQueuedPrompts(SESSION_KEY).map(queued => queued.id)).toEqual([entry.id])
     } finally {
       endReplyPause(SESSION_KEY)
     }
@@ -677,13 +746,7 @@ describe('useComposerQueue scope', () => {
           onSubmit: vi.fn(async () => true),
           queueEditRef: { current: null }
         }),
-      {
-        initialProps: {
-          activeQueueSessionKey: 'session-a',
-          queueSessionKey: 'session-a',
-          sessionId: 'session-a'
-        } as Scope
-      }
+      { initialProps: { activeQueueSessionKey: 'session-a', queueSessionKey: 'session-a', sessionId: 'session-a' } as Scope }
     )
 
     expect(hook.result.current.queuedPrompts.map(entry => entry.text)).toEqual(['for A'])
@@ -750,12 +813,7 @@ describe('useComposerQueue scope', () => {
       { admission_id: 'adm-1', status: 'queued', user: 'old words', controls: ['steer', 'replace'] }
     ])
     const reply = deferred()
-
-    const { draftRef, hook } = renderQueueHook({
-      busy: true,
-      draft: 'my draft',
-      replaceServerQueued: () => reply.promise
-    })
+    const { draftRef, hook } = renderQueueHook({ busy: true, draft: 'my draft', replaceServerQueued: () => reply.promise })
 
     act(() => hook.result.current.beginQueuedEdit(getQueuedPrompts(SESSION_KEY)[0]!))
     draftRef.current = 'new words'
@@ -779,10 +837,8 @@ describe('useComposerQueue scope', () => {
     clearNotifications()
     const replies = [deferred(), deferred(), deferred()]
 
-    const replaceServerQueued = vi.fn(
-      (_admissionId: string, _text: string, _submissionId: string) =>
-        replies[replaceServerQueued.mock.calls.length - 1]!.promise
-    )
+    const replaceServerQueued = vi.fn((_admissionId: string, _text: string, _submissionId: string) =>
+      replies[replaceServerQueued.mock.calls.length - 1]!.promise)
 
     const { draftRef, hook } = renderQueueHook({ busy: true, draft: 'my draft', replaceServerQueued })
 
@@ -847,12 +903,7 @@ describe('useComposerQueue scope', () => {
       { admission_id: 'adm-1', status: 'queued', user: 'old words', controls: ['steer', 'replace'] }
     ])
     const reply = deferred()
-
-    const { draftRef, hook } = renderQueueHook({
-      busy: true,
-      draft: 'my draft',
-      replaceServerQueued: () => reply.promise
-    })
+    const { draftRef, hook } = renderQueueHook({ busy: true, draft: 'my draft', replaceServerQueued: () => reply.promise })
 
     act(() => hook.result.current.beginQueuedEdit(getQueuedPrompts(SESSION_KEY)[0]!))
     draftRef.current = 'new words'

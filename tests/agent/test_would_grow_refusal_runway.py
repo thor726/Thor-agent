@@ -26,7 +26,7 @@ import os
 from pathlib import Path
 from unittest.mock import patch
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _build_agent(db: SessionDB, session_id: str):

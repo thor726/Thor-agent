@@ -46,7 +46,7 @@ from thor_cli.config import DEFAULT_CONFIG, cfg_get
 from thor_cli.route_identity import normalize_route_base_url
 from thor_cli.timeouts import get_provider_request_timeout
 from thor_constants import get_thor_home
-from thor_state_ids import new_session_id
+from persistence.sqlite.state.ids import new_session_id
 from utils import base_url_host_matches, is_truthy_value
 
 # Same logger name as run_agent so caplog/patches on "run_agent" see our records.
@@ -546,29 +546,26 @@ def _init_prompt_cache_config(agent):
         agent._anthropic_prompt_cache_policy()
     )
     agent._cache_disabled = False
-    # cache_ttl: "5m" (default), "1h" (2x write cost; pays off with >5-minute pauses) or "auto"
-    # (1h when a person paces the session, 5m when a machine does); unknown values keep "5m". A falsy/off value disables caching entirely (OAuth plans
-    # billing cache writes, proxies adding their own cache_control); the disable survives
-    # /model switches and fallback re-derivation.
-    # Anthropic supports "5m" (default) and "1h" cache TTL tiers. Read from config.yaml under
-    # prompt_caching.cache_ttl; unknown values keep "5m". 1h tier costs 2x on write vs 1.25x for 5m, but
-    # amortizes across long sessions with >5-minute pauses between turns (#14971). This is useful for OAuth
-    # subscription users where cache writes bill against "extra usage" or for third-party proxies that
-    # inject their own cache_control markers (#13477).
+    # cache_ttl: "auto" (default) picks 1h when a person paces the session and 5m when a machine does;
+    # "5m"/"1h" pin a tier (1h writes cost 2x vs 1.25x and only pay off across >5-minute pauses, #14971);
+    # unknown values keep "5m". A falsy/off value disables caching entirely (OAuth plans billing cache
+    # writes against "extra usage", proxies injecting their own cache_control, #13477); the disable
+    # survives /model switches and fallback re-derivation. An unreadable config falls back to "auto".
     agent._cache_ttl = "5m"
     try:
         from thor_cli.config import load_config_readonly as _load_pc_cfg
         from agent.agent_runtime_helpers import cache_ttl_means_disabled
-        from agent.prompt_caching import AUTO_CACHE_TTL, auto_cache_ttl_for_source
+        from agent.prompt_caching import AUTO_CACHE_TTL, auto_start_cache_ttl
         _pc_cfg = _load_pc_cfg().get("prompt_caching", {}) or {}
-        _ttl = _pc_cfg.get("cache_ttl", "5m")
+        _ttl = _pc_cfg.get("cache_ttl", AUTO_CACHE_TTL)
+        # Auto takes the send-time route clamp (Bedrock legacy 5m) even when a fork copies a 1h tier.
+        agent._cache_ttl_auto = _ttl == AUTO_CACHE_TTL
         if _ttl in {"5m", "1h"}:
             agent._cache_ttl = _ttl
-        elif _ttl == AUTO_CACHE_TTL:
-            # Decided once per session from its source (a delegated child is clamped to 5m again
-            # in delegate_tool regardless).
-            from agent.session_source import session_source_for
-            agent._cache_ttl = auto_cache_ttl_for_source(session_source_for(getattr(agent, "platform", None)))
+        elif _ttl == AUTO_CACHE_TTL and not getattr(agent, "side_agent", False):
+            # From the session's source (agent/subagents/spawn.py clamps children to 5m; a side agent keeps 5m); a 1h
+            # choice starts on 5m and upgrades once its 5m entry first expires (prompt_cache_lifecycle.tier).
+            agent._cache_ttl = auto_start_cache_ttl(agent)
         elif cache_ttl_means_disabled(_ttl):
             agent._use_prompt_caching = False
             agent._use_native_cache_layout = False
@@ -1787,20 +1784,21 @@ def _select_context_engine(_agent_cfg):
 
 
 def _compressor_max_tokens(agent):
-    """``agent.max_tokens``, or the native-Gemini adapter default when unset: generateContent
-    still sends maxOutputTokens=65,535 and the threshold is pct×(window − max_tokens), so
-    reserving 0 let the provider 400 before compaction fired."""
+    """``agent.max_tokens``, or the provider's implicit output reservation when unset (native Gemini
+    still sends maxOutputTokens=65,535 so reserving 0 let the provider 400 before compaction fired)."""
     if agent.max_tokens is not None:
         return agent.max_tokens
     with suppress(Exception):
-        from agent.gemini_model_family import GEMINI_DEFAULT_MAX_OUTPUT_TOKENS
-        from agent.gemini_urls import is_native_gemini_base_url
-        _gemini_provider = str(agent.provider or "").strip().lower() in {
-            "gemini", "google", "google-gemini", "google-ai-studio",
-        }
-        if _gemini_provider or is_native_gemini_base_url(agent.base_url):
-            return GEMINI_DEFAULT_MAX_OUTPUT_TOKENS
-    return None
+        from providers import get_provider_profile
+        profile = get_provider_profile(getattr(agent, "provider", "") or "")
+        reserved = profile.implicit_max_output_tokens(
+            model=getattr(agent, "model", None), base_url=str(getattr(agent, "base_url", "") or ""),
+        ) if profile is not None else None
+        if reserved is not None:
+            return reserved
+    from agent.gemini_model_family import GEMINI_DEFAULT_MAX_OUTPUT_TOKENS
+    from agent.gemini_urls import is_native_gemini_base_url
+    return GEMINI_DEFAULT_MAX_OUTPUT_TOKENS if is_native_gemini_base_url(agent.base_url) else None
 
 
 def _build_context_engine(agent, _agent_cfg, cs, _custom_providers, _effective_context_length, session_db):

@@ -23,7 +23,7 @@ from pathlib import Path
 
 
 def seed(dbdir: Path) -> None:
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     dbdir.mkdir(parents=True, exist_ok=True)
     now = int(time.time())

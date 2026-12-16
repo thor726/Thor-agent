@@ -4,7 +4,7 @@
 Messaging page list the same rows and install a pick through the same path: the catalog install
 ``thor plugins install <name>`` uses (pinned commit, kill list, security scan), then enable, so
 the platform is configurable the moment the install returns. Only supported entries are offered
-here (``official`` / ``verified`` tiers); community platforms, Hermes Labs ones among them (built by
+here (``official`` / ``verified`` tiers); community platforms, Thor Labs ones among them (built by
 Nous Research, unsupported, possibly out of date), stay in the plugin browser, where their status
 is the first thing shown.
 
@@ -181,7 +181,7 @@ def platforms_of(plugin_name: str) -> list[str]:
 def install_catalog_platform(name: str) -> dict[str, Any]:
     """Install and enable catalog platform *name* into the bound home. ``{"ok": True, "plugin_name",
     "platforms": [ids], "warnings"}`` on success; else ``{"ok": False, "error", "install_command"}``.
-    Only a row :func:`available_catalog_platforms` offers installs: a community (Hermes Labs included)
+    Only a row :func:`available_catalog_platforms` offers installs: a community (Thor Labs included)
     or unknown name is refused here, never installed past the list's tier rule."""
     from thor_cli.left_core_migration import _first_cause
     from thor_cli.plugins_cmd_install import dashboard_install_plugin

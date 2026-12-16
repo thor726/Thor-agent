@@ -1,29 +1,8 @@
-"""PID-namespace identity for state.db lock/lease holders.
+"""``thor_state_pidns`` moved to ``persistence.sqlite.state.pidns``; this alias keeps the old name the same module object."""
 
-Canonical home moved to :mod:`process_identity` (Fase 7 persistence
-refactor): this module re-exports its names so existing ``thor_state_pidns``
-imports keep working. New code should import from :mod:`process_identity`
-directly.
-"""
+import importlib as _importlib
+import sys as _sys
 
-from process_identity import (
-    LocalPidNamespace,
-    _PIDNS_TOKEN_RE,
-    _UNSUPPORTED,
-    _local_pid_namespace,
-    _qualify,
-    _recorded_namespace,
-    _resolve_local_pid_namespace,
-    holder_namespace_token,
-    holder_pid_checkable,
-    persistent_record_pidns_checkable,
-    pid_namespace_id,
-)
-
-__all__ = [
-    "LocalPidNamespace",
-    "holder_namespace_token",
-    "holder_pid_checkable",
-    "persistent_record_pidns_checkable",
-    "pid_namespace_id",
-]
+_module = _importlib.import_module("persistence.sqlite.state.pidns")
+_sys.modules[__name__] = _module
+globals().update({k: v for k, v in vars(_module).items() if not k.startswith("__")})

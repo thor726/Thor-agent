@@ -11,8 +11,8 @@ import json
 
 import pytest
 
-from thor_state_local import API_BINDING_PREFIX
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.local import API_BINDING_PREFIX
+from persistence.sqlite.state.runtime import RuntimeStoreError
 from tests.gateway.test_session_authorities_multiplex import _reserve_homes, _runner
 
 

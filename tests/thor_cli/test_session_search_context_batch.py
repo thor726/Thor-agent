@@ -1,6 +1,6 @@
 """Batched context preserves neighboring rows and projection fast paths."""
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_search_context_batches_hits_without_cross_session_neighbors(tmp_path):

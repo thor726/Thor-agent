@@ -8,7 +8,7 @@ from gateway.platforms.base import SendResult
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.run import GatewayRunner
 from gateway.session_authority import SessionAuthority, initialize_session_authority
-from thor_state_runtime import list_session_admissions
+from persistence.sqlite.state.runtime import list_session_admissions
 
 CHAT = '15551234567@s.whatsapp.net'
 

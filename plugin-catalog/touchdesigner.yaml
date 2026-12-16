@@ -5,7 +5,7 @@ subdir: touchdesigner
 description: 'Drive a live TouchDesigner session through the twozero MCP server (Streamable HTTP on
   127.0.0.1:40404), with the touchdesigner-mcp workflow skill bundled. Portable Agent Plugins v1 package
   (mcp.json + skills/); TouchDesigner itself runs on macOS/Windows.'
-maintainer: thor726
+maintainer: Thor Labs
 tier: official
 category: tools
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/touchdesigner

@@ -69,7 +69,7 @@ def _transcript_store(parent_agent: Any) -> Iterator[Any]:
     if not isinstance(db_path, (str, Path)):
         yield None
         return
-    from thor_state_registry import acquire, release_or_close
+    from persistence.sqlite.state.registry import acquire, release_or_close
     db = acquire(db_path)
     try:
         yield db

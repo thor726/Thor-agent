@@ -38,6 +38,19 @@ export interface ClientLocalGatewayEventMap {
   'approval.settled': CanonicalPromptEvent
   'clarify.request': CanonicalPromptEvent & { question?: string; choices?: string[]; multi_select?: boolean }
   'clarify.settled': CanonicalPromptEvent
+  /** A plugin posted a card into the session. The backend emitter is not in core yet
+   * (the payload class lives in `tui_gateway/contracts/events.py` unregistered), so the
+   * Desktop handler is ready but nothing sends this today. */
+  'plugin.card': {
+    plugin_id: string
+    card_id: string
+    text: string
+    directive?: { name: string; attrs?: Record<string, string> } | null
+  }
+  /** Device-flow URL + code for a billing scope step-up. ThorHub has no step-up flow
+   * (`billing.step_up` always answers granted:false), so nothing emits this today; the
+   * Desktop listener stays ready for a backend that does. */
+  'billing.step_up.verification': { verification_url: string; user_code: string }
   'dashboard.new_session_requested': { reason?: string }
   'gateway.protocol_error': { preview?: string }
   'gateway.reconnecting': { attempt?: number; delay_ms?: number }

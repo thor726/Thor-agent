@@ -1,5 +1,5 @@
 """Placeholder-first creation must not hide real CLI sessions (#138831)."""
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.gateway_session_store import SurfaceLabelReader
 from thor_cli.session_listing import query_session_listing
 

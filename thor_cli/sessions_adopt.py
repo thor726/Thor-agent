@@ -20,49 +20,24 @@ _PROGRESS_EVERY = 25
 def adoptable_sessions(path) -> list[dict]:
     """This store's unadopted pre-gateway local chats: one compression tip each, oldest first.
 
-    The same eligibility the owner applies on resume (``validate_legacy_row``), read-only, so the
+    The same eligibility the owner applies on resume, read-only, so the
     count a dry run reports is what an adoption run attempts. A row the owner already bound is not
     offered again, which makes a second run a no-op."""
-    from thor_state import SessionDB
-    from gateway.owner_identity import host_owner_subject
-    from thor_state_local import POLICY_PREFIX
-    from thor_state_local_migration import LEGACY_LOCAL_SOURCES, LEGACY_PREFIX, not_client_labels, validate_legacy_row
-    from thor_state_runtime import RuntimeStoreError
+    from contextlib import ExitStack
 
-    db = SessionDB(db_path=path, read_only=True)
+    from gateway.owner_identity import host_owner_subject
+    from persistence_assembly import open_persistence_reader
+
+    handles = ExitStack()
+    handle = handles.enter_context(open_persistence_reader(path))
+    handle.ready()
     try:
-        # Local surfaces' labels, or any label a client app chose (not a platform, automation or
-        # foreign writer): validate_legacy_row judges each row; the filter keeps cron/subagent bulk out.
-        local = tuple(sorted(LEGACY_LOCAL_SOURCES))
-        refused = tuple(sorted(not_client_labels()))
-        with db._read_ctx() as conn:
-            ids = [row[0] for row in conn.execute(
-                f"SELECT id FROM sessions WHERE source IN ({','.join('?' * len(local))})"
-                f" OR (source NOT IN ({','.join('?' * len(refused))}) AND ifnull(session_key,'')=''"
-                " AND ifnull(chat_id,'')='' AND ifnull(origin_json,'')='') ORDER BY started_at, id",
-                local + refused)]
-            bound = {row[0] for row in conn.execute(
-                'SELECT key FROM state_meta WHERE key LIKE ? OR key LIKE ?', (POLICY_PREFIX + '%', LEGACY_PREFIX + '%'))}
-        found, seen = [], set()
-        for sid in ids:
-            tip_id = db.get_compression_tip(sid) or sid
-            if tip_id in seen:
-                continue
-            seen.add(tip_id)
-            tip = db.get_session(tip_id)
-            key = tip and (tip.get('chat_id') or tip_id)
-            if tip is None or POLICY_PREFIX + key in bound or LEGACY_PREFIX + key in bound:
-                continue
-            try:
-                # The host runs this command: judge each row for the owner the adoption resumes as, so a
-                # chat a phone app stored under the dashboard login (``basic:admin``) is offered too.
-                validate_legacy_row(db, tip, subject=host_owner_subject())
-            except RuntimeStoreError:
-                continue
-            found.append(tip)
-        return found
+        # The host runs this command: judge each row for the owner the adoption resumes as, so a
+        # chat a phone app stored under the dashboard login (``basic:admin``) is offered too.
+        candidates = handle.bindings.legacy_adoption_candidates(subject=host_owner_subject())
+        return [candidate.as_session_row() for candidate in candidates]
     finally:
-        db.close()
+        handles.close()
 
 
 async def adopt_sessions(rows, *, report=print) -> tuple[int, Counter]:
@@ -106,8 +81,8 @@ def _refusal(exc) -> str:
 def _unreadable_store(exc: sqlite3.Error, store: str) -> str:
     """One line for a store adopt cannot read: what is wrong and what to run. Adopt opens the store
     read-only, so it neither upgrades a store from an older release nor waits out another writer."""
-    from thor_state_errors import is_sqlite_lock_error
-    from thor_state_repair import _schema_not_built
+    from persistence.sqlite.state.errors import is_sqlite_lock_error
+    from persistence.sqlite.state.repair import _schema_not_built
 
     if is_sqlite_lock_error(exc):
         return f'Error: {store} is locked by another program. Close that program, then run this command again.'
@@ -129,8 +104,11 @@ def cmd_adopt(args) -> int:
         return 0
     try:
         rows = adoptable_sessions(path)
-    except sqlite3.Error as exc:
-        print(_unreadable_store(exc, f'{display_thor_home()}/state.db'), file=sys.stderr)
+    except Exception as exc:
+        cause = exc.__cause__ if isinstance(exc.__cause__, sqlite3.Error) else exc
+        if not isinstance(cause, sqlite3.Error):
+            raise
+        print(_unreadable_store(cause, f'{display_thor_home()}/state.db'), file=sys.stderr)
         return 1
     if not rows:
         print('Nothing to adopt: every local chat in this profile already belongs to its gateway.')

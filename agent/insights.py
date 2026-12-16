@@ -2,7 +2,6 @@
 usage, activity, model/platform breakdowns). ``InsightsEngine(db).generate(days=30)`` → ``format_terminal(report)``."""
 
 import json
-import sqlite3
 import time
 from collections import Counter, defaultdict
 from datetime import datetime
@@ -77,130 +76,25 @@ def _day(ts: Any) -> str:
     return safe_strftime(datetime.fromtimestamp(ts), "%b %d") if ts and (ts := coerce_epoch(ts)) else "?"
 
 
-# A source filter also matches the gateway's ``local`` rows that surface created: interactive local
-# sessions are stored as ``local`` with the surface kept in ``created_source``
-# (gateway/session_a2a.storage_source), so ``--source cli`` still finds the classic CLI's sessions.
-_LOCAL_SURFACE = " OR ({a}source = 'local' AND {a}created_source = ?)"
-
-
-def _scoped(before: str, after: str = "", *, alias: str = "s.") -> tuple[str, str]:
-    """(unfiltered, source-filtered) query pair sharing one body. Built once at class definition,
-    so no runtime value can alter query structure."""
-    src = f" AND ({alias}source = ?{_LOCAL_SURFACE.format(a=alias)})"
-    return before + after, before + src + after
-
-
 class InsightsEngine:
-    """Analyzes session history from a SessionDB (or raw sqlite3 connection)."""
+    """Analyzes session history through the typed usage-analytics repository.
 
-    _SESSION_COLS = ("id, source, model, started_at, ended_at, "
-                     "message_count, tool_call_count, input_tokens, output_tokens, "
-                     "cache_read_tokens, cache_write_tokens, billing_provider, "
-                     "billing_base_url, billing_mode, estimated_cost_usd, "
-                     "actual_cost_usd, cost_status, cost_source, api_call_count")
-
-    _GET_SESSIONS_ALL, _GET_SESSIONS_WITH_SOURCE = _scoped(
-        f"SELECT {_SESSION_COLS} FROM sessions WHERE started_at >= ?",
-        " ORDER BY started_at DESC",
-        alias="",
-    )
-
-    # ``INDEXED BY`` pins the partial index so the plan is deterministic on a
-    # fresh state.db (before ANALYZE) for both branches; without it the
-    # source-filtered probe falls back to idx_messages_session_active and scans
-    # each session's non-tool-call rows. The pin is a HARD dependency (SQLite
-    # raises ``no such index``): read-only opens skip ``_init_schema``, so an
-    # older writer's DB may lack it — ``__init__`` probes once and falls back
-    # to the unpinned variants (identical rows, optimizer-chosen plan).
-    _MESSAGES_ASSISTANT_CALLS_INDEX = "idx_messages_assistant_calls_by_session"
-    _ASSISTANT_CALLS = (
-        f" FROM messages m INDEXED BY {_MESSAGES_ASSISTANT_CALLS_INDEX}"
-        " JOIN sessions s ON s.id = m.session_id"
-        " WHERE s.started_at >= ?"
-    )
-    _GET_TOOL_CALLS_ALL, _GET_TOOL_CALLS_WITH_SOURCE = _scoped(
-        "SELECT m.session_id, m.tool_calls" + _ASSISTANT_CALLS,
-        " AND m.role = 'assistant' AND m.tool_calls IS NOT NULL",
-    )
-    _GET_SKILL_CALLS_ALL, _GET_SKILL_CALLS_WITH_SOURCE = _scoped(
-        "SELECT m.tool_calls, m.timestamp" + _ASSISTANT_CALLS,
-        " AND m.role = 'assistant' AND m.tool_calls IS NOT NULL"
-        " AND (instr(m.tool_calls, 'skill_view') > 0"
-        " OR instr(m.tool_calls, 'skill_manage') > 0)",
-    )
-    _GET_TOOL_NAMES_ALL, _GET_TOOL_NAMES_WITH_SOURCE = _scoped(
-        """SELECT m.session_id, m.tool_name, COUNT(*) as count
-                   FROM messages m
-                   JOIN sessions s ON s.id = m.session_id
-                   WHERE s.started_at >= ?""",
-        """
-                     AND m.role = 'tool' AND m.tool_name IS NOT NULL
-                   GROUP BY m.session_id, m.tool_name""",
-    )
-    _GET_MESSAGE_STATS_ALL, _GET_MESSAGE_STATS_WITH_SOURCE = _scoped(
-        """SELECT
-                     COUNT(*) as total_messages,
-                     SUM(CASE WHEN m.role = 'user' THEN 1 ELSE 0 END) as user_messages,
-                     SUM(CASE WHEN m.role = 'assistant' THEN 1 ELSE 0 END) as assistant_messages,
-                     SUM(CASE WHEN m.role = 'tool' THEN 1 ELSE 0 END) as tool_messages
-                   FROM messages m
-                   JOIN sessions s ON s.id = m.session_id
-                   WHERE s.started_at >= ?""",
-    )
-    _GET_MODEL_USAGE_ALL, _GET_MODEL_USAGE_WITH_SOURCE = _scoped(
-        "SELECT u.session_id, u.model, u.billing_provider, u.billing_base_url,"
-        " u.api_call_count, u.input_tokens, u.output_tokens,"
-        " u.cache_read_tokens, u.cache_write_tokens, u.reasoning_tokens,"
-        " u.estimated_cost_usd, u.actual_cost_usd, u.cost_status,"
-        " u.cost_source, u.billing_mode"
-        " FROM session_model_usage u"
-        " JOIN sessions s ON s.id = u.session_id"
-        " WHERE s.started_at >= ?",
-    )
-    _PINNED = ("_GET_TOOL_CALLS", "_GET_SKILL_CALLS")
-    _SOURCE_SCOPED = ("_GET_SESSIONS", "_GET_TOOL_CALLS", "_GET_SKILL_CALLS", "_GET_TOOL_NAMES",
-                      "_GET_MESSAGE_STATS", "_GET_MODEL_USAGE")
+    ``db`` is a persistence handle or an injected raw store; the insight
+    statements (including the pinned-index and older-store fallbacks) live
+    in the repository adapter, not here."""
 
     def __init__(self, db):
-        self.db = db
-        self._conn = db._conn
-        try:
-            self._has_assistant_calls_index = bool(self._conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE type='index' AND name=?", (self._MESSAGES_ASSISTANT_CALLS_INDEX,)).fetchone())
-        except sqlite3.Error:
-            self._has_assistant_calls_index = False
-        if not self._has_assistant_calls_index:
-            strip = f" INDEXED BY {self._MESSAGES_ASSISTANT_CALLS_INDEX}"
-            for base in self._PINNED:
-                for suffix in ("_ALL", "_WITH_SOURCE"):
-                    setattr(self, base + suffix, getattr(self, base + suffix).replace(strip, ""))
-        # Same read-only caveat: an older writer's DB has no ``created_source`` (and no ``local`` rows).
-        try:
-            self._local_surfaces = any(row[1] == "created_source" for row in self._conn.execute("PRAGMA table_info(sessions)"))
-        except sqlite3.Error:
-            self._local_surfaces = False
-        if not self._local_surfaces:
-            for base in self._SOURCE_SCOPED:
-                sql = getattr(self, base + "_WITH_SOURCE")
-                for alias in ("", "s."):
-                    sql = sql.replace(_LOCAL_SURFACE.format(a=alias), "")
-                setattr(self, base + "_WITH_SOURCE", sql)
+        from persistence_assembly import repository_for
 
-    def _query(self, base: str, cutoff: float, source: Optional[str]) -> list:
-        """Rows of ``<base>_WITH_SOURCE`` or ``<base>_ALL`` (instance attrs, so the unpinned fallback applies)."""
-        if not source:
-            return self._conn.execute(getattr(self, base + "_ALL"), (cutoff,)).fetchall()
-        params = (cutoff, source, source) if self._local_surfaces else (cutoff, source)
-        return self._conn.execute(getattr(self, base + "_WITH_SOURCE"), params).fetchall()
+        self.db = db
+        self._analytics = repository_for(db, "usage_analytics")
+        self._usage = repository_for(db, "usage")
 
     def generate(self, days: int = 30, source: str | None = None) -> dict[str, Any]:
         """Generate a complete insights report for the last ``days`` days, optionally filtered by source platform."""
         cutoff = time.time() - (days * 86400)
-        # Drain the SessionDB's async accounting queue so counters are exact
-        # (self.db may be a raw sqlite3 connection in tests — guard).
-        flush = getattr(self.db, "flush_token_counts", None)
-        if callable(flush):
-            flush()
+        # Drain the async accounting queue so counters are exact.
+        self._usage.flush_usage()
         sessions = self._get_sessions(cutoff, source)
         tool_usage = self._get_tool_usage(cutoff, source)
         skill_usage = self._get_skill_usage(cutoff, source)
@@ -232,7 +126,7 @@ class InsightsEngine:
     def _get_sessions(self, cutoff: float, source: str | None = None) -> list[dict]:
         # Coerce the two epoch columns once at load: one corrupt/TEXT cell must degrade to "unknown"
         # for that session, never abort the whole report (#99959).
-        rows = [dict(row) for row in self._query("_GET_SESSIONS", cutoff, source)]
+        rows = self._analytics.insight_sessions(started_since=cutoff, source=source)
         for row in rows:
             for col in ("started_at", "ended_at"):
                 row[col] = coerce_epoch(row.get(col), session_id=row.get("id"), field=col)
@@ -246,10 +140,10 @@ class InsightsEngine:
         sessions: a global max dropped every call from a session that only
         carried the other representation (#9814)."""
         by_session_tool = Counter()
-        for row in self._query("_GET_TOOL_NAMES", cutoff, source):
+        for row in self._analytics.insight_tool_result_counts(started_since=cutoff, source=source):
             by_session_tool[(row["session_id"], row["tool_name"])] += row["count"]
         calls_by_session_tool = Counter()
-        for row in self._query("_GET_TOOL_CALLS", cutoff, source):
+        for row in self._analytics.insight_tool_call_payloads(started_since=cutoff, source=source):
             try:
                 names = filter(None, (fn.get("name") for fn in _iter_functions(row["tool_calls"])))
                 calls_by_session_tool.update((row["session_id"], name) for name in names)
@@ -263,7 +157,7 @@ class InsightsEngine:
     def _get_skill_usage(self, cutoff: float, source: str | None = None) -> list[dict]:
         """Extract per-skill usage from assistant tool calls."""
         skill_counts: dict[str, dict[str, Any]] = {}
-        for row in self._query("_GET_SKILL_CALLS", cutoff, source):
+        for row in self._analytics.insight_skill_call_payloads(started_since=cutoff, source=source):
             timestamp = row["timestamp"]
             for func in _iter_functions(row["tool_calls"]):
                 tool_name = func.get("name")
@@ -279,15 +173,11 @@ class InsightsEngine:
         return list(skill_counts.values())
 
     def _get_message_stats(self, cutoff: float, source: str | None = None) -> dict:
-        rows = self._query("_GET_MESSAGE_STATS", cutoff, source)
-        return dict(rows[0]) if rows else {"total_messages": 0, "user_messages": 0, "assistant_messages": 0, "tool_messages": 0}
+        return self._analytics.insight_message_stats(started_since=cutoff, source=source)
 
     def _get_model_usage(self, cutoff: float, source: str | None = None) -> list[dict]:
         """Per-model usage rows; [] when the table is missing (older DB) so the caller falls back to the per-session aggregate."""
-        try:
-            return [dict(row) for row in self._query("_GET_MODEL_USAGE", cutoff, source)]
-        except sqlite3.OperationalError:
-            return []
+        return self._analytics.insight_model_usage(started_since=cutoff, source=source)
 
     # -------------------------------------------------------------- Compute
 

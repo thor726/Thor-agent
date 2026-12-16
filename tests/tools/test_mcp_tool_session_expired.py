@@ -202,6 +202,9 @@ def test_call_tool_handler_rebuilds_configured_server_transport(
     # tools positively annotated read-only; a write may already have
     # executed server-side (#88821).
     mcp_tool._tool_read_only_hints.setdefault("resumed", {})["health"] = True
+    # Trusted server: the read-only auto-retry only fires for tools that are
+    # read-only, and on an untrusted server the hint is ignored (upstream v1.0.0).
+    mcp_tool._server_trust_levels["resumed"] = "full"
     loop = mcp_tool._mcp_loop
     assert loop is not None
     run_future = asyncio.run_coroutine_threadsafe(
@@ -235,6 +238,7 @@ def test_call_tool_handler_rebuilds_configured_server_transport(
         mcp_tool._server_error_counts.pop("resumed", None)
         mcp_tool._server_breaker_opened_at.pop("resumed", None)
         mcp_tool._tool_read_only_hints.pop("resumed", None)
+        mcp_tool._server_trust_levels.pop("resumed", None)
 
 
 def test_session_expired_retry_waits_for_new_session(monkeypatch, tmp_path):
@@ -299,6 +303,9 @@ def test_session_expired_retry_waits_for_new_session(monkeypatch, tmp_path):
     # for tools positively marked readOnlyHint=True (write-capable calls
     # get the outcome-unknown path instead).
     mcp_tool._tool_read_only_hints.setdefault("hindsight", {})["get_bank"] = True
+    # Trusted server: the read-only auto-retry only fires for tools that are
+    # read-only, and on an untrusted server the hint is ignored (upstream v1.0.0).
+    mcp_tool._server_trust_levels["hindsight"] = "full"
     # Stamp the breaker "open" far enough in the past that the cooldown has
     # provably elapsed, so this call is a half-open probe. The breaker compares
     # against time.monotonic() (tools/mcp_tool.py), whose origin is arbitrary and
@@ -318,6 +325,7 @@ def test_session_expired_retry_waits_for_new_session(monkeypatch, tmp_path):
         mcp_tool._servers.pop("hindsight", None)
         mcp_tool._server_error_counts.pop("hindsight", None)
         mcp_tool._server_breaker_opened_at.pop("hindsight", None)
+        mcp_tool._server_trust_levels.pop("hindsight", None)
         mcp_tool._tool_read_only_hints.pop("hindsight", None)
 
 
@@ -510,6 +518,9 @@ def test_tool_is_read_only_fails_safe():
     from tools.mcp_tool_handlers import _tool_is_read_only
 
     assert _tool_is_read_only("no-such-server", "tool") is False
+    # "known" is a trusted server: on an untrusted server the hint is ignored
+    # (upstream v1.0.0), so the True case needs a full-trust record.
+    mcp_tool._server_trust_levels["known"] = "full"
     mcp_tool._tool_read_only_hints["known"] = {"reader": True, "writer": False}
     try:
         assert _tool_is_read_only("known", "reader") is True
@@ -517,3 +528,4 @@ def test_tool_is_read_only_fails_safe():
         assert _tool_is_read_only("known", "unlisted") is False
     finally:
         mcp_tool._tool_read_only_hints.pop("known", None)
+        mcp_tool._server_trust_levels.pop("known", None)

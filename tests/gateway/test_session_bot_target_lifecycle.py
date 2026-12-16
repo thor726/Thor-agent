@@ -19,7 +19,7 @@ async def bot(tmp_path, monkeypatch):
     from gateway.config import GatewayConfig
     from gateway.session import SessionStore
     from gateway.session_authority import initialize_session_authority
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     # A following Bot Chat reads the profile config by path.

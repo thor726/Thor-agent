@@ -3,6 +3,7 @@ import { afterEach } from 'vitest'
 
 import { clearPlaybackSourceCache } from './src/lib/playback-source-cache'
 import { InertResizeObserver } from './src/test/jsdom'
+import { captureBaselineDomState } from './src/test/reset-desktop-state'
 
 // Shared tooltips measure their arrow through Radix's useSize hook.
 // Geometry assertions still belong in a real browser, not this inert observer. Assigned,
@@ -39,15 +40,41 @@ if (typeof (globalThis as any).localStorage === 'undefined') {
   }
 }
 
-// jsdom has no layout or intersection delivery. Tests of observer behavior
-// supply their own callbacks; ordinary component tests only need the lifecycle.
+// jsdom has no layout or intersection delivery. Deliver the initial
+// intersecting entry a browser sends before first paint, so
+// visibility-gated work (code highlighting) mounts as it does in the app.
+// Tests of observer behavior supply their own callbacks.
 globalThis.IntersectionObserver = class {
   readonly root = null
   readonly rootMargin = '0px'
   readonly thresholds = [0]
-  observe() {}
-  unobserve() {}
-  disconnect() {}
+  #callback: IntersectionObserverCallback
+  #observed = new Set<Element>()
+
+  constructor(callback: IntersectionObserverCallback) {
+    this.#callback = callback
+  }
+
+  observe(element: Element) {
+    this.#observed.add(element)
+    queueMicrotask(() => {
+      if (this.#observed.has(element)) {
+        this.#callback(
+          [{ isIntersecting: true, target: element } as IntersectionObserverEntry],
+          this as unknown as IntersectionObserver
+        )
+      }
+    })
+  }
+
+  unobserve(element: Element) {
+    this.#observed.delete(element)
+  }
+
+  disconnect() {
+    this.#observed.clear()
+  }
+
   takeRecords(): IntersectionObserverEntry[] {
     return []
   }
@@ -84,3 +111,7 @@ configure({ asyncUtilTimeout: 12_000 })
 // Resolved stream URLs outlive a mount on purpose; a test file reusing one path must not
 // inherit the previous case's source.
 afterEach(() => clearPlaybackSourceCache())
+
+// Pristine per-worker baseline (globals, listeners, URL statics) that
+// resetDesktopFileState restores at file boundaries.
+captureBaselineDomState()

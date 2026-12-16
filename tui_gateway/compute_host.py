@@ -355,7 +355,7 @@ class ComputeHost:
                 from thor_constants import set_thor_home_override
                 from agent.secret_scope import build_profile_secret_scope, set_secret_scope
                 from thor_cli.env_loader import hydrate_profile_secret_sources
-                from thor_state_registry import acquire
+                from persistence.sqlite.state.registry import acquire
                 home_token = set_thor_home_override(profile_home)
                 # External sources first (1Password / Bitwarden / secrets.command): this isolated
                 # turn process never ran the launch dotenv path for the routed profile, so without
@@ -383,7 +383,7 @@ class ComputeHost:
         finally:
             if owns_db and session_db is not None:
                 with contextlib.suppress(Exception):
-                    from thor_state_registry import release_or_close
+                    from persistence.sqlite.state.registry import release_or_close
                     release_or_close(session_db)
             if home_token is not None:
                 with contextlib.suppress(Exception):

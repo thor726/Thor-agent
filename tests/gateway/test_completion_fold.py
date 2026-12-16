@@ -5,12 +5,12 @@ from gateway.config import GatewayConfig, Platform, PlatformConfig
 from gateway.platforms.event import MessageEvent
 from gateway.run import GatewayRunner
 from gateway.session_authority import SessionAuthority, initialize_session_authority
-from thor_state_runtime import list_session_admissions
+from persistence.sqlite.state.runtime import list_session_admissions
 
 
 async def _discord_session(tmp_path, monkeypatch):
     from gateway.session_ingress_context import native_callback, register_transport_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from plugins.platforms.discord.adapter import DiscordAdapter
     monkeypatch.setenv('THOR_HOME', str(tmp_path))
     monkeypatch.setenv('DISCORD_ALLOWED_USERS', '42')

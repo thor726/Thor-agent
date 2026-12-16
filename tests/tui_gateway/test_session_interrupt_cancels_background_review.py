@@ -38,7 +38,7 @@ def server():
             "thor_constants": MagicMock(get_thor_home=MagicMock(return_value="/tmp/thor_test")),
             "thor_cli.env_loader": MagicMock(),
             "thor_cli.banner": MagicMock(),
-            "thor_state": MagicMock(),
+            "persistence.sqlite.state.session_db": MagicMock(),
         },
     ):
         mod = importlib.import_module("tui_gateway.server")

@@ -157,7 +157,7 @@ the current runtime supports 3.11–3.13. The installer and packaged
 distributions provide their pinned interpreter.
 
 For a manual source environment, use the
-[development setup](../developer-guide/contributing.md#development-setup).
+development setup.
 Do not replace the interpreter inside an installed app or container.
 For a managed-install error, run `thor doctor` and use that installation's
 [update method](../getting-started/updating.md).
@@ -619,7 +619,7 @@ mcp_servers:
 - Ensure the server responds to the `tools/list` RPC method
 - Review any `tools.include`, `tools.exclude`, `tools.resources`, `tools.prompts`, or `enabled` settings under that server
 - Remember that resource/prompt utility tools are only registered when the session actually supports those capabilities
-- Use `/reload-mcp` after changing config
+- Use `/reload mcp` after changing config
 
 ```bash
 # Verify MCP servers are configured

@@ -17,7 +17,7 @@ function SignInNote({ text }: { text: string }) {
   )
 }
 
-export function HostedNotice({ phase }: { phase: HostedPhase }) {
+export function HostedNotice({ hasGuest = false, phase }: { hasGuest?: boolean; phase: HostedPhase }) {
   const { t } = useI18n()
   const copy = t.connectorsPage.page
 
@@ -29,5 +29,5 @@ export function HostedNotice({ phase }: { phase: HostedPhase }) {
     return <p className="shrink-0 text-[0.7rem] text-(--ui-text-tertiary)">{copy.managedUnavailable}</p>
   }
 
-  return null
+  return hasGuest ? <SignInNote text={copy.freeTierNote} /> : null
 }

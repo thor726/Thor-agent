@@ -1144,8 +1144,10 @@ def test_install_if_missing_only_installs_when_no_service_exists(monkeypatch, in
     monkeypatch.setattr(gateway, "_guard_named_profile_under_multiplexer", lambda force: None)
     monkeypatch.setattr(gateway, "_service_mgmt_blocked", lambda: False)
     monkeypatch.setattr(gateway, "_service_backend", lambda: "launchd")
-    monkeypatch.setattr(gateway, "launchd_install", lambda force, start_now, force_unit_path=False: installs.append(force))
+    monkeypatch.setattr(gateway, "launchd_install", lambda force, start_now, force_unit_path=False, enable_on_startup=False: installs.append(force))
+    from thor_cli import gateway_setup_service
+    monkeypatch.setattr(gateway_setup_service, "_probe_login_enabled", lambda *a, **k: True)
 
-    gateway._cmd_install(SimpleNamespace(if_missing=True, force=False, system=False, run_as_user=None))
+    gateway._cmd_install(SimpleNamespace(if_missing=True, force=False, system=False, run_as_user=None, start_on_login=True, start_now=False))
 
     assert installs == ([] if installed else [False])

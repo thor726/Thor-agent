@@ -41,7 +41,7 @@ def _startup(monkeypatch, tmp_path):
         def __init__(self, config):
             from gateway.session import SessionStore
             from thor_constants import get_thor_home
-            from thor_state import SessionDB
+            from persistence.sqlite.state.session_db import SessionDB
             self.session_store = SessionStore(get_thor_home() / "sessions", config)
             self._session_db = SessionDB(get_thor_home() / "state.db")
             self.session_store._db = self._session_db

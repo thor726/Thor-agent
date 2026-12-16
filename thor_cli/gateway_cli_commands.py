@@ -31,6 +31,8 @@ def _diff(cli, connection, cmd):
 
 
 def _reload(cli, connection, cmd):
+    if cmd.split()[1:]:
+        return False  # ``/reload mcp|skills``: main's handlers already reload where the gateway runs them
     from thor_cli.config import reload_env
     reload_env()
     updated = (connection.call("reload.env", session_id=cli.session_id) or {}).get("updated", 0)

@@ -118,7 +118,7 @@ async def probe(peer, target):
     from gateway.session import SessionSource
     from gateway.session_authority import initialize_session_authority
     from thor_cli import web_server
-    from thor_state_runtime import list_session_admissions
+    from persistence.sqlite.state.runtime import list_session_admissions
     from run_agent import AIAgent
 
     class NativeAdapter(BasePlatformAdapter):

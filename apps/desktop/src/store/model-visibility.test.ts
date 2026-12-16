@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { ModelOptionProvider } from '@thor/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -73,12 +74,12 @@ describe('model visibility', () => {
     const stored = new Set([emptyProviderSentinelKey('nous')])
 
     const visible = effectiveVisibleKeys(stored, [
-      provider('nous', ['llama-3.1-70b', 'llama-3.1-8b']),
+      provider('nous', ['thor-3-llama-3.1-70b', 'thor-3-llama-3.1-8b']),
       provider('ollama', ['qwen3:latest'])
     ])
 
-    expect(visible.has(modelVisibilityKey('nous', 'llama-3.1-70b'))).toBe(false)
-    expect(visible.has(modelVisibilityKey('nous', 'llama-3.1-8b'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('nous', 'thor-3-llama-3.1-70b'))).toBe(false)
+    expect(visible.has(modelVisibilityKey('nous', 'thor-3-llama-3.1-8b'))).toBe(false)
     // Sentinel itself is stripped from the result.
     expect(visible.has(emptyProviderSentinelKey('nous'))).toBe(false)
     // Other providers still get defaults.
@@ -482,5 +483,16 @@ describe('resetModelVisibility', () => {
 
     expect(visible.has(modelVisibilityKey('openai-codex', 'gpt-6-mini'))).toBe(true)
     expect(visible.has(modelVisibilityKey('openai-codex', 'gpt-5.5'))).toBe(false)
+  })
+})
+
+describe('a -900k row kept visible before it folded into its base', () => {
+  it('counts as the base row, so the picker and Edit Models share one editable choice', () => {
+    const codex = provider('openai-codex', ['gpt-6-sol', 'gpt-6-sol-900k', 'gpt-6-luna'])
+    const stored = new Set([modelVisibilityKey('openai-codex', 'gpt-6-sol-900k')])
+    const visible = effectiveVisibleKeys(stored, [codex], new Set(stored))
+
+    expect(visible.has(modelVisibilityKey('openai-codex', 'gpt-6-sol'))).toBe(true)
+    expect(visible.has(modelVisibilityKey('openai-codex', 'gpt-6-sol-900k'))).toBe(false)
   })
 })

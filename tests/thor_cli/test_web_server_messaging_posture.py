@@ -39,7 +39,7 @@ def _gateway_state(home: Path) -> None:
 def client(monkeypatch, _isolate_thor_home):
     from starlette.testclient import TestClient
 
-    import thor_state
+    from persistence.sqlite.state import session_db as thor_state
     import thor_constants
     import gateway.status as _gw_status
     from thor_constants import get_thor_home

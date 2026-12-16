@@ -1054,6 +1054,10 @@ class CLIInfoMixin:
         except Exception as e:
             print(f"  {t('gateway.reload_mcp.failed', error=str(e))}")
 
+    def _cmd_mcp(self) -> None:
+        from thor_cli.mcp_picker import run_mcp_picker
+        run_mcp_picker(on_reload=self._reload_mcp)
+
     def _reload_skills(self) -> None:
         """Reload skills: rescan ~/.thor/skills/ and queue a note for the next user turn.
 

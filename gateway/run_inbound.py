@@ -296,6 +296,8 @@ class GatewayInboundMixin(
         _paused_notice = _estop_paused_reply()
         if _paused_notice is None or self._hm_estop_turn_allowed(event, source):
             return None
+        if self._mute_drops(event):
+            return ""  # blocked, and a muted chat gets no pause notice either
         if getattr(event, "_heartbeat_session_id", None):
             logger.debug("Heartbeat turn dropped by global emergency stop")
             return ""
@@ -660,9 +662,11 @@ class GatewayInboundMixin(
     ) -> tuple[bool, Optional[str]]:
         """Slash-command / photo-burst handling on the busy fast-path → ``(handled, result)``. Each
         command's mid-run behavior is declared on its CommandDef (busy_policy / busy_handler)."""
-        from thor_cli.commands import resolve_command as _resolve_cmd_inner
+        from thor_cli.commands import resolve_command as _resolve_cmd_inner, retired_command_notice
         _evt_cmd = event.get_command()
         _cmd_def_inner = _resolve_cmd_inner(_evt_cmd) if _evt_cmd else None
+        if _cmd_def_inner is None and (retired := retired_command_notice(_evt_cmd)):
+            return True, retired  # renamed: answered mid-run, never queued as the next turn
 
         if _cmd_def_inner:
             # /status and /context are intentionally pre-gate so users always see session state.
@@ -712,7 +716,7 @@ class GatewayInboundMixin(
                 authority.fence_route(_quick_key)
             return
         from gateway.session_contract import SessionActor, SessionRef
-        from thor_state_runtime import RuntimeStoreError, list_session_admissions
+        from persistence.sqlite.state.runtime import RuntimeStoreError, list_session_admissions
         ref = SessionRef(authority.profile_id, sid)
         actor = SessionActor('messaging-control', authority.profile_id,
                           frozenset({'session:submit', 'session:control'}), 'busy-command')
@@ -908,7 +912,7 @@ class GatewayInboundMixin(
         """Resolve the slash command (aliases, access gate, hooks) → ``(handled, result, command,
         canonical)``; when ``handled`` the caller returns ``result`` as-is (may be None)."""
         from thor_cli.commands import (is_gateway_known_command, is_interrupt_then_dispatch,
-                                         resolve_command as _resolve_cmd)
+                                         resolve_command as _resolve_cmd, retired_command_notice)
 
         def _canon(cmd):
             # Aliases resolve to the canonical name so dispatch and hook names don't depend on them.
@@ -917,18 +921,21 @@ class GatewayInboundMixin(
 
         command = event.get_command()
         _cmd_def, canonical = _canon(command)
+        retired = retired_command_notice(command) if command and _cmd_def is None else None  # before any quick alias
 
         # Expand alias quick commands before built-in dispatch so targets like /model openai/gpt-5.5
         # --provider openrouter reach the /model handler. Built-ins keep precedence: aliases only
         # need early handling when the typed command is not already known.
-        if command and _cmd_def is None:
+        if command and _cmd_def is None and not retired:
             qcmd = self._hm_quick_commands().get(command)
             if qcmd is not None and qcmd.get("type") == "alias":
                 new_command = self._hm_expand_alias_quick_command(event, qcmd)
                 if new_command is not None:
                     command = new_command
                     _cmd_def, canonical = _canon(command)
-
+                    retired = None if _cmd_def else retired_command_notice(command)  # retired alias target
+        if retired:
+            return True, retired, command, canonical
         if not (command and canonical and is_gateway_known_command(canonical)):
             return False, None, command, canonical
 
@@ -1224,6 +1231,25 @@ class GatewayInboundMixin(
             _reply = await self._hm_slash_confirm_reply(event, _quick_key)
         return _reply
 
+    async def _hm_pre_turn_intercepts(
+        self, event: MessageEvent, source: SessionSource, _quick_key: str, is_internal: bool
+    ) -> tuple[bool, Optional[str]]:
+        """``(True, reply)`` when a person's message ends here, before every turn path (authority
+        FIFO, busy steer/interrupt, idle): a pending-reply intercept answered it, or ``/mute``
+        drops it (``reply`` None). Answers to a prompt Thor is waiting on (clarify, confirm, a
+        bare yes/no to a blocking approval) pierce the mute, so the running turn never hangs on
+        them; commands pierce it too. Internal events skip both, so completions are never lost."""
+        if is_internal:
+            return False, None
+        _reply = await self._hm_pending_reply_intercepts(event, source, _quick_key)
+        if _reply is not None:
+            return True, _reply
+        if not self._mute_drops(event):
+            return False, None
+        if self._is_session_running(_quick_key):
+            await self._route_plaintext_approval_while_busy(event, _quick_key)
+        return True, None
+
     async def _hm_dispatch_idle_commands(
         self, event: MessageEvent, source: SessionSource, _quick_key: str
     ) -> tuple[bool, Optional[str]]:
@@ -1306,7 +1332,7 @@ class GatewayInboundMixin(
         if (authority is None and not is_internal and not event.get_command()
                 and getattr(self, 'session_authority', None) is not None):
             # Scoped to a home this process does not serve: never fall back to the launch ledger.
-            from thor_state_runtime import RuntimeStoreError
+            from persistence.sqlite.state.runtime import RuntimeStoreError
             raise RuntimeStoreError('profile_mismatch')
         return False, None
 
@@ -1367,9 +1393,9 @@ class GatewayInboundMixin(
             return _paused_notice
 
         _quick_key = self._session_key_for_source(source)
-        _reply = None if is_internal else await self._hm_pending_reply_intercepts(event, source, _quick_key)
-        if _reply is not None:
-            return _reply
+        _intercepted, _intercept_reply = await self._hm_pre_turn_intercepts(event, source, _quick_key, is_internal)
+        if _intercepted:
+            return _intercept_reply
 
         _owned, _authority_reply = await self._hm_authority_admission(event, source, _quick_key, is_internal)
         if _owned:

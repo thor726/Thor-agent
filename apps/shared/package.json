@@ -35,7 +35,9 @@
     "./slash-input": "./src/slash-input.ts",
     "./slash-score": "./src/slash-score.ts",
     "./theme-presets": "./src/theme-presets.ts",
-    "./usage-tick": "./src/usage-tick.ts"
+    "./usage-tick": "./src/usage-tick.ts",
+    "./profile-id": "./src/profile-id.ts",
+    "./portal-shell-flag": "./src/portal-shell-flag.ts"
   },
   "types": "./src/index.ts",
   "scripts": {

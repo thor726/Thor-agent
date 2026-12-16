@@ -5,6 +5,7 @@ import type { WritableAtom } from 'nanostores'
 import { useSyncExternalStore } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
+import { $botsPaneHosted } from './bots-pane-host'
 import { CANONICAL_GROUP_LOCALES } from './canonical-group-locales'
 import { $canonicalGroupBindings } from './canonical-group-registry'
 import { canonicalGroupCreateError } from './canonical-groups'
@@ -155,6 +156,7 @@ beforeEach(() => {
 })
 afterEach(() => {
   cleanup()
+  $botsPaneHosted.set(true)
   $groupChats.set({})
   localStorage.clear()
   vi.restoreAllMocks()
@@ -332,6 +334,87 @@ it('canonical creation offers only the bots the authority says this caller can s
   })
   expect(baseElement.querySelector('[data-bot-face="parked"]')).toBeNull()
   expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+})
+
+it('the redesign names the bots the authority will not seat instead of claiming there are none', async () => {
+  $botsPaneHosted.set(false)
+
+  const offline: RosterRow = {
+    name: 'faraway',
+    connectionId: 'other-box',
+    connectionLabel: 'Other box',
+    remoteSource: true,
+    sourceReachable: false
+  }
+
+  answer({ driver: true, persistent_process: true, seatable_profiles: ['default'] })
+  render(<CreateGroupChatDialog onClose={vi.fn()} open roster={[...roster, offline]} />)
+
+  const b = botsText()
+  // Settles once the authority's seatable roster is in.
+  await waitFor(() =>
+    expect(screen.getByTestId('group-picker-unseated').textContent).toContain(`Alpha — ${b.group.unseatableHere}`)
+  )
+  const note = screen.getByTestId('group-picker-unseated')
+  expect(note.textContent).toContain(b.group.noSeatableBots)
+  expect(note.textContent).toContain(`Beta — ${b.group.unseatableHere}`)
+  expect(note.textContent).toContain(`Faraway — ${b.crossGateway.peerRouteMissing}`)
+  expect(screen.queryByText(b.group.createBotFirst)).toBeNull()
+})
+
+it('the redesign names the agents it leaves out beside the ones it offers, and a search finds them', async () => {
+  // The redesign's Agents page hosts Bots: no pane. Only `default` is seated by this gateway here.
+  $botsPaneHosted.set(false)
+
+  const agents: RosterRow[] = [
+    { name: 'default', connectionId: 'local' },
+    { name: 'ops', connectionId: 'local' },
+    { name: 'research', connectionId: 'local' }
+  ]
+
+  answer({ driver: true, persistent_process: true, seatable_profiles: ['default'] })
+  render(<CreateGroupChatDialog onClose={vi.fn()} open roster={agents} />)
+
+  const b = botsText()
+  await waitFor(() => expect(screen.getByTestId('group-picker-unseated').textContent).toContain(b.group.cannotJoinHere))
+  expect(screen.getAllByRole('checkbox')).toHaveLength(1)
+  // The picked row is there before the first pick, so picking never grows the dialog.
+  expect(screen.getByText(b.group.nonePicked)).toBeTruthy()
+  expect(screen.getByTestId('group-picker-unseated').textContent).toContain(`Ops — ${b.group.unseatableHere}`)
+  expect(screen.getByTestId('group-picker-unseated').textContent).toContain(`Research — ${b.group.unseatableHere}`)
+
+  // Searching for an agent the sidebar lists explains it rather than "No agents match".
+  fireEvent.change(screen.getByRole('textbox', { name: b.group.searchToAdd }), { target: { value: 'res' } })
+  await waitFor(() =>
+    expect(screen.getByTestId('group-picker-unseated').textContent).toContain(`Research — ${b.group.unseatableHere}`)
+  )
+  expect(screen.getByTestId('group-picker-unseated').textContent).not.toContain('Ops')
+  expect(screen.queryByText(b.group.noBotsMatch('res'))).toBeNull()
+})
+
+it('classic keeps its one empty line when no bot can be seated', async () => {
+  answer({ driver: true, persistent_process: true, seatable_profiles: ['default'] })
+  render(<CreateGroupChatDialog onClose={vi.fn()} open roster={roster} />)
+
+  await waitFor(() => expect(request.mock.calls.map(call => call[1])).toContain('groups.capabilities'))
+  expect(await screen.findByText(botsText().group.createBotFirst)).toBeTruthy()
+  expect(screen.queryByTestId('group-picker-unseated')).toBeNull()
+})
+
+it('classic keeps its picker: unseatable bots are never named beside the seatable ones', async () => {
+  answer({ driver: true, persistent_process: true, seatable_profiles: ['alpha'] })
+  render(<CreateGroupChatDialog onClose={vi.fn()} open roster={roster} />)
+
+  await waitFor(() => expect(screen.getAllByRole('checkbox')).toHaveLength(1))
+  expect(screen.queryByTestId('group-picker-unseated')).toBeNull()
+})
+
+it('still says there are no bots yet when the roster is empty', async () => {
+  answer({ driver: true, persistent_process: true, seatable_profiles: ['default'] })
+  render(<CreateGroupChatDialog onClose={vi.fn()} open roster={[]} />)
+
+  expect(await screen.findByText(botsText().group.createBotFirst)).toBeTruthy()
+  expect(screen.queryByTestId('group-picker-unseated')).toBeNull()
 })
 
 it('never offers Create for a mixed selection on a legacy gateway, and finds a gateway that can run it on Retry', async () => {
@@ -544,29 +627,20 @@ function classicRoom(group: string, members: RosterRow[], room: Record<string, u
 // These single-connection rooms exercise the gate. #148418 covers the restored Desktop-driven
 // path separately, including mixed-connection rooms saved before the update.
 it.each([
-  ['Bots that can form a gateway group here', roster, 'legacyRoom', '', true],
-  ['Bots on another connection', mini, 'legacyRoomElsewhere', 'Bots on other connections: Mini', false],
-  [
-    'Bots here that cannot form a gateway group as they are',
-    [roster[0]],
-    'legacyRoomBlocked',
-    CANONICAL_GROUP_LOCALES.en.createGroupSize,
-    false
-  ]
-] as const)(
-  'keeps a classic room with %s on the gate and says what to do',
-  async (_case, members, message, problem, start) => {
-    classicRoom('Classic', [...members])
-    await act(async () => {
-      render(<GroupChatWorkspace group="Classic" members={[...members]} />)
-    })
-    await screen.findByText(CANONICAL_GROUP_LOCALES.en[message])
-    expect(screen.queryByRole('status')?.textContent ?? '').toBe(problem)
-    expect(screen.queryByRole('textbox')).toBeNull()
-    expect(Boolean(screen.queryByRole('button', { name: 'Start new group' }))).toBe(start)
-    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
-  }
-)
+  ['Bots that can form a gateway group here', roster, 'legacyRoom', false, true],
+  ['Bots on another connection', mini, 'legacyRoomElsewhere', true, false],
+  ['Bots here that cannot form a gateway group as they are', [roster[0]], 'legacyRoomBlocked', true, false]
+] as const)('keeps a classic room with %s on the gate', async (_case, members, message, problem, start) => {
+  classicRoom('Classic', [...members])
+  await act(async () => {
+    render(<GroupChatWorkspace group="Classic" members={[...members]} />)
+  })
+  await screen.findByText(CANONICAL_GROUP_LOCALES.en[message])
+  expect(Boolean(screen.queryByRole('status'))).toBe(problem)
+  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(Boolean(screen.queryByRole('button', { name: 'Start new group' }))).toBe(start)
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+})
 
 it("shows a classic room's earlier messages on the gate read only and inert, and a failed lookup with Retry", async () => {
   const log = [
@@ -632,9 +706,7 @@ it('reads the group driver again on Retry after a failed capability read', async
 })
 
 it("explains a refused gateway group creation in the reader's language with the member the gateway named, from the dialog and the gate", async () => {
-  const words =
-    "The gateway couldn’t create this group chat. member 1 profile 'beta': only a host-scoped connection seats a served profile without an entry"
-
+  const words = `${CANONICAL_GROUP_LOCALES.en.createRefused} member 1 profile 'beta': only a host-scoped connection seats a served profile without an entry`
   request.mockImplementation(async (_route, method) => {
     if (method === 'groups.capabilities') {
       return { driver: true, persistent_process: true }

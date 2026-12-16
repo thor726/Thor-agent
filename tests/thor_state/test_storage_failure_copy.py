@@ -8,7 +8,7 @@ import sqlite3
 
 import pytest
 
-from thor_state_user_copy import describe_storage_failure, storage_failure_details
+from persistence.sqlite.state.user_copy import describe_storage_failure, storage_failure_details
 
 
 @pytest.mark.parametrize(

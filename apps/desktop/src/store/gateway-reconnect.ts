@@ -1,6 +1,37 @@
 import { translateNow } from '@/i18n'
+import type { ThorGateway } from '@/thor'
 
 export type GatewayReconnectSource = 'manual' | 'restart-followthrough'
+
+export interface PrimaryGatewayRecoveryResult {
+  gateway: ThorGateway | null
+  reauthError: unknown
+}
+
+type PrimaryGatewayRecoveryHandler = () => Promise<PrimaryGatewayRecoveryResult>
+
+const primaryRecoveryHandlers = new WeakMap<ThorGateway, PrimaryGatewayRecoveryHandler>()
+
+export function registerPrimaryGatewayRecovery(
+  gateway: ThorGateway,
+  handler: PrimaryGatewayRecoveryHandler
+): () => void {
+  primaryRecoveryHandlers.set(gateway, handler)
+
+  return () => {
+    if (primaryRecoveryHandlers.get(gateway) === handler) {
+      primaryRecoveryHandlers.delete(gateway)
+    }
+  }
+}
+
+export function recoverRegisteredPrimaryGateway(
+  gateway: ThorGateway
+): Promise<PrimaryGatewayRecoveryResult> | null {
+  const handler = primaryRecoveryHandlers.get(gateway)
+
+  return handler ? handler() : null
+}
 
 export interface GatewayReconnectOptions {
   /**

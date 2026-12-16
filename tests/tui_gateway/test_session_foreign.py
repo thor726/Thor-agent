@@ -8,7 +8,7 @@ import pytest
 
 
 def test_foreign_rpc_preview_import_and_profile_isolation(tmp_path, monkeypatch):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from tui_gateway import server
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
@@ -61,7 +61,7 @@ def test_foreign_rpc_preview_import_and_profile_isolation(tmp_path, monkeypatch)
 
 def test_foreign_pages_confine_handles_and_failed_import_rolls_back(tmp_path, monkeypatch):
     from thor_cli import foreign_sessions_browser as browser
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     monkeypatch.setenv("THOR_HOME", str(tmp_path / ".thor"))

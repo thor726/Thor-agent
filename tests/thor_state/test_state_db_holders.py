@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import thor_state_holders
+from persistence.sqlite.state import holders as thor_state_holders
 
 
 @pytest.mark.platforms("linux")

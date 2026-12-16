@@ -535,10 +535,57 @@ export function composer(page: Page) {
   return page.locator('[data-slot="composer-root"] [contenteditable="true"]').filter({ visible: true }).first()
 }
 
+/**
+ * Complete the portal first-time welcome flow when it is on screen. The card can
+ * land well after the composer mounts (first launch does setup work first), so
+ * callers that are about to type must check again, not only at first paint.
+ * Returns true when a welcome was dismissed.
+ */
+export async function dismissWelcome(page: Page): Promise<boolean> {
+  const welcome = page.getByRole('heading', { exact: true, name: 'Welcome to Thor' })
+  // The rename splash ("Thor got a new look") replaces the chat surface the
+  // same way on an existing install; its exit is the same get-to-work button.
+  const renamed = page.getByRole('heading', { name: /got a new look/i })
+
+  if (await renamed.isVisible().catch(() => false)) {
+    await page.getByRole('button', { name: /get to work/i }).click()
+    await expect(renamed).toBeHidden({ timeout: 30_000 })
+
+    return true
+  }
+
+  if (!(await welcome.isVisible().catch(() => false))) {
+    return false
+  }
+
+  await page.getByRole('button', { name: 'Make it yours' }).click()
+  await page.getByRole('button', { name: /get to work/i }).click()
+  await expect(welcome).toBeHidden({ timeout: 30_000 })
+
+  return true
+}
+
 /** Composer mounted, no full-viewport overlay above it, window visible. */
 export async function waitForInteractive(app: ElectronApplication, page: Page, timeout = 180_000): Promise<void> {
   try {
-    await expect(composer(page)).toBeVisible({ timeout })
+    // The portal first-time welcome can replace the chat surface (no visible
+    // composer behind it) or land after the composer mounts. Dismiss it
+    // whenever it is up while waiting for the composer, not only after.
+    const deadline = Date.now() + timeout
+
+    for (;;) {
+      await dismissWelcome(page).catch(() => false)
+
+      if (await composer(page).isVisible().catch(() => false)) {
+        break
+      }
+
+      if (Date.now() >= deadline) {
+        await expect(composer(page)).toBeVisible({ timeout: 1_000 })
+      }
+
+      await page.waitForTimeout(250)
+    }
     await page.waitForFunction(
       () => {
         const el = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)
@@ -618,7 +665,25 @@ export async function send(
 ): Promise<void> {
   const box = composer(page)
   const probe = text.slice(0, 12)
-  await box.click()
+  // The first-time welcome can land after waitForInteractive returned and
+  // cover the composer; dismiss it and retry the click rather than timing
+  // out against the overlay.
+  const deadline = Date.now() + 90_000
+
+  for (;;) {
+    await dismissWelcome(page).catch(() => false)
+
+    try {
+      await box.click({ timeout: 5_000 })
+
+      break
+    } catch (error) {
+      if (Date.now() >= deadline) {
+        throw error
+      }
+    }
+  }
+
   await box.fill(text)
   await expect(box).toContainText(probe)
   const submitted = () => (ws?.sent ?? []).some(frame => JSON.stringify(frame.params ?? '').includes(probe))
@@ -641,6 +706,7 @@ export async function send(
       { timeout: 120_000, intervals: [1_000, 2_000, 4_000], message: `composer accepted ${probe}` }
     )
     .toBe('accepted')
+  await dismissWelcome(page).catch(() => false)
 }
 
 export async function currentSessionId(page: Page): Promise<string> {

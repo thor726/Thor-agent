@@ -5,8 +5,8 @@ from __future__ import annotations
 import sqlite3
 import threading
 
-from thor_state import SessionDB
-from thor_state_common import SCHEMA_VERSION
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.common import SCHEMA_VERSION
 
 
 def _open_pair(tmp_path):

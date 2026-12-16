@@ -56,14 +56,14 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
     title: '磁盘已满',
     body: 'Thor 无法保存此对话。请释放空间后重试。'
   },
-  // Thor free tier. The body is normally the backend's own sentence; these stand in for an older backend.
+  // Thor Labs free tier. The body is normally the backend's own sentence; these stand in for an older backend.
   free_tier_disabled: {
     title: '登录以继续聊天',
-    body: '使用 Thor 账户登录即可继续聊天，完全免费。'
+    body: '使用 Thor Labs 账户登录即可继续聊天，完全免费。'
   },
   free_tier_rate_limited: {
     title: '免费额度已用完',
-    body: '额度很快就会刷新。使用 Thor 账户登录可获得更多额度，完全免费。'
+    body: '登录或注册 ThorHub 以继续，或连接其他服务商。'
   },
   free_tier_at_capacity: {
     title: '免费服务繁忙',
@@ -71,11 +71,11 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   free_tier_model_not_free: {
     title: '此模型需要登录',
-    body: 'Thor 暂时使用免费模型。使用 Thor 账户登录可使用更多模型，完全免费。'
+    body: 'Thor 暂时使用免费模型。使用 Thor Labs 账户登录可使用更多模型，完全免费。'
   },
   free_tier_route: {
     title: '无法连接免费模型',
-    body: '使用 Thor 账户免费登录。'
+    body: '使用 Thor Labs 账户免费登录，或检查 NOUS_INFERENCE_BASE_URL 设置。'
   },
   free_tier_outage: {
     title: '免费模型出现问题',
@@ -83,7 +83,7 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   },
   free_tier_refused: {
     title: '登录以继续聊天',
-    body: '使用 Thor 账户登录是免费的。'
+    body: '使用 Thor Labs 账户登录是免费的。'
   },
   cron_session_read_only: {
     title: '此聊天属于一个定时任务',
@@ -104,6 +104,12 @@ export const zhErrorCodes: Partial<ThreadCopy['errorCodes']> = {
   local_runtime_unavailable: {
     title: '无法连接本地模型服务器',
     body: '本地模型服务器尚未运行：它可能仍在启动。请稍后重试，或切换到其他模型。',
-    bodyNoRetry: '本地模型服务器已关闭。请在 Thor 桌面应用或终端中的 `thor model` 启动它，或切换到其他模型。'
+    bodyNoRetry:
+      '本地模型服务器已关闭。请在 Thor 桌面应用或终端中的 `thor model` 启动它，或切换到其他模型。'
+  },
+  data_policy_denied: {
+    title: '此聊天需要不使用你的数据训练的模型',
+    body: (provider, model) =>
+      `此聊天包含来自已连接应用的结果。${provider} 上的 ${model || '此模型'} 可能会用你的数据进行训练，因此 Thor 没有发送。请选择不训练的模型，或新建聊天。`
   }
 }

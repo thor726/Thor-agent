@@ -36,7 +36,7 @@ from gateway.session_busy_controls import authorize
 from gateway.session_transcript_rows import (
     ROW_KIND_COMPACTION, ROW_KIND_MESSAGE, page_handoffs, project_entries, shown_occurrences,
 )
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 MAX_PAGE_ROWS = 500
 # Projected JSON per page: well under the gateway clients' 8 MiB frame (thor_cli/gateway_client.py),
@@ -194,7 +194,7 @@ def _scope(db, target, lineage):
     guard); False, only *target*, paged on its display index; None, only *target*, whose display index
     lacks a slot (a legacy segment, or a rewrite since the last backfill cleared one), so a page would skip
     that row: ``_whole_lineage`` backfills it, a write, outside any snapshot."""
-    from thor_state import SessionResumeTooLargeError
+    from persistence.sqlite.state.session_db import SessionResumeTooLargeError
     if len(lineage) > 1:
         try:
             db.assert_resume_safe(target)

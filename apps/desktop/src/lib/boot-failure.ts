@@ -1,6 +1,34 @@
-import collapseBold from '@thor/ui/fonts/Collapse-Bold.woff2?url'
+import { PORTAL_SHELL_RELEASE_ENABLED } from '@thor/shared/portal-shell-flag'
 
 import { isTransparentWindow } from './transparent-windows'
+const SHELL_CHOICE_KEY = 'thor.desktop.agentShell.v1'
+
+/** Remember classic through this machine's shared store before the reload: the preload's boot
+ *  snapshot would otherwise restore the redesign (the thing that failed) on the next load. */
+function rememberClassic(): Promise<unknown> {
+  try {
+    localStorage.setItem(SHELL_CHOICE_KEY, 'false')
+  } catch {
+    // Blocked storage: the shared store and the forced query below still hold.
+  }
+
+  const written = window.thorDesktop?.uiPreferences?.write({ values: { [SHELL_CHOICE_KEY]: 'false' } })
+
+  return written?.catch(() => undefined) ?? Promise.resolve()
+}
+
+/** The same page forced into classic for one load: a store write that did not land cannot trap the
+ *  user again. `location.replace` (not `history.replaceState`) because a native window is file://. */
+function classicUrl(): string {
+  try {
+    const url = new URL(window.location.href)
+    url.searchParams.set('shell', 'classic')
+
+    return url.toString()
+  } catch {
+    return window.location.href
+  }
+}
 
 type BootPalette = Record<'accent' | 'accentForeground' | 'background' | 'foreground', string>
 
@@ -23,22 +51,42 @@ export function readBootPalette(): BootPalette | null {
   }
 }
 
-async function loadWordmarkFont(): Promise<void> {
-  if (typeof FontFace === 'undefined' || !document.fonts) {
-    return
-  }
+/** Thor's lightning bolt on a forge-black chamfered tile, drawn inline because the
+ *  stylesheet may be what failed to load. Decorative: the notice stands on its own. */
+function brandBolt(): HTMLElement {
+  const tile = document.createElement('div')
+  tile.setAttribute('aria-hidden', 'true')
+  Object.assign(tile.style, {
+    alignItems: 'center',
+    aspectRatio: '2 / 1',
+    background: 'linear-gradient(160deg, #12121c, #07070d 70%)',
+    border: '1px solid rgba(255, 215, 0, 0.45)',
+    clipPath: 'polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px))',
+    display: 'flex',
+    flexShrink: '0',
+    justifyContent: 'center',
+    margin: '0 0 24px',
+    width: 'min(30rem, 100%, 80vh)'
+  })
 
-  try {
-    const face = new FontFace('Collapse', `url("${collapseBold}")`, { weight: '700', display: 'swap' })
-    document.fonts.add(face)
-    await face.load()
-  } catch {
-    // The font is optional: a failed request must leave the system lettering usable.
-  }
+  const bolt = document.createElement('div')
+  Object.assign(bolt.style, {
+    aspectRatio: '1 / 2',
+    background: '#ffd700',
+    clipPath: 'polygon(58% 0, 12% 56%, 42% 56%, 28% 100%, 88% 40%, 55% 40%)',
+    filter: 'drop-shadow(0 0 18px rgba(255, 215, 0, 0.55))',
+    height: '72%'
+  })
+  tile.append(bolt)
+
+  return tile
 }
 
 // Keep this independent of the app graph: its JavaScript or CSS may have failed to load.
-export function showBootFailure(error: unknown, reload: () => void = () => location.reload()): void {
+export function showBootFailure(
+  error: unknown,
+  reload: (url?: string) => void = url => (url ? location.replace(url) : location.reload())
+): void {
   console.error('Thor failed to load', error)
 
   const root = document.getElementById('root')
@@ -75,20 +123,6 @@ export function showBootFailure(error: unknown, reload: () => void = () => locat
     textAlign: 'center'
   })
 
-  const wordmark = document.createElement('p')
-  wordmark.textContent = 'THOR AGENT'
-  wordmark.setAttribute('aria-hidden', 'true')
-  Object.assign(wordmark.style, {
-    color: palette?.accent ?? 'currentColor',
-    fontFamily: 'Collapse, system-ui, sans-serif',
-    fontSize: 'clamp(2.5rem, 9vw, 6rem)',
-    fontWeight: '700',
-    letterSpacing: '0.08em',
-    lineHeight: '0.9',
-    margin: '0 0 24px',
-    textTransform: 'uppercase'
-  })
-
   // English is intentional: i18n lives in the app graph that failed to load.
   const heading = document.createElement('h1')
   heading.textContent = 'Thor couldn’t load'
@@ -98,24 +132,49 @@ export function showBootFailure(error: unknown, reload: () => void = () => locat
   message.textContent = 'Part of the app didn’t load; reloading usually fixes it.'
   message.style.cssText = 'font-size: 0.875rem; opacity: 0.7; margin: 16px 0; max-width: 36em'
 
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = 'Reload'
-  Object.assign(button.style, {
+  const buttonChrome = (filled: boolean) => ({
     font: '500 0.875rem/1.25rem system-ui, sans-serif',
-    color: palette?.accentForeground ?? 'inherit',
-    background: palette?.accent ?? 'transparent',
-    border: palette ? 'none' : '1px solid currentColor',
+    color: filled ? palette?.accentForeground ?? 'inherit' : 'inherit',
+    background: filled ? palette?.accent ?? 'transparent' : 'transparent',
+    border: filled && palette ? 'none' : '1px solid currentColor',
     borderRadius: '2.5px',
     padding: '8px 20px',
     cursor: 'pointer'
   })
+
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.textContent = 'Reload'
+  Object.assign(button.style, buttonChrome(true))
   button.addEventListener('click', () => reload())
+
+  const actions = document.createElement('div')
+  Object.assign(actions.style, {
+    display: 'flex',
+    flexWrap: 'wrap',
+    gap: '12px',
+    justifyContent: 'center'
+  })
+  actions.append(button)
+
+  if (PORTAL_SHELL_RELEASE_ENABLED) {
+    // The escape hatch for a crash before React can show its own boundary: remember classic and
+    // reload into it. English is intentional here too — i18n lives in the graph that failed.
+    const classicButton = document.createElement('button')
+    classicButton.type = 'button'
+    classicButton.textContent = 'Start in classic'
+    Object.assign(classicButton.style, buttonChrome(false))
+    classicButton.addEventListener('click', () => {
+      // The IPC write is already queued to main; the forced query covers the reload itself.
+      void rememberClassic()
+      reload(classicUrl())
+    })
+    actions.append(classicButton)
+  }
 
   const alert = document.createElement('div')
   alert.setAttribute('role', 'alert')
   alert.append(heading, message)
-  notice.append(wordmark, alert, button)
+  notice.append(brandBolt(), alert, actions)
   root.append(notice)
-  void loadWordmarkFont()
 }

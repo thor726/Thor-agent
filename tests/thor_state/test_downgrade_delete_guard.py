@@ -9,9 +9,9 @@ from contextlib import closing
 
 import pytest
 
-import thor_state_runtime as rt
-from thor_state import SessionDB
-from thor_state_errors import classify_persistence_error
+from persistence.sqlite.state import runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.errors import classify_persistence_error
 
 
 def _settled(db, epoch, sid):

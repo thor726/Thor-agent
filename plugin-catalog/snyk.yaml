@@ -6,7 +6,7 @@ description: 'Scan code (SAST), dependencies, container images, IaC and SBOMs wi
   first-party MCP server (pinned snyk@1.1306.0 over npx stdio, CLI analytics disabled), with the
   snyk-security-scan workflow skill bundled. Portable Agent Plugins v1 package (mcp.json + skills/);
   needs Node.js/npm on PATH and a free Snyk account (browser login via the snyk_auth tool).'
-maintainer: thor726
+maintainer: Thor Labs
 tier: official
 category: tools
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/snyk

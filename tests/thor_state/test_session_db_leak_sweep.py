@@ -23,8 +23,8 @@ from __future__ import annotations
 import threading
 import time
 
-import thor_state_guard
-from thor_state import SessionDB
+from persistence.sqlite.state import guard as thor_state_guard
+from persistence.sqlite.state.session_db import SessionDB
 
 # Deliberate cross-test handoff: test_leaked_instance_* leaks an instance;
 # the later test (pytest runs file order deterministically without a

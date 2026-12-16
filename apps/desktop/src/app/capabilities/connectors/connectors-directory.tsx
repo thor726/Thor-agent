@@ -29,6 +29,8 @@ export interface ConnectorsDirectoryProps {
   onServerToggle?: (card: ConnectorCardModel, next: boolean) => void
   onVerb?: (card: ConnectorCardModel) => void
   selectedKey?: null | string
+  /** Whose connectors the installed groups are ("Agent in ops"), said under each one's head. */
+  owner?: string
 }
 
 export function ConnectorsDirectory({
@@ -45,6 +47,7 @@ export function ConnectorsDirectory({
   onRetryHosted,
   onServerToggle,
   onVerb,
+  owner,
   selectedKey = null
 }: ConnectorsDirectoryProps) {
   const { t } = useI18n()
@@ -118,9 +121,7 @@ export function ConnectorsDirectory({
       ) : null}
 
       {loading ? (
-        <div className="mt-(--capabilities-gap-lead)">
-          <ToolsWash label={copy.page.loading} rows={10} />
-        </div>
+        <div className="mt-(--capabilities-gap-lead)"><ToolsWash label={copy.page.loading} rows={10} /></div>
       ) : groups.length > 0 ? (
         <div className="capabilities-sections min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4">
           {groups.map(group => (
@@ -132,6 +133,7 @@ export function ConnectorsDirectory({
               onPrefetch={onPrefetch}
               onServerToggle={onServerToggle}
               onVerb={onVerb}
+              owner={group.id === 'available' ? undefined : owner}
               selectedKey={selectedKey}
               where={where}
             />
@@ -167,9 +169,11 @@ function Group({
   onPrefetch,
   onServerToggle,
   onVerb,
+  owner,
   selectedKey,
   where
 }: {
+  owner?: string
   busyKey: null | string
   group: ConnectorGroupModel
   onOpen: (card: ConnectorCardModel) => void
@@ -192,6 +196,7 @@ function Group({
           </h2>
           {group.id === 'connected' && showsAttentionFirst(group) ? <p>{copy.connectedNote}</p> : null}
           {group.id === 'off' ? <p>{copy.offNote}</p> : null}
+          {owner ? <p>{owner}</p> : null}
         </div>
       </header>
 

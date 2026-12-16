@@ -190,7 +190,7 @@ def _eager_reconcile_own_session_db() -> None:
     """
     try:
         from thor_cli.web_server_sessions import _open_session_db_for_profile
-        from thor_state_registry import release_or_close
+        from persistence.sqlite.state.registry import release_or_close
 
         release_or_close(_open_session_db_for_profile(None, read_only=True))
     except Exception as exc:

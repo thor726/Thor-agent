@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import type { DesktopConnectionsRegistry, ThorConnection } from '@/global'
@@ -29,7 +30,11 @@ vi.mock('@/thor', async importOriginal => {
   }
 })
 
-import { _resetConnectionsForTests, selectConnection, setConnectionsRegistry } from '@/store/connections'
+import {
+  _resetConnectionsForTests,
+  selectConnection,
+  setConnectionsRegistry
+} from '@/store/connections'
 import {
   closeSecondaryGateways,
   configureGatewayRegistry,

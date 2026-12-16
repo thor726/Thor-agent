@@ -136,7 +136,7 @@ def open_state_db(path: Path, db_label: str) -> sqlite3.Connection:
     (#123265) and keeps the file and its sidecars owner-only (0600, as ``thor_state.SessionDB`` does)."""
     from thor_cli.sqlite_util import open_db
     from thor_constants import mkdir_under_thor_home
-    from thor_state import _secure_state_db_files
+    from persistence.sqlite.state.session_db import _secure_state_db_files
 
     mkdir_under_thor_home(path.parent)
     _secure_state_db_files(path, create_main=True)
@@ -163,8 +163,8 @@ def _db_identity(path) -> tuple[int, int] | None:
 
 
 def _initialize_schema(conn: sqlite3.Connection, *, identity: tuple[int, int] | None = None) -> None:
-    from thor_state_repair import apply_durability_barriers
-    from thor_state_schema import reconcile_state_schema
+    from persistence.sqlite.state.repair import apply_durability_barriers
+    from persistence.sqlite.state.schema import reconcile_state_schema
     # Preserve the journal mode SessionDB configured on state.db: forcing WAL from
     # every short-lived connection collides with live transcript/FTS writers.
     apply_durability_barriers(conn)

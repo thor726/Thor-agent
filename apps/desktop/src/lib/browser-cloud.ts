@@ -6,6 +6,7 @@ import type {
 } from '@/global'
 import { signInSavedConnection } from '@/lib/browser-saved-connection-oauth'
 import type { BrowserSavedConnections } from '@/lib/browser-saved-connections'
+import { createCloudMachinesClient } from '@/lib/cloud-machines-client'
 
 type Api = <T>(request: ThorApiRequest) => Promise<T>
 
@@ -38,10 +39,15 @@ export function createBrowserCloudBridge({
   }
 
   return {
+    // The Machines page's account list, read from the serving gateway (it
+    // holds the ThorHub login); no connection pin, this tab's gateway is it.
+    machines: createCloudMachinesClient({ api }),
     status,
     // The install signs in to Thor Portal from Settings ▸ Providers; a browser tab cannot run it here.
     login: async () => ({ ...(await status()), ok: false }),
     logout: async () => ({ ...(await status()), ok: false }),
+    cancelLogin: async () => ({ cancelled: false }),
+    loginUrl: async () => ({ url: null }),
     discover: (org?: string) =>
       api<DesktopCloudDiscoverResult>({
         path: `/api/cloud/agents${org ? `?org=${encodeURIComponent(org)}` : ''}`,

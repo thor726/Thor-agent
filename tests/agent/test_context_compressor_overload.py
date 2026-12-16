@@ -96,7 +96,7 @@ class TestSustainedOverloadEscalation:
         restart the budget at zero, so a sustained outage never escalated (#123167;
         same contract as the durable fallback streak, #100185).
         """
-        from thor_state import SessionDB
+        from persistence.sqlite.state.session_db import SessionDB
 
         db = SessionDB(db_path=tmp_path / "state.db")
         session_id = "OVERLOAD_FRESH_BIND"

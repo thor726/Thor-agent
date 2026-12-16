@@ -13,8 +13,8 @@ import sqlite3
 
 import pytest
 
-from thor_state_common import DEFERRED_INDEX_SQL, SCHEMA_SQL
-from thor_state_schema import SessionSchemaMixin, schema_read_probe_statements
+from persistence.sqlite.state.common import DEFERRED_INDEX_SQL, SCHEMA_SQL
+from persistence.sqlite.state.schema import SessionSchemaMixin, schema_read_probe_statements
 
 def _fresh_schema_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(":memory:")

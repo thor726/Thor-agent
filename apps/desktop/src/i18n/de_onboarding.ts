@@ -4,7 +4,8 @@ export const deOnboarding: TranslationOverrides['onboarding'] = {
   headerTitle: 'Thor Agent für Sie einrichten',
   headerDesc:
     'Verbinden Sie einen Modell-Anbieter, um mit dem Chatten zu beginnen. Die meisten Optionen brauchen nur einen Klick.',
-  preparingInstall: 'Thor schließt die Installation ab. Das dauert beim ersten Start normalerweise unter einer Minute.',
+  preparingInstall:
+    'Thor schließt die Installation ab. Das dauert beim ersten Start normalerweise unter einer Minute.',
   starting: 'Thor wird gestartet…',
   setupSlowTitle: 'Die Einrichtung dauert länger als üblich.',
   setupSlowBody: 'Thor wird im Hintergrund noch gestartet.',
@@ -78,12 +79,14 @@ export const deOnboarding: TranslationOverrides['onboarding'] = {
   signInWith: provider => `Mit ${provider} anmelden`,
   openedBrowser: provider => `Wir haben ${provider} in Ihrem Browser geöffnet.`,
   authorizeThere: 'Autorisieren Sie Thor dort.',
-  copyAuthCode: 'Kopieren Sie den Autorisierungscode und fügen Sie ihn unten ein.',
-  pasteAuthCode: 'Autorisierungscode einfügen',
+  copyAuthCode: 'Falls der Browser nicht automatisch hierher zurückkehrt, kopieren Sie den Autorisierungscode oder die vollständige Callback-URL aus der Adressleiste des Browsers und fügen Sie sie unten ein.',
+  pasteAuthCode: 'Autorisierungscode oder Callback-URL einfügen',
   reopenAuthPage: 'Autorisierungsseite erneut öffnen',
   waitingAuthorize: 'Warten auf Ihre Autorisierung…',
   externalPending: provider =>
     `${provider} meldet sich über seine eigene CLI an. Führen Sie diesen Befehl in einem Terminal aus, kehren Sie dann zurück und wählen Sie „Ich habe mich angemeldet“:`,
+  qwenOAuthDiscontinued:
+    'Die Qwen-OAuth-Anmeldung wurde eingestellt. Führen Sie diesen Befehl in einem Terminal aus, wählen Sie einen Qwen-Anbieter mit API-Schlüssel, kehren Sie dann zurück und wählen Sie „Ich habe mich angemeldet“:',
   signedIn: 'Ich habe mich angemeldet',
   deviceCodeOpened: provider => `Wir haben ${provider} in Ihrem Browser geöffnet. Geben Sie dort diesen Code ein:`,
   reopenVerification: 'Verifikationsseite erneut öffnen',

@@ -7,13 +7,13 @@
 <p align="center">
   <a href="https://thor726.github.io/Thor-agent/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentation"></a>
   <a href="https://github.com/thor726/thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/thor726/Thor-agent"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
+  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-lightgrey?style=for-the-badge" alt="English"></a>
   <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
   <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-orange?style=for-the-badge" alt="Español"></a>
 </p>
 
-**由 [Thor Labs](https://github.com/thor726/Thor-agent) 构建的自进化 AI 代理。** 它是唯一内置学习闭环的智能代理——从经验中创建技能，在使用中改进技能，主动持久化知识，搜索过往对话，并在跨会话中逐步构建对你的深度理解。可以在 $5 的 VPS 上运行，也可以在 GPU 集群上运行，或者使用几乎零成本的 Serverless 基础设施。它不绑定你的笔记本——你可以在 Telegram 上与它对话，而它在云端 VM 上工作。
+**由 [Thor Labs](https://github.com/thor726) 构建的自进化 AI 代理。** 它是唯一内置学习闭环的智能代理——从经验中创建技能，在使用中改进技能，主动持久化知识，搜索过往对话，并在跨会话中逐步构建对你的深度理解。可以在 $5 的 VPS 上运行，也可以在 GPU 集群上运行，或者使用几乎零成本的 Serverless 基础设施。它不绑定你的笔记本——你可以在 Telegram 上与它对话，而它在云端 VM 上工作。
 
 支持任意模型——[ThorHub](https://llm.thormarket.site)、[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或自定义端点。使用 `thor model` 即可切换——无需改代码，无锁定。
 
@@ -121,7 +121,6 @@ Thor 有两种入口：用 `thor` 启动终端 UI，或运行网关从 Telegram�
 | [定时调度](https://thor726.github.io/Thor-agent/docs/user-guide/features/cron) | 定时任务与平台投递 |
 | [上下文文件](https://thor726.github.io/Thor-agent/docs/user-guide/features/context-files) | 影响每次对话的项目上下文 |
 | [架构](https://thor726.github.io/Thor-agent/docs/developer-guide/architecture) | 项目结构、代理循环、关键类 |
-| [贡献](https://thor726.github.io/Thor-agent/docs/developer-guide/contributing) | 开发设置、PR 流程、代码风格 |
 | [CLI 参考](https://thor726.github.io/Thor-agent/docs/reference/cli-commands) | 所有命令和标志 |
 | [环境变量](https://thor726.github.io/Thor-agent/docs/reference/environment-variables) | 完整环境变量参考 |
 
@@ -159,10 +158,8 @@ thor claw migrate --overwrite  # 覆盖已有冲突
 
 ## 贡献
 
-欢迎贡献！请参阅 [贡献指南](https://thor726.github.io/Thor-agent/docs/developer-guide/contributing) 了解开发设置、代码风格和 PR 流程。
 
 PM 引导、Python 3.14 测试环境和规范验证命令见
-[开发环境配置](CONTRIBUTING.md#development-setup)。
 
 ---
 
@@ -179,4 +176,4 @@ PM 引导、Python 3.14 测试环境和规范验证命令见
 
 MIT — 详见 [LICENSE](LICENSE)。
 
-由 [Thor Labs](https://github.com/thor726/Thor-agent) 构建。
+由 [Thor Labs](https://github.com/thor726) 构建。

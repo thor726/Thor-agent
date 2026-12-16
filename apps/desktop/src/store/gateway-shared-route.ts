@@ -10,6 +10,7 @@ import { RECONNECT_ATTEMPT_TIMEOUT_MS, withTimeout } from '@/lib/with-timeout'
 // the second dial fails (tunnel/token are per-backend) and the closed socket
 // poisons the active gateway with "not connected" even though the primary is
 // open right next to it.
+//
 // A failed or timed-out lookup REJECTS; it never answers "not shared". On main
 // every local profile rides the primary's one multiplexing gateway, and the
 // lookup is slow exactly when that gateway is still booting — reading the

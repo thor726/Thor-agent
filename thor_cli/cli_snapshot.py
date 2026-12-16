@@ -102,7 +102,7 @@ def _restore_gateway_snapshot(cli, store, snap_id):
     from thor_cli.profiles import parked_marker_path
     from thor_cli.profiles_remove import wait_profile_unowned
     from thor_constants import get_thor_home
-    from thor_state_registry import close_all_under
+    from persistence.sqlite.state.registry import close_all_under
     home = get_thor_home().resolve()
     observed = discover_gateway_endpoint(home)
     if observed.state != "ready" or observed.endpoint is None:

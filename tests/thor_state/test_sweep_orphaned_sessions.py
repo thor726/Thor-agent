@@ -21,7 +21,7 @@ import time
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 IDLE_S = 6 * 3600  # mirror the TUI gateway's default session TTL
 

@@ -30,16 +30,14 @@ _TERMINAL = frozenset({"settled", "failed", "cancelled", "ambiguous"})
 
 def _bot_chat_tip(home: Path) -> str | None:
     """Current Bot Chat tip id, or None when the profile has no store or no Bot Chat yet."""
-    from thor_state import SessionDB
+    from persistence_assembly import open_persistence_reader
 
     if not (home / 'state.db').is_file():
         return None
-    db = SessionDB(db_path=home / 'state.db', read_only=True)
-    try:
+    with open_persistence_reader(home / 'state.db') as db:
+        db.ready()
         row = db.get_session_by_title('Bot Chat')
         return db.get_compression_tip(row['id']) if row else None
-    finally:
-        db.close()
 
 
 def find_canonical_live_owner(profile_home: Path | str) -> dict[str, Any] | None:

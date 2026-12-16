@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { deferred } from '../test/deferred'
@@ -401,8 +402,8 @@ describe('requestGatewayForAgent', () => {
     expect(fromB).toEqual({ method: 'session.list', params: { limit: 2 } })
     expect(getConnectionFor).toHaveBeenCalledWith({ connectionId: 'source-a', profile: 'research' })
     expect(getConnectionFor).toHaveBeenCalledWith({ connectionId: 'source-b', profile: 'research' })
-    expect(getGatewayWsUrlFor).toHaveBeenCalledWith({ connectionId: 'source-a', profile: 'research' })
-    expect(getGatewayWsUrlFor).toHaveBeenCalledWith({ connectionId: 'source-b', profile: 'research' })
+    expect(getGatewayWsUrlFor).toHaveBeenCalledWith({ connectionId: 'source-a', profile: 'research', wake: false })
+    expect(getGatewayWsUrlFor).toHaveBeenCalledWith({ connectionId: 'source-b', profile: 'research', wake: false })
     expect(getConnection).not.toHaveBeenCalled()
     expect(secondaryGateways).toHaveLength(2)
     expect(secondaryGateways[0].close).toHaveBeenCalledOnce()
@@ -885,6 +886,23 @@ describe('session-owner calls for a profile on the shared local host backend (#1
     expect(primary.request).not.toHaveBeenCalled()
   })
 
+  it('fails an owner-route activation whose route lookup fails, without dialing a second socket', async () => {
+    // The agent-door twin of the profile switch: main's answer is the only proof a
+    // local profile is pooled, and the secondary dial would repeat that same lookup
+    // (then, once the host gateway answers, open a second socket to it, #120005).
+    const primary = makePrimary()
+    setPrimaryGateway(primary as never, 'default')
+    setPrimaryGatewayConnection({ connectionId: 'local', mode: 'local' })
+    const getConnectionFor = installLocalHost(profile => ({ profile, sharedPrimary: true }))
+    await ensureGatewayForProfile('default')
+    getConnectionFor.mockRejectedValue(new Error('Thor gateway did not start'))
+
+    await expect(ensureGatewayForAgent('local', 'work')).rejects.toThrow('Thor gateway did not start')
+
+    expect(getConnectionFor).toHaveBeenCalledOnce()
+    expect(secondaryGateways).toHaveLength(0)
+  })
+
   it('backs off failed local owner probes, lets foreground retry through, and resets after a served RPC', async () => {
     vi.useFakeTimers()
 
@@ -977,23 +995,6 @@ describe('session-owner calls for a profile on the shared local host backend (#1
     } finally {
       vi.useRealTimers()
     }
-  })
-
-  it('fails an owner-route activation whose route lookup fails, without dialing a second socket', async () => {
-    // The agent-door twin of the profile switch: main's answer is the only proof a
-    // local profile is pooled, and the secondary dial would repeat that same lookup
-    // (then, once the host gateway answers, open a second socket to it, #120005).
-    const primary = makePrimary()
-    setPrimaryGateway(primary as never, 'default')
-    setPrimaryGatewayConnection({ connectionId: 'local', mode: 'local' })
-    const getConnectionFor = installLocalHost(profile => ({ profile, sharedPrimary: true }))
-    await ensureGatewayForProfile('default')
-    getConnectionFor.mockRejectedValue(new Error('Thor gateway did not start'))
-
-    await expect(ensureGatewayForAgent('local', 'work')).rejects.toThrow('Thor gateway did not start')
-
-    expect(getConnectionFor).toHaveBeenCalledOnce()
-    expect(secondaryGateways).toHaveLength(0)
   })
 
   it('keeps the 20-second remote probe fallback on the primary', async () => {

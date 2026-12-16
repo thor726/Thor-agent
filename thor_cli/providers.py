@@ -27,6 +27,8 @@ class ThorOverlay:
 
 THOR_OVERLAYS: dict[str, ThorOverlay] = {
     "moa": ThorOverlay(auth_type="virtual", base_url_override="moa://local"),
+    # Google provider lives in its plugin; core keeps the catalog row configurable.
+    "gemini": ThorOverlay(extra_env_vars=("GOOGLE_API_KEY", "GEMINI_API_KEY"), base_url_override="https://generativelanguage.googleapis.com/v1beta", base_url_env_var="GEMINI_BASE_URL"),
     "openrouter": ThorOverlay(is_aggregator=True, base_url_env_var="OPENROUTER_BASE_URL"),
     "thor": ThorOverlay(is_aggregator=True, auth_type="api_key", base_url_override="https://llm.thormarket.site/v1", base_url_env_var="THORHUB_BASE_URL"),
     "openai-codex": ThorOverlay(transport="codex_responses", auth_type="oauth_external",
@@ -135,6 +137,7 @@ _ALIAS_GROUPS: dict[str, tuple[str, ...]] = {
     # Local OpenAI-compatible servers route through the generic "custom" provider,
     # matching thor_cli.auth and thor_cli.models so every layer agrees. Issue #62213.
     "custom": ("ollama", "local", "vllm", "llamacpp", "llama.cpp", "llama-cpp"),
+    "gemini": ("google", "google-gemini", "google-ai-studio"),
 }
 ALIASES: dict[str, str] = {alias: canon for canon, aliases in _ALIAS_GROUPS.items() for alias in aliases}
 
@@ -284,7 +287,8 @@ def get_provider(name: str, *, allow_network: bool = True) -> Optional[ProviderD
     Thor-only overlay (thor, openai-codex, …); plugin provider profiles with a concrete endpoint."""
     canonical = _plugin_alias_owner(normalize_provider(name))
     from thor_cli.left_core_migration import provider_left_core
-    if provider_left_core(canonical):  # its plugin is not loaded: models.dev must not stand in for it
+    if provider_left_core(canonical) and canonical not in THOR_OVERLAYS:
+        # its plugin is not loaded: models.dev must not stand in for it
         return None
     mdev_info = _models_dev_info(canonical, allow_network)
     overlay, overlay_label = _get_overlay(canonical)

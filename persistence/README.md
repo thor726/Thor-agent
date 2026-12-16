@@ -17,6 +17,27 @@ against the upstream audit clone).
 - `core/keys.py` — profile encoded in an `agent:<ns>:...` session key.
 - `authority/vocabulary.py` — admission/authority constants (`OwnerRule`,
   `LEGACY_*`, …).
+- Core contract leaves (sync 3a-1): `core/admin.py` (physical-admin doors),
+  `core/artifacts.py`, `core/canonical.py`, `core/capabilities.py`,
+  `core/context.py` (`ProfileScope`), `core/fences.py`, `core/health.py`,
+  `core/io_guard.py` (+ empty allowlist).
+- Assembly (sync 3a-2): `persistence_assembly.py` (repo root, as upstream)
+  is the one door — `open_persistence(profile_scope(...))` returns a lazy
+  handle holding one `thor_state_registry` reference on the profile's
+  shared `SessionDB`; `core/backend.py` + `core/aio.py` declare the store
+  surface and its awaitable view. The repository surface is dict-shape
+  (rows exactly as `SessionDB` returns them) so slice 3a-3 can migrate
+  direct-construction sites unchanged; typed per-domain repositories are
+  3a-4. Capabilities/health are readable without opening the store; the
+  physical-admin doors answer `AdminUnsupported` (`physical_admin=False`)
+  until Thor's admin operations move behind the `StoreAdmin` protocol.
+- Repository protocols per domain (sync 3a-4, landing domain by domain):
+  `housekeeping/state_meta.py` contract + `sqlite/housekeeping/state_meta.py`
+  adapter over the bound `SessionDB` (`handle.state_meta`), with
+  `persistence/sqlite/_errors.py` translating store failures into the
+  contract error family. Adapters delegate to the live store; the holder,
+  writer and registry are not replaced, and `thor_state_*` does not move
+  until 3a-5.
 - Top-level helpers: `process_identity.py`, `session_rescue.py`,
   `storage_limits.py`, `session_keys.py` (repo root, same as upstream).
 - Checkpoints moved to `agent/checkpoints/` with `tools/checkpoint_*`
@@ -45,7 +66,7 @@ against the upstream audit clone).
   `folded_payload`, `normalize_task_payload` — small helpers whose
   files otherwise already exist in Thor).
 - **`session_retention.py`, `lineage_adoption.py`,
-  `persistence_assembly.py`, `sqlite_support.py`, `storage_errors.py`.**
+  `sqlite_support.py`, `storage_errors.py`.**
   These need the full store contracts (or already live in Thor:
   `sqlite_support` ≈ `thor_state_dbfile.py` + `thor_state_wal.py`,
   `storage_errors` predicates ≈ `thor_state_errors.py`).

@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ClientSessionState } from '@/app/types'
@@ -76,6 +77,20 @@ describe('session watchdog', () => {
     vi.advanceTimersByTime(WATCHDOG_MS - 1)
     expect($stalledSessionIds.get()).not.toContain('s2')
     expect($workingSessionIds.get()).toContain('s2')
+  })
+
+  it('extends the busy deadline when activity arrives before the first timeout', () => {
+    const working = state({ busy: true })
+    publishSessionState('rt1', working)
+    const elapsed = Math.floor(WATCHDOG_MS / 2)
+    vi.advanceTimersByTime(elapsed)
+    publishSessionState('rt1', { ...working, awaitingResponse: true })
+
+    vi.advanceTimersByTime(WATCHDOG_MS - elapsed)
+    expect($stalledSessionIds.get()).not.toContain('s1')
+    vi.advanceTimersByTime(elapsed)
+    expect($stalledSessionIds.get()).toContain('s1')
+    expect($workingSessionIds.get()).toContain('s1')
   })
 
   it('clears both running and stalled on an authoritative terminal transition', () => {

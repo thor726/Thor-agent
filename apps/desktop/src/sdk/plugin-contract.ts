@@ -25,3 +25,5 @@ export type {
   PluginStorage,
   ThorPlugin
 } from '@/contrib/plugin'
+
+export type { PluginWorkspaceOptions } from '@/contrib/types'

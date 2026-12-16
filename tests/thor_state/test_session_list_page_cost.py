@@ -11,7 +11,7 @@ from contextlib import contextmanager
 
 import pytest
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _seed(db: SessionDB, count: int) -> None:

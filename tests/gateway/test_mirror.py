@@ -134,8 +134,8 @@ class TestMirrorToSession:
 
         with patch.object(mirror_mod, "_SESSIONS_DIR", sessions_dir), \
              patch.object(mirror_mod, "_SESSIONS_INDEX", index_file), \
-             patch("thor_state_registry.acquire", return_value=broken_db), \
-             patch("thor_state_registry.release_or_close"):
+             patch("persistence.sqlite.state.registry.acquire", return_value=broken_db), \
+             patch("persistence.sqlite.state.registry.release_or_close"):
             result = mirror_to_session("telegram", "123", "Hello!")
 
         assert result is False
@@ -143,23 +143,21 @@ class TestMirrorToSession:
 
 
 class TestAppendToSqlite:
-    def test_connection_is_released_after_use(self, tmp_path):
-        """Verify _append_to_sqlite returns the shared SessionDB reference."""
+    def test_handle_is_closed_after_use(self, tmp_path):
+        """Verify _append_to_sqlite closes the typed handle (releasing its
+        shared-store reference) exactly once after use."""
         from gateway.mirror import _append_to_sqlite
-        mock_db = MagicMock()
-        released = []
+        handle = MagicMock()
+        handle.__enter__.return_value = handle
 
-        with patch("thor_state_registry.acquire", return_value=mock_db), \
-             patch(
-                 "thor_state_registry.release_or_close",
-                 side_effect=lambda db: released.append(db),
-             ):
+        with patch("persistence_assembly.open_persistence", return_value=handle):
             _append_to_sqlite("sess_1", {"role": "assistant", "content": "hello"})
 
-        mock_db.append_message.assert_called_once()
-        assert released == [mock_db], (
-            "the shared handle must be released exactly once after use"
-        )
+        handle.messages.append.assert_called_once()
+        session_id, message = handle.messages.append.call_args.args
+        assert session_id == "sess_1"
+        assert (message.role, message.content) == ("assistant", "hello")
+        handle.__exit__.assert_called_once()
 
 
 class TestSessionsIndexProfileScoping:

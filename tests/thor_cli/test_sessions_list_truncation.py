@@ -13,7 +13,7 @@ from thor_cli import sessions_cmd
 
 @pytest.fixture
 def db(tmp_path):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(db_path=tmp_path / "state.db")
     for i in range(6):
         db.create_session(f"sess_{i}", "cli")

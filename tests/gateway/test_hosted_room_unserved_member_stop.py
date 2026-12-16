@@ -11,8 +11,8 @@ import pytest
 from gateway import hosted_room_driver as tasks
 from gateway import hosted_rooms
 from gateway.runtime_ownership import ProfileOwnership
-from thor_state import SessionDB
-from thor_state_runtime import begin_runtime_epoch
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.runtime import begin_runtime_epoch
 
 
 @pytest.fixture

@@ -35,6 +35,10 @@ export const zhHantDiagnostics = {
       disabledMessage: name => `已停用 ${name} MCP。可隨時在「功能 → MCP」重新啟用。`,
       disableFailed: name => `無法停用 ${name} MCP。`
     },
+    configIssues: {
+      title: 'config.yaml 有問題',
+      message: (count: number) => `Thor 在 config.yaml 中發現 ${count} 個問題。修正前這些設定可能會被忽略。`
+    },
     errors: {
       elevenLabsNeedsKey: 'ElevenLabs STT 需要 ELEVENLABS_API_KEY。',
       elevenLabsRejectedKey: 'ElevenLabs 拒絕了該 API 金鑰 (401)。',
@@ -42,6 +46,8 @@ export const zhHantDiagnostics = {
       gatewayAuthFailed: '閘道認證失敗 — 請檢查你的 API_SERVER_KEY。',
       methodNotAllowed: '桌面後端拒絕了該請求 (405 Method Not Allowed)。請嘗試重新啟動 Thor Desktop。',
       microphonePermission: '麥克風權限已被拒絕。',
+      errorPage: (status: null | number) =>
+        status === null ? '伺服器傳回了錯誤。請再試一次。' : `伺服器傳回了錯誤 (${status})。請再試一次。`,
       openaiRejectedApiKey: 'OpenAI 拒絕了該 API 金鑰。',
       openaiTtsNeedsKey: 'OpenAI TTS 需要 VOICE_TOOLS_OPENAI_KEY 或 OPENAI_API_KEY。',
       codeSkewRestartRequired: '更新後此後端仍在執行舊程式碼。請重新啟動以載入新程式碼。'
@@ -74,6 +80,8 @@ export const zhHantDiagnostics = {
       rejectAction: '拒絕',
       accessTitle: '需要資料夾存取權',
       accessTitleNamed: session => `需要資料夾存取權 — ${session}`,
+      accessReadBody: folder => `唯讀：${folder}`,
+      accessReadWriteBody: folder => `讀寫：${folder}`,
       networkTitle: '需要網站存取權',
       networkTitleNamed: session => `需要網站存取權 — ${session}`,
       allowAction: '允許',
@@ -91,9 +99,9 @@ export const zhHantDiagnostics = {
   },
 
   sendDiagnostics: {
-    title: '向 Thor 傳送診斷資訊',
+    title: '向 Thor Labs 傳送診斷資訊',
     privacyNotice:
-      '這會將偵錯套件上傳到 Thor 內部儲存空間（並非公開貼上板）。內容包括系統資訊（作業系統、版本、服務商、已設定的 API 金鑰種類 — 絕不包含金鑰本身）以及完整的 agent、gateway 與桌面端日誌（每個最多 512 KB，很可能包含對話內容、工具輸出與檔案路徑）。上傳前會先遮罩機密資訊。僅 Thor 員工與獲准的 Discord 版主可檢視，14 天後自動刪除。',
+      '這會將偵錯套件上傳到 Thor Labs 內部儲存空間（並非公開貼上板）。內容包括系統資訊（作業系統、版本、服務商、已設定的 API 金鑰種類 — 絕不包含金鑰本身）以及完整的 agent、gateway 與桌面端日誌（每個最多 512 KB，很可能包含對話內容、工具輸出與檔案路徑）。上傳前會先遮罩機密資訊。僅 Thor Labs 員工與獲准的 Discord 版主可檢視，14 天後自動刪除。',
     upload: '上傳',
     uploading: '上傳中…',
     cancel: '取消',
@@ -104,11 +112,11 @@ export const zhHantDiagnostics = {
     doneDescription: '偵錯套件已私密上傳。在您的支援討論串中分享以下連結，團隊即可檢視您的日誌。',
     failedTitle: '上傳失敗',
     failedHint:
-      '您也可以在終端機執行 `thor debug share --internal`，或執行 `thor debug share --local` 在不上傳的情況下檢視報告。',
+      '您也可以在終端機執行 `thor debug share --nous`，或執行 `thor debug share --local` 在不上傳的情況下檢視報告。',
     handoffLead: '在以下位置繼續討論:',
     links: {
       github: 'GitHub Issues',
-      portal: 'Thor Portal 支援',
+      portal: 'ThorHub 支援',
       discord: 'Discord'
     }
   },

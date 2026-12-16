@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createClientSessionState } from '@/lib/chat-runtime'
@@ -54,8 +55,7 @@ function fakeSystem(initial: Pick<PresenceSnapshot, 'idleSeconds' | 'locked' | '
       snapshot = { ...snapshot, sampledAt: Date.now(), seq: ++seq, ...next }
       listeners.forEach(listener => listener(snapshot))
     },
-    set: (next: Partial<PresenceSnapshot>) =>
-      void (snapshot = { ...snapshot, sampledAt: Date.now(), seq: ++seq, ...next })
+    set: (next: Partial<PresenceSnapshot>) => void (snapshot = { ...snapshot, sampledAt: Date.now(), seq: ++seq, ...next })
   }
 }
 
@@ -129,11 +129,7 @@ describe('presenceEvidence', () => {
     expect(presenceEvidence(page())).toEqual({ active: true, basis: 'page', idleSeconds: 10 })
     expect(presenceEvidence(page({ lastPageInputAt: NOW - 61_000 })).active).toBe(false)
     // Focus and visibility are never evidence: no input means nothing to report.
-    expect(presenceEvidence(page({ lastPageInputAt: null }))).toEqual({
-      active: false,
-      basis: 'page',
-      idleSeconds: null
-    })
+    expect(presenceEvidence(page({ lastPageInputAt: null }))).toEqual({ active: false, basis: 'page', idleSeconds: null })
     expect(presenceEvidence(page({ visible: false })).active).toBe(false)
   })
 })
@@ -270,12 +266,7 @@ describe('createPresenceReporter', () => {
 
     system.push({ idleSeconds: 1, locked: false, suspended: false })
     system.push({ suspended: true })
-    expect(channel.calls).toEqual([
-      expect.objectContaining({ sessions: ['s1'] }),
-      away,
-      expect.objectContaining({ sessions: ['s1'] }),
-      away
-    ])
+    expect(channel.calls).toEqual([expect.objectContaining({ sessions: ['s1'] }), away, expect.objectContaining({ sessions: ['s1'] }), away])
   })
 
   it('reports at once when the session in view changes or can_alert flips', async () => {
@@ -311,6 +302,181 @@ describe('createPresenceReporter', () => {
   })
 })
 
+/** A connection whose every `client.activity` answer the test settles by hand. */
+function heldChannel() {
+  const pending: { params: Record<string, unknown>; reject: (error: Error) => void; resolve: () => void }[] = []
+
+  const channel = {
+    ...fakeChannel(),
+    request: vi.fn(
+      (_method: string, params: Record<string, unknown>) =>
+        new Promise<never>((resolve, reject) => pending.push({ params, reject, resolve: () => resolve({} as never) }))
+    )
+  }
+
+  return { channel, pending, sent: () => pending.map(call => call.params) }
+}
+
+describe('a report counts as told only once the connection accepted it', () => {
+  it('a rejected withdrawal keeps the old claim and is sent again on the next evaluation', async () => {
+    const { channel, pending, sent } = heldChannel()
+    const system = fakeSystem({ system: true, idleSeconds: 1, locked: false, suspended: false })
+    const { reporter, settle, view } = harness({ channel: channel as never, system })
+
+    await settle()
+    pending[0].resolve()
+    view.sessionId = null
+    reporter.refresh()
+    await settle()
+    pending[1].reject(new Error('timed out'))
+    await settle()
+    reporter.refresh()
+    await settle()
+    pending[2]?.resolve()
+    await settle()
+    reporter.refresh()
+    await settle()
+
+    expect(sent().map(call => call.sessions)).toEqual([['s1'], [], []])
+  })
+
+  it('a rejected away is sent again while the screen stays locked', async () => {
+    const { channel, pending, sent } = heldChannel()
+    const system = fakeSystem({ system: true, idleSeconds: 1, locked: false, suspended: false })
+    const { reporter, settle } = harness({ channel: channel as never, system })
+
+    await settle()
+    pending[0].resolve()
+    system.push({ locked: true })
+    await settle()
+    pending[1].reject(new Error('timed out'))
+    await settle()
+    reporter.refresh()
+    await settle()
+    pending[2]?.resolve()
+    await settle()
+    reporter.refresh()
+    await settle()
+
+    expect(sent().map(call => [call.sessions, call.away])).toEqual([
+      [['s1'], undefined],
+      [[], true],
+      [[], true]
+    ])
+  })
+
+  it('overlapping failures fall back to the last statement the connection accepted', async () => {
+    const { channel, pending, sent } = heldChannel()
+    const system = fakeSystem({ system: true, idleSeconds: 1, locked: false, suspended: false })
+    const { reporter, settle, view } = harness({ channel: channel as never, system })
+
+    // A: a claim for s1, accepted.
+    await settle()
+    pending[0].resolve()
+    // B: a withdrawal, still in flight.
+    view.sessionId = null
+    reporter.refresh()
+    await settle()
+    // C: the claim again, also in flight.
+    view.sessionId = 's1'
+    reporter.refresh()
+    await settle()
+    // Both fail: the connection still holds A's claim.
+    pending[1].reject(new Error('timed out'))
+    await settle()
+    pending[2].reject(new Error('timed out'))
+    await settle()
+    view.sessionId = null
+    reporter.refresh()
+    await settle()
+
+    expect(sent().map(call => call.sessions)).toEqual([['s1'], [], ['s1'], []])
+  })
+
+  it('an older report rejected after a newer one was accepted changes nothing', async () => {
+    const { channel, pending, sent } = heldChannel()
+    const system = fakeSystem({ system: true, idleSeconds: 1, locked: false, suspended: false })
+    const { reporter, settle, view } = harness({ channel: channel as never, system })
+
+    await settle()
+    view.sessionId = 's2'
+    reporter.refresh()
+    await settle()
+    pending[1].resolve()
+    pending[0].reject(new Error('timed out'))
+    await settle()
+    reporter.refresh()
+    await settle()
+
+    expect(sent().map(call => call.sessions)).toEqual([['s1'], ['s2']])
+  })
+})
+
+describe('main\'s answer about OS notifications', () => {
+  afterEach(() => {
+    delete (window as { thorDesktop?: unknown }).thorDesktop
+    window.location.hash = ''
+    $gateway.set(null)
+    $activeSessionId.set(null)
+    $selectedStoredSessionId.set(null)
+    $sessionStates.set({})
+    setNativeNotifyKind('turnDone', true)
+  })
+
+  /** A background Desktop window on a chat, with "Response ready" on; main answers when told to. */
+  function backgroundWindow() {
+    let answer: (supported: boolean) => void = () => undefined
+    const reply = new Promise<boolean>(resolve => (answer = resolve))
+    const notifySupported = vi.fn(() => reply)
+    window.thorDesktop = { notify: vi.fn(async () => true), notifySupported } as never
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    setNativeNotifyKind('turnDone', true)
+    const channel = fakeChannel()
+    $gateway.set(channel as never)
+    window.location.hash = '#/stored-1'
+    $selectedStoredSessionId.set('stored-1')
+    $activeSessionId.set('s1')
+    $sessionStates.set({ s1: createClientSessionState('stored-1') })
+
+    return { answer, channel, notifySupported, reply }
+  }
+
+  it('claims nothing it cannot show until main answers, then reports the answer at once', async () => {
+    const { answer, channel, reply } = backgroundWindow()
+    const stop = startPresenceReporter()
+
+    document.dispatchEvent(new Event('pointerdown'))
+    await vi.advanceTimersByTimeAsync(0)
+    expect(channel.calls.map(call => call.can_alert)).toEqual([false])
+
+    // No tick and no input: the answer alone re-reads presence.
+    answer(true)
+    await reply
+    await vi.advanceTimersByTimeAsync(0)
+    stop()
+
+    expect(channel.calls.map(call => call.can_alert)).toEqual([false, true])
+  })
+
+  it('asks main once per window, however often presence is read', async () => {
+    const { answer, notifySupported, reply } = backgroundWindow()
+    const stop = startPresenceReporter()
+
+    for (const type of ['pointerdown', 'keydown', 'visibilitychange']) {
+      document.dispatchEvent(new Event(type))
+      await vi.advanceTimersByTimeAsync(0)
+    }
+
+    answer(true)
+    await reply
+    window.dispatchEvent(new Event('blur'))
+    await vi.advanceTimersByTimeAsync(20_000)
+    stop()
+
+    expect(notifySupported).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('can_alert from this window', () => {
   const cases = [
     // [host, focused, turn-done notification on, browser permission, can_alert]
@@ -324,6 +490,7 @@ describe('can_alert from this window', () => {
   ] as const
 
   afterEach(() => {
+    delete (window as { thorDesktop?: unknown }).thorDesktop
     delete document.documentElement.dataset.thorDesktopHost
     vi.unstubAllGlobals()
     window.location.hash = ''
@@ -335,34 +502,35 @@ describe('can_alert from this window', () => {
     setNativeNotifyKind('turnDone', true)
   })
 
-  it.each(cases)(
-    '%s, focused %s, turn-done %s, permission %s -> %s',
-    async (host, focused, turnDone, permission, expected) => {
-      if (host === 'webapp') {
-        document.documentElement.dataset.thorDesktopHost = 'browser'
-        // The live permission the browser bridge checks, not only the cached store.
-        vi.stubGlobal('isSecureContext', true)
-        vi.stubGlobal('Notification', { permission })
-      }
-
-      vi.spyOn(document, 'hasFocus').mockReturnValue(focused)
-      setNativeNotifyKind('turnDone', turnDone)
-      $browserNotificationPermission.set(permission)
-      expect($nativeNotifyPrefs.get().kinds.turnDone).toBe(turnDone)
-
-      const channel = fakeChannel()
-      $gateway.set(channel as never)
-      window.location.hash = '#/stored-1'
-      $selectedStoredSessionId.set('stored-1')
-      $activeSessionId.set('s1')
-      $sessionStates.set({ s1: createClientSessionState('stored-1') })
-      const stop = startPresenceReporter()
-
-      document.dispatchEvent(new Event('pointerdown'))
-      await vi.advanceTimersByTimeAsync(0)
-      stop()
-
-      expect(channel.calls).toEqual([{ basis: 'page', can_alert: expected, idle_seconds: 0, sessions: ['s1'] }])
+  it.each(cases)('%s, focused %s, turn-done %s, permission %s -> %s', async (host, focused, turnDone, permission, expected) => {
+    if (host === 'webapp') {
+      document.documentElement.dataset.thorDesktopHost = 'browser'
+      // The live permission the browser bridge checks, not only the cached store.
+      vi.stubGlobal('isSecureContext', true)
+      vi.stubGlobal('Notification', { permission })
     }
-  )
+
+    vi.spyOn(document, 'hasFocus').mockReturnValue(focused)
+    setNativeNotifyKind('turnDone', turnDone)
+    $browserNotificationPermission.set(permission)
+    expect($nativeNotifyPrefs.get().kinds.turnDone).toBe(turnDone)
+
+    const channel = fakeChannel()
+    $gateway.set(channel as never)
+    window.location.hash = '#/stored-1'
+    $selectedStoredSessionId.set('stored-1')
+    $activeSessionId.set('s1')
+    $sessionStates.set({ s1: createClientSessionState('stored-1') })
+    // The host can show notifications (Desktop: main says so; a browser asks its permission).
+    const supported = Promise.resolve(true)
+    window.thorDesktop = { notify: vi.fn(async () => true), notifySupported: () => supported } as never
+    const stop = startPresenceReporter()
+    await supported
+
+    document.dispatchEvent(new Event('pointerdown'))
+    await vi.advanceTimersByTimeAsync(0)
+    stop()
+
+    expect(channel.calls).toEqual([{ basis: 'page', can_alert: expected, idle_seconds: 0, sessions: ['s1'] }])
+  })
 })

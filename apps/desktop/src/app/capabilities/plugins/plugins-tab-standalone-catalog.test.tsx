@@ -25,7 +25,7 @@ const ACCENT = {
   category: 'desktop',
   description: 'OKLCH accent colour picker',
   name: 'accent-picker',
-  repo: 'https://github.com/thor726/thor-official-plugins',
+  repo: 'https://github.com/NousResearch/thor-official-plugins',
   sha: 'a'.repeat(40),
   subdir: 'accent-picker',
   tier: 'official'
@@ -67,7 +67,7 @@ describe('PluginsTab catalog card for a standalone desktop plugin', () => {
               searchPlaceholder="Search plugins"
               searchValue=""
             >
-              <PluginsTab onQueryChange={() => undefined} profile={null} query="" />
+              <PluginsTab agentControls={false} onQueryChange={() => undefined} profile={null} query="" />
             </PageSearchShell>
           </MemoryRouter>
         </QueryClientProvider>

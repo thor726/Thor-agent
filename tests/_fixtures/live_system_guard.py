@@ -336,7 +336,7 @@ def _live_system_guard(request, monkeypatch):
             real_home = Path.home().resolve()
         # The child must not resolve the REAL Thor root. Comparing THOR_HOME against the whole
         # account home refused every Windows sandbox: %TEMP% lives under %USERPROFILE%.
-        from thor_state_guard import _real_platform_state_root
+        from persistence.sqlite.state.guard import _real_platform_state_root
         real_root = _real_platform_state_root() or real_home / ".thor"
         try:
             return (Path(home).resolve() != real_home

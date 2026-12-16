@@ -33,7 +33,9 @@ export type BotsMessages = {
     modelSwitchFailed: string
     newDescription: string
     name: string
+    nameHint: string
     title: string
+    titleHint: string
     description: string
     createOn: string
     general: string
@@ -52,12 +54,15 @@ export type BotsMessages = {
     createEmpty: string
     nameTakenHint: string
     nameFirstHint: string
+    nameReserved: (name: string) => string
+    plugins: string
+    pluginsHint: string
+    noPlugins: string
+    pluginInstallFailed: (name: string) => string
     newerDesktop: string
     newerGateway: string
     emptySkillsHint: string
     defaultToolsHint: string
-    catalog: string
-    catalogInstalled: string
     mcpHint: string
     creating: string
     createBot: string
@@ -196,9 +201,14 @@ export type BotsMessages = {
     openUnreachableMessage: string
     openChatFailedTitle: (botName: string) => string
     openChatFailedMessage: string
+    /** One-line reasons a redesign agent row's failed open states in the toast body. */
+    openReasonParked: (botName: string) => string
+    openReasonUnreachable: string
+    openReasonTimeout: (botName: string) => string
     openGateways: string
     /** Stands under the bot's name in a chat it has not spoken in yet. */
     chatEmpty: string
+    chatEmptyAsk: (name: string) => string
     /** First line of a brand-new bot's forever-chat — see `kickoffText`. */
     kickoff: string
   }
@@ -301,30 +311,30 @@ export type BotsMessages = {
   }
   /** Skills hub + MCP setup surfaces embedded in the bot editor. */
   tools: {
-    installHint: (name: string) => string
+    filterSkills: string
+    noMcpServers: string
+    addServerFailed: string
+    authenticated: (name: string) => string
+    authorizing: string
+    completeSignIn: string
+    configured: (name: string) => string
     installed: (name: string) => string
     installFailed: (name: string) => string
-    searchHint: string
-    resizeHint: string
-    addServerFailed: string
-    noTarget: string
-    setKeyFailed: (name: string) => string
-    configured: (name: string) => string
-    authenticated: (name: string) => string
-    testFailed: string
-    completeSignIn: string
+    installHint: (name: string) => string
     needsSetup: (name: string) => string
-    setUpDone: string
+    noTarget: string
+    resizeHint: string
     saveTest: string
-    authorizing: string
-    working: string
+    searchHint: string
+    searchHub: string
+    setKeyFailed: (key: string) => string
+    setUp: string
+    setUpDone: string
     setupFailed: string
     signIn: string
-    setUp: string
     skillsHub: string
-    filterSkills: string
-    searchHub: string
-    noMcpServers: string
+    testFailed: string
+    working: string
   }
 
   /** Bot Screen: the bot's headless desktop on the gateway host, live in a pane. */
@@ -354,6 +364,9 @@ export type BotsMessages = {
     portalWatching: string
     portalYouControl: string
     portalOtherControls: string
+    holderAgent: string
+    holderYou: string
+    holderViewer: string
     portalStopped: string
     portalNotInstalled: string
     portalUnsupported: string

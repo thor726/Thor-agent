@@ -6,11 +6,11 @@ export const enGatewayHost: GatewayHostTranslations = {
   unavailableDesc: 'Connection settings can only be changed from the Thor Desktop app on the computer running it.',
   webappHostTitle: 'Thor host',
   webappHostDesc:
-    "The Webapp always runs on the Thor host that serves it. The saved connections below are this machine's list, shared with the Thor Desktop app; other gateways are reached through this host.",
+    'The Webapp always runs on the Thor host that serves it. The saved connections below are this machine\'s list, shared with the Thor Desktop app; other gateways are reached through this host.',
   webappOauthPaste: {
     title: 'Finish signing in',
     description:
-      "If the sign-in tab ended on an address that would not load (this browser is not on the gateway's machine), paste that address here.",
+      'If the sign-in tab ended on an address that would not load (this browser is not on the gateway\'s machine), paste that address here.',
     placeholder: 'http://127.0.0.1:…/webapp/gateway-connections/oauth/callback?…',
     finish: 'Finish',
     failed: 'Could not finish signing in'
@@ -18,7 +18,7 @@ export const enGatewayHost: GatewayHostTranslations = {
   webAccess: {
     title: 'Web access',
     intro:
-      'Open Thor on this computer from your phone or another computer, signed in with your Thor account. Whoever signs in can run commands on this computer.',
+      'Open Thor on this computer from your phone or another computer, signed in with your Thor Labs account. Whoever signs in can run commands on this computer.',
     failed: "Couldn't change web access",
     running: 'Running',
     stopped: 'Stopped',
@@ -27,7 +27,7 @@ export const enGatewayHost: GatewayHostTranslations = {
     restartNeeded: 'Restart needed',
     unavailable: 'Unavailable',
     notRunningDetail: 'Start it to open Thor from another device.',
-    needsThor: 'Sign in to your Thor account under Providers first.',
+    needsThorLabs: 'Sign in to your Thor Labs account under Providers first.',
     runningLan: 'Open this address on a device on the same network.',
     runningPublic: 'Served through your URL.',
     runningLocal: 'Only this computer can open it. Stop it, then start it again to open it from other devices.',
@@ -42,7 +42,7 @@ export const enGatewayHost: GatewayHostTranslations = {
     startStages: {
       preparing: 'Getting the web app ready. Building it can take a few minutes.',
       building: 'Building the web app. This can take a few minutes.',
-      registering: 'Setting up Thor sign-in for this address.',
+      registering: 'Setting up Thor Labs sign-in for this address.',
       restarting: 'Restarting the gateway to serve the web app.'
     },
     startElapsed: time => `${time} elapsed`,
@@ -55,6 +55,22 @@ export const enGatewayHost: GatewayHostTranslations = {
     noLan: 'This computer has no network address other devices can reach.',
     modePublic: 'My own URL',
     modePublicDetail: port =>
-      `An HTTPS address you already run, such as Tailscale Serve or a tunnel, forwarding to http://127.0.0.1:${port}.`
+      `An HTTPS address you already run, such as Tailscale Serve or a tunnel, forwarding to http://127.0.0.1:${port}.`,
+    multiAccount: providers =>
+      `Sign-in through ${providers} can let in more than one account. Everyone who signs in acts as you, with the same chats, memory, agent and terminal. Give each person their own profile or Thor instance.`,
+    multiAccountDocs: 'One owner per Thor'
+  },
+  userDevice: {
+    section: 'Your computer',
+    title: 'Execution on this computer',
+    description:
+      'Let agents running elsewhere, such as on Thor Cloud, run commands, read and edit files, and use apps on this computer. Thor’s command approvals still apply.',
+    modes: { off: 'Off', ask: 'Ask every time', always: 'Always allow' },
+    status: (os, shell) => `${os} · ${shell}`,
+    noGitBash:
+      'Git for Windows is needed to run commands here. Install it from git-scm.com, then restart Thor.',
+    computerUseOn: 'Computer use is available.',
+    computerUseOff: 'Computer use is not installed on this computer.',
+    failed: 'Could not change this setting'
   }
 }

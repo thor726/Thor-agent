@@ -23,7 +23,7 @@ import logging
 import time
 from contextlib import contextmanager
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 logger = logging.getLogger(__name__)
 

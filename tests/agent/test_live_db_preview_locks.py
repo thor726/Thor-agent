@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 
 from agent.context_references import _expand_path_reference, parse_context_references
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from thor_cli.web_routers.files import fs_download, fs_read_text
 from tests.posix_lock_probe import own_posix_locks
 

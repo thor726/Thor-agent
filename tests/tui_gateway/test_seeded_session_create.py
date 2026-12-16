@@ -1,6 +1,6 @@
 """session.create with seeded messages: the seed is durable before the first prompt, and durable once."""
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import server
 
 

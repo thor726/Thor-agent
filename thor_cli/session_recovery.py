@@ -17,9 +17,9 @@ from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
 from thor_cli.timefmt import EPOCH_MAX, EPOCH_MIN
-from thor_state import SessionDB
-from thor_state_common import FTS_STORAGE_VERSION, SCHEMA_VERSION
-from thor_state_repair import _db_opens_cleanly
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.common import FTS_STORAGE_VERSION, SCHEMA_VERSION
+from persistence.sqlite.state.repair import _db_opens_cleanly
 
 
 ProgressCallback = Callable[[dict[str, Any]], None]

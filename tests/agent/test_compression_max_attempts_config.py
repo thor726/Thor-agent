@@ -18,7 +18,7 @@ import contextlib
 import io
 from pathlib import Path
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from run_agent import AIAgent
 
 

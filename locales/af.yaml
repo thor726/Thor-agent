@@ -386,6 +386,11 @@ gateway:
     more_untracked: "\n... en nog {count}"
     untracked_label: "**Ongevolg:**"
     truncated_note: "\n... (afgekap — {lines} reëls altesaam; gebruik /diff --stat vir 'n opsomming)"
+  mute:
+    unmuted: "🔊 Demper af — ek luister weer na hierdie klets."
+    usage: "Gebruik: `/mute [duur]` — bv. `/mute`, `/mute 30m`, `/mute 2h`."
+    muted_timed: "🔇 Gedemp vir {remaining}. Ek sal boodskappe in hierdie klets tot dan ignoreer — slash-opdragte werk steeds, en `/mute` weer lig dit vroeër op."
+    muted_indefinite: "🔇 Gedemp. Ek sal boodskappe in hierdie klets ignoreer totdat jy weer `/mute` stuur — slash-opdragte werk steeds."
   set_home:
     save_failed: "Kon nie tuiste-kanaal stoor nie: {error}"
     success: "✅ Tuiste-kanaal gestel op **{name}** (ID: {chat_id}).\nKron-take en kruisplatform-boodskappe sal hier afgelewer word."
@@ -436,6 +441,10 @@ gateway:
     source_line: "Bron: {source}; kategorietellings is plaaslike skattings."
     hint_all: "Gebruik /context all vir koste per vaardigheid en per gereedskapstel."
     cache_warm: "Prompt-kas: warm tot {until} ({remaining} oor; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Prompt-kas: {ago} gelede verval ({ttl}, {confidence}); die volgende boodskap verwerk die volle prompt weer."
     cache_maybe_warm: "Prompt-kas: mag nog warm wees tot {until} (hoogstens nog {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Prompt-kas: onbekend (die roete, sessie of konteks het sedert die laaste gekaste versoek verander)."
@@ -4025,3 +4034,8 @@ shared:
   undo_rollback:
     list: "↶ Lêers wat in die ongedane beurte verander is: {files}. Voer /rollback uit om kontrolepunte te lys en een te herstel."
     more: "+{count} meer"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

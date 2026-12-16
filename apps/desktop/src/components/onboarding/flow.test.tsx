@@ -54,7 +54,7 @@ function confirmingModelState(): DesktopOnboardingState {
     requested: false,
     firstRunSkipped: false,
     manual: false,
-    localEndpoint: false
+    localEndpoint: false,
   }
 }
 
@@ -126,7 +126,7 @@ describe('ConfirmingModelPanel model pick', () => {
 })
 
 describe('ConfirmingModelPanel sign-in result', () => {
-  it('names the account before Begin', async () => {
+  it('names the account and what moved before Begin', async () => {
     $desktopOnboarding.set({
       ...confirmingModelState(),
       flow: {
@@ -134,7 +134,7 @@ describe('ConfirmingModelPanel sign-in result', () => {
         label: 'OpenAI OAuth (ChatGPT)',
         providerSlug: 'openai',
         saving: false,
-        signedIn: { email: 'someone@example.com' },
+        signedIn: { email: 'someone@example.com', handoffLines: ['Your apps moved.'] },
         status: 'confirming_model'
       }
     })
@@ -142,6 +142,7 @@ describe('ConfirmingModelPanel sign-in result', () => {
     render(<Harness />)
 
     expect(screen.getByText('someone@example.com')).toBeTruthy()
+    expect(screen.getByText('Your apps moved.')).toBeTruthy()
   })
 })
 
@@ -177,5 +178,32 @@ describe('external CLI sign-in step', () => {
     expect(selectable?.textContent).toBe(longCommand)
     expect(screen.getByRole('button', { name: 'Copy' })).toBeTruthy()
     expect(screen.getByRole('button', { name: "I've signed in" })).toBeTruthy()
+  })
+})
+
+describe('discontinued Qwen OAuth sign-in step', () => {
+  it('says the login was discontinued and to pick an API-key Qwen provider, not that it signs in itself', () => {
+    $desktopOnboarding.set({
+      ...confirmingModelState(),
+      flow: {
+        copied: false,
+        provider: {
+          cli_command: 'thor model',
+          completion: 'saved_model',
+          docs_url: '',
+          flow: 'external',
+          id: 'qwen-oauth',
+          name: 'Qwen (legacy Qwen CLI login, discontinued)',
+          status: { logged_in: false }
+        },
+        status: 'external_pending'
+      }
+    })
+
+    render(<Harness />)
+
+    expect(screen.getByText(/Qwen OAuth sign-in was discontinued/)).toBeTruthy()
+    expect(screen.getByText(/pick an API-key Qwen provider/)).toBeTruthy()
+    expect(screen.queryByText(/signs in through its own CLI/)).toBeNull()
   })
 })

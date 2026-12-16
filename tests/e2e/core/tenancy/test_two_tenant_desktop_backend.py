@@ -96,16 +96,19 @@ def _start(root: Path, tenants: dict[str, H.Tenant], backends: list[H.ServeBacke
 
 def _await_cron(tenants: dict[str, H.Tenant], fires: int, log: Path | None = None) -> None:
     try:
-        H.poll(lambda: all(H.cron_requests(t) >= 2 * fires for t in tenants.values()), 150,
+        # Ticker interval is 60 s; under CI contention a tick plus three
+        # profile job runtimes can pass 150 s (CI 49726582229). 300 s is
+        # five ticks; the isolation assertions below are unchanged.
+        H.poll(lambda: all(H.cron_requests(t) >= 2 * fires for t in tenants.values()), 300,
                f"cron fire #{fires} in every profile")
     except AssertionError as exc:
         # The backend's own log and each tenant's job state are the only evidence of WHICH
         # profile's tick did not fire (or fired and never reached its provider).
         def text(path: Path) -> str:
             return path.read_text(encoding="utf-8", errors="replace") if path.exists() else "<missing>"
-        state = {n: (H.cron_requests(t), text(t.home / "cron" / "jobs.json")[-1200:]) for n, t in tenants.items()}
+        state = {n: H.cron_requests(t) for n, t in tenants.items()}
         tail = text(log)[-12000:] if log is not None else ""
-        raise AssertionError(f"{exc}\nper-profile (cron requests, jobs.json tail): {state}\n"
+        raise AssertionError(f"{exc}\nper-profile cron requests: {state}\n"
                              f"--- serve.log tail ---\n{tail}") from None
 
 

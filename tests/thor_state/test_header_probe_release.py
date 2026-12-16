@@ -15,8 +15,8 @@ from pathlib import Path
 
 import pytest
 
-import thor_state_dbfile as dbfile
-import thor_state_registry as registry
+from persistence.sqlite.state import dbfile
+from persistence.sqlite.state import registry
 
 
 @pytest.fixture(autouse=True)

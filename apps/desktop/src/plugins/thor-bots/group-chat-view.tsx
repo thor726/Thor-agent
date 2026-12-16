@@ -38,14 +38,9 @@ import {
 import type { ClipboardEvent, DragEvent, ReactNode } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { avatarColor, botAppearance, BotFace } from './avatar'
+import { avatarColor, botAppearance, BotBadge } from './avatar'
 import { isBackfilledFacePng } from './avatar-image'
-import {
-  groupCreationSource,
-  groupDrivenByDesktop,
-  groupExecutionMode,
-  groupRoomRecorded
-} from './canonical-group-capabilities'
+import { groupCreationSource, groupDrivenByDesktop, groupExecutionMode, groupRoomRecorded } from './canonical-group-capabilities'
 import type { GroupExecutionMode } from './canonical-group-capabilities'
 import type { CanonicalGroupMessages } from './canonical-group-locales'
 import type { CanonicalGroupOrigin } from './canonical-group-registry'
@@ -59,13 +54,7 @@ import {
 } from './canonical-group-registry'
 import { CanonicalGroupWorkspace } from './canonical-group-workspace'
 import type { GroupCreationIntent } from './canonical-groups'
-import {
-  canonicalGroupCreateError,
-  canonicalGroupRequest,
-  canonicalGroupRoster,
-  createCanonicalGroup,
-  onCanonicalConnection
-} from './canonical-groups'
+import { canonicalGroupCreateError, canonicalGroupRequest, canonicalGroupRoster, createCanonicalGroup, onCanonicalConnection } from './canonical-groups'
 import {
   $botMeta,
   $lastRoster,
@@ -92,6 +81,7 @@ import {
   $groupClarify,
   $groupNeedsYou,
   groupThreadOf,
+  persistGroupChatRooms,
   rememberGroupChatTombstone,
   scheduleGroupChatServerSync,
   setGroupChatHoldDetection,
@@ -104,7 +94,7 @@ import { focusComposerEnd, GroupClarifyCard, GroupImageControls, GroupMentionInp
 import type { GroupRoomPrompt } from './group-chat-parts'
 import { GroupMemberPicker } from './group-chat-view-members'
 import { compressGroupMemberHistory } from './group-compress'
-import { gatewayGroupEngine, type GatewayGroupEngine, stickyGroupEngine } from './group-engine'
+import { gatewayGroupEngine, type GatewayGroupEngine } from './group-engine'
 import { sweepExternalGroupWrites } from './group-external-writes'
 import { GroupHoldStatus } from './group-hold-status'
 import {
@@ -130,20 +120,13 @@ import {
   updateGroupComposerDraft
 } from './group-panes'
 import type { GroupComposerDraft, GroupDraftSetter } from './group-panes'
-import {
-  ROOM_AVATAR_SIZE,
-  ROOM_COMPOSER_AREAS,
-  ROOM_COMPOSER_INPUT_CLASS,
-  RoomComposer,
-  RoomHeader,
-  RoomMessage
-} from './group-room-ui'
+import { ROOM_AVATAR_SIZE, ROOM_COMPOSER_AREAS, ROOM_COMPOSER_INPUT_CLASS, RoomComposer, RoomHeader, RoomMessage } from './group-room-ui'
 import { groupReplyMentionTag, sendToGroupChat, stopGroupThread } from './group-rounds'
 import { clearGroupClarify, renameGroupClarify } from './group-turns'
 import { botsText, useBots } from './i18n'
 import { displayName, slugifyProfileName } from './labels'
 import { botRosterMeta, groupTranscriptSpeaker, groupTranscriptSpeakerMeta, setBotsWorkspaceOwner } from './routing'
-import { bumpBotOpenGeneration, getPluginCtx, ID } from './shared'
+import { bumpBotOpenGeneration, ID } from './shared'
 import type { Attachment, BotMeta, GroupChat, GroupMember, GroupMessage, RosterRow } from './types'
 
 const Streamdown = typeof sdk === 'undefined' ? undefined : sdk.Streamdown
@@ -238,29 +221,7 @@ export async function disbandGroupChat(group: string, members: RosterRow[]) {
 
   // Persist the room map WITHOUT the disbanded room so it can't come back
   // on the next window load.
-  try {
-    const durable: Record<string, GroupChat> = {}
-
-    for (const [name, room] of Object.entries($groupChats.get())) {
-      if (name !== group && Array.isArray(room.log)) {
-        durable[name] = {
-          log: room.log,
-          watermarks: room.watermarks,
-          sessions: room.sessions || {},
-          sessionOwners: room.sessionOwners || {},
-          members: Array.isArray(room.members) ? room.members : [],
-          roomId: typeof room.roomId === 'string' && room.roomId ? room.roomId : null,
-          ...stickyGroupEngine(room),
-          image: room.image || null,
-          syncRevision: Math.max(0, Number(room.syncRevision || 0))
-        }
-      }
-    }
-
-    await Promise.resolve(getPluginCtx()?.storage?.set?.('group-chats', durable))
-  } catch {
-    /* storage unavailable — the atom reset above still empties the room */
-  }
+  await persistGroupChatRooms($groupChats.get())
 
   scheduleGroupChatServerSync($groupChats.get(), {
     allowEmpty: true,
@@ -606,6 +567,10 @@ interface GroupChatWorkspaceProps {
   origin?: CanonicalGroupOrigin
   members: GroupMember[]
   onBack?: () => void
+  /** Mounted inside a closeable main-window tab: omit the redundant Back button. */
+  inMainTab?: boolean
+  /** Workspace pane id when mounted as a main tab, so Overview matches this exact tab. */
+  paneId?: string
   visible?: boolean
   owner?: Omit<GatewayGroupEngine, 'kind'>
 }
@@ -617,52 +582,27 @@ export function GroupChatWorkspace(props: GroupChatWorkspaceProps) {
   const profile = useValue(host.state.profile)
   const record: GroupChatRoom | undefined = useValue($groupChats)[props.group]
   const owner = canonicalGroupKeyRoute(props.group, props.origin ?? 'name') ?? gatewayGroupEngine(record).engine
-
-  const binding = canonicalGroupBindingFor(
-    bindings,
-    owner ?? { connectionId: connectionId ?? '', profile },
-    props.group,
-    props.origin ?? 'name'
-  )
+  const binding = canonicalGroupBindingFor(bindings, owner ?? { connectionId: connectionId ?? '', profile }, props.group, props.origin ?? 'name')
 
   // The in-panel fallback has no tab to close, so leaving deselects the room, as in the legacy view.
-  if (
-    binding &&
-    (!owner ||
-      (binding.connectionId === owner.connectionId &&
-        binding.profile === owner.profile &&
-        binding.roomId === owner.roomId))
-  ) {
-    return (
-      <div className="flex h-full min-h-0 flex-col">
-        {canonicalGroupKeyRoute(props.group, props.origin ?? 'name') === null && !!record?.log?.length && (
-          <details className="max-h-64 shrink-0 overflow-y-auto p-3">
-            <summary className="cursor-pointer text-xs">{b.canonical.earlierMessages}</summary>
-            <GateEarlierMessages labels={b.canonical} room={record} />
-          </details>
-        )}
-        <div className="min-h-0 flex-1">
-          <CanonicalGroupWorkspace
-            binding={binding}
-            onBack={props.onBack ?? (() => $groupChatWorkspace.set(null))}
-            onReplaced={key => openGroupChat(key, 'key')}
-            visible={props.visible}
-          />
-        </div>
+  if (binding && (!owner || (binding.connectionId === owner.connectionId && binding.profile === owner.profile && binding.roomId === owner.roomId))) {
+    return <div className="flex h-full min-h-0 flex-col">
+      {canonicalGroupKeyRoute(props.group, props.origin ?? 'name') === null && !!record?.log?.length &&
+        <details className="max-h-64 shrink-0 overflow-y-auto p-3">
+          <summary className="cursor-pointer text-xs">{b.canonical.earlierMessages}</summary>
+          <GateEarlierMessages labels={b.canonical} room={record} />
+        </details>}
+      <div className="min-h-0 flex-1">
+        <CanonicalGroupWorkspace binding={binding} onBack={props.inMainTab ? undefined : (props.onBack ?? (() => $groupChatWorkspace.set(null)))} onReplaced={key => openGroupChat(key, 'key')} paneId={props.paneId} visible={props.visible} />
       </div>
-    )
+    </div>
   }
 
   // A recorded gateway owner takes precedence over membership inference.
-  if (owner) {
-    return <GroupExecutionGate {...props} owner={owner} />
-  }
+  if (owner) {return <GroupExecutionGate {...props} owner={owner} />}
 
   // Desktop ownership survives subsequent membership edits.
-  if (
-    canonicalGroupKeyRoute(props.group, props.origin ?? 'name') === null &&
-    groupDrivenByDesktop(record, props.members, connectionId)
-  ) {
+  if (canonicalGroupKeyRoute(props.group, props.origin ?? 'name') === null && groupDrivenByDesktop(record, props.members, connectionId)) {
     return <LegacyGroupChatWorkspace {...props} />
   }
 
@@ -670,11 +610,7 @@ export function GroupChatWorkspace(props: GroupChatWorkspaceProps) {
 }
 
 type GateLookup = 'pending' | 'missing' | 'failed'
-interface GateOpenCopy {
-  opening: string
-  lookupFailed: string
-  missing: string
-}
+interface GateOpenCopy { opening: string; lookupFailed: string; missing: string }
 /** Why a gateway connection cannot open group chats right now; each reason has its own words. */
 type GateUnavailable = 'unsupported' | 'stopped' | 'unreachable'
 
@@ -682,18 +618,12 @@ type GateUnavailable = 'unsupported' | 'stopped' | 'unreachable'
  *  read, is too old; an answer whose room driver isn't running is stopped; anything else, a socket
  *  that isn't open included, did not reach the gateway. */
 function gateUnavailable(value: unknown, error?: unknown): GateUnavailable {
-  if (error !== undefined) {
-    return (error as { code?: unknown } | null)?.code === -32601 ? 'unsupported' : 'unreachable'
-  }
+  if (error !== undefined) {return (error as { code?: unknown } | null)?.code === -32601 ? 'unsupported' : 'unreachable'}
 
   return (value as { driver?: unknown } | null)?.driver === false ? 'stopped' : 'unsupported'
 }
 
-const UNAVAILABLE_COPY = {
-  unsupported: 'groupsUnsupported',
-  stopped: 'groupDriverStopped',
-  unreachable: 'groupsUnreachable'
-} as const
+const UNAVAILABLE_COPY = { unsupported: 'groupsUnsupported', stopped: 'groupDriverStopped', unreachable: 'groupsUnreachable' } as const
 
 interface GatePlan {
   classic: boolean
@@ -707,17 +637,7 @@ interface GatePlan {
  *  main; on a gateway connection (or while that is unknown) what happened, why, what to do, and what
  *  happens to its earlier messages. Only a classic room whose Bots can form a gateway group here is
  *  offered Start new group. Workspace routing decides which rooms reach this gate. */
-function groupGatePlan({
-  mode,
-  unavailable,
-  lookup,
-  props,
-  route,
-  canonical,
-  open,
-  recorded,
-  updateRequired
-}: {
+function groupGatePlan({ mode, unavailable, lookup, props, route, canonical, open, recorded, updateRequired }: {
   mode: GroupExecutionMode | 'checking'
   unavailable: GateUnavailable
   lookup: GateLookup
@@ -735,14 +655,11 @@ function groupGatePlan({
   // An outdated gateway keeps running the rooms it already ran; a new name is a new group chat,
   // which it cannot run, so the gate says so as New group chat does.
   if (mode === 'legacy' && !props.owner) {
-    return recorded
-      ? { ...plan, classic: true, message: '' }
-      : { ...plan, message: updateRequired, retry: 'capability' }
+    return recorded ? { ...plan, classic: true, message: '' } : { ...plan, message: updateRequired, retry: 'capability' }
   }
 
   if (mode !== 'canonical') {
-    return mode === 'checking'
-      ? { ...plan, message: canonical.checkingDriver }
+    return mode === 'checking' ? { ...plan, message: canonical.checkingDriver }
       : { ...plan, message: canonical[UNAVAILABLE_COPY[unavailable]], retry: 'capability' }
   }
 
@@ -755,60 +672,34 @@ function groupGatePlan({
     return { ...plan, message, retry: lookup === 'pending' ? null : 'lookup' }
   }
 
-  if (!classicRoom) {
-    return { ...plan, message: open.missing, retry: 'lookup' }
-  }
-
+  if (!classicRoom) {return { ...plan, message: open.missing, retry: 'lookup' }}
   const checked = canonicalGroupRoster(route, props.members)
 
-  if (!('problem' in checked)) {
-    return { ...plan, message: canonical.legacyRoom, canCreate: true }
-  }
+  if (!('problem' in checked)) {return { ...plan, message: canonical.legacyRoom, canCreate: true }}
 
   if (checked.problem !== 'otherConnection') {
-    return {
-      ...plan,
-      message: canonical.legacyRoomBlocked,
-      problem: canonicalGroupCreateError({ canonicalGroupProblem: checked.problem }, canonical)
-    }
+    return { ...plan, message: canonical.legacyRoomBlocked, problem: canonicalGroupCreateError({ canonicalGroupProblem: checked.problem }, canonical) }
   }
 
-  const elsewhere = [
-    ...new Set(
-      props.members
-        .filter(member => !onCanonicalConnection(route, member))
-        .map(member => member.connectionLabel || member.connectionId)
-        .filter((label): label is string => Boolean(label))
-    )
-  ]
+  const elsewhere = [...new Set(props.members.filter(member => !onCanonicalConnection(route, member))
+    .map(member => member.connectionLabel || member.connectionId).filter((label): label is string => Boolean(label)))]
 
-  return {
-    ...plan,
-    message: canonical.legacyRoomElsewhere,
-    problem: elsewhere.length ? canonical.otherConnections.replace('{connections}', elsewhere.join(', ')) : ''
-  }
+  return { ...plan, message: canonical.legacyRoomElsewhere,
+    problem: elsewhere.length ? canonical.otherConnections.replace('{connections}', elsewhere.join(', ')) : '' }
 }
 
 /** A classic room's earlier messages under the gate: read only and fully inert (no MEDIA:, file or
  *  session resolution, no directive cards; only a public web link opens, on a click). */
 function GateEarlierMessages({ room, labels }: { room: GroupChatRoom | undefined; labels: CanonicalGroupMessages }) {
-  if (!room?.log?.length) {
-    return null
-  }
+  if (!room?.log?.length) {return null}
 
-  return (
-    <section aria-label={labels.earlierMessages} className="grid gap-2 border-t border-(--ui-stroke-secondary) pt-3">
-      <p className="text-xs text-(--ui-text-tertiary)">{labels.earlierMessages}</p>
-      {room.log.map((entry, index) => (
-        <div className="grid gap-0.5 text-xs" data-selectable-text="true" key={entry.id ?? `${entry.at}:${index}`}>
-          <strong className="text-[0.7rem] font-semibold">
-            {entry.from.kind === 'user' ? labels.you : entry.from.name}
-          </strong>
-          {MessageTextContent ? <MessageTextContent media={false} previewOnly text={entry.text} /> : entry.text}
-        </div>
-      ))}
-    </section>
-  )
+  return <section aria-label={labels.earlierMessages} className="grid gap-2 border-t border-(--ui-stroke-secondary) pt-3">
+    <p className="text-xs text-(--ui-text-tertiary)">{labels.earlierMessages}</p>
+    {room.log.map((entry, index) => <div className="grid gap-0.5 text-xs" data-selectable-text="true" key={entry.id ?? `${entry.at}:${index}`}>
+      <strong className="text-[0.7rem] font-semibold">{entry.from.kind === 'user' ? labels.you : entry.from.name}</strong>
+      {MessageTextContent ? <MessageTextContent media={false} previewOnly text={entry.text} /> : entry.text}
+    </div>)}
+  </section>
 }
 
 function GroupExecutionGate(props: GroupChatWorkspaceProps) {
@@ -823,13 +714,7 @@ function GroupExecutionGate(props: GroupChatWorkspaceProps) {
   const gateway = connectionId === foreground ? foregroundGateway : 'open'
   const activationEpoch = useGatewayActivationEpoch()
   const source = JSON.stringify([connectionId, profile, gateway, activationEpoch])
-
-  const [capability, setCapability] = useState<{
-    source: string
-    mode: GroupExecutionMode
-    unavailable: GateUnavailable
-  } | null>(null)
-
+  const [capability, setCapability] = useState<{ source: string; mode: GroupExecutionMode; unavailable: GateUnavailable } | null>(null)
   const current = capability?.source === source ? capability : null
   const mode = current ? current.mode : 'checking'
   const [error, setError] = useState('')
@@ -842,31 +727,18 @@ function GroupExecutionGate(props: GroupChatWorkspaceProps) {
   const classicRoom = useValue($groupChats)[props.group]
   const lookupStatus = lookup?.source === source ? lookup.status : 'pending'
   useEffect(() => {
-    if (mode !== 'canonical') {
-      return
-    }
-
+    if (mode !== 'canonical') {return}
     let cancelled = false
     setLookup({ source, status: 'pending' })
     setError('')
     const route = { connectionId: connectionId ?? '', profile }
     const origin = props.origin ?? 'name'
-
-    const lookupKey = props.owner
-      ? `canonical:${encodeURIComponent(connectionId ?? '')}:${encodeURIComponent(profile)}:${props.owner.roomId}`
-      : props.group
-
+    const lookupKey = props.owner ? `canonical:${encodeURIComponent(connectionId ?? '')}:${encodeURIComponent(profile)}:${props.owner.roomId}` : props.group
     void resolveCanonicalGroup(route, lookupKey, props.owner ? 'key' : origin)
       .then(resolved => {
-        if (cancelled) {
-          return
-        }
+        if (cancelled) {return}
 
-        if (resolved) {
-          publishCanonicalGroup(route, props.group, resolved, origin)
-        } else {
-          setLookup({ source, status: 'missing' })
-        }
+        if (resolved) {publishCanonicalGroup(route, props.group, resolved, origin)} else {setLookup({ source, status: 'missing' })}
       })
       .catch(e => {
         if (!cancelled) {
@@ -875,9 +747,7 @@ function GroupExecutionGate(props: GroupChatWorkspaceProps) {
         }
       })
 
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [mode, source, props.group, props.origin, lookupAttempt, connectionId, profile, props.owner])
   useEffect(() => {
     let cancelled = false
@@ -891,11 +761,7 @@ function GroupExecutionGate(props: GroupChatWorkspaceProps) {
     }
 
     void canonicalGroupRequest<unknown>({ connectionId: connectionId ?? '', profile }, 'groups.capabilities')
-      .then(result => {
-        if (!cancelled) {
-          setCapability({ source, mode: groupExecutionMode(result), unavailable: gateUnavailable(result) })
-        }
-      })
+      .then(result => { if (!cancelled) {setCapability({ source, mode: groupExecutionMode(result), unavailable: gateUnavailable(result) })} })
       .catch(e => {
         if (!cancelled) {
           setCapability({ source, mode: 'unavailable', unavailable: gateUnavailable(undefined, e) })
@@ -903,88 +769,50 @@ function GroupExecutionGate(props: GroupChatWorkspaceProps) {
         }
       })
 
-    return () => {
-      cancelled = true
-    }
+    return () => { cancelled = true }
   }, [connectionId, profile, gateway, source, capabilityAttempt])
 
   const route = { connectionId: connectionId ?? '', profile }
 
-  const place =
-    connectionId === 'local'
-      ? b.bot.thisDevice
-      : props.members.find(member => member.connectionId === connectionId)?.connectionLabel ||
-        connectionId ||
-        b.bot.thisDevice
+  const place = connectionId === 'local' ? b.bot.thisDevice
+    : props.members.find(member => member.connectionId === connectionId)?.connectionLabel || connectionId || b.bot.thisDevice
 
-  const plan = groupGatePlan({
-    mode,
-    unavailable: current?.unavailable ?? 'unreachable',
-    lookup: lookupStatus,
-    props,
-    route,
-    canonical: b.canonical,
-    open: t.gatewayGroupOpen,
-    recorded: groupRoomRecorded(classicRoom),
-    updateRequired: b.crossGateway.ownerUpdateRequired(place)
-  })
+  const plan = groupGatePlan({ mode, unavailable: current?.unavailable ?? 'unreachable', lookup: lookupStatus, props, route,
+    canonical: b.canonical, open: t.gatewayGroupOpen, recorded: groupRoomRecorded(classicRoom),
+    updateRequired: b.crossGateway.ownerUpdateRequired(place) })
 
-  if (plan.classic) {
-    return <LegacyGroupChatWorkspace {...props} />
-  }
-
+  if (plan.classic) {return <LegacyGroupChatWorkspace {...props} />}
   const { canCreate } = plan
 
-  return (
-    <div className="grid gap-3 p-3">
-      <h2>{props.group}</h2>
-      <p>{plan.message}</p>
-      {plan.problem && <p role="status">{plan.problem}</p>}
-      {error && <p role="alert">{error}</p>}
-      {plan.retry && (
-        <Button
-          onClick={() => (plan.retry === 'capability' ? setCapabilityAttempt : setLookupAttempt)(value => value + 1)}
-        >
-          {t.common.retry}
-        </Button>
-      )}
-      {canCreate && (
-        <Button
-          disabled={busy}
-          onClick={() => {
-            const sourceCurrent = groupCreationSource(route, activationEpoch)
+  return <div className="grid gap-3 p-3">
+    <h2>{props.group}</h2>
+    <p>{plan.message}</p>
+    {plan.problem && <p role="status">{plan.problem}</p>}
+    {error && <p role="alert">{error}</p>}
+    {plan.retry && <Button onClick={() => (plan.retry === 'capability' ? setCapabilityAttempt : setLookupAttempt)(value => value + 1)}>
+      {t.common.retry}</Button>}
+    {canCreate && <Button disabled={busy} onClick={() => {
+      const sourceCurrent = groupCreationSource(route, activationEpoch)
 
-            if (!sourceCurrent()) {
-              setError(b.canonical.driverUnavailable)
+      if (!sourceCurrent()) {
+        setError(b.canonical.driverUnavailable)
 
-              return
-            }
+        return
+      }
 
-            setBusy(true)
-            void createCanonicalGroup(route, props.group, props.members, intent.current)
-              .then(({ room }) => {
-                refreshGatewayGroupRooms()
+      setBusy(true)
+      void createCanonicalGroup(route, props.group, props.members, intent.current)
+        .then(({ room }) => {
+          refreshGatewayGroupRooms()
 
-                if (sourceCurrent()) {
-                  publishCanonicalGroup(route, props.group, { authority: route, room }, props.origin ?? 'name')
-                }
-              })
-              .catch(e => {
-                if (sourceCurrent()) {
-                  setError(canonicalGroupCreateError(e, b.canonical))
-                }
-              })
-              .finally(() => setBusy(false))
-          }}
-        >
-          {b.canonical.startGatewayGroup}
-        </Button>
-      )}
-      {canonicalGroupKeyRoute(props.group, props.origin ?? 'name') === null && (
-        <GateEarlierMessages labels={b.canonical} room={classicRoom} />
-      )}
-    </div>
-  )
+          if (sourceCurrent()) {
+            publishCanonicalGroup(route, props.group, { authority: route, room }, props.origin ?? 'name')
+          }
+        })
+        .catch(e => { if (sourceCurrent()) {setError(canonicalGroupCreateError(e, b.canonical))} }).finally(() => setBusy(false))
+    }}>{b.canonical.startGatewayGroup}</Button>}
+    {canonicalGroupKeyRoute(props.group, props.origin ?? 'name') === null && <GateEarlierMessages labels={b.canonical} room={classicRoom} />}
+  </div>
 }
 
 function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: GroupChatWorkspaceProps) {
@@ -1291,7 +1119,8 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
   const availableMembers = members.filter(member => botSourceStatus(member).available).length
   const availabilityLabel = b.group.availableCount(availableMembers, members.length)
 
-  const memberNames = members.map(b => displayName(b, botRosterMeta(b, allMeta))).join(', ') || b.group.noBots
+  const memberNames =
+    members.map(b => displayName(b, botRosterMeta(b, allMeta))).join(', ') || b.group.noBots
 
   const header = (
     <RoomHeader
@@ -1310,39 +1139,21 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
       }
       trailing={
         <>
-          <Tip label={b.group.settingsHint(group)}>
-            <Button
-              aria-label={b.group.settingsLabel(group)}
-              className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground"
-              onClick={() => setSettingsOpen(true)}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Codicon name="gear" />
-            </Button>
-          </Tip>
-          <Tip label={b.group.manageMembers}>
-            <Button
-              aria-label={b.group.manageMembers}
-              className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground"
-              onClick={() => setMemberPickerOpen(true)}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Codicon name="organization" />
-            </Button>
-          </Tip>
-          <Tip label={b.group.disbandHint(group)}>
-            <Button
-              aria-label={b.group.disbandLabel(group)}
-              className="shrink-0 text-(--ui-text-tertiary) hover:text-destructive"
-              onClick={() => setConfirmDisband(true)}
-              size="icon-sm"
-              variant="ghost"
-            >
-              <Codicon name="trash" />
-            </Button>
-          </Tip>
+        <Tip label={b.group.settingsHint(group)}>
+          <Button aria-label={b.group.settingsLabel(group)} className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground" onClick={() => setSettingsOpen(true)} size="icon-sm" variant="ghost">
+            <Codicon name="gear" />
+          </Button>
+        </Tip>
+        <Tip label={b.group.manageMembers}>
+          <Button aria-label={b.group.manageMembers} className="shrink-0 text-(--ui-text-tertiary) hover:text-foreground" onClick={() => setMemberPickerOpen(true)} size="icon-sm" variant="ghost">
+            <Codicon name="organization" />
+          </Button>
+        </Tip>
+        <Tip label={b.group.disbandHint(group)}>
+          <Button aria-label={b.group.disbandLabel(group)} className="shrink-0 text-(--ui-text-tertiary) hover:text-destructive" onClick={() => setConfirmDisband(true)} size="icon-sm" variant="ghost">
+            <Codicon name="trash" />
+          </Button>
+        </Tip>
         </>
       }
       working={Boolean(room.running)}
@@ -1399,8 +1210,8 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
   }
 
   const activityPanel = (
-    <div className="border-b border-(--ui-stroke-tertiary) px-4">
-      <div className="mx-auto flex w-full max-w-3xl items-center gap-1">
+    <div className="border-b border-(--ui-stroke-tertiary) px-4" data-room-activity-panel="">
+      <div className="mx-auto flex w-full max-w-[var(--portal-conversation-column,48rem)] items-center gap-1" data-room-activity-inner="">
         <RowButton
           aria-controls={`group-activity:${group}`}
           aria-expanded={activityOpen}
@@ -1430,7 +1241,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
         ) : null}
       </div>
       {activityOpen ? (
-        <div className="mx-auto grid w-full max-w-3xl gap-0.5 px-2.5 pb-1.5" id={`group-activity:${group}`}>
+        <div className="mx-auto grid w-full max-w-[var(--portal-conversation-column,48rem)] gap-0.5 px-2.5 pb-1.5" data-room-activity-inner="" id={`group-activity:${group}`}>
           {activityEvents.length ? (
             [...activityEvents].reverse().map((event, i) => (
               <div className="flex items-center gap-1.5 text-[0.7rem]" key={`${event.at}:${i}`}>
@@ -1441,9 +1252,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
                 <span className={cn('min-w-0 flex-1 truncate', groupActivityTone(event.kind))}>
                   {groupActivityLabel(event, group)}
                 </span>
-                <span className="shrink-0 text-[0.625rem] text-(--ui-text-quaternary)">
-                  {relativeTime(event.at, undefined, locale)}
-                </span>
+                <span className="shrink-0 text-[0.625rem] text-(--ui-text-quaternary)">{relativeTime(event.at, undefined, locale)}</span>
                 {room.running && event.kind === 'working' ? (
                   <Tip label={b.group.stopHint}>
                     <Button
@@ -1619,11 +1428,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
     const inThread = replyThread === thread
     focusComposerEnd(inThread ? threadReplyInput : mainComposerInput)
 
-    if (inThread) {
-      setReplyDrafts(prev => ({ ...prev, [thread]: seed(prev[thread] || '') }))
-    } else {
-      setDraft(seed)
-    }
+    if (inThread) {setReplyDrafts(prev => ({ ...prev, [thread]: seed(prev[thread] || '') }))} else {setDraft(seed)}
   }
 
   // Same appearance pipeline as the roster: custom image/pet, else the deterministic shape+color face.
@@ -1632,7 +1437,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
     const image = appearance.image ?? null
 
     return (
-      <BotFace
+      <BotBadge
         color={avatarColor(appearance.color, name)}
         image={image && !isBackfilledFacePng(image) ? image : null}
         name={name}
@@ -1670,27 +1475,24 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
     // Speaker avatar: same appearance pipeline as the roster (speakerFace).
     // Source-qualified speakers use owner-aware botRosterMeta (#96432).
     // The user's own lines carry no avatar.
-    const actions =
-      entry.text.trim() || !isUser ? (
-        <>
-          {isUser ? null : (
-            <Tip label={b.group.replyTo(`@${replyMentionTag(entry, member)}`)}>
-              <Button
-                aria-label={b.group.replyTo(display)}
-                className="text-(--ui-text-tertiary) hover:text-foreground"
-                onClick={() => replyToMember(entry, member)}
-                size="icon"
-                variant="ghost"
-              >
-                <Codicon name="reply" />
-              </Button>
-            </Tip>
-          )}
-          {entry.text.trim() ? (
-            <CopyButton appearance="icon" buttonSize="icon" stopPropagation text={entry.text} />
-          ) : null}
-        </>
-      ) : undefined
+    const actions = entry.text.trim() || !isUser ? (
+      <>
+        {isUser ? null : (
+          <Tip label={b.group.replyTo(`@${replyMentionTag(entry, member)}`)}>
+            <Button
+              aria-label={b.group.replyTo(display)}
+              className="text-(--ui-text-tertiary) hover:text-foreground"
+              onClick={() => replyToMember(entry, member)}
+              size="icon"
+              variant="ghost"
+            >
+              <Codicon name="reply" />
+            </Button>
+          </Tip>
+        )}
+        {entry.text.trim() ? <CopyButton appearance="icon" buttonSize="icon" stopPropagation text={entry.text} /> : null}
+      </>
+    ) : undefined
 
     const author = isUser ? (
       label
@@ -1716,7 +1518,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
         key={entryKey}
         timestampMs={entry.at}
       >
-        <div
+          <div
           className="min-w-0 [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere" // The app shell sets user-select: none globally; message bodies opt
           // back in so drag-select and ⌘C work in group chat logs.
           data-selectable-text="true"
@@ -1730,7 +1532,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
             entry.text
           )}
         </div>
-        {/* User attachments: what every responding bot was */
+          {/* User attachments: what every responding bot was */
         /* shown — image previews, or a named chip for */
         /* PDFs/files. */}
         {Array.isArray(entry.images) && entry.images.length ? (
@@ -1831,7 +1633,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
       data-preview-annotate-composer-key={composerKey}
       data-preview-annotate-destination="group"
       data-preview-annotate-group={group}
-      data-preview-annotate-owner-key={groupWorkspaceOwnerKey(group)}
+      data-preview-annotate-owner-key={groupWorkspaceOwnerKey(group)} data-room-surface=""
       onDragLeave={event => {
         // Only clear when leaving the room container itself, not when the
         // cursor moves between its children. React types relatedTarget as a
@@ -1849,10 +1651,7 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
       onDrop={dropFiles}
     >
       {dragOver ? (
-        <div
-          className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-2 border-dashed border-(--ui-accent) text-sm font-medium text-(--ui-accent)"
-          key={'dropzone'}
-        >
+        <div className="pointer-events-none absolute inset-0 z-40 flex items-center justify-center border-2 border-dashed border-(--ui-accent) text-sm font-medium text-(--ui-accent)" key={'dropzone'}>
           {replyThread ? b.group.dropToThread : b.group.dropToRoom}
         </div>
       ) : null}
@@ -1863,12 +1662,12 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
         members={members}
       />
       {activityPanel}
-      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-4" data-room-transcript="">
         {/* minmax(0,1fr): an implicit grid track is min-content sized, so one */}
         {/* unbreakable code line widened every entry to its own width and the */}
         {/* log scrolled sideways as a whole instead of the code block (#91878). */}
         {/* mt-auto anchors a short room on the composer, like a chat thread. */}
-        <div className="mx-auto mt-auto grid w-full max-w-3xl grid-cols-[minmax(0,1fr)] gap-0.5 py-4">
+        <div className="mx-auto mt-auto grid w-full max-w-[var(--portal-conversation-column,48rem)] grid-cols-[minmax(0,1fr)] gap-1.5 py-5" data-room-transcript-column="">
           {room.log.length
             ? logChildren
             : [
@@ -1900,26 +1699,25 @@ function LegacyGroupChatWorkspace({ group, members, onBack, visible = true }: Gr
         </div>
       </div>
       <div className="px-4">
-        <RoomComposer
-          above={attachmentRow(null)}
-          attach={<div className={ROOM_COMPOSER_AREAS.button}>{attachButton(null)}</div>}
-          canSend={Boolean(draft.trim() || imagesFor(null).length)}
-          className="mx-auto w-full max-w-3xl"
-          onSubmit={submit}
-          sendLabel={b.group.newThread}
-        >
-          <GroupMentionInput
-            aria-label={b.group.messageRoom(group)}
-            className={ROOM_COMPOSER_INPUT_CLASS}
-            members={members}
-            onChange={setDraft}
-            onPaste={event => pasteImages(null, event)}
-            onSubmitDraft={submit}
-            placeholder={b.group.newThreadPlaceholder(group)}
-            ref={mainComposerInput}
-            value={draft}
-          />
-        </RoomComposer>
+      <RoomComposer
+        above={attachmentRow(null)}
+        attach={<div className={ROOM_COMPOSER_AREAS.button}>{attachButton(null)}</div>}
+        canSend={Boolean(draft.trim() || imagesFor(null).length)}
+        className="mx-auto w-full max-w-[var(--portal-conversation-column,48rem)]"
+        onSubmit={submit}
+        sendLabel={b.group.newThread}>
+        <GroupMentionInput
+          aria-label={b.group.messageRoom(group)}
+          className={ROOM_COMPOSER_INPUT_CLASS}
+          members={members}
+          onChange={setDraft}
+          onPaste={event => pasteImages(null, event)}
+          onSubmitDraft={submit}
+          placeholder={b.group.newThreadPlaceholder(group)}
+          ref={mainComposerInput}
+          value={draft}
+        />
+      </RoomComposer>
       </div>
       <GroupChatSettingsDialog
         group={group}
@@ -1984,26 +1782,19 @@ function GroupChatMainView({ group, origin }: GroupChatMainViewProps) {
   const roster = useValue($lastRoster)
   const members = groupChatMemberBots(group, roster, allMeta)
 
+  const paneId = `plugin-workspace:${ID}:group:${slugifyProfileName(group)}`
+
   // Older SDKs have no paneVisibility: fall back to an always-visible atom so
   // the hook order stays stable and behavior matches the previous build.
   const $visible = useMemo(
-    () =>
-      typeof host.paneVisibility === 'function'
-        ? host.paneVisibility(`plugin-workspace:${ID}:group:${slugifyProfileName(group)}`)
-        : atom(true),
-    [group]
+    () => (typeof host.paneVisibility === 'function' ? host.paneVisibility(paneId) : atom(true)),
+    [paneId]
   )
 
   const visible = useValue($visible)
 
   return (
-    <GroupChatWorkspace
-      group={group}
-      members={members}
-      onBack={() => closeGroupChatMainTab(group)}
-      origin={origin}
-      visible={visible}
-    />
+    <GroupChatWorkspace group={group} inMainTab members={members} onBack={() => closeGroupChatMainTab(group)} origin={origin} paneId={paneId} visible={visible} />
   )
 }
 
@@ -2040,6 +1831,7 @@ export function openGroupChat(group: string, origin: CanonicalGroupOrigin): void
       const title = canonicalGroupBindingFor($canonicalGroupBindings.get(), route, group, origin)?.roomName || group
 
       const close = host.openWorkspace(`${ID}:group:${slugifyProfileName(group)}`, {
+        approvalScope: 'per-profile',
         title,
         minWidth: '24rem',
         render: () => <GroupChatMainView group={group} origin={origin} />,

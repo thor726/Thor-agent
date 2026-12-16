@@ -46,7 +46,7 @@ def options_backend(monkeypatch):
 
 
 def _agent(srv, home, session_id):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from run_agent import AIAgent
 
     db = SessionDB(db_path=home / "state.db")

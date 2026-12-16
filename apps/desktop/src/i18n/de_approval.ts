@@ -27,13 +27,27 @@ export const deApproval: Partial<ApprovalCopy> = {
     title: 'Ordnerzugriff',
     readOnly: 'Nur lesen',
     readWrite: 'Lesen und schreiben',
+    timedOut: folder =>
+      `Die Anfrage ist abgelaufen — der Zugriff auf den Ordner ${folder} wurde nicht gewährt. Bitten Sie Thor, es erneut zu versuchen.`,
     alwaysTitle: 'Diesen Ordner immer erlauben?',
-    alwaysDescription: 'Der Ordner wird der Sandbox dieses Profils hinzugefügt. Thor fragt in keinem Chat mehr danach.'
+    alwaysDescription:
+      'Der Ordner wird der Sandbox dieses Profils hinzugefügt. Thor fragt in keinem Chat mehr danach.'
   },
   network: {
     title: 'Website-Zugriff',
+    timedOut: site =>
+      `Die Anfrage ist abgelaufen — der Zugriff auf ${site} wurde nicht gewährt. Bitten Sie Thor, es erneut zu versuchen.`,
     alwaysTitle: 'Diese Website immer erlauben?',
     alwaysDescription:
       'Die Website wird den erlaubten Websites dieses Profils hinzugefügt. Thor fragt in keinem Chat mehr danach.'
+  },
+  device: {
+    title: 'Auf deinem Computer ausführen?',
+    allowOnce: 'Einmal erlauben',
+    allowSession: 'Für diesen Chat erlauben',
+    deny: 'Ablehnen',
+    badge: 'Dein Computer',
+    badgeHint: 'Lief auf deinem Computer, nicht auf dem Rechner des Agenten.',
+    sendFailed: 'Antwort konnte nicht gesendet werden'
   }
 }

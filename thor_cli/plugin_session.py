@@ -59,3 +59,47 @@ def context_surface(manager) -> str:
 def context_cwd(manager) -> str:
     """``session_cwd()`` for a plugin context: the classic CLI process keeps its launch directory."""
     return os.getcwd() if manager._cli_ref is not None else session_cwd()
+
+
+def _in_delegated_child() -> bool:
+    """A delegated child runs in a copy of its parent turn's context (stamp and session vars
+    included), yet no admission of its own executes there: the turn's facts are not the child's."""
+    from agent.delegation_context import is_delegated_child_context
+    return is_delegated_child_context()
+
+
+def webhook_delivery_platforms() -> tuple[str, ...] | None:
+    """The targets the running webhook turn delivers to: ``("telegram",)``,
+    ``("github_comment",)``. ``()`` for a route that only logs (``deliver: log``). ``None`` for
+    every turn no webhook route produced, outside a turn, in a delegated child, and in a managed
+    worker. Only target names: never secrets, chat ids, thread ids or the route's other delivery
+    settings, and never read from the webhook subscription or config files. Use it to skip a
+    notification of your own when the webhook turn already delivers to your platform. Answers
+    only inside the gateway process: under ``plugins.isolation: host`` it is always ``None`` in
+    the plugin's own process, where ``ctx.webhook_delivery_platforms()`` asks the gateway
+    instead."""
+    if _in_delegated_child():
+        return None
+    from gateway.session_context import bound_webhook_delivery_platforms
+    return bound_webhook_delivery_platforms()
+
+
+def session_source() -> str:
+    """The label the calling session was created with: its launch policy's ``source``. ``cli``,
+    ``tui``, ``gui`` or ``acp`` for a chat opened in that client, ``tool`` for a run a third-party
+    integration launched (``thor chat --source tool``), ``oneshot`` for a finite ``chat -q`` /
+    ``-z`` run; any other non-empty value is a label Thor gives a session it starts itself. It is a
+    launch label, not proof that a person is waiting. ``""`` says only that no launch policy is
+    bound: outside a session, for a person's messaging chat turn and for a cron run
+    (``current_cron_execution`` names that one). A delegated child runs in its parent turn's context
+    and reads the parent session's label. Never read from ``os.environ``."""
+    policy = _active_policy()
+    return policy.source if policy is not None else ""
+
+
+def in_delegated_child(*, include_subprocesses: bool = False) -> bool:
+    """``True`` while the calling code runs for a ``delegate_task`` child. With
+    ``include_subprocesses=True``, also ``True`` in a process a delegated child started (Thor marks
+    that process's environment)."""
+    from agent.delegation_context import is_delegated_child_context, is_delegated_child_process_context
+    return is_delegated_child_process_context() if include_subprocesses else is_delegated_child_context()

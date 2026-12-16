@@ -6,7 +6,7 @@ applies the classic CLI rule (``thor_cli.main._resolve_session_by_name_or_id``).
 """
 from __future__ import annotations
 
-from thor_state_runtime import RuntimeStoreError
+from persistence.sqlite.state.runtime import RuntimeStoreError
 
 
 def resolve_titled_session(authority, actor, name, *, missing_ok=False):
@@ -72,7 +72,7 @@ def resolve_latest_session(authority, actor, family, workspace=None):
 
 
 def validate_title(title):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     try:
         cleaned = SessionDB.sanitize_title(title) if isinstance(title, str) else None
     except ValueError:

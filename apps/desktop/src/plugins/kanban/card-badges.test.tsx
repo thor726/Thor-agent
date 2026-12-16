@@ -9,10 +9,8 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import { KANBAN_CARD_AREAS, type KanbanCardBadgeContribution } from '@thor/plugin-sdk'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// eslint-disable-next-line no-restricted-imports
 import { createPluginContext } from '@/contrib/plugin'
 // Test harness supplies the host's locale registration, as plugin loading does.
-// eslint-disable-next-line no-restricted-imports
 import { registerPluginLocales } from '@/i18n/plugin-i18n'
 
 import type * as KanbanApi from './api'

@@ -454,7 +454,7 @@ pnpm --dir apps/desktop run dev
 
 `just` lists these developer commands as recipes (`just js-install`, `just desktop`,
 `just tui`, `just check`, `just test <paths>`); each recipe calls the command shown
-here. See [Developer commands](../developer-guide/contributing.md#developer-commands).
+here. See Developer commands.
 
 Activation provides the pnpm version `pm/lock.json` pins. An install that runs
 lifecycle scripts refuses any other pnpm, a direct or filtered `pnpm install`

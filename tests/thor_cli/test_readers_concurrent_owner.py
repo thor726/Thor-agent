@@ -14,7 +14,7 @@ def test_cli_readers_observe_committed_state_during_writer_transaction(tmp_path)
     code = '''
 import os, subprocess, sys
 from pathlib import Path
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 path = Path(os.environ['THOR_HOME']) / 'state.db'
 with SessionDB(db_path=path) as owner:
     owner.create_session('committed-fixture', source='cli')

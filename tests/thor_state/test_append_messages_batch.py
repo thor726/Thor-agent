@@ -11,8 +11,8 @@ import sqlite3
 
 import pytest
 
-from thor_state import SessionDB
-from thor_state_errors import CompressionSessionClosedError
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state.errors import CompressionSessionClosedError
 
 
 @pytest.fixture()

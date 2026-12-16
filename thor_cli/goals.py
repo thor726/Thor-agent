@@ -24,6 +24,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from thor_cli._subprocess_compat import noninteractive_git_env
 from thor_time import safe_strftime
 
+from persistence_assembly import repository_for
+
 logger = logging.getLogger(__name__)
 
 
@@ -604,12 +606,12 @@ def _acquire_session_db(home: str):
     """The registry's shared handle for ``home/state.db``. A bare ``SessionDB()`` here was a SECOND
     writer per profile beside the gateway's registry handle — its own token-writer thread and
     close-time checkpoint (the #90837 corruption shape), doubled under multiplexing."""
-    from thor_state_registry import acquire
+    from persistence.sqlite.state.registry import acquire
     return acquire(Path(home) / "state.db")
 
 
 def _release_session_db(db) -> None:
-    from thor_state_registry import release_or_close
+    from persistence.sqlite.state.registry import release_or_close
     try:
         release_or_close(db)
     except Exception:
@@ -641,7 +643,7 @@ def load_goal(session_id: str) -> Optional[GoalState]:
     if db is None:
         return None
     try:
-        raw = db.get_meta(_meta_key(session_id))
+        raw = repository_for(db, "state_meta").get(_meta_key(session_id))
     except Exception as exc:
         logger.debug("GoalManager: get_meta failed: %s", exc)
         return None
@@ -663,7 +665,7 @@ def save_goal(session_id: str, state: GoalState) -> None:
         _warn_dropped_write("GoalManager", "goal", session_id)
         return
     try:
-        db.set_meta(_meta_key(session_id), state.to_json())
+        repository_for(db, "state_meta").set(_meta_key(session_id), state.to_json())
     except Exception as exc:
         logger.debug("GoalManager: set_meta failed: %s", exc)
 

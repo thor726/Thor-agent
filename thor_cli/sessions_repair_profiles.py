@@ -78,28 +78,36 @@ class _Session:
     def __init__(self, *, read_only: bool) -> None:
         self.read_only = read_only
         self._dbs: dict[Path, Any] = {}
+        self._handles: dict[Path, Any] = {}
 
     def db(self, store: Store):
-        """The store's SessionDB. Read-only runs never create a file: a live profile that has no
-        ``state.db`` yet reads as empty; an apply run opens it for real when a move lands there."""
+        """The store's persistence handle. Read-only runs never create a file: a live profile
+        that has no ``state.db`` yet reads as empty; an apply run opens it for real when a
+        move lands there. Callers use the handle's public verbs."""
         path = store.db_path
         if path not in self._dbs:
-            if self.read_only:
-                from thor_state import SessionDB
-                self._dbs[path] = SessionDB(path, read_only=True) if path.exists() else _EMPTY_STORE
+            if self.read_only and not path.exists():
+                self._dbs[path] = _EMPTY_STORE
             else:
-                from thor_state_registry import acquire
-                self._dbs[path] = acquire(path)
+                from persistence_assembly import open_persistence, open_persistence_reader, profile_scope
+
+                handles = contextlib.ExitStack()
+                door = (open_persistence_reader(path) if self.read_only
+                        else open_persistence(profile_scope(home=path.parent), eager=True))
+                handle = handles.enter_context(door)
+                handle.ready()
+                self._handles[path] = handles
+                self._dbs[path] = handle
         return self._dbs[path]
 
     def close(self) -> None:
-        from thor_state_registry import release_or_close
-        for db in self._dbs.values():
+        for path, db in self._dbs.items():
             if db is _EMPTY_STORE:
                 continue
             with contextlib.suppress(Exception):
-                release_or_close(db) if not self.read_only else db.close()
+                self._handles[path].close()
         self._dbs.clear()
+        self._handles.clear()
 
 
 class _EmptyStore:
@@ -276,7 +284,7 @@ class RepairPlan:
                 _fix=lambda s, st=store, r=row: s.db(st).relabel_telegram_topic_rows([r])))
 
     def _scan_routing(self, session: _Session, store: Store) -> None:
-        from thor_state_profile_repair import session_key_profile
+        from persistence.sqlite.state.profile_repair import session_key_profile
         rows = session.db(store).list_gateway_routing_rows()
         for row in rows:
             key_profile = session_key_profile(row["session_key"])
@@ -339,7 +347,7 @@ class RepairPlan:
                 _fix=lambda s, p=path, k=key, o=owner: _rekey_voice_mode_entry(p, k, o)))
 
     def _scan_sessions_json(self, store: Store) -> None:
-        from thor_state_profile_repair import session_key_profile
+        from persistence.sqlite.state.profile_repair import session_key_profile
         path = store.home / "sessions" / "sessions.json"
         try:
             data = json.loads(path.read_text(encoding="utf-8-sig"))
@@ -406,7 +414,7 @@ class _MoveBatch:
         if self._result is not None:
             return self._result
         src_db, dst_db = session.db(self.src), session.db(self.dst)
-        from thor_state_profile_repair import SessionLedgeredError
+        from persistence.sqlite.state.profile_repair import SessionLedgeredError
         payloads: dict[str, Optional[dict[str, Any]]] = {}
         for sid in self.ids:
             try:

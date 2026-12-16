@@ -32,7 +32,7 @@ def main(spec_path: str) -> None:
     spec = json.loads(open(spec_path, encoding="utf-8").read())
 
     from thor_cli.config import load_config
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     from run_agent import AIAgent
 
     cfg = load_config()

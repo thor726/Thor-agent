@@ -45,7 +45,7 @@ def server():
                                       get_process_thor_home=thor_constants.get_process_thor_home),
         "thor_cli.env_loader": MagicMock(),
         "thor_cli.banner": MagicMock(),
-        "thor_state": MagicMock(),
+        "persistence.sqlite.state.session_db": MagicMock(),
     }):
         import importlib
         mod = importlib.import_module("tui_gateway.server")
@@ -845,7 +845,7 @@ def test_session_resume_deferred_and_omitted_paths_guard_the_tip_only(server, mo
         def assert_resume_safe(self, sid, max_messages=None, *, tip_only=False):
             calls.append(tip_only)
             if not tip_only:
-                from thor_state import SessionResumeTooLargeError
+                from persistence.sqlite.state.session_db import SessionResumeTooLargeError
 
                 raise SessionResumeTooLargeError(20_001, 20_000)
             return 666
@@ -887,7 +887,7 @@ def test_deferred_hydration_falls_back_to_tip_when_lineage_exceeds_limit(server,
     """The hydration worker never loads a lineage the guard would refuse."""
     import threading
 
-    from thor_state import SessionResumeTooLargeError
+    from persistence.sqlite.state.session_db import SessionResumeTooLargeError
 
     tip = [{"role": "user", "content": "tip"}]
     reads = []

@@ -42,7 +42,7 @@ def homes(monkeypatch, _isolate_thor_home):
 
 
 def _seed(home, session_id):
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     db = SessionDB(db_path=home / "state.db")
     try:

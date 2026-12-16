@@ -8,7 +8,12 @@ import { $connection } from '@/store/session'
 import type * as ThorApi from '@/thor'
 import { bindConfigReadOrigin, getThorConfigRecord } from '@/thor'
 
-import { setThorConfigCache, THOR_CONFIG_KEY, thorConfigCacheWriter, useThorConfigRecord } from './use-config-record'
+import {
+  setThorConfigCache,
+  THOR_CONFIG_KEY,
+  thorConfigCacheWriter,
+  useThorConfigRecord
+} from './use-config-record'
 
 vi.mock('@/thor', async importOriginal => ({
   ...(await importOriginal<typeof ThorApi>()),

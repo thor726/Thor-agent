@@ -22,8 +22,8 @@ from pathlib import Path
 
 import pytest
 
-import thor_state
-from thor_state import SessionDB, preflight_db_writability
+from persistence.sqlite.state import session_db as thor_state
+from persistence.sqlite.state.session_db import SessionDB, preflight_db_writability
 
 pytestmark = [
     pytest.mark.platforms("posix"),  # POSIX chmod semantics

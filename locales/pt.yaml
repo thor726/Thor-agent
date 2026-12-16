@@ -386,6 +386,11 @@ gateway:
     more_untracked: "\n... e {count} a mais"
     untracked_label: "**Não rastreados:**"
     truncated_note: "\n... (truncado — {lines} linhas no total; use /diff --stat para um resumo)"
+  mute:
+    unmuted: "🔊 Som reativado — estou a ouvir esta conversa outra vez."
+    usage: "Uso: `/mute [duração]` — ex. `/mute`, `/mute 30m`, `/mute 2h`."
+    muted_timed: "🔇 Silenciado por {remaining}. Vou ignorar as mensagens nesta conversa até lá — os comandos slash continuam a funcionar, e `/mute` outra vez levanta-o mais cedo."
+    muted_indefinite: "🔇 Silenciado. Vou ignorar as mensagens nesta conversa até enviares `/mute` outra vez — os comandos slash continuam a funcionar."
   set_home:
     save_failed: "Falha ao guardar o canal principal: {error}"
     success: "✅ Canal principal definido como **{name}** (ID: {chat_id}).\nAs tarefas cron e mensagens entre plataformas serão entregues aqui."
@@ -436,6 +441,10 @@ gateway:
     source_line: "Fonte: {source}; as contagens por categoria são estimativas locais."
     hint_all: "Use /context all para ver os custos por skill e por conjunto de ferramentas."
     cache_warm: "Cache do prompt: ativo até {until} (faltam {remaining}; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "Cache do prompt: expirou há {ago} ({ttl}, {confidence}); a próxima mensagem reprocessa o prompt inteiro."
     cache_maybe_warm: "Cache do prompt: pode ainda estar ativo até {until} (no máximo mais {remaining}; {ttl}, {confidence})."
     cache_unknown_moved: "Cache do prompt: desconhecido (a rota, a sessão ou o contexto mudou desde a última requisição em cache)."
@@ -4025,3 +4034,8 @@ shared:
   undo_rollback:
     list: "↶ Arquivos alterados nos turnos desfeitos: {files}. Execute /rollback para listar os checkpoints e restaurar um."
     more: "+{count} mais"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

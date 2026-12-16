@@ -15,7 +15,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from tui_gateway import server
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def _seed_store(home: Path) -> Path:

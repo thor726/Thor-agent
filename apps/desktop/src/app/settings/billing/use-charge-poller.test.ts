@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook } from '@testing-library/react'
 import { createElement, type PropsWithChildren } from 'react'
@@ -147,13 +148,13 @@ describe('pollChargeSettlement', () => {
 
     const outcome = await pollChargeSettlement(api, 'ch_123', {
       ...clock,
-      portalUrl: 'https://llm.thormarket.site/billing'
+      portalUrl: 'https://portal.nousresearch.com/billing'
     })
 
     expect(outcome).toMatchObject({
       kind: 'ambiguous',
       message: 'Charge may still settle. Check the portal before retrying.',
-      portalUrl: 'https://llm.thormarket.site/billing',
+      portalUrl: 'https://portal.nousresearch.com/billing',
       title: 'Still processing after 5 minutes'
     })
     expect(clock.waits.reduce((total, ms) => total + ms, 0)).toBe(CHARGE_POLL_CAP_MS)
@@ -166,7 +167,7 @@ describe('pollChargeSettlement', () => {
       chargeStatus: vi.fn().mockResolvedValue(
         refusal('session_revoked', {
           message: 'Your session was logged out.',
-          portalUrl: 'https://llm.thormarket.site/billing'
+          portalUrl: 'https://portal.nousresearch.com/billing'
         })
       )
     }
@@ -175,7 +176,7 @@ describe('pollChargeSettlement', () => {
 
     expect(outcome).toMatchObject({
       kind: 'ambiguous',
-      portalUrl: 'https://llm.thormarket.site/billing',
+      portalUrl: 'https://portal.nousresearch.com/billing',
       title: 'Charge outcome unconfirmed'
     })
   })
@@ -189,7 +190,7 @@ describe('useChargeFlow', () => {
       refusal: {
         kind: 'no_payment_method',
         message: 'No saved card.',
-        portalUrl: 'https://llm.thormarket.site/billing'
+        portalUrl: 'https://portal.nousresearch.com/billing'
       }
     })
 

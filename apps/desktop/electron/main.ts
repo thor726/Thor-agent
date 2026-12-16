@@ -1,3 +1,4 @@
+// health: allow FILE_LINES -- v1 sync sweep: ported upstream growth in this module; splitting it is follow-up work, not part of the sync
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process'
 
 import { createGlobalRemoteSessionRoute, probeRemoteAuthMode } from './global-remote-session-route'
@@ -288,6 +289,7 @@ import {
   saveGatewayDownload
 } from './gateway-file-download'
 import { downloadViaOauthSessionToFile, downloadViaTokenToFile } from './gateway-file-download-transport'
+import { registerLocalGatewayService } from './gateway-service'
 import { stopGatewayBeforeUpdate } from './gateway-stop-before-update'
 import { resolveGatewayVersion } from './gateway-version'
 import { probeGatewayWebSocket } from './gateway-ws-probe'
@@ -13772,6 +13774,24 @@ ipcMain.handle('thor:connection:for', async (event, payload) => {
 })
 
 const windowConnectionRoutes = new WindowConnectionRouteRegistry()
+
+// Start-at-login toggle (Settings + onboarding offer): local windows only,
+// the main process refuses remote/SSH/cloud senders inside the registrar.
+registerLocalGatewayService({
+  log: rememberLog,
+  resolveBackend: resolveThorBackend,
+  cwd: resolveThorCwd,
+  home: THOR_HOME,
+  parentEnv: () => profileBackendParentEnv({ thorHome: THOR_HOME, profile: 'default' }),
+  routeFor: id => windowConnectionRoutes.get(id),
+  remoteRouteFor: profile =>
+    resolveDesktopRemoteRoute({
+      config: readDesktopConnectionConfig(),
+      profile: profile ?? primaryProfileKey(),
+      env: { token: process.env.THOR_DESKTOP_REMOTE_TOKEN, url: process.env.THOR_DESKTOP_REMOTE_URL },
+      registry: readDesktopConnectionsRegistry()
+    })
+})
 const windowConnectionRouteOwners = new Set<number>()
 
 function recordWindowConnectionRoute(sender: Electron.WebContents, route: unknown) {

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 
 import type { DesktopProfileRoute } from './desktop-profile'
+import type { GatewayServiceBridge, GatewayServiceStatus } from './gateway-service-types'
 import type { HudModifierApi, HudModifierStatus } from './hud-modifier-types'
 import { customWindowControlsEnabled } from './window-controls'
 
@@ -436,6 +437,16 @@ contextBridge.exposeInMainWorld('thorDesktop', {
       return () => ipcRenderer.removeListener('thor:minimize-to-tray:changed', listener)
     }
   },
+  gatewayService: {
+    get: () => ipcRenderer.invoke('thor:gateway-service:get'),
+    set: enabled => ipcRenderer.invoke('thor:gateway-service:set', enabled),
+    onChanged: callback => {
+      const listener = (_event: unknown, status: GatewayServiceStatus) => callback(status)
+      ipcRenderer.on('thor:gateway-service:changed', listener)
+
+      return () => ipcRenderer.removeListener('thor:gateway-service:changed', listener)
+    }
+  } satisfies GatewayServiceBridge,
   setDisableF12: blocked => ipcRenderer.send('thor:devtools:disable-f12', blocked),
   setF12ShortcutActive: active => ipcRenderer.send('thor:f12ShortcutActive', Boolean(active)),
   onF12Shortcut: callback => {

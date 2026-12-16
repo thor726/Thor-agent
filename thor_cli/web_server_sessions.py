@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Dict, Optional
 
-from thor_state_common import _RESET_CHILD_SQL, _sql_json_extract
+from persistence.sqlite.state.common import _RESET_CHILD_SQL, _sql_json_extract
 
 # Same logger the code used before extraction (record parity).
 _log = logging.getLogger("thor_cli.web_server")
@@ -48,10 +48,15 @@ def _session_latest_descendant(session_id: str, db):
     if not sid or not db.get_session(sid):
         return None, []
 
-    conn = getattr(db, "_conn", None)
+    raw = getattr(db, "session_db", db)
+    conn = getattr(raw, "_conn", None)
     if conn is not None:
         keys = ("id", "parent_session_id", "started_at")
         rows = [dict(zip(keys, row)) for row in conn.execute(_DESCENDANTS_SQL, (sid,)).fetchall()]
+    elif hasattr(raw, "_read_ctx"):
+        keys = ("id", "parent_session_id", "started_at")
+        with raw._read_ctx() as read_conn:
+            rows = [dict(zip(keys, row)) for row in read_conn.execute(_DESCENDANTS_SQL, (sid,)).fetchall()]
     else:
         rows = db.list_sessions_rich(limit=10000, offset=0, compact_rows=True)
 
@@ -88,7 +93,7 @@ def _session_mutation_context(request, profile):
     from gateway.session_contract import SessionActor
     from thor_cli.web_server import _has_valid_session_token
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     native = getattr(request.state, 'native_http_principal', None)
     session = getattr(request.state, 'session', None)
@@ -158,7 +163,7 @@ def _mutate_offline_store(profile, actor, params):
     second writer beside it); revision/generation/idle guards are the gateway's own.
     """
     from fastapi import HTTPException
-    from thor_state_runtime import begin_runtime_epoch, mutate_runtime_session
+    from persistence.sqlite.state.runtime import begin_runtime_epoch, mutate_runtime_session
 
     def run():
         db = _open_session_db_for_profile(profile, read_only=False)
@@ -169,7 +174,7 @@ def _mutate_offline_store(profile, actor, params):
                 if errors:
                     raise HTTPException(status_code=400, detail={'errors': errors})
                 from functools import partial
-                from thor_state_mutation_binding import import_history_control
+                from persistence.sqlite.state.mutation_binding import import_history_control
                 write_guard = partial(import_history_control, actor=actor,
                                       session_ids=tuple(item['session']['id'] for item in normalized))
             with db._read_ctx() as conn:
@@ -217,7 +222,7 @@ async def _mutate_via_gateway_owner(profile, actor, params):
     from thor_cli.gateway_runtime import discover_gateway_endpoint
     from thor_cli.gateway_runtime_discovery import DiscoveryError
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     home = Path(_cron_profile_home(profile)[1]) if profile else Path(_default_db_path()).parent
     # Discovery is read-only and never starts a gateway.
@@ -276,8 +281,8 @@ async def _mutate_session_request(request, profile, session_id, *, request_id,
     from gateway.session_contract import SessionRef
     from gateway.session_mutations import mutate_session
     from thor_cli.gateway_client import GatewayClientError
-    from thor_state_mutation_guards import MUTATION_GUARD_REFUSALS
-    from thor_state_runtime import RuntimeStoreError
+    from persistence.sqlite.state.mutation_guards import MUTATION_GUARD_REFUSALS
+    from persistence.sqlite.state.runtime import RuntimeStoreError
 
     authority, actor = _session_mutation_context(request, profile)
     if operation == 'import' and authority is not None:
@@ -323,7 +328,7 @@ def _with_session_maintenance(profile, operation, *args):
     from fastapi import HTTPException
     from gateway.runtime_ownership import OwnershipConflict, exclusive_maintenance
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     home = Path(_cron_profile_home(profile)[1]) if profile else Path(_default_db_path()).parent
     try:
@@ -334,13 +339,6 @@ def _with_session_maintenance(profile, operation, *args):
         # refusal reads as a UI bug (#138915). Bulk store maintenance has no owner verb: name it.
         _log.warning('session write refused for %s: %s', home, exc)
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-
-
-def _session_db_read_probe_statements() -> tuple:
-    """Probe the declared schema without reconciling it on a browsing request."""
-    from thor_state_schema import schema_read_probe_statements
-
-    return schema_read_probe_statements()
 
 
 def _open_session_db_at_path(db_path: Path, *, read_only: bool):
@@ -355,9 +353,8 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
     import sqlite3
 
     from fastapi import HTTPException
-    from thor_state import SessionDB
-    from thor_state_errors import is_transient_sqlite_error
-    from thor_state_registry import acquire
+    from persistence.sqlite.state.errors import is_transient_sqlite_error
+    from persistence.sqlite.state.registry import acquire
 
     if not read_only:
         return acquire(db_path)
@@ -371,20 +368,32 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
             status_code=503,
             detail="Session store is not initialized. Start this profile's gateway to initialize it.")
 
-    from thor_state_reconcile import (
+    from persistence.sqlite.state.reconcile import (
         DeclarativeDriftError, is_declarative_drift_error, reconcile_drift_for_browse,
     )
 
     def _open_probed():
-        db = SessionDB(db_path=db_path, read_only=True)
+        from contextlib import ExitStack
+
+        from persistence_assembly import open_persistence_reader
+        handles = ExitStack()
+        db = handles.enter_context(open_persistence_reader(db_path))
         try:
-            conn = getattr(db, "_conn", None)
-            if conn is not None:
-                for statement in _session_db_read_probe_statements():
-                    conn.execute(statement).fetchone()
+            db.ready()
+            try:
+                db.maintenance.probe_declared_schema()
+            except Exception as exc:
+                # Preserve the browse error contract: the outer handler
+                # classifies the original sqlite error (drift vs corrupt).
+                if isinstance(exc.__cause__, sqlite3.Error):
+                    raise exc.__cause__ from exc
+                raise
+            # The reader stays open while its handle lives; callers close the
+            # handle (release_or_close/db.close), which closes the owned store.
+            db._reader_handles = handles
             return db
         except BaseException:
-            db.close()
+            handles.close()
             raise
 
     try:
@@ -400,10 +409,10 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
                 reconcile_drift_for_browse(db_path)
             except DeclarativeDriftError as drift:
                 _log.warning("session store at %s is behind SCHEMA_SQL: %s", db_path, drift)
-                raise HTTPException(status_code=503, detail=str(drift)) from exc
+                raise HTTPException(status_code=503, detail=f"Session store schema drift: {drift}") from exc
             return _open_probed()
     except (sqlite3.DatabaseError, UnicodeDecodeError) as exc:
-        from thor_state_errors import is_malformed_db_error
+        from persistence.sqlite.state.errors import is_malformed_db_error
         if isinstance(exc, sqlite3.DatabaseError) and is_malformed_db_error(exc):
             # Same structured 503 the analytics routers publish (``corrupt_store_as_status``): a
             # corrupt image names the repair (`thor doctor`), never a generic "schema unavailable".
@@ -422,7 +431,7 @@ def _open_session_db_at_path(db_path: Path, *, read_only: bool):
 def _session_db_path_for_profile(profile: Optional[str]) -> Path:
     """state.db path for ``profile`` (None/empty = this process's own)."""
     from thor_cli.web_server_cron import _cron_profile_home
-    from thor_state import _default_db_path
+    from persistence.sqlite.state.session_db import _default_db_path
 
     if profile:
         _name, home = _cron_profile_home(profile)

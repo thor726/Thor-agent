@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from thor_cli.active_sessions import try_acquire_active_session
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 from tui_gateway import server
 
 

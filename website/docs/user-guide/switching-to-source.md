@@ -83,7 +83,7 @@ refuses outside the worktree.
 `deactivate` restores the shell environment and removes the function when you finish.
 
 For test dependencies and manual environments, use the
-[development setup](../developer-guide/contributing.md).
+development setup.
 See [Package management](../reference/package-management.md) for selected Python
 generations and writable tool storage.
 

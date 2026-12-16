@@ -1,4 +1,4 @@
-import { randomUuid } from '@thor/shared'
+import { LOCAL_CONNECTION_ID, randomUuid } from '@thor/shared'
 
 import type { ThorApiRequest } from '@/global'
 import { dismissNotification } from '@/store/notifications'
@@ -100,7 +100,11 @@ function openGatedWindow(target: URL): Promise<{ ok: true }> {
  * until the handoff expires: a window that starts late, or one the user opens from the browser's
  * blocked-popup prompt, still signs in.
  */
-function openLaunchLinkWindow(target: URL, api: BrowserWindowOptions['api'], basePath: string): Promise<{ ok: true }> {
+function openLaunchLinkWindow(
+  target: URL,
+  api: BrowserWindowOptions['api'],
+  basePath: string
+): Promise<{ ok: true }> {
   const id = randomUuid()
   const channel = new BroadcastChannel(WINDOW_CHANNEL_PREFIX + id)
   const launch = new URL(`${basePath}/webapp/window`, window.location.origin)
@@ -115,11 +119,7 @@ function openLaunchLinkWindow(target: URL, api: BrowserWindowOptions['api'], bas
     const settle = (error?: Error) => {
       window.clearTimeout(deadline)
 
-      if (error) {
-        reject(error)
-      } else {
-        resolve({ ok: true })
-      }
+      if (error) {reject(error)} else {resolve({ ok: true })}
     }
 
     const close = (error?: Error) => {
@@ -133,32 +133,20 @@ function openLaunchLinkWindow(target: URL, api: BrowserWindowOptions['api'], bas
     const expiry = window.setTimeout(() => close(blocked), LATE_WINDOW_MS)
 
     channel.onmessage = event => {
-      if (closed) {
-        return
-      }
+      if (closed) {return}
 
       if (event.data?.type === 'ready' && !minting) {
         minting = true
         window.clearTimeout(deadline)
         dismissNotification(blocked.notificationId)
-        void api<{ ticket: string }>({ method: 'POST', path: '/api/webapp/window-ticket' })
-          .then(({ ticket }) => {
-            if (closed) {
-              return
-            }
-
-            channel.postMessage({ ticket })
-          })
-          .catch(error => {
-            if (closed) {
-              return
-            }
-
-            channel.postMessage({
-              error: 'Could not authorize this window. Try opening it again from the original tab.'
-            })
-            close(asError(error))
-          })
+        void api<{ ticket: string }>({ method: 'POST', path: '/api/webapp/window-ticket' }).then(({ ticket }) => {
+          if (closed) {return}
+          channel.postMessage({ ticket })
+        }).catch(error => {
+          if (closed) {return}
+          channel.postMessage({ error: 'Could not authorize this window. Try opening it again from the original tab.' })
+          close(asError(error))
+        })
       } else if (event.data?.type === 'done') {
         close()
       } else if (event.data?.type === 'error') {
@@ -183,43 +171,67 @@ export function announceWebappWindow(): void {
   const url = new URL(window.location.href)
   const id = url.searchParams.get(HELLO_PARAM)
 
-  if (id === null) {
-    return
-  }
-
+  if (id === null) {return}
   url.searchParams.delete(HELLO_PARAM)
   window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
 
-  if (!UUID_PATTERN.test(id)) {
-    return
-  }
-
+  if (!UUID_PATTERN.test(id)) {return}
   const channel = new BroadcastChannel(HELLO_CHANNEL_PREFIX + id)
   channel.postMessage({ type: 'ready' })
   channel.close()
+}
+
+/**
+ * Canonical cross-connection identity for a session pop-out, notification tag, or
+ * peer-sync ping: two gateways (or two profiles on one gateway) can hold the
+ * same stored session id without colliding.
+ */
+export function sessionWindowKey({
+  connectionId,
+  profile,
+  sessionId
+}: {
+  connectionId?: null | string
+  profile?: null | string
+  sessionId: string
+}): string {
+  const conn = connectionId?.trim() || LOCAL_CONNECTION_ID
+  const prof = profile?.trim() || 'default'
+
+  return JSON.stringify([conn, prof, sessionId.trim()])
 }
 
 /** The secondary-window URL showing one session, or null for an empty session id. */
 export function sessionWindowTarget(
   currentHref: string,
   sessionId: string,
-  opts?: { profile?: null | string; watch?: boolean }
+  opts?: { connectionId?: null | string; profile?: null | string; watch?: boolean }
 ): URL | null {
   const id = sessionId.trim()
 
-  if (!id) {
-    return null
-  }
-
+  if (!id) {return null}
   const target = new URL(currentHref)
   target.searchParams.set('win', 'secondary')
 
+  const connectionId = opts?.connectionId?.trim() || ''
+  const relayed = Boolean(connectionId && connectionId !== LOCAL_CONNECTION_ID)
+
+  if (relayed) {
+    target.searchParams.set('connectionId', connectionId)
+  } else {
+    target.searchParams.delete('connectionId')
+  }
+
   // Written out even for Default: without `?profile=` the window boots on
-  // this origin's saved default, which may be another profile.
+  // this origin's saved default, which may be another profile. When targeting
+  // another gateway without an explicit profile, drop any stale local profile
+  // from the opener's URL so the relayed gateway boots on its own default.
   const profile = opts?.profile?.trim()
 
   if (profile) {
     target.searchParams.set('profile', profile)
+  } else if (relayed) {
+    target.searchParams.delete('profile')
   }
 
   if (opts?.watch) {

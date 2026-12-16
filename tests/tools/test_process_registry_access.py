@@ -79,7 +79,7 @@ def test_compression_continuation_keeps_access(reg, monkeypatch):
 def test_resumed_api_run_keeps_access_after_compression(monkeypatch):
     """/v1/runs binds task_id to the conversation's live compression tip and the session key to a
     fresh run id, so after a rotation only the task's own lineage ties the caller to its process."""
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     monkeypatch.setattr("thor_cli.process_identity._update_supervised_pgids", lambda verb, pgids: None)
     registry = ProcessRegistry()
     monkeypatch.setattr(pr, "process_registry", registry)

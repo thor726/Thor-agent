@@ -75,6 +75,11 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
     body: provider =>
       `Your ${provider} privacy settings exclude every endpoint for this model. Change them on ${provider}, or choose another model.`
   },
+  data_policy_denied: {
+    title: "This chat needs a model that doesn't train on your data",
+    body: (provider, model) =>
+      `This chat holds a result from a connected app. ${model || 'This model'} on ${provider} may train on your data, so Thor didn't send it. Choose a model that doesn't, or start a new chat.`
+  },
   content_policy_blocked: {
     title: provider => `${provider} declined this message`,
     body: provider => `${provider}'s safety filter refused it. Edit the message and send it again.`
@@ -144,15 +149,15 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
     title: 'Your disk is full',
     body: "Thor couldn't save this conversation. Free up space, then retry."
   },
-  // Thor free tier. The body is normally the backend's own sentence (it names the wait
+  // Thor Labs free tier. The body is normally the backend's own sentence (it names the wait
   // and the way forward); these bodies stand in for an older backend that sent none.
   free_tier_disabled: {
     title: 'Sign in to keep chatting',
-    body: "Sign in with a Thor account to keep chatting, it's free."
+    body: "Sign in with a Thor Labs account to keep chatting, it's free."
   },
   free_tier_rate_limited: {
     title: 'Free allowance used up',
-    body: "It refreshes shortly. Sign in with a Thor account for a bigger allowance, it's free."
+    body: 'Sign in or sign up for Thor Market to keep going, or connect a different provider.'
   },
   free_tier_at_capacity: {
     title: 'Free tier is busy',
@@ -160,11 +165,11 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
   },
   free_tier_model_not_free: {
     title: 'This model needs a sign-in',
-    body: "Thor uses the free model for now. Sign in with a Thor account for more models, it's free."
+    body: "Thor uses the free model for now. Sign in with a Thor Labs account for more models, it's free."
   },
   free_tier_route: {
     title: "Can't reach the free model",
-    body: "Sign in with a Thor account, it's free."
+    body: "Sign in with a Thor Labs account, it's free, or check the NOUS_INFERENCE_BASE_URL setting."
   },
   free_tier_outage: {
     title: 'Free model is having trouble',
@@ -172,10 +177,10 @@ export const enErrorCodes: ThreadCopy['errorCodes'] = {
   },
   free_tier_refused: {
     title: 'Sign in to keep chatting',
-    body: 'Signing in with a Thor account is free.'
+    body: 'Signing in with a Thor Labs account is free.'
   },
   usage_window: {
     title: 'Included usage used up',
-    body: "Your plan's included usage is used up until it resets. Add credits in /topup to keep going."
+    body: "Your plan's included usage is used up until it resets. Add credits in /billing topup to keep going."
   }
 }

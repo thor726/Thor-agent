@@ -16,7 +16,7 @@ async def _owner(tmp_path, monkeypatch):
     from gateway.config import GatewayConfig
     from gateway.run import GatewayRunner
     from gateway.session_authority import initialize_session_authority
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     monkeypatch.setenv("THOR_HOME", str(tmp_path))
     runner = GatewayRunner(GatewayConfig(sessions_dir=tmp_path / "sessions"))
@@ -36,7 +36,7 @@ def _viewer():
 async def test_local_turn_runs_its_post_delivery_callbacks_after_settling(tmp_path, monkeypatch):
     from gateway.session_contract import Submission
     from gateway.session_local import create_local_session
-    from thor_state_runtime import get_session_admission
+    from persistence.sqlite.state.runtime import get_session_admission
 
     runner, authority, db = await _owner(tmp_path, monkeypatch)
     fired = []

@@ -9,7 +9,7 @@ import asyncio
 import threading
 import time
 
-from thor_state import SessionDB
+from persistence.sqlite.state.session_db import SessionDB
 
 
 def test_loop_thread_session_read_does_not_wait_for_a_stuck_writer(tmp_path):

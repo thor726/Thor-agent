@@ -105,8 +105,8 @@ def test_gateway_startup_takes_over_the_standalone_rooms(tmp_path, monkeypatch):
     import asyncio
     from types import SimpleNamespace
     from gateway import session_hosted_service, session_hosted_transport
-    from thor_state import SessionDB
-    from thor_state_runtime import begin_runtime_epoch
+    from persistence.sqlite.state.session_db import SessionDB
+    from persistence.sqlite.state.runtime import begin_runtime_epoch
 
     source = tmp_path / "shared-state.db"
     _standalone_room(source, "old-room")

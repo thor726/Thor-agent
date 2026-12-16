@@ -386,6 +386,11 @@ gateway:
     more_untracked: "\n... ve {count} tane daha"
     untracked_label: "**İzlenmeyen:**"
     truncated_note: "\n... (kesildi — toplam {lines} satır; özet için /diff --stat kullanın)"
+  mute:
+    unmuted: "🔊 Sessiz kaldırıldı — bu sohbeti tekrar dinliyorum."
+    usage: "Kullanım: `/mute [süre]` — örn. `/mute`, `/mute 30m`, `/mute 2h`."
+    muted_timed: "🔇 {remaining} süreyle sessize alındı. O zamana kadar bu sohbetteki mesajları yok sayacağım — eğik çizgi komutları çalışmaya devam eder ve tekrar `/mute` erken kaldırır."
+    muted_indefinite: "🔇 Sessize alındı. Tekrar `/mute` gönderene kadar bu sohbetteki mesajları yok sayacağım — eğik çizgi komutları çalışmaya devam eder."
   set_home:
     save_failed: "Ana kanal kaydedilemedi: {error}"
     success: "✅ Ana kanal **{name}** (ID: {chat_id}) olarak ayarlandı.\nCron işleri ve platformlar arası mesajlar buraya iletilecek."
@@ -436,6 +441,10 @@ gateway:
     source_line: "Kaynak: {source}; kategori sayıları yerel tahminlerdir."
     hint_all: "Skill ve araç seti başına maliyetler için /context all kullanın."
     cache_warm: "İstem önbelleği: {until} saatine kadar etkin ({remaining} kaldı; {ttl}, {confidence})."
+    # TODO(locale): translate cache_warming_off + cache_tier_pending + cache_learned (English fallback for now).
+    cache_warming_off: "Keep-alives: off (missed twice)."
+    cache_tier_pending: "Tier: 5m until the 5-minute cache first expires, then 1h."
+    cache_learned: "Learned: {rule}."
     cache_expired: "İstem önbelleği: {ago} önce sona erdi ({ttl}, {confidence}); sonraki mesaj tüm istemi yeniden işler."
     cache_maybe_warm: "İstem önbelleği: {until} saatine kadar hâlâ sıcak olabilir (en fazla {remaining} daha; {ttl}, {confidence})."
     cache_unknown_moved: "İstem önbelleği: bilinmiyor (son önbelleğe alınmış istekten beri rota, oturum veya bağlam değişti)."
@@ -4025,3 +4034,8 @@ shared:
   undo_rollback:
     list: "↶ Geri alınan turlarda değişen dosyalar: {files}. Kontrol noktalarını listelemek ve birini geri yüklemek için /rollback çalıştırın."
     more: "+{count} daha"
+
+# TODO(locale): translate commands.retired + commands.reload_usage (English fallback for now).
+commands:
+  retired: "`/{old}` is now `/{new}`."
+  reload_usage: "Usage: /reload <mcp|skills>\n/reload mcp — Reload MCP servers from config\n/reload skills — Re-scan ~/.thor/skills/ for newly installed or removed skills"

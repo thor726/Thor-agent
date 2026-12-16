@@ -30,7 +30,7 @@ def test_tui_worktree_quit_removes_only_a_clean_idle_tree(tmp_path, monkeypatch,
     from thor_cli import main_tui_launch, session_worktree
     from thor_cli.worktree_ops import _setup_worktree
     from thor_constants import get_thor_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)
@@ -84,7 +84,7 @@ def _quit_with(tmp_path, monkeypatch, prepare):
     from thor_cli import main_tui_launch, session_worktree
     from thor_cli.worktree_ops import _setup_worktree
     from thor_constants import get_thor_home
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
 
     repo = _repo(tmp_path)
     monkeypatch.chdir(repo)

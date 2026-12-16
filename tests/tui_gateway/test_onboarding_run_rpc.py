@@ -40,7 +40,7 @@ def test_state_answers_run_and_eligible(launched_under_work, monkeypatch):
     as_local_desktop_backend(monkeypatch)
     for var in ("OPENROUTER_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "NOUS_API_KEY"):
         monkeypatch.delenv(var, raising=False)
-    assert _call("onboarding.state")["result"] == {"run": False, "eligible": False, "session_id": None, "run_id": None}
+    assert _call("onboarding.state")["result"] == {"run": False, "eligible": False, "step": "preferences", "started": False, "session_id": None, "run_id": None}
 
     # Onboarding runs in the default profile, so its key is what makes the run eligible.
     (root / ".env").write_text("OPENROUTER_API_KEY=sk-or-test\n", encoding="utf-8")
@@ -50,7 +50,7 @@ def test_state_answers_run_and_eligible(launched_under_work, monkeypatch):
 def test_set_run_writes_the_root_config(launched_under_work):
     root, work = launched_under_work
 
-    assert _call("onboarding.set_run", {"run": True})["result"] == {"run": True, "eligible": False, "session_id": None, "run_id": None}
+    assert _call("onboarding.set_run", {"run": True})["result"] == {"run": True, "eligible": False, "step": "preferences", "started": False, "session_id": None, "run_id": None}
     assert _onboarding(root)["run"] is True
     assert "run" not in _onboarding(work)
     assert _call("onboarding.state")["result"]["run"] is True

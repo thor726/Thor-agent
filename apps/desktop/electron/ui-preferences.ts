@@ -18,6 +18,8 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
+import { rebaseWrite } from '../../shared/src/ui-preferences-merge'
+
 export const UI_PREFERENCES_FILE = 'ui-preferences.json'
 const KEY_PREFIXES = ['thor.desktop.', 'thor-desktop-', 'thor-onboarding-']
 const MAX_KEY_CHARS = 256
@@ -38,6 +40,9 @@ export interface UiPreferencesSnapshot {
 }
 
 export interface UiPreferencesWrite {
+  /** Per-key value the writer based its change on; the store rebases the
+   *  change onto its current value so a peer's unseen entries survive. */
+  bases?: Record<string, null | string>
   seed?: boolean
   values: Record<string, null | string>
 }
@@ -134,6 +139,14 @@ function mergeValues(current: Record<string, string>, write: UiPreferencesWrite)
       }
     } else if (value === null) {
       delete values[key]
+    } else if (write.bases && key in write.bases) {
+      const rebased = rebaseWrite(write.bases[key], values[key] ?? null, value)
+
+      if (rebased === null) {
+        delete values[key]
+      } else {
+        values[key] = rebased
+      }
     } else {
       values[key] = value
     }
@@ -144,7 +157,8 @@ function mergeValues(current: Record<string, string>, write: UiPreferencesWrite)
 
 /** The IPC payload, validated: anything else from a renderer is refused whole. */
 export function parseUiPreferencesWrite(payload: unknown): UiPreferencesWrite {
-  const { seed, values } = (payload && typeof payload === 'object' ? payload : {}) as {
+  const { bases, seed, values } = (payload && typeof payload === 'object' ? payload : {}) as {
+    bases?: unknown
     seed?: unknown
     values?: unknown
   }
@@ -163,7 +177,21 @@ export function parseUiPreferencesWrite(payload: unknown): UiPreferencesWrite {
     }
   }
 
-  return { seed: seed === true, values: values as Record<string, null | string> }
+  const cleanBases: Record<string, null | string> = {}
+
+  if (bases && typeof bases === 'object' && !Array.isArray(bases)) {
+    for (const [key, value] of Object.entries(bases)) {
+      if (key in (values as Record<string, unknown>) && (value === null || typeof value === 'string')) {
+        cleanBases[key] = value as null | string
+      }
+    }
+  }
+
+  return {
+    ...(Object.keys(cleanBases).length > 0 ? { bases: cleanBases } : {}),
+    seed: seed === true,
+    values: values as Record<string, null | string>
+  }
 }
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))

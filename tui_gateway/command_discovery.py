@@ -247,7 +247,8 @@ def command_catalog(load_cfg=None, module_loader=import_module, scope=None) -> d
         "commands": cat.commands,
         "categories": [{"name": c, "pairs": rows} for c, rows in cat.cat_map.items()],
         "skills": skills, "skill_count": len(skills), "warning": warning, "plugin_discovery_error": plugin_error,
-        "plugin_commands": cat.plugin_commands}
+        "plugin_commands": cat.plugin_commands,
+        "retired": module_loader("thor_cli.commands").retired_command_notices()}
 
 
 def slash_completions(text: str = "", scope=None) -> dict:

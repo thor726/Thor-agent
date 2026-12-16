@@ -43,6 +43,7 @@ const BILLING_QUERY_OPTIONS = {
 } as const
 
 export interface BillingSummaryItemView {
+  id?: string
   label: string
   tone?: 'muted' | 'primary'
   value: string
@@ -163,6 +164,7 @@ export interface BillingView {
   paymentRow?: BillingAccountRowView
   /** Current-plan card (Plan section). Absent until billing.state resolves. */
   plan?: BillingPlanCardView
+  planFootnote?: string
   /** Automatic-refill section row. */
   refillRow?: BillingAccountRowView
   status: 'loading' | 'logged_out' | 'normal' | 'refusal'
@@ -368,7 +370,7 @@ function noCardNotice(
   billing: BillingStateResponse,
   b: Translations['settings']['billing']
 ): BillingNoticeView | undefined {
-  if (billing.card) {
+  if (billing.card || billing.payment_method || billing.can_charge) {
     return undefined
   }
 
@@ -609,6 +611,24 @@ function paymentMethodRow(
   const card = billing.card
 
   if (!card) {
+    // A Link payment method is a payment method: name it and offer Manage,
+    // never the no-card warning. A chargeable account with no card shown
+    // manages its method on the portal the same way.
+    const link = billing.payment_method?.kind === 'link' ? billing.payment_method : null
+
+    if (link || billing.can_charge) {
+      return {
+        action: {
+          label: link ? b.state.paymentMethod.manageAction : b.state.paymentMethod.managePaymentMethodAction,
+          url: portalUrl
+        },
+        description: b.state.paymentMethod.description,
+        id: 'payment_method',
+        title: b.state.paymentMethod.title,
+        ...(link?.email ? { value: `Link · ${link.email}` } : {})
+      }
+    }
+
     // No card → a single "Add payment method" link, the way every other app does
     // it. The reason (buys/auto-refill are blocked) already leads the page as a
     // notice, so the row stays a bare call-to-action with no redundant status text.
@@ -621,7 +641,7 @@ function paymentMethodRow(
   }
 
   return {
-    action: { label: b.state.paymentMethod.updateAction, url: portalUrl },
+    action: { label: b.state.paymentMethod.manageAction, url: portalUrl },
     description: b.state.paymentMethod.description,
     id: 'payment_method',
     title: b.state.paymentMethod.title,
@@ -630,7 +650,7 @@ function paymentMethodRow(
 }
 
 function buyCreditsRow(billing: BillingStateResponse, b: Translations['settings']['billing']): BillingAccountRowView {
-  if (!billing.card) {
+  if (!billing.card && !billing.payment_method && !billing.can_charge) {
     // The no-card blocker is already spelled out by the page-level warn banner
     // (noCardNotice); repeating it here — emoji and all — just clutters the row,
     // so keep the plain "what buying does" line and let the controls sit disabled.
@@ -645,7 +665,7 @@ function buyCreditsRow(billing: BillingStateResponse, b: Translations['settings'
 
   const disabledReason = buyCreditsDisabledReason(billing, b)
 
-  if (disabledReason) {
+  if (disabledReason && !billing.is_admin) {
     return {
       description: disabledReason,
       id: 'buy_credits',
@@ -653,8 +673,11 @@ function buyCreditsRow(billing: BillingStateResponse, b: Translations['settings'
     }
   }
 
+  // Top-ups settle on the portal (ThorHub), never as an in-app charge from
+  // this page: the button is the portal door, presets stay as the amounts
+  // the portal offers.
   return {
-    action: { disabled: true, label: b.buyCredits.buyButton },
+    action: { label: b.buyCredits.portalAction ?? b.buyCredits.buyButton, url: billing.portal_url ?? FALLBACK_PORTAL_BILLING_URL },
     chips: billing.charge_presets.map(amount => ({ disabled: true, label: formatMoney(amount) })),
     description: b.state.buyCredits.description,
     id: 'buy_credits',
@@ -685,6 +708,7 @@ function autoReloadRow(billing: BillingStateResponse, b: Translations['settings'
 
   if (!autoReload.enabled) {
     return {
+      action: { label: b.autoReload.manage, url: billing.portal_url ?? FALLBACK_PORTAL_BILLING_URL },
       caption: b.state.autoRefill.turnOnCaption,
       description: autoRefillGeneric,
       id: 'auto_reload',

@@ -1636,13 +1636,13 @@ class TestApprovalTimeoutIsNotConsent:
         t = threading.Thread(target=_check)
         t.start()
 
-        # Wait for the queue entry to appear, then resolve.
-        for _ in range(200):
-            if mod._gateway_queues.get(self.SESSION_KEY):
-                break
+        # Wait for the queue entry, then resolve: a deny sent before the wait thread registers its queue is lost.
+        deadline = time.monotonic() + 30
+        while not mod._gateway_queues.get(self.SESSION_KEY):
+            assert time.monotonic() < deadline, "approval queue entry never appeared"
             time.sleep(0.005)
         mod.resolve_gateway_approval(self.SESSION_KEY, "deny")
-        t.join(timeout=5)
+        t.join(timeout=30)
         assert "r" in result_holder, "approval wait did not return after deny"
 
         r = result_holder["r"]

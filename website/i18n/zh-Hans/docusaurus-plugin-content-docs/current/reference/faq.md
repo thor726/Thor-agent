@@ -160,7 +160,7 @@ ls ~/.local/bin/thor
 
 Thor 要求 Python 3.14（`>=3.14,<3.15`），不是任意更新版本。
 源码安装脚本和软件包会提供相应的运行时。
-手动开发环境请按照 [开发指南](../developer-guide/contributing.md)准备。
+手动开发环境请按照 开发指南准备。
 不要在签名应用或容器内部替换 Python 来修复版本错误。
 
 #### 终端命令提示 `node: command not found`（或 `nvm`、`pyenv`、`asdf` 等）

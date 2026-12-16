@@ -22,7 +22,7 @@ def session_db(tmp_path):
     """Create a real SessionDB for testing."""
     os.environ["THOR_HOME"] = str(tmp_path / ".thor")
     os.makedirs(tmp_path / ".thor", exist_ok=True)
-    from thor_state import SessionDB
+    from persistence.sqlite.state.session_db import SessionDB
     db = SessionDB(db_path=tmp_path / ".thor" / "test_sessions.db")
     yield db
     db.close()

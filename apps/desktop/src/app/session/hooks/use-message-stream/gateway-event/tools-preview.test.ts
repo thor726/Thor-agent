@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { type GatewayEvent, JsonRpcGatewayClient } from '@thor/shared'
 import { afterEach, expect, it, vi } from 'vitest'
 

@@ -1,8 +1,8 @@
 """Import rows and retry receipt either commit together or not at all."""
 import sqlite3
 import pytest
-from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state import runtime as rt
 
 
 def test_import_rolls_back_rows_with_receipt_failure(tmp_path):

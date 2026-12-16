@@ -187,7 +187,64 @@ def _store_lock(path: Path) -> Iterator[Callable[[], bool]]:
             _release(lock_dir, token)
 
 
-def _merge(current: Mapping[str, str], changes: Mapping[str, Optional[str]], seed: bool) -> dict[str, str]:
+def _parse_json(raw: Optional[str]):
+    if raw is None:
+        return None
+    try:
+        value = json.loads(raw)
+    except (TypeError, ValueError):
+        return Ellipsis
+    return value if isinstance(value, (list, dict)) else Ellipsis
+
+
+def _rebase(base: Optional[str], theirs: Optional[str], mine: Optional[str]) -> Optional[str]:
+    """``mine`` rebased from ``base`` onto ``theirs`` (twin of ui-preferences-merge.ts)."""
+    if theirs == base:
+        return mine
+    sides = [_parse_json(base), _parse_json(theirs), _parse_json(mine)]
+    shape = next((side for side in sides if side is not None), None)
+    if shape is None or shape is Ellipsis or any(
+            side is Ellipsis or (side is not None and isinstance(side, list) != isinstance(shape, list))
+            for side in sides):
+        return mine
+    empty = [] if isinstance(shape, list) else {}
+    b, t, m = [side if side is not None else empty for side in sides]
+    if isinstance(shape, list):
+        key = lambda v: json.dumps(v, sort_keys=True, separators=(",", ":"))
+        base_keys, theirs_keys, mine_keys = [key(v) for v in b], [key(v) for v in t], [key(v) for v in m]
+        base_set, theirs_set, mine_set = set(base_keys), set(theirs_keys), set(mine_keys)
+
+        def reordered(keys, key_set):
+            kept = [k for k in keys if k in base_set]
+            kept_base = [k for k in base_keys if k in key_set]
+            return kept != kept_base
+
+        if reordered(theirs_keys, theirs_set) and not reordered(mine_keys, mine_set):
+            first, first_keys, second, second_keys = t, theirs_keys, m, mine_keys
+        else:
+            first, first_keys, second, second_keys = m, mine_keys, t, theirs_keys
+        removed = {k for k in base_keys if k not in theirs_set or k not in mine_set}
+        rebased, seen = [], set()
+        for item, k in zip(first, first_keys):
+            if k not in removed:
+                rebased.append(item)
+                seen.add(k)
+        for item, k in zip(second, second_keys):
+            if k not in seen and k not in base_set:
+                rebased.append(item)
+    else:
+        rebased = dict(t)
+        for name in set(b) | set(m):
+            if b.get(name, Ellipsis) != m.get(name, Ellipsis):
+                if name in m:
+                    rebased[name] = m[name]
+                else:
+                    rebased.pop(name, None)
+    return None if mine is None and not rebased else json.dumps(rebased, separators=(",", ":"))
+
+
+def _merge(current: Mapping[str, str], changes: Mapping[str, Optional[str]], seed: bool,
+           bases: Optional[Mapping[str, Optional[str]]] = None) -> dict[str, str]:
     values = dict(current)
     for key, value in changes.items():
         if seed:
@@ -196,12 +253,19 @@ def _merge(current: Mapping[str, str], changes: Mapping[str, Optional[str]], see
                 values.setdefault(key, value)
         elif value is None:
             values.pop(key, None)
+        elif bases is not None and key in bases:
+            rebased = _rebase(bases[key], values.get(key), value)
+            if rebased is None:
+                values.pop(key, None)
+            else:
+                values[key] = rebased
         else:
             values[key] = value
     return values
 
 
 def write_preferences(changes: Mapping[str, Optional[str]], *, seed: bool = False,
+                      bases: Optional[Mapping[str, Optional[str]]] = None,
                       path: Optional[Path] = None) -> dict:
     """Merge *changes* per key (``None`` deletes) and return the resulting snapshot.
 
@@ -214,7 +278,7 @@ def write_preferences(changes: Mapping[str, Optional[str]], *, seed: bool = Fals
     path.parent.mkdir(parents=True, exist_ok=True)
     with _store_lock(path) as still_ours:
         current, corrupt = _read(path)
-        values = _merge(current["values"], changes, seed)
+        values = _merge(current["values"], changes, seed, bases)
         if len(values) > MAX_KEYS or sum(len(k) + len(v) for k, v in values.items()) > MAX_TOTAL_CHARS:
             raise PreferencesError("preferences store is full")
         if values == current["values"] and (current["exists"] or not values):

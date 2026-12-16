@@ -1,8 +1,8 @@
 """A physical worker excludes its whole FIFO lineage; an explicit reset revokes orphan unknowns."""
 import pytest
 
-from thor_state import SessionDB
-import thor_state_runtime as rt
+from persistence.sqlite.state.session_db import SessionDB
+from persistence.sqlite.state import runtime as rt
 
 
 def test_physical_worker_excludes_logical_fifo_and_second_registration(tmp_path):

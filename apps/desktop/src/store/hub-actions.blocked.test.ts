@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, expect, test, vi } from 'vitest'
 
 vi.mock('@/thor', () => ({
@@ -56,7 +57,7 @@ test('the current CLI "Not installed:" tail parses into findings + trust', () =>
   // hard-block clause between "never" and "installs" (seen on a live arxiv install).
   const wrappedHardBlock = [
     'Not installed: the security scan found 9 high-risk pattern(s) in ',
-    "'thor726/thor-agent/skills/research/arxiv' (listed above). Thor never ",
+    "'NousResearch/thor-agent/skills/research/arxiv' (listed above). Thor never ",
     'installs unverified skills with high-risk findings, even with --force. Review '
   ]
 
