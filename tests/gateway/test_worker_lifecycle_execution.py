@@ -73,7 +73,7 @@ def test_worker_lifecycle_then_owner_successor_refuses_late_mutations(tmp_path):
                     proc.stdin.write(json.dumps(dict(home=str(home), url=url, session_id=sid, foreign=foreign,
                                                      ready=str(ready), receipt=str(receipt))) + '\n')
                     proc.stdin.flush()
-                    deadline = time.monotonic() + 60
+                    deadline = time.monotonic() + 120
                     while not ready.exists() and proc.poll() is None and time.monotonic() < deadline:
                         time.sleep(.05)
                     log.seek(0)

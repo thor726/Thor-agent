@@ -58,6 +58,9 @@ async def test_send_returns_without_waiting_on_typing():
 async def test_streaming_burst_collapses_to_one_chat_action_per_chat():
     """Every streamed chunk re-arms typing; within the interval that is one API call per chat."""
     adapter = _make_adapter()
+    # Collapse window wider than any loaded-runner burst duration: the count
+    # measures per-chat collapsing, not how fast 40 sends happen to run.
+    adapter._telegram_typing_retrigger_interval = 30.0
 
     for i in range(20):
         assert (await adapter.send("123", f"chunk {i}")).success

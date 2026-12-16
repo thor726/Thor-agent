@@ -40,7 +40,7 @@ def test_registry_grant_renames_and_deletes_only_its_own_served_profile(tmp_path
         process = subprocess.Popen([sys.executable, '-m', 'gateway.run'], cwd=root, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline, descriptor = time.monotonic() + 60, {}
+            deadline, descriptor = time.monotonic() + 120, {}
             while process.poll() is None and time.monotonic() < deadline:
                 try:
                     descriptor = control(home, 'identify')

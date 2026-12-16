@@ -32,7 +32,7 @@ def register(ctx):
         if gate.exists():
             from tests.waiting import wait_until
             try:
-                wait_until(lambda: gate.with_suffix(".open").exists(), timeout=5, what="the gate")
+                wait_until(lambda: gate.with_suffix(".open").exists(), timeout=30, what="the gate")
             except AssertionError:
                 pass
         with open(log, "a") as out:

@@ -92,11 +92,11 @@ def run_compress_case(tmp_path, mode, in_place):
                     with closing(sqlite3.connect(f'file:{home / "state.db"}?mode=ro', uri=True)) as db:
                         row = db.execute('SELECT status FROM session_admissions WHERE request_id=?', (text,)).fetchone()
                     return row and row[0] == 'terminal'
-                # 60s, not 30s: the first turn waits on a cold daemon, and a
+                # 120s, not 60s: a loaded main-CI runner had not reached the first turn waits on a cold daemon, and a
                 # loaded runner (rc.12 + local [safe-None]) had not reached
                 # HISTORY_0 terminal in 30s. The wait is a deadline, not a
                 # delay — a fast turn still returns in seconds.
-                await async_wait_until(terminal, timeout=60, what=f'{text} terminal')
+                await async_wait_until(terminal, timeout=120, what=f'{text} terminal')
                 return await call('session.resume', session_id=sid)
             history_count = 16
             for i in range(history_count):

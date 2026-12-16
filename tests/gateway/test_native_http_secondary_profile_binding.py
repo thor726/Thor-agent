@@ -39,7 +39,7 @@ def test_secondary_native_ticket_implicit_selectors_touch_only_the_secondary_hom
         process = subprocess.Popen([sys.executable, '-m', 'gateway.run'], cwd=root, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + 60
+            deadline = time.monotonic() + 120
             descriptor = {}
             while process.poll() is None and time.monotonic() < deadline:
                 try:

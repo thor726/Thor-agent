@@ -58,7 +58,7 @@ def multiplex_daemon(tmp_path, profiles=('warm', 'cold'), env=None):
         process = subprocess.Popen([sys.executable, '-m', 'gateway.run'], cwd=root, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + 60
+            deadline = time.monotonic() + 120
             descriptor = {}
             while process.poll() is None and time.monotonic() < deadline:
                 try:

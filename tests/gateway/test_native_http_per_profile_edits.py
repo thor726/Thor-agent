@@ -58,7 +58,7 @@ def test_per_profile_grants_edit_old_local_rows_of_their_own_profile(tmp_path):
         process = subprocess.Popen([sys.executable, '-m', 'gateway.run'], cwd=root, env=env,
                                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT)
         try:
-            deadline, descriptor = time.monotonic() + 60, {}
+            deadline, descriptor = time.monotonic() + 120, {}
             while process.poll() is None and time.monotonic() < deadline:
                 try:
                     descriptor = control(home, 'identify')

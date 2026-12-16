@@ -194,7 +194,7 @@ def test_local_goal_kickoff_is_judged_and_continued_by_the_gateway(tmp_path):
                              cwd=str(work)))['result']['session_id']
             kickoff = (await rpc(ws, 'slash.exec', session_id=sid, command='goal write the probe'))['result']
             await rpc(ws, 'prompt.submit', session_id=sid, input_id='kick', text=kickoff['message'])
-            deadline = time.monotonic() + 60
+            deadline = time.monotonic() + 120
             while True:
                 status = (await rpc(ws, 'slash.exec', session_id=sid, command='goal status'))['result']['output']
                 if status.startswith('✓'):

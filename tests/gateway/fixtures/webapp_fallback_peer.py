@@ -168,7 +168,7 @@ async def _native_session_list(runner, origin) -> bool:
     ticket = runner.session_ticket_store.mint(
         profile_id=authority.profile_id, subject="fixture-same-user", purpose="interactive")
     url = origin.replace("http:", "ws:") + "/api/ws"
-    async with connect(url, subprotocols=["thor-gateway-v1", f"thor-gateway-ticket.{ticket}"]) as ws:
+    async with connect(url, open_timeout=60, subprotocols=["thor-gateway-v1", f"thor-gateway-ticket.{ticket}"]) as ws:
         return "result" in await rpc(ws, "session.list")
 
 
