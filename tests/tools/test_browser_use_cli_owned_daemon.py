@@ -44,6 +44,8 @@ def fake_daemon(tmp_path):
                             env={**os.environ, **process_identity.spawn_env("browser-harness-daemon")})
     runtime = tmp_path / "runtime"
     runtime.mkdir()
+    wait_until(lambda: os.getsid(proc.pid) == proc.pid and process_identity.spawned_by_this_process(proc.pid),
+               timeout=30, interval=0.05, what="stand-in daemon identity")
     yield proc, runtime
     if proc.poll() is None:
         proc.kill()
