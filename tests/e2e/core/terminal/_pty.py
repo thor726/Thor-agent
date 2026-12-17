@@ -142,7 +142,7 @@ class PtyThor:
         env.update(
             HOME=str(self.home), THOR_HOME=str(self.thor_home), PYTHONPATH=str(REPO_ROOT),
             TMPDIR=str(root / "tmp"), TERM="xterm-256color", COLORTERM="truecolor",
-            PYTHONUNBUFFERED="1", THOR_STATE_DB_GUARD_BYPASS="1",
+            PYTHONUNBUFFERED="1", THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_DEFAULT_PLUGINS="1",
         )
         if "--tui" in argv_tail:
             # The prebuilt-bundle launch, as tui_pty does. A checkout launch first asks whether

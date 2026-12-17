@@ -103,7 +103,7 @@ class Board:
             # Children keep pytest's PYTEST_VERSION, which arms the live-DB guard against the scratch
             # HOME's own state.db; the whole tree is under ``root`` (asserted below), so let workers
             # open their real session store.
-            "THOR_STATE_DB_GUARD_BYPASS": "1", "THOR_DISABLE_LAZY_INSTALLS": "1",
+            "THOR_STATE_DB_GUARD_BYPASS": "1", "THOR_DISABLE_DEFAULT_PLUGINS": "1",
             **FAST_ENV, **self.env_extra,
         })
         assert env["THOR_HOME"].startswith(str(self.root))

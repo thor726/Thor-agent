@@ -70,7 +70,7 @@ def hermetic_env(home: Path, extra: dict[str, str] | None = None) -> dict[str, s
         no_proxy="127.0.0.1,localhost",
         # the live-DB guard treats $HOME/.thor/state.db of a pytest descendant as production;
         # this HOME is the test's own tmp dir (asserted above).
-        THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_LAZY_INSTALLS="1",
+        THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_DEFAULT_PLUGINS="1",
         THOR_ACCEPT_HOOKS="1",
     )
     env.update(extra or {})

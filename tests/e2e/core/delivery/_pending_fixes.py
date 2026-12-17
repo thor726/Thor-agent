@@ -62,7 +62,7 @@ def gap_open(pr: int) -> bool:
         (home / ".thor").mkdir(parents=True)
         env = {k: v for k, v in os.environ.items()
                if not k.startswith(("PYTEST_", "THOR_")) and not k.endswith("_API_KEY")}
-        env.update({"THOR_DISABLE_LAZY_INSTALLS": "1", "HOME": str(home), "THOR_HOME": str(home / ".thor"),
+        env.update({"THOR_DISABLE_DEFAULT_PLUGINS": "1", "HOME": str(home), "THOR_HOME": str(home / ".thor"),
                     "PYTHONPATH": str(REPO_ROOT), **extra_env})
         proc = subprocess.run([sys.executable, "-c", _PRELUDE + script], cwd=str(REPO_ROOT), env=env,
                               stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=120, check=False)

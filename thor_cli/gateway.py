@@ -1906,6 +1906,8 @@ def stop_profile_gateway() -> bool:
         return False
 
     pid = _owned_gateway_pid()
+    from gateway.status import _snapshot_gateway_children, reap_gateway_children
+    children = _snapshot_gateway_children(pid) if pid else []
     if pid is None:
         return False if get_running_pid() is not None else _reap_unsupervised_gateway_orphans()
 
@@ -1944,6 +1946,8 @@ def stop_profile_gateway() -> bool:
 
     if get_running_pid() is None:
         remove_pid_file()
+    if children and not _pid_exists(pid):
+        reap_gateway_children(children, parent_pid=pid)
 
     # Reap orphans from prior restarts whose pidfile entry was overwritten; skip the PID just killed.
     try:
