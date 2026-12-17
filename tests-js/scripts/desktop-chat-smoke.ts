@@ -105,6 +105,28 @@ export async function readMockPrompts(mockUrl: string): Promise<string[]> {
   return z.object({ receivedPrompts: z.array(z.string()) }).parse(await response.json()).receivedPrompts
 }
 
+async function dismissWelcome(page: Page): Promise<boolean> {
+  const renamed = page.getByRole('heading', { name: /got a new look/i })
+  const welcome = page.getByRole('heading', { exact: true, name: 'Welcome to Thor' })
+
+  if (await renamed.isVisible().catch(() => false)) {
+    await page.getByRole('button', { name: /get to work/i }).click()
+    await expect(renamed).toBeHidden({ timeout: 30_000 })
+
+    return true
+  }
+
+  if (await welcome.isVisible().catch(() => false)) {
+    await page.getByRole('button', { name: 'Make it yours' }).click()
+    await page.getByRole('button', { name: /get to work/i }).click()
+    await expect(welcome).toBeHidden({ timeout: 30_000 })
+
+    return true
+  }
+
+  return false
+}
+
 export async function waitForChatReady(page: Page, timeoutMs = 120_000): Promise<Locator> {
   // The visible editor is a contentEditable div. assistant-ui also renders an
   // aria-hidden, sr-only <textarea> that carries the composer binding: it is
@@ -121,42 +143,31 @@ export async function waitForChatReady(page: Page, timeoutMs = 120_000): Promise
 
   try {
     // The portal first-time welcome can cover the composer on a fresh install
-    // (and can land after it mounts). Complete it whenever it is up while
-    // waiting, exactly as the desktop core harness does.
+    // and can land after it mounts, so dismiss it repeatedly until the
+    // composer is visible, editable, and topmost. Hit-test without scrolling:
+    // never use a Playwright pointer action on the composer, whose
+    // actionability step scrolls the app's overflow-hidden ancestors and can
+    // leave the chat surface displaced.
     const deadline = Date.now() + timeoutMs
 
     for (;;) {
-      const renamed = page.getByRole('heading', { name: /got a new look/i })
-      const welcome = page.getByRole('heading', { exact: true, name: 'Welcome to Thor' })
+      await dismissWelcome(page).catch(() => false)
 
-      if (await renamed.isVisible().catch(() => false)) {
-        await page.getByRole('button', { name: /get to work/i }).click()
-        await expect(renamed).toBeHidden({ timeout: 30_000 })
-      } else if (await welcome.isVisible().catch(() => false)) {
-        await page.getByRole('button', { name: 'Make it yours' }).click()
-        await page.getByRole('button', { name: /get to work/i }).click()
-        await expect(welcome).toBeHidden({ timeout: 30_000 })
-      } else if (await composer.isVisible().catch(() => false)) {
+      const ready = await composer.isVisible().catch(() => false)
+        && await composer.isEditable().catch(() => false)
+        && await composer.evaluate(composerIsTopmost, undefined, { timeout: 1_000 }).catch(() => false)
+
+      if (ready) {
         break
       }
 
       if (Date.now() >= deadline) {
-        await composer.waitFor({ state: 'visible', timeout: 1_000 })
+        await expect.poll(async (): Promise<boolean> => composer.evaluate(composerIsTopmost), { timeout: 1_000 })
+          .toBe(true)
       }
 
       await page.waitForTimeout(250)
     }
-
-    await expect(composer).toBeEditable({ timeout: timeoutMs })
-    // Hit-test without scrolling: the composer's centre must reach the composer,
-    // not the boot/onboarding overlay. Never use a Playwright pointer action on
-    // the composer: its actionability step calls scrollIntoView (and its retries
-    // cycle end/center/start alignment), which scrolls the app's overflow-hidden
-    // ancestors. The v0.19.1 desktop's chat surface scrolled that way stays
-    // displaced, so its composer was never hittable again (every retry hit
-    // <html>, the chat surface or the composer dock, with this poll already true).
-    await expect.poll(async (): Promise<boolean> => composer.evaluate(composerIsTopmost), { timeout: timeoutMs })
-      .toBe(true)
   } catch (error) {
     throw new Error(`${(error as Error).message} -- composer not interactable `
       + `(composer-root=${await root.count()}, contenteditable=${await root.locator('[contenteditable]').count()}): `
@@ -185,7 +196,8 @@ function composerHasFocus(el: Element): boolean {
  * actions scroll the app (see waitForChatReady); focus({ preventScroll }) does
  * neither, and the topmost check still proves a user could reach it.
  */
-async function focusComposer(composer: Locator): Promise<void> {
+async function focusComposer(page: Page, composer: Locator): Promise<void> {
+  await dismissWelcome(page).catch(() => false)
   await expect.poll(async (): Promise<boolean> => composer.evaluate(composerIsTopmost), {
     timeout: 15_000, message: 'The composer must be the topmost element at its centre before typing',
   }).toBe(true)
@@ -347,7 +359,7 @@ export async function runDesktopChatSmoke(page: Page, options: DesktopChatSmokeO
     if (expectCommit) { assertChatCommit(identity, expectCommit, options.provenanceCommit, options.reusedBuildCommit) }
     const beforeIds = (await readTranscript(page)).map((message: TranscriptMessage): string => message.id)
     const before = (await observe()).length
-    await focusComposer(composer)
+    await focusComposer(page, composer)
     // The app persists its composer draft across launches, so a checkpoint that
     // types on top of a restored draft can submit the PREVIOUS checkpoint's text
     // (proved: the update window's turn carried the root checkpoint's prompt) and
