@@ -373,6 +373,16 @@ export async function runDesktopChatSmoke(page: Page, options: DesktopChatSmokeO
       timeout: 15_000, message: 'The composer must be empty before the checkpoint types (a restored draft must not survive)',
     }).toBe('')
     await page.keyboard.type(prompt)
+
+    if (!(await composerText(composer)).includes(prompt)) {
+      // Focus can be stolen while a fresh desktop settles; retry typing once
+      // after refocusing and clearing, then keep the strict assertion below.
+      await focusComposer(page, composer)
+      await page.keyboard.press('ControlOrMeta+A')
+      await page.keyboard.press('Delete')
+      await page.keyboard.type(prompt)
+    }
+
     // The composer clears on submit whether or not a turn was ever started, so
     // the clear-poll below passes vacuously when the editor refused the input.
     // Prove the typing landed before trusting anything downstream of Enter.
