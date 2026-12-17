@@ -197,10 +197,26 @@ function composerHasFocus(el: Element): boolean {
  * neither, and the topmost check still proves a user could reach it.
  */
 async function focusComposer(page: Page, composer: Locator): Promise<void> {
-  await dismissWelcome(page).catch(() => false)
-  await expect.poll(async (): Promise<boolean> => composer.evaluate(composerIsTopmost), {
-    timeout: 15_000, message: 'The composer must be the topmost element at its centre before typing',
-  }).toBe(true)
+  // The welcome can land after waitForChatReady proved the composer topmost,
+  // so keep dismissing it until the composer is topmost again.
+  const deadline = Date.now() + 60_000
+
+  for (;;) {
+    await dismissWelcome(page).catch(() => false)
+
+    if (await composer.evaluate(composerIsTopmost, undefined, { timeout: 1_000 }).catch(() => false)) {
+      break
+    }
+
+    if (Date.now() >= deadline) {
+      await expect.poll(async (): Promise<boolean> => composer.evaluate(composerIsTopmost), {
+        timeout: 1_000, message: 'The composer must be the topmost element at its centre before typing',
+      }).toBe(true)
+    }
+
+    await page.waitForTimeout(250)
+  }
+
   await composer.evaluate((el: Element): void => { (el as HTMLElement).focus({ preventScroll: true }) })
   await expect.poll(async (): Promise<boolean> => composer.evaluate(composerHasFocus), {
     timeout: 15_000, message: 'The composer must hold focus before typing',

@@ -1252,23 +1252,7 @@ def test_asset_listing_finds_draft_beyond_first_page(tmp_path, monkeypatch):
     assert info == {"size": 12, "sha256": hashlib.sha256(b"pinned bytes").hexdigest()}
 
 
-class Bare422UploadGh(RecordingGh):
-    """RecordingGh whose uploads die with the bare HTTP 422 `gh api`
-    prints — no "already exists" in stderr, no body on stdout."""
-
-    def __init__(self):
-        super().__init__()
-        self.uploads = 0
-
-    def __call__(self, args, capture_output=True, text=True):
-        if args[1:3] == ["api", "--method"] and args[3] == "POST":
-            self.uploads += 1
-            return subprocess.CompletedProcess(
-                args, 1, "", "gh: Validation Failed (HTTP 422)")
-        return super().__call__(args, capture_output=capture_output, text=text)
-
-
-def test_put_refuses_asset_at_github_size_limit_without_uploading(tmp_path, monkeypatch):
+def test_put_splits_asset_at_github_size_limit_instead_of_refusing(tmp_path, monkeypatch):
     # Regression (stable release rc.13-v0.23.6, run 47231143019): the
     # win32-x64 Store MSIX died staging with `gh: Validation Failed
     # (HTTP 422)` — the file was over GitHub's 2 GiB per-asset cap,
@@ -1277,21 +1261,18 @@ def test_put_refuses_asset_at_github_size_limit_without_uploading(tmp_path, monk
     # in ~1s with `{"field": "size", "message": "size must be less than
     # 2147483648"}`, while the exact failing asset name uploads fine at
     # 26 bytes, and the win32-arm64 MSIX at 1,876,662,632 bytes landed in
-    # the same archive). The transport must refuse an over-limit file
-    # locally, before any API call, with the size in the error — never
-    # let a full build leg die on the opaque 422.
+    # the same archive). rc.4 hit it again at 2,853,902,286 bytes: the
+    # transport now splits an over-limit object into .partNNN slices
+    # under the cap instead of refusing it.
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
-    gh = Bare422UploadGh()
+    monkeypatch.setattr(gh_assets, "file_sha256", lambda path: "0" * 64)
+    gh = NoReadUploadGh()
     source = tmp_path / "input"
     source.write_bytes(b"")
     os.truncate(source, 2_147_483_648)
     assert source.stat().st_size == 2_147_483_648
-    with pytest.raises(gh_assets.ArchiveError) as excinfo:
-        gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh)
-    assert "2 GiB" in str(excinfo.value)
-    assert "2147483648" in str(excinfo.value)
-    assert gh.calls == []
-    assert gh.uploads == 0
+    gh_assets.put("upstream/sha256/aaaa", str(source), immutable=True, runner=gh, sleep=lambda _: None)
+    assert gh.uploads == 2  # two slices, each under the cap
 
 
 class NoReadUploadGh(RecordingGh):
@@ -1578,3 +1559,24 @@ def test_ensure_release_does_not_create_when_a_draft_exists():
     assert gh.views == 0
     assert gh.creates == 0
     assert gh.lists >= 1
+
+
+def test_put_splits_an_object_over_the_asset_cap_and_download_reassembles(tmp_path, monkeypatch):
+    # rc.4: the win32 Store MSIX (~2.9 GB) cannot be one GitHub release asset.
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    monkeypatch.setattr(gh_assets, "_PART_BYTES", 10)
+    monkeypatch.setattr(gh_assets, "_SPLIT_AT_BYTES", 10)
+    gh = FakeGh()
+    payload = bytes(range(25))
+    source = tmp_path / "Store-ThorBundled-0.24.0-win-x64.msix"
+    source.write_bytes(payload)
+    key = "releases/tag/rc.5-v0.24.0/Store-ThorBundled-0.24.0-win-x64.msix"
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)
+    gh_assets.put(key, str(source), immutable=True, runner=gh, sleep=lambda _: None)  # idempotent
+    assert set(gh.releases["ci-archive"]) == {
+        gh_assets.asset_name_for(gh_assets.part_key(key, index)) for index in (1, 2, 3)}
+    assert gh_assets.get_bytes(key, runner=gh) == payload
+    target = tmp_path / "out" / source.name
+    gh_assets.download(key, target, expected_size=len(payload),
+                       expected_sha256=hashlib.sha256(payload).hexdigest(), runner=gh)
+    assert target.read_bytes() == payload

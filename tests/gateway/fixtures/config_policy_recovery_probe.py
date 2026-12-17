@@ -30,7 +30,8 @@ def probe(tmp_path):
     config.write_text(json.dumps(cfg))
     before = config.read_bytes()
     env = {k: os.environ[k] for k in ('PATH', 'LANG', 'TZ', 'SYSTEMROOT') if k in os.environ}
-    env.update(HOME=str(user), USERPROFILE=str(user), THOR_HOME=str(home), PYTHONPATH=str(root))
+    env.update(HOME=str(user), USERPROFILE=str(user), THOR_HOME=str(home), PYTHONPATH=str(root),
+               THOR_DISABLE_DEFAULT_PLUGINS='1')
     sessions, pids, snapshots = {}, [], {}
     params = {s: dict(request_id=s, cwd=str(home), model='gpt-5-' + s, provider='custom:' + s,
                      toolsets=[]) for s in keys}
@@ -104,9 +105,13 @@ def probe(tmp_path):
         # backups/config/ holds byte-exact copies of config.yaml itself (last-known-good recovery,
         # #109463); the invariant here is that the DAEMON never persists credentials elsewhere.
         backups = home / 'backups' / 'config'
+        def _leaks(p):
+            try:
+                return any(k.encode() in p.read_bytes() for k in keys.values())
+            except OSError:
+                return False  # vanished between rglob and read (a concurrent writer's temp file)
         leaks = [str(p.relative_to(home)) for p in home.rglob('*') if p.is_file() and p != config
-                 and backups not in p.parents
-                 and any(k.encode() in p.read_bytes() for k in keys.values())]
+                 and backups not in p.parents and _leaks(p)]
         assert not leaks, leaks
         return {'pids': pids, 'requests': 4, 'concurrent_inline_keys': True, 'restart_actual_inference': True,
                 'frozen_endpoint_key': True, 'creation_retry_identity': True, 'changed_key_refused': True,

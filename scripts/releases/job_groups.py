@@ -104,12 +104,14 @@ def excuse_starved_phase_smoke(required: list[str], needs: dict, *,
     ``build_starved`` (the darwin build leg never got a runner, so the smoke
     had nothing to install) or ``smoke_starved`` (the build passed but the
     smoke legs never got a runner) excuses ``smoke-darwin-arm64`` — but only
-    when its recorded result really is ``skipped``. A smoke that ran and
-    failed still blocks, and any other job is untouched.
+    when its recorded result proves it never ran: ``skipped``, or the
+    ``abandoned``/``cancelled`` a starved reusable-workflow call reports in
+    ``needs.*.result`` (rc.4: smoke starved, result ``abandoned``). A smoke
+    that ran and failed still blocks, and any other job is untouched.
     """
     if not (build_starved or smoke_starved) or "smoke-darwin-arm64" not in required:
         return required
-    if (needs.get("smoke-darwin-arm64") or {}).get("result") != "skipped":
+    if (needs.get("smoke-darwin-arm64") or {}).get("result") not in ("skipped", "abandoned", "cancelled"):
         raise ValueError("Release blocked: smoke-darwin-arm64 did not skip after starvation")
     print("::warning::smoke-darwin-arm64 excused in the phase result: the macOS legs "
           "starved (no runner); the release proceeds without a tested macOS artifact")

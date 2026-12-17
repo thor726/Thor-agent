@@ -241,17 +241,53 @@ class _TransferMismatch(ValueError):
     """A completed download whose size or SHA256 disagrees with its receipt."""
 
 
+# Keep in sync with gh_assets._PART_BYTES: an object too large for one
+# GitHub release asset is staged as ``<key>.partNNN`` slices.
+_PART_BYTES = 1_800_000_000
+
+
 def download_public_object(base: str, key: str, file: Path, *, expected_size: int, expected_sha256: str) -> None:
-    _download_url(public_artifact_url(base, key), file, lambda _attempt: {},
-                  expected_size=expected_size, expected_sha256=expected_sha256)
+    try:
+        _download_url(public_artifact_url(base, key), file, lambda _attempt: {},
+                      expected_size=expected_size, expected_sha256=expected_sha256)
+    except PublicFetchError as error:
+        if error.status != 404 or expected_size < 2_147_483_648:
+            raise
+        # Staged split: fetch each slice, reassemble, verify the whole.
+        import tempfile
+        file = Path(file)
+        file.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=file.parent) as directory:
+            assembled = Path(directory) / "assembled"
+            digest = hashlib.sha256()
+            total = 0
+            with assembled.open("wb") as out:
+                for index in range(1, -(-expected_size // _PART_BYTES) + 1):
+                    part_size = min(_PART_BYTES, expected_size - (index - 1) * _PART_BYTES)
+                    part = Path(directory) / f"part{index:03d}"
+                    _download_url(public_artifact_url(base, f"{key}.part{index:03d}"), part,
+                                  lambda _attempt: {}, expected_size=part_size, expected_sha256=None)
+                    with part.open("rb") as stream:
+                        while chunk := stream.read(1024 * 1024):
+                            digest.update(chunk)
+                            total += len(chunk)
+                            out.write(chunk)
+                    part.unlink()
+            if total != expected_size or digest.hexdigest() != expected_sha256:
+                raise _TransferMismatch(f"Artifact checksum mismatch: {key}")
+            assembled.replace(file)
 
 
 def _download_url(url: str, file: Path, request_headers: Callable[[int], dict[str, str]],
-                  *, expected_size: int, expected_sha256: str) -> None:
-    """Publish a download locally only after its exact receipt matches."""
+                  *, expected_size: int, expected_sha256: str | None) -> None:
+    """Publish a download locally only after its exact receipt matches.
+
+    ``expected_sha256=None`` is a split-object slice: its exact size is
+    checked here and the whole object's digest by the caller."""
     import tempfile
 
-    if type(expected_size) is not int or expected_size < 0 or not re.fullmatch(r"[a-f0-9]{64}", expected_sha256):
+    if type(expected_size) is not int or expected_size < 0 or (
+            expected_sha256 is not None and not re.fullmatch(r"[a-f0-9]{64}", expected_sha256)):
         raise ValueError("Invalid artifact size or SHA256")
     file = Path(file)
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -273,7 +309,8 @@ def _download_url(url: str, file: Path, request_headers: Callable[[int], dict[st
                     if size > expected_size:
                         raise _TransferMismatch(f"Artifact checksum mismatch: {parsed.path}")
                     output.write(chunk)
-            if size != expected_size or digest.hexdigest() != expected_sha256:
+            if size != expected_size or (expected_sha256 is not None
+                                          and digest.hexdigest() != expected_sha256):
                 raise _TransferMismatch(f"Artifact checksum mismatch: {parsed.path}")
             temporary.replace(file)
             return

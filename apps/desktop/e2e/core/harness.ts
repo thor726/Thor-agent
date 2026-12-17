@@ -81,7 +81,17 @@ export function createCoreSandbox(label: string): CoreSandbox {
       stopSandboxGatewayDaemons(root, thorHome)
 
       if (!process.env.THOR_E2E_CORE_KEEP) {
-        fs.rmSync(root, { recursive: true, force: true })
+        // A just-stopped backend can still be flushing into the sandbox;
+        // ENOTEMPTY here is a cleanup race, not a spec verdict.
+        try {
+          fs.rmSync(root, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 })
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOTEMPTY') {
+            throw error
+          }
+
+          console.warn(`cleanup: sandbox ${root} still busy, leaving it for the runner to discard`)
+        }
       }
     }
   }

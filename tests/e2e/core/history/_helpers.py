@@ -327,7 +327,7 @@ def child_env(home: Path, thor_home: Path, workdir: Path) -> dict[str, str]:
         THOR_TEST_ISOLATION=str(thor_home),
         # The child's state.db IS this test's sandbox db; the live-DB guard would refuse it
         # because a pytest ancestor is present.
-        THOR_STATE_DB_GUARD_BYPASS="1",
+        THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_DEFAULT_PLUGINS="1",
         PYTHONPATH=str(REPO_ROOT), PYTHONUNBUFFERED="1", NO_COLOR="1", TMPDIR=str(home),
         TZ="UTC", LANG="C.UTF-8", PYTHONHASHSEED="0",
     )

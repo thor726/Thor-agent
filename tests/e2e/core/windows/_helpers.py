@@ -75,6 +75,9 @@ class WinHome:
             # The child's state.db lives under tmp_path; under a pytest ancestor the live-DB
             # guard would refuse it. Documented child-process escape hatch (tests/conftest.py).
             "THOR_STATE_DB_GUARD_BYPASS": "1",
+            # No detached default-plugin installer: it outlives gateway stop
+            # (survivor scan) and starves cold boots into the ensure deadline.
+            "THOR_DISABLE_DEFAULT_PLUGINS": "1",
         })
         env.update(self.extra_env)
         env.update(extra or {})

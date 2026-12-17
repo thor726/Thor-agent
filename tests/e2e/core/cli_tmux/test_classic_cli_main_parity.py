@@ -35,6 +35,9 @@ from tests.fakes.fake_llm_provider import FakeLLMServer, Text, ToolCall
 
 pytestmark = [
     pytest.mark.platforms("linux"),  # the harness finds and reaps processes through /proc
+    # Cleanup SIGTERMs whatever still runs against this test's own THOR_HOME;
+    # the gateway daemon is detached, so it sits outside the test subtree.
+    pytest.mark.live_system_guard_bypass,
 ]
 
 MARKDOWN_REPLY = ("# Heading Two\n\nSome intro text for the markdown check.\n\n- alpha item\n- beta item\n"

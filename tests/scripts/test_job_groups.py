@@ -97,6 +97,11 @@ def test_excuse_starved_phase_smoke_drops_only_a_skipped_darwin_smoke():
                     {"build_starved": True, "smoke_starved": True}):
         excused = excuse_starved_phase_smoke(required, skipped, **starved)
         assert excused == [job for job in required if job != "smoke-darwin-arm64"], starved
+    # rc.4: the starved smoke call reported ``abandoned`` in needs, not ``skipped``.
+    for result in ("abandoned", "cancelled"):
+        excused = excuse_starved_phase_smoke(
+            required, {"smoke-darwin-arm64": {"result": result}}, smoke_starved=True)
+        assert excused == [job for job in required if job != "smoke-darwin-arm64"], result
     # Without starvation, or with a smoke that ran and failed, nothing is excused.
     assert excuse_starved_phase_smoke(required, skipped) == required
     with pytest.raises(ValueError, match="smoke-darwin-arm64 did not skip"):

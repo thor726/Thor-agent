@@ -81,7 +81,7 @@ def _minimal_env(home: Path, thor_home: Path, token: str, extra: dict[str, str] 
         # The child's HOME *is* the sandbox, so its "real" root (expanduser('~')/.thor) is the tmp
         # home and the pytest-ancestry live-DB guard would refuse every open. The guard exists to keep
         # tests off the operator's state.db; Backend.start() asserts the sandbox is outside it.
-        THOR_STATE_DB_GUARD_BYPASS="1",
+        THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_DEFAULT_PLUGINS="1",
     )
     env.update(extra or {})
     return env

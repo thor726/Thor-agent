@@ -118,12 +118,18 @@ def _placed(home: Path, entry) -> Path:
     return home / "cache" / f"default-plugins.placed-{entry.name}"
 
 
+def _env_disabled() -> bool:
+    """The env opt-outs: the narrow default-plugins switch, or the broad lazy-install one."""
+    return any(os.environ.get(name, "").strip().lower() in ("1", "true", "yes")
+               for name in ("THOR_DISABLE_DEFAULT_PLUGINS", "THOR_DISABLE_LAZY_INSTALLS"))
+
+
 def fetch_policy(home: Path) -> str:
     """``"allowed"``, ``"denied"`` (``security.allow_lazy_installs`` off, or the env opt-out) or
     ``"unreadable"`` for *home* (managed overlay applied). Nothing is fetched unless allowed, but an
     unreadable config keeps the home owed, so a repaired file is picked up. Read without binding the
     profile: a whole-profile bind at boot would freeze the launch environment before boot sets it up."""
-    if os.environ.get("THOR_DISABLE_DEFAULT_PLUGINS", "").strip().lower() in ("1", "true", "yes") or os.environ.get("THOR_DISABLE_LAZY_INSTALLS", "").strip().lower() in ("1", "true", "yes"):
+    if _env_disabled():
         return "denied"
     from gateway.config_loader import read_yaml_layers
     try:
@@ -255,7 +261,7 @@ def spawn_install(home: Optional[Path] = None) -> bool:
     from thor_cli._subprocess_compat import IS_WINDOWS
     from pm.environments import dependency_home_root
     from pm.paths import install_root
-    if os.environ.get("THOR_DISABLE_LAZY_INSTALLS") == "1":
+    if _env_disabled():
         return False
     root = Path(dependency_home_root())
     if home is not None and fetch_policy(home) == "denied":
@@ -328,7 +334,7 @@ def step_install_default_plugins() -> dict:
     from pm.environments import dependency_home_root
     from pm.plugins_state import dependency_homes
     try:
-        if all(fetch_policy(home) == "denied" for home in dependency_homes()):
+        if _env_disabled() or all(fetch_policy(home) == "denied" for home in dependency_homes()):
             return {"ok": True, "skipped": "lazy-installs-disabled"}
         settled = _state(Path(dependency_home_root()), "settled")
         if settled.is_file() and settled.read_text(encoding="utf-8-sig").strip() == _identity():

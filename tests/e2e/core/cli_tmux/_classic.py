@@ -184,6 +184,8 @@ class ClassicHome:
             "HOME": str(self.home), "THOR_HOME": str(self.thor_home), "PYTHONPATH": str(REPO_ROOT),
             # The child's state.db IS this tmp home's db; the live-DB guard would refuse it under pytest.
             "THOR_STATE_DB_GUARD_BYPASS": "1", "PYTHONFAULTHANDLER": "1", "NO_GCE_CHECK": "True",
+            # No detached default-plugin installer leaking past cleanup's kill sweep.
+            "THOR_DISABLE_DEFAULT_PLUGINS": "1",
         })
         env.update(self.extra_env)
         return env

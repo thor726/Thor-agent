@@ -456,6 +456,23 @@ _MAX_UPLOAD_ATTEMPTS = 4
 _GITHUB_RELEASE_ASSET_MAX_BYTES = 2_147_483_648
 
 
+# An object at/over the per-asset cap (the win32 Store MSIX is ~2.9 GB) is
+# staged as ``<key>.part001`` ... slices of this size and reassembled on
+# download; the receipt still names the whole object and its digest.
+_PART_BYTES = 1_800_000_000
+# Split only what one asset cannot hold; smaller objects keep their
+# single-asset name exactly as before.
+_SPLIT_AT_BYTES = _GITHUB_RELEASE_ASSET_MAX_BYTES
+
+
+def part_key(key: str, index: int) -> str:
+    return f"{key}.part{index:03d}"
+
+
+def part_count(size: int) -> int:
+    return -(-size // _PART_BYTES)
+
+
 def _check_asset_size(key: str, size: int) -> None:
     """Refuse an asset GitHub cannot accept, before any upload is tried."""
     if size >= _GITHUB_RELEASE_ASSET_MAX_BYTES:
@@ -591,7 +608,34 @@ def _upload_with_retries(release_id: int, key: str, asset: str, source: Path,
 def put(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
         runner: Runner = subprocess.run,
         sleep: Callable[[float], None] = time.sleep) -> None:
-    """Upload one archive object; identical bytes are an idempotent retry."""
+    """Upload one archive object; identical bytes are an idempotent retry.
+
+    An object too large for one release asset is split into ``.partNNN``
+    slices (see _PART_BYTES); download() reassembles it."""
+    source = Path(file)
+    size = source.stat().st_size
+    if size < _SPLIT_AT_BYTES:
+        _put_one(key, file, immutable=immutable, tag=tag, runner=runner, sleep=sleep)
+        return
+    with tempfile.TemporaryDirectory() as directory, source.open("rb") as stream:
+        for index in range(1, part_count(size) + 1):
+            part = Path(directory) / f"part{index:03d}"
+            remaining = min(_PART_BYTES, size - (index - 1) * _PART_BYTES)
+            with part.open("wb") as out:
+                while remaining:
+                    chunk = stream.read(min(8 * 1024 * 1024, remaining))
+                    if not chunk:
+                        raise ArchiveError(f"Archive source shrank while splitting: {key}")
+                    out.write(chunk)
+                    remaining -= len(chunk)
+            _put_one(part_key(key, index), str(part), immutable=immutable, tag=tag,
+                     runner=runner, sleep=sleep)
+    print(f"OK gh-archive: {key} ({size} bytes in {part_count(size)} parts)")
+
+
+def _put_one(key: str, file: str, *, immutable: bool = False, tag: str | None = None,
+             runner: Runner = subprocess.run,
+             sleep: Callable[[float], None] = time.sleep) -> None:
     name = release_tag(tag)
     asset = asset_name_for(key)
     source = Path(file)
@@ -723,8 +767,19 @@ def get_bytes(key: str, *, tag: str | None = None,
     """Return the object bytes, or None when the asset does not exist."""
     name = release_tag(tag)
     asset = asset_name_for(key)
-    if asset not in _assets(name, runner, sleep):
-        return None
+    listing = _assets(name, runner, sleep)
+    if asset not in listing:
+        if asset_name_for(part_key(key, 1)) not in listing:
+            return None
+        body = b""
+        index = 1
+        while asset_name_for(part_key(key, index)) in listing:
+            part = get_bytes(part_key(key, index), tag=tag, runner=runner, sleep=sleep)
+            if part is None:
+                return None
+            body += part
+            index += 1
+        return body
     with tempfile.TemporaryDirectory() as directory:
         _download_asset(runner, name, asset, directory, sleep)
         downloaded = Path(directory) / asset
@@ -738,6 +793,31 @@ def download(key: str, path: Path, *, expected_size: int, expected_sha256: str,
     name = release_tag(tag)
     asset = asset_name_for(key)
     path.parent.mkdir(parents=True, exist_ok=True)
+    if expected_size >= _SPLIT_AT_BYTES and asset not in _assets(name, runner, sleep):
+        # Staged split (see put): fetch each slice, reassemble, then the
+        # whole-object size + digest below bind the result.
+        with tempfile.TemporaryDirectory(dir=path.parent) as directory:
+            assembled = Path(directory) / "assembled"
+            digest = hashlib.sha256()
+            total = 0
+            with assembled.open("wb") as out:
+                for index in range(1, part_count(expected_size) + 1):
+                    part_size = min(_PART_BYTES, expected_size - (index - 1) * _PART_BYTES)
+                    part_asset = asset_name_for(part_key(key, index))
+                    _download_asset(runner, name, part_asset, directory, sleep)
+                    part = Path(directory) / part_asset
+                    if not part.is_file() or part.stat().st_size != part_size:
+                        raise ArchiveError(f"Archive part size mismatch: {part_key(key, index)}")
+                    with part.open("rb") as stream:
+                        while chunk := stream.read(8 * 1024 * 1024):
+                            digest.update(chunk)
+                            total += len(chunk)
+                            out.write(chunk)
+                    part.unlink()
+            if total != expected_size or digest.hexdigest() != expected_sha256:
+                raise ArchiveError(f"Archive digest mismatch: {key}")
+            assembled.replace(path)
+        return
     with tempfile.TemporaryDirectory(dir=path.parent) as directory:
         # A concurrent run's upload can replace the asset between
         # listing and download (HTTP 404 on the old asset id);
@@ -750,6 +830,6 @@ def download(key: str, path: Path, *, expected_size: int, expected_sha256: str,
             raise ArchiveError(f"Archive asset missing after download: {key}")
         if downloaded.stat().st_size != expected_size:
             raise ArchiveError(f"Archive size mismatch: {key}")
-        if hashlib.sha256(downloaded.read_bytes()).hexdigest() != expected_sha256:
+        if file_sha256(downloaded) != expected_sha256:
             raise ArchiveError(f"Archive digest mismatch: {key}")
         downloaded.replace(path)

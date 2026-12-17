@@ -275,3 +275,13 @@ def test_a_retry_that_removed_our_leftover_and_then_failed_stays_owed(tmp_path, 
     assert default_plugins.install_defaults(home, entries=entries)["owed"] == ["accent-picker"]
     assert attempts == ["accent-picker"] * 3, "a tree we removed was read as the user's removal"
 
+
+
+def test_the_narrow_env_switch_stops_the_detached_installer(monkeypatch):
+    # rc.4: helpers set THOR_DISABLE_DEFAULT_PLUGINS, but spawn_install only
+    # honoured the broad lazy-install switch, so the installer still leaked
+    # into e2e homes (gateway survivors, vanished catalog files).
+    monkeypatch.setenv("THOR_DISABLE_DEFAULT_PLUGINS", "1")
+    monkeypatch.delenv("THOR_DISABLE_LAZY_INSTALLS", raising=False)
+    assert default_plugins.spawn_install() is False
+    assert default_plugins.step_install_default_plugins() == {"ok": True, "skipped": "lazy-installs-disabled"}

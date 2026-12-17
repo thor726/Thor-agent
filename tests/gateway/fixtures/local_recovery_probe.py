@@ -118,7 +118,10 @@ CHILD_ENV_KEYS = ('PATH', 'LANG', 'TZ', 'SYSTEMROOT', 'SYSTEMDRIVE', 'WINDIR', '
 
 
 def child_env():
-    return {k: os.environ[k] for k in CHILD_ENV_KEYS if k in os.environ}
+    # No detached default-plugin installer in a probe daemon: it churns the
+    # home (plugin-catalog files vanishing mid-scan) and outlives the daemon.
+    return {k: os.environ[k] for k in CHILD_ENV_KEYS if k in os.environ} | {
+        'THOR_DISABLE_DEFAULT_PLUGINS': '1'}
 
 
 async def rpc(ws, method, **params):
