@@ -120,7 +120,33 @@ export async function waitForChatReady(page: Page, timeoutMs = 120_000): Promise
     .first()
 
   try {
-    await composer.waitFor({ state: 'visible', timeout: timeoutMs })
+    // The portal first-time welcome can cover the composer on a fresh install
+    // (and can land after it mounts). Complete it whenever it is up while
+    // waiting, exactly as the desktop core harness does.
+    const deadline = Date.now() + timeoutMs
+
+    for (;;) {
+      const renamed = page.getByRole('heading', { name: /got a new look/i })
+      const welcome = page.getByRole('heading', { exact: true, name: 'Welcome to Thor' })
+
+      if (await renamed.isVisible().catch(() => false)) {
+        await page.getByRole('button', { name: /get to work/i }).click()
+        await expect(renamed).toBeHidden({ timeout: 30_000 })
+      } else if (await welcome.isVisible().catch(() => false)) {
+        await page.getByRole('button', { name: 'Make it yours' }).click()
+        await page.getByRole('button', { name: /get to work/i }).click()
+        await expect(welcome).toBeHidden({ timeout: 30_000 })
+      } else if (await composer.isVisible().catch(() => false)) {
+        break
+      }
+
+      if (Date.now() >= deadline) {
+        await composer.waitFor({ state: 'visible', timeout: 1_000 })
+      }
+
+      await page.waitForTimeout(250)
+    }
+
     await expect(composer).toBeEditable({ timeout: timeoutMs })
     // Hit-test without scrolling: the composer's centre must reach the composer,
     // not the boot/onboarding overlay. Never use a Playwright pointer action on
