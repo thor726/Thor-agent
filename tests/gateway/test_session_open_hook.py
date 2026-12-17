@@ -32,7 +32,7 @@ def register(ctx):
         if gate.exists():
             from tests.waiting import wait_until
             try:
-                wait_until(lambda: gate.with_suffix(".open").exists(), timeout=30, what="the gate")
+                wait_until(lambda: gate.with_suffix(".open").exists(), timeout=10, what="the gate")
             except AssertionError:
                 pass
         with open(log, "a") as out:
@@ -132,10 +132,11 @@ def test_the_reply_never_waits_on_the_hook_and_the_first_turn_does(tmp_path, mon
             sid = wire.call('session.create', request_id='slow', source='gui', toolsets=[], cwd=str(work))['session_id']
             wait_until(lambda: log.exists(), timeout=20, what='the hook to start')
             assert _done(log) == []  # the create reply came back while the hook still runs
-            # The hook holds until the first turn reaches the model or 5 s pass: only a turn that
-            # waits for the hook sees it finished.
+            # The hook holds until the first turn reaches the model or 10 s pass: only a turn that
+            # waits for the hook sees it finished. The first-turn wait is longer than the gate
+            # so equal deadlines cannot race under CI contention.
             wire.call('prompt.submit', session_id=sid, input_id='first', text='TURN_ONE')
-            wait_until(lambda: peer.seen_at_turn, timeout=30, what='the first turn')
+            wait_until(lambda: peer.seen_at_turn, timeout=60, what='the first turn')
         finally:
             wire.close()
     assert peer.seen_at_turn[0] == [(sid, 'desktop', 'create', str(Path(home).resolve()))], peer.seen_at_turn
