@@ -1750,11 +1750,9 @@ def _wait_for_scoped_lock_owner_exit(
 
 
 def _snapshot_gateway_children(pid: int) -> list:
-    """Best-effort snapshot of ``pid``'s live descendants (POSIX only; never raises). Take it while
-    the parent is alive -- once it exits the children are reparented and undiscoverable. ``[]`` on
-    Windows (taskkill /T tree-kills)."""
-    if _IS_WINDOWS:
-        return []
+    """Best-effort snapshot of ``pid``'s live descendants (never raises). Take it while
+    the parent is alive -- once it exits the children are reparented (POSIX) or orphaned
+    with a stale ppid (Windows) and undiscoverable either way."""
     try:
         import psutil  # type: ignore
         return psutil.Process(int(pid)).children(recursive=True)
@@ -1764,13 +1762,15 @@ def _snapshot_gateway_children(pid: int) -> list:
 
 
 def reap_gateway_children(children: list, *, parent_pid: int, timeout: float = 5.0) -> int:
-    """Best-effort reap of a dead gateway's orphaned descendants (POSIX; surviving adapter
+    """Best-effort reap of a dead gateway's orphaned descendants (surviving adapter
     subprocesses keep holding token locks); returns count signalled. Call only AFTER the parent is
     confirmed dead, with a :func:`_snapshot_gateway_children` snapshot. ``is_running()`` is
-    identity-aware so a recycled child PID is never signalled; a child whose ppid still equals
-    ``parent_pid`` is skipped (parent alive => not an orphan). SIGTERM, bounded wait, SIGKILL
-    survivors. Never raises."""
-    if _IS_WINDOWS or not children:
+    identity-aware so a recycled child PID is never signalled; on POSIX a child whose ppid still
+    equals ``parent_pid`` is skipped (parent alive => not an orphan), while Windows never
+    reparents so that check would skip every orphan there. The detached default-plugin
+    installer is machine-wide and must survive one gateway's stop. Terminate, bounded wait,
+    kill survivors. Never raises."""
+    if not children:
         return 0
     reaped = 0
     try:
@@ -1780,10 +1780,15 @@ def reap_gateway_children(children: list, *, parent_pid: int, timeout: float = 5
             try:
                 if not child.is_running() or child.status() == psutil.STATUS_ZOMBIE:
                     continue
-                if child.ppid() == parent_pid:
+                if not _IS_WINDOWS and child.ppid() == parent_pid:
                     logger.debug("Skipping child PID %d of old gateway %d: parent still appears "
                                  "alive", child.pid, parent_pid)
                     continue
+                try:
+                    if "thor_cli.default_plugins" in " ".join(child.cmdline()):
+                        continue
+                except Exception:
+                    pass
                 child.terminate()
                 live.append(child)
             except psutil.NoSuchProcess:

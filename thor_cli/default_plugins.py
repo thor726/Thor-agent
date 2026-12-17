@@ -255,6 +255,8 @@ def spawn_install(home: Optional[Path] = None) -> bool:
     from thor_cli._subprocess_compat import IS_WINDOWS
     from pm.environments import dependency_home_root
     from pm.paths import install_root
+    if os.environ.get("THOR_DISABLE_LAZY_INSTALLS") == "1":
+        return False
     root = Path(dependency_home_root())
     if home is not None and fetch_policy(home) == "denied":
         return False

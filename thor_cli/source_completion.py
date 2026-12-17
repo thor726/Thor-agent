@@ -38,6 +38,7 @@ def complete_source_checkout(
     announce: str | None = None,
     followups: list[tuple[str, str]] | None = None,
     after_dependencies=None,
+    defer_default_plugins: bool = False,
 ) -> bool:
     """Publish commands, build the products, then run post-build maintenance.
 
@@ -76,6 +77,7 @@ def complete_source_checkout(
             pre_update_version=pre_update_version,
             completion_message=completion_message, announce=announce, followups=followups,
             after_dependencies=after_dependencies,
+            defer_default_plugins=defer_default_plugins,
         )
     finally:
         lock.release()
@@ -93,6 +95,7 @@ def _complete_locked(
     announce: str | None,
     followups: list[tuple[str, str]] | None = None,
     after_dependencies=None,
+    defer_default_plugins: bool = False,
 ) -> bool:
     """The completion body; callers hold the update lock already."""
     from thor_cli.source_build import build_update_products
@@ -134,6 +137,7 @@ def _complete_locked(
         pre_update_version=pre_update_version,
         completion_message=completion_message,
         followups=owed,
+        defer_default_plugins=defer_default_plugins,
     )))
     tail_done = not owed
     if tail_done:
@@ -194,6 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             complete_source_checkout(
                 root, desktop=args.desktop, assume_yes=True,
                 completion_message=None, announce="\n✓ Code updated!", followups=owed,
+                defer_default_plugins=True,
             )
             ok = not owed
         else:

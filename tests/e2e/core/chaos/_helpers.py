@@ -132,7 +132,7 @@ def hermetic_env(home: Path, thor_home: Path, tag: str) -> dict[str, str]:
         "CHAOS_TAG": tag,
         # HOME *is* the tmp root, so the live-DB guard (pytest ancestry) would read the
         # tmp state.db as "production"; the documented child opt-out is safe here.
-        "THOR_STATE_DB_GUARD_BYPASS": "1",
+        "THOR_STATE_DB_GUARD_BYPASS": "1", "THOR_DISABLE_LAZY_INSTALLS": "1",
         "TZ": "UTC",
         "NO_COLOR": "1",
     })

@@ -100,7 +100,7 @@ def test_resizes_keep_each_transcript_line_once_in_tmux_scrollback(tmp_path: Pat
         write_thor_home(home / ".thor", llm.base_url)
         env = {k: v for k, v in os.environ.items() if not k.startswith(("THOR_", "TMUX"))}
         env.update(HOME=str(home), THOR_HOME=str(home / ".thor"), PYTHONPATH=str(REPO_ROOT),
-                   TERM="xterm-256color", THOR_STATE_DB_GUARD_BYPASS="1", PYTHONFAULTHANDLER="1")
+                   TERM="xterm-256color", THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_LAZY_INSTALLS="1", PYTHONFAULTHANDLER="1")
         argv = [sys.executable, "-m", "thor_cli.main", "chat", "--cli", "--yolo"]
         subprocess.run(["tmux", "-L", sock, "-f", os.devnull, "new-session", "-d", "-s", "p", "-x", "120",
                         "-y", "24", "-c", str(tmp_path / "work"), *argv], env=env, check=True, timeout=30)

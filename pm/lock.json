@@ -123,8 +123,8 @@
           "url": "https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-08-31-13-27/ffmpeg-n9.0.1-11-ge47273f4d9-linuxarm64-gpl-9.0.tar.xz"
         },
         "linux-arm64-bionic": {
-          "sha256": "ff0fd35ff40a328f3bf6e51d0f7b635ff5f2134d3fe0ab352117edb5e0dfedb9",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_9.1-3_aarch64.deb"
+          "sha256": "41e587e84697dc83008cfba47314995de9f396306ea27e991673bb209b2a13f4",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/f/ffmpeg/ffmpeg_9.1-5_aarch64.deb"
         },
         "linux-x64": {
           "sha256": "182c1b509720e939bb47bfb47dc29cc0c298640401128e3dce8627d10707eb5a",
@@ -547,8 +547,8 @@
           "url": "https://nodejs.org/dist/v26.12.1/node-v26.12.1-linux-arm64.tar.xz"
         },
         "linux-arm64-bionic": {
-          "sha256": "b9c69604a986b39327e484269dd7f52defacdf55cb3434b4e3cd5ddf43f3008f",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.15.0_aarch64.deb"
+          "sha256": "c4ed13b900268d643516456a2ee1b91d7b61963a0027f9de61a94d356c7b98da",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/n/nodejs/nodejs_26.15.0-1_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "87d822005776f222f2964c93df055f926d80595a63442b891d3aafe1f0a1dc67",
@@ -692,8 +692,8 @@
           "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261021/cpython-3.14.9+20261021-aarch64-unknown-linux-gnu-install_only.tar.gz"
         },
         "linux-arm64-bionic": {
-          "sha256": "3564566fe6a74a2c3ddfb4787884f31ec3788fbb7d42b54fa6364be80a3a7b61",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/p/python/python_3.14.10-2_aarch64.deb"
+          "sha256": "ecf63afa6691dd41f7438caa6ca1aea3ec1e45b385c22ef8c2f8d54a074300b8",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/p/python/python_3.14.10-3_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "ef171f00a80763ea5e3f547686217a1baf24cdb13905204ef8e647bfef511715",
@@ -782,8 +782,8 @@
           "url": "https://github.com/astral-sh/uv/releases/download/0.13.5/uv-aarch64-unknown-linux-gnu.tar.gz"
         },
         "linux-arm64-bionic": {
-          "sha256": "951e516066fce195eaff1794bf0ea247178fa8d5b56341196b9c24ca53719194",
-          "url": "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.15_aarch64.deb"
+          "sha256": "fdf9f258e52c184d674b801246b465f0383bb7ea45fa78d3419a9e093224331a",
+          "url": "https://packages.termux.dev/apt/termux-main/pool/main/u/uv/uv_0.13.17_aarch64.deb"
         },
         "linux-arm64-musl": {
           "sha256": "7906c79adb21c81abd559841ba76bb1d9af9d791acac7a041b2972e03ae16538",

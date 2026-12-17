@@ -250,7 +250,7 @@ class TmuxTui:
                if not k.startswith(("THOR_", "TMUX", "OPENAI_", "OPENROUTER_", "ANTHROPIC_"))}
         env.update(HOME=str(self.home), THOR_HOME=str(self.thor_home), PYTHONPATH=str(REPO_ROOT),
                    TMPDIR=str(root / "tmp"), LANG="C.UTF-8", LC_ALL="C.UTF-8", PYTHONUNBUFFERED="1",
-                   THOR_STATE_DB_GUARD_BYPASS="1", THOR_TUI_INLINE="1" if inline else "0",
+                   THOR_STATE_DB_GUARD_BYPASS="1", THOR_DISABLE_LAZY_INSTALLS="1", THOR_TUI_INLINE="1" if inline else "0",
                    THOR_TUI_DIR=str(tui_dir or private_tui_dir(root)))
         env.update(env_extra or {})
         self._gateway_home = env["THOR_HOME"]  # env_extra may point several TUIs at one home

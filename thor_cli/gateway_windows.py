@@ -1917,6 +1917,8 @@ def stop() -> None:
 
     pid = get_running_pid()
     stop_pids = _collect_gateway_stop_pids(pid)
+    from gateway.status import _snapshot_gateway_children, reap_gateway_children
+    children = [child for stop_pid in stop_pids for child in _snapshot_gateway_children(stop_pid)]
     # Fingerprint before the drain: the kill below must refuse a PID recycled during the wait.
     identities = _gateway_pid_identities(stop_pids)
     drained = pid is not None and _drain_gateway_pid(pid, _windows_stop_drain_timeout())
@@ -1934,6 +1936,8 @@ def stop() -> None:
     late_pids = [pid for pid in _collect_gateway_stop_pids() if pid not in identities]
     identities.update(_gateway_pid_identities(late_pids))
     killed = _force_terminate_known_gateway_pids(identities)
+    if children:
+        reap_gateway_children(children, parent_pid=pid or 0)
     if killed:
         stopped_any = True
         print(f"✓ Killed {killed} gateway process(es)")

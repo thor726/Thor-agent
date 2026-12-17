@@ -122,14 +122,14 @@
       "version": "30"
     },
     "libcrypt": {
-      "sha256": "6c283eed576b98cc3568f99638156f8588f77d979579d03bef8683d6eb8601e1",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libc/libcrypt/libcrypt_0.2-6_aarch64.deb",
-      "version": "0.2-6"
+      "sha256": "7b682171428cf10544313500367f918a02234b1647150db4358846640f1c1e0c",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libc/libcrypt/libcrypt_0.2-7_aarch64.deb",
+      "version": "0.2-7"
     },
     "libcurl": {
-      "sha256": "41f4d75427079c5bdd135aed0fe6a76d6e4ef5ec68a19db09037c380d86ba18c",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libc/libcurl/libcurl_8.24.0_aarch64.deb",
-      "version": "8.24.0"
+      "sha256": "b3c1eda3d9a32abeb81086e795cddfb61d97158d3fa167b894718922e29179e0",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libc/libcurl/libcurl_8.24.0-1_aarch64.deb",
+      "version": "8.24.0-1"
     },
     "libdav1d": {
       "sha256": "18716edc2e9caf2e71a6be7702e66517fbc069b8e24d6a7b6fa00bda6e6d241b",
@@ -187,9 +187,9 @@
       "version": "3.2.1"
     },
     "libjxl": {
-      "sha256": "7ccbe06a6c0d22a8934729e580397bb405c30ea5f25ccf18365c1c79c7103f5c",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libj/libjxl/libjxl_0.13.0_aarch64.deb",
-      "version": "0.13.0"
+      "sha256": "a58c70dd7b16d9be62ca2e6ece73d28d9a25568829c12669dbe9823bb85d285c",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libj/libjxl/libjxl_0.13.0-1_aarch64.deb",
+      "version": "0.13.0-1"
     },
     "liblzma": {
       "sha256": "941f2d822b81dd649ff921d14c024f7823ae55d9ddb085292634a9eb430b0de7",
@@ -222,9 +222,9 @@
       "version": "1.19.0"
     },
     "libngtcp2": {
-      "sha256": "8225ecde58104ef5aa234fa54a1bea5051a8a9ef2937e5ba996b3e8dda68c8eb",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libn/libngtcp2/libngtcp2_1.26.0_aarch64.deb",
-      "version": "1.26.0"
+      "sha256": "b6323bea0e0c758092ebfda42fca02da224acd36ac220f50b3a8403a4624b705",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libn/libngtcp2/libngtcp2_1.26.0-1_aarch64.deb",
+      "version": "1.26.0-1"
     },
     "libogg": {
       "sha256": "4f1700a532f251ad3600f44f88cd764f1f6b0542d3343391117944b47a92802d",
@@ -282,19 +282,19 @@
       "version": "3.55.0"
     },
     "libsrt": {
-      "sha256": "6199d01dd9d1630a32c220f7fdb9bca958adbd7062f90e9bfc010cf75fdef07a",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libs/libsrt/libsrt_1.5.7_aarch64.deb",
-      "version": "1.5.7"
+      "sha256": "216b979b3affcaf0e4f65633a681d61aad84ebaefbd4cc69d40de7a38f05b33c",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libs/libsrt/libsrt_1.5.7-1_aarch64.deb",
+      "version": "1.5.7-1"
     },
     "libssh": {
-      "sha256": "05cfb1d6f70e9b316f1eac7a5ec9139f884e644d6d91e668e9ca49716aad8ff0",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libs/libssh/libssh_0.12.2_aarch64.deb",
-      "version": "0.12.2"
+      "sha256": "daf76878131226ab94e0c8227caa81373f3e3e92735fd48ef963bb412e02e5f6",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libs/libssh/libssh_0.12.2-1_aarch64.deb",
+      "version": "0.12.2-1"
     },
     "libssh2": {
-      "sha256": "1add4e0a926b848814e7e2f1817ea28b123c54cabd5bbc4e5cfd65291cbad84e",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libs/libssh2/libssh2_1.11.1-2_aarch64.deb",
-      "version": "1.11.1-2"
+      "sha256": "7116d89d473ea508412204f9ee3cb318274bacd96b49218b3d4193778aa3e0f8",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/libs/libssh2/libssh2_1.11.1-3_aarch64.deb",
+      "version": "1.11.1-3"
     },
     "libtheora": {
       "sha256": "9d4582f14f71df7a48101ee05297a57a898654ead55ef10ca4d73e254151b1e8",
@@ -412,14 +412,14 @@
       "version": "2.5.4"
     },
     "openssl": {
-      "sha256": "a2fb7856875e63ef6b90442752e05974813372c3ca86d2513a78ea43c67a0f8b",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/o/openssl/openssl_1:3.6.5_aarch64.deb",
-      "version": "1:3.6.5"
+      "sha256": "7fc9cc8ce4e8212cabb70d782dbfdebffab1a42a5f9aee15b706be19e51a5368",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/o/openssl/openssl_1:4.1.1_aarch64.deb",
+      "version": "1:4.1.1"
     },
     "pcre2": {
-      "sha256": "c27995e5f52b8ecc9b8b3e662eb08e49f82a18bfd3f34343936acc7b23964724",
-      "url": "https://packages.termux.dev/apt/termux-main/pool/main/p/pcre2/pcre2_10.49_aarch64.deb",
-      "version": "10.49"
+      "sha256": "969ac071b689f7b18aff3443270be8ad87d10c55378de7d0acae86399fb292ee",
+      "url": "https://packages.termux.dev/apt/termux-main/pool/main/p/pcre2/pcre2_10.50_aarch64.deb",
+      "version": "10.50"
     },
     "readline": {
       "sha256": "616cc73009bc0223f61caed8dd09455714455aa5ea5e180126e2f69c4c775136",

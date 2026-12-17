@@ -88,3 +88,12 @@ def test_a_lock_record_without_a_running_gateway_is_never_the_owner(tmp_path, mo
     from gateway import status
     monkeypatch.setattr(status, "get_running_pid", lambda pid_path, cleanup_stale: None)
     assert progress._starting_owner_pid((tmp_path,), SimpleNamespace(pid=77)) == 77
+
+
+def test_child_cpu_peak_counts_after_the_child_exits(clock, monkeypatch):
+    """A build child burns CPU then exits inside one window: total CPU falls back,
+    but the progress was real and must extend the deadline once."""
+    runway = progress.StartRunway(None, 60.0)
+    gave_up = _run(clock, monkeypatch, runway,
+                   lambda t: 2.0 + (5.0 if 50 <= t < 55 else 0.0))
+    assert gave_up is not None and gave_up > 60.0

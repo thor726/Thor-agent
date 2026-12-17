@@ -47,13 +47,26 @@ def _starting_owner_pid(homes, child) -> int | None:
 
 
 def _cpu_seconds(pid: int) -> float | None:
+    """Owner CPU plus descendants'; None when the owner itself is unreadable."""
     import psutil
 
     try:
-        times = psutil.Process(pid).cpu_times()
+        owner = psutil.Process(pid)
+        times = owner.cpu_times()
     except (psutil.Error, OSError):  # gone, or another user's (AccessDenied): no progress evidence
         return None
-    return times.user + times.system
+    total = times.user + times.system
+    try:
+        descendants = owner.children(recursive=True)
+    except (psutil.Error, OSError):
+        return total
+    for child in descendants:
+        try:
+            child_times = child.cpu_times()
+        except (psutil.Error, OSError):
+            continue
+        total += child_times.user + child_times.system
+    return total
 
 
 class StartRunway:
@@ -68,7 +81,7 @@ class StartRunway:
         now = time.monotonic()
         self.deadline = now + timeout
         self._cap = now + max(timeout, MAX_ADAPTIVE_TIMEOUT)
-        self._window: tuple[int, float, float] | None = None  # (owner pid, when, cpu) at window start
+        self._window: tuple[int, float, float, float] | None = None  # (pid, when, cpu start, cpu peak)
         self._sampled = 0.0
 
     def extend(self, homes, child) -> float:
@@ -85,9 +98,15 @@ class StartRunway:
         cpu = _cpu_seconds(pid) if pid is not None else None
         if pid is None or cpu is None or self._window is None or self._window[0] != pid:
             # No reading, or a new owner: open a fresh window and claim nothing yet.
-            self._window = (pid, now, cpu) if pid is not None and cpu is not None else None
-        elif now - self._window[1] >= PROGRESS_WINDOW_S:
-            if cpu - self._window[2] >= _MIN_CPU_PER_WINDOW_S:
-                self.deadline = min(self._cap, max(self.deadline, now + _LEAD_S))
-            self._window = (pid, now, cpu)
+            self._window = (pid, now, cpu, cpu) if pid is not None and cpu is not None else None
+        else:
+            # Peak, not current: total CPU falls when a build child exits, and the
+            # progress it made inside this window must still count at the verdict.
+            peak = max(self._window[3], cpu)
+            if now - self._window[1] >= PROGRESS_WINDOW_S:
+                if peak - self._window[2] >= _MIN_CPU_PER_WINDOW_S:
+                    self.deadline = min(self._cap, max(self.deadline, now + _LEAD_S))
+                self._window = (pid, now, cpu, cpu)
+            else:
+                self._window = (pid, self._window[1], self._window[2], peak)
         return self.deadline

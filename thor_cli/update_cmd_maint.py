@@ -962,7 +962,7 @@ def _migrate_relay_exporter_env() -> None:
 
 def _run_post_update_maintenance(
     *, assume_yes, gateway_mode, pre_update_snapshot_id, had_desktop_app_before_update,
-    pre_update_version, completion_message=None, followups=None,
+    pre_update_version, completion_message=None, followups=None, defer_default_plugins=False,
 ) -> bool:
     """Post-build housekeeping and completion, returning the SQLite runtime verdict.
 
@@ -1059,8 +1059,16 @@ def _run_post_update_maintenance(
     # Catalog plugins marked ``default: true`` that a profile never had: a fresh install's home, or a
     # default added since the last update. A failed fetch is retried from a later boot, so nothing is owed.
     with _best_effort('Default plugin install failed: %s'):
-        from thor_cli.default_plugins import install_and_record
-        install_and_record()
+        if defer_default_plugins:
+            # A launch-finished owed tail must not provision defaults synchronously:
+            # installing one changes the plugin-member stamp and builds a fresh
+            # generation in front of the gateway start. The detached, settled-aware
+            # boot step installs a genuinely new default asynchronously instead.
+            from thor_cli.default_plugins import step_install_default_plugins
+            step_install_default_plugins()
+        else:
+            from thor_cli.default_plugins import install_and_record
+            install_and_record()
 
     print()
     update_complete = _print_verified_update_completion(completion_message or _update_complete_message(pre_update_version))
