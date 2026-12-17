@@ -52,6 +52,7 @@ jobs:
           persist-credentials: false
       - name: Install the native linker test prerequisite
         run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update
           sudo apt-get install -y patchelf
       - uses: ./.github/actions/setup-pm

@@ -52,7 +52,15 @@ async def test_resume_after_replay_delivers_the_frames_published_in_between(tmp_
 
     attached = await old.resume(ref, {})
     await turn('one')
-    seen = _drain(dropped)[-1]['seq']
+    # Publication can trail the turn task under load; wait for the complete
+    # frame so `seen` is the true replay cursor, not a mid-turn one.
+    frames = []
+    for _ in range(200):
+        frames += _drain(dropped)
+        if any(f['type'] == 'message.complete' for f in frames):
+            break
+        await asyncio.sleep(0.05)
+    seen = frames[-1]['seq']
     # The reconnect: the replay is answered on the new socket before its resume rebinds it.
     replay = (await new.dispatch({'id': 1, 'method': 'session.events.since', 'params': {
         'session_id': 'chat', 'replay_epoch': attached['replay_epoch'], 'last_sequence': seen}}))['result']

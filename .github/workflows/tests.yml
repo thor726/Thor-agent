@@ -273,6 +273,7 @@ jobs:
         # without it under THOR_E2E_REQUIRE_TUI=1, so the lane can't go green over zero coverage.
         run: |
           set -euo pipefail
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
           command -v tmux >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq tmux; }
           tmux -V
 
@@ -473,6 +474,7 @@ jobs:
         # systemd bus, only the test tmp writable). Ubuntu 24.04 restricts
         # unprivileged user namespaces, which bwrap needs.
         run: |
+          sudo grep -rl packages.microsoft.com /etc/apt/sources.list.d/ 2>/dev/null | xargs -r sudo rm -f
           sudo apt-get update -qq
           sudo apt-get install -y -qq bubblewrap
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
