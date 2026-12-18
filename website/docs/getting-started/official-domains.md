@@ -13,7 +13,7 @@ Thor Labs publishes Thor Agent through GitHub and ThorHub. The official addresse
 
 | Address | What it is |
 |---|---|
-| [thoragent.web.id/docs](https://thoragent.web.id/docs/) | Documentation (this site). The old address `thor726.github.io/Thor-agent/docs` redirects here |
+| [docs.thoragent.web.id/docs](https://docs.thoragent.web.id/docs/) | Documentation (this site). The old address `thor726.github.io/Thor-agent/docs` redirects here |
 | [github.com/thor726/Thor-agent](https://github.com/thor726/Thor-agent) | Source code, Desktop downloads, releases, and the `install.sh` / `install.ps1` installers |
 | [thor726.github.io/thor-agent-releases](https://thor726.github.io/thor-agent-releases/) | Release artifacts: Desktop update channels, the Termux APT repository, installer mirrors |
 | [llm.thormarket.site](https://llm.thormarket.site) | ThorHub — API access, billing and top-up |

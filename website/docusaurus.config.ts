@@ -8,7 +8,7 @@ const config: Config = {
   tagline: 'The self-improving AI agent',
   favicon: 'img/favicon.ico',
 
-  url: 'https://thoragent.web.id',
+  url: 'https://docs.thoragent.web.id',
   baseUrl: '/docs/',
 
   organizationName: 'thor726',

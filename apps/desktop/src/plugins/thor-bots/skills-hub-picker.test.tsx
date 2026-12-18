@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { translateBots } from './i18n-test-helper'
 
-const HUB_ORIGIN = 'https://thoragent.web.id'
+const HUB_ORIGIN = 'https://docs.thoragent.web.id'
 const LEGACY_HUB_ORIGIN = 'https://thor726.github.io'
 
 const mocks = vi.hoisted(() => ({

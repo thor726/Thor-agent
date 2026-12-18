@@ -7,7 +7,7 @@
   <a href="https://github.com/thor726/Thor-agent/">Thor Agent</a> | <a href="https://github.com/thor726/Thor-agent/">Thor Desktop</a>
 </p>
 <p align="center">
-  <a href="https://thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentación"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentación"></a>
   <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/Licencia-MIT-green?style=for-the-badge" alt="Licencia: MIT"></a>
   <a href="https://github.com/thor726/Thor-agent"><img src="https://img.shields.io/badge/Creado%20por-Thor%20Labs-blueviolet?style=for-the-badge" alt="Creado por Thor Labs"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-blue?style=for-the-badge" alt="English"></a>
@@ -54,7 +54,7 @@ ripgrep, FFmpeg y las dependencias de Python. Si falta Git, descarga el archivo
 verificado de Git for Windows en el almacén de Thor, sin reemplazar el Git
 del sistema. MSIX/App Installer es una distribución separada.
 
-> **Android / Termux:** Hay un paquete APT en pruebas para dispositivos aarch64. Incluye Python, Node.js y la TUI. Sigue la [guía de Termux](https://thoragent.web.id/docs/getting-started/termux), no el script de instalación para escritorio y servidor.
+> **Android / Termux:** Hay un paquete APT en pruebas para dispositivos aarch64. Incluye Python, Node.js y la TUI. Sigue la [guía de Termux](https://docs.thoragent.web.id/docs/getting-started/termux), no el script de instalación para escritorio y servidor.
 >
 > **Windows:** Windows nativo es totalmente compatible — el comando de PowerShell de arriba instala todo. Si prefieres usar WSL2, el comando de Linux también funciona allí. La instalación nativa de Windows se encuentra en `%LOCALAPPDATA%\thor`; WSL2 instala en `~/.thor` como en Linux.
 
@@ -82,7 +82,7 @@ thor update       # Actualiza a la última versión
 thor doctor       # Diagnostica cualquier problema
 ```
 
-📖 **[Documentación completa →](https://thoragent.web.id/docs/)**
+📖 **[Documentación completa →](https://docs.thoragent.web.id/docs/)**
 
 ---
 
@@ -90,7 +90,7 @@ thor doctor       # Diagnostica cualquier problema
 
 Thor funciona con cualquier proveedor que quieras — eso no cambiará. Ejecuta `thor setup` y elige tu propio proveedor y modelo; cada proveedor tiene su propia clave API y facturación. Esa es la forma normal de usar Thor.
 
-Si prefieres comprar tokens en lugar de gestionar una cuenta de proveedor, **[ThorHub](https://llm.thormarket.site)** es la tienda de tokens propia de Thor: compra un paquete de tokens en https://llm.thormarket.site/beli (QRIS), recibe una subclave (`sk-thor-...`) y añádela en Thor como proveedor personalizado. Consulta tu saldo cuando quieras con `/topup` (cuando hay una clave ThorHub configurada) y recarga en https://llm.thormarket.site/beli/topup. Detalles completos en la [página de documentación de ThorHub](https://thoragent.web.id/docs/integrations/thorhub).
+Si prefieres comprar tokens en lugar de gestionar una cuenta de proveedor, **[ThorHub](https://llm.thormarket.site)** es la tienda de tokens propia de Thor: compra un paquete de tokens en https://llm.thormarket.site/beli (QRIS), recibe una subclave (`sk-thor-...`) y añádela en Thor como proveedor personalizado. Consulta tu saldo cuando quieras con `/topup` (cuando hay una clave ThorHub configurada) y recarga en https://llm.thormarket.site/beli/topup. Detalles completos en la [página de documentación de ThorHub](https://docs.thoragent.web.id/docs/integrations/thorhub).
 
 ThorHub es una tienda de tokens de pago, no un plan gratuito — y solo cubre tokens de modelo, no la búsqueda web, la generación de imágenes, el TTS ni un navegador en la nube. Esas herramientas necesitan su propia clave, que se añade con `thor tools`.
 
@@ -112,30 +112,30 @@ Thor tiene dos puntos de entrada: inicia la interfaz de terminal con `thor`, o e
 | Interrumpir trabajo actual          | `Ctrl+C` o enviar un nuevo mensaje            | `/stop` o enviar un nuevo mensaje                                                 |
 | Estado específico de plataforma     | `/platforms`                                  | `/status`, `/sethome`                                                             |
 
-Para las listas de comandos completas, consulta la [guía de CLI](https://thoragent.web.id/docs/user-guide/cli) y la [guía del Gateway de Mensajería](https://thoragent.web.id/docs/user-guide/messaging).
+Para las listas de comandos completas, consulta la [guía de CLI](https://docs.thoragent.web.id/docs/user-guide/cli) y la [guía del Gateway de Mensajería](https://docs.thoragent.web.id/docs/user-guide/messaging).
 
 ---
 
 ## Documentación
 
-Toda la documentación está en **[el sitio de documentación](https://thoragent.web.id/docs/)**:
+Toda la documentación está en **[el sitio de documentación](https://docs.thoragent.web.id/docs/)**:
 
 | Sección                                                                                             | Contenido                                                    |
 | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [Inicio rápido](https://thoragent.web.id/docs/getting-started/quickstart)              | Instalar → configurar → primera conversación en 2 minutos   |
-| [Uso de CLI](https://thoragent.web.id/docs/user-guide/cli)                             | Comandos, atajos de teclado, personalidades, sesiones        |
-| [Configuración](https://thoragent.web.id/docs/user-guide/configuration)               | Archivo de configuración, proveedores, modelos, todas las opciones |
-| [Gateway de Mensajería](https://thoragent.web.id/docs/user-guide/messaging)           | Telegram, Discord, Slack, WhatsApp, Signal   |
-| [Seguridad](https://thoragent.web.id/docs/user-guide/security)                        | Aprobación de comandos, emparejamiento por DM, aislamiento en contenedor |
-| [Herramientas y Toolsets](https://thoragent.web.id/docs/user-guide/features/tools)   | Más de 40 herramientas, sistema de toolsets, backends de terminal |
-| [Sistema de Habilidades](https://thoragent.web.id/docs/user-guide/features/skills)   | Memoria procedimental, Skills Hub, creación de habilidades   |
-| [Memoria](https://thoragent.web.id/docs/user-guide/features/memory)                   | Memoria persistente, perfiles de usuario, mejores prácticas  |
-| [Integración MCP](https://thoragent.web.id/docs/user-guide/features/mcp)              | Conecta cualquier servidor MCP para capacidades extendidas   |
-| [Programación Cron](https://thoragent.web.id/docs/user-guide/features/cron)           | Tareas programadas con entrega a plataforma                  |
-| [Archivos de Contexto](https://thoragent.web.id/docs/user-guide/features/context-files) | Contexto de proyecto que da forma a cada conversación      |
-| [Arquitectura](https://thoragent.web.id/docs/developer-guide/architecture)            | Estructura del proyecto, bucle del agente, clases principales |
-| [Referencia de CLI](https://thoragent.web.id/docs/reference/cli-commands)             | Todos los comandos y flags                                   |
-| [Variables de Entorno](https://thoragent.web.id/docs/reference/environment-variables) | Referencia completa de variables de entorno                  |
+| [Inicio rápido](https://docs.thoragent.web.id/docs/getting-started/quickstart)              | Instalar → configurar → primera conversación en 2 minutos   |
+| [Uso de CLI](https://docs.thoragent.web.id/docs/user-guide/cli)                             | Comandos, atajos de teclado, personalidades, sesiones        |
+| [Configuración](https://docs.thoragent.web.id/docs/user-guide/configuration)               | Archivo de configuración, proveedores, modelos, todas las opciones |
+| [Gateway de Mensajería](https://docs.thoragent.web.id/docs/user-guide/messaging)           | Telegram, Discord, Slack, WhatsApp, Signal   |
+| [Seguridad](https://docs.thoragent.web.id/docs/user-guide/security)                        | Aprobación de comandos, emparejamiento por DM, aislamiento en contenedor |
+| [Herramientas y Toolsets](https://docs.thoragent.web.id/docs/user-guide/features/tools)   | Más de 40 herramientas, sistema de toolsets, backends de terminal |
+| [Sistema de Habilidades](https://docs.thoragent.web.id/docs/user-guide/features/skills)   | Memoria procedimental, Skills Hub, creación de habilidades   |
+| [Memoria](https://docs.thoragent.web.id/docs/user-guide/features/memory)                   | Memoria persistente, perfiles de usuario, mejores prácticas  |
+| [Integración MCP](https://docs.thoragent.web.id/docs/user-guide/features/mcp)              | Conecta cualquier servidor MCP para capacidades extendidas   |
+| [Programación Cron](https://docs.thoragent.web.id/docs/user-guide/features/cron)           | Tareas programadas con entrega a plataforma                  |
+| [Archivos de Contexto](https://docs.thoragent.web.id/docs/user-guide/features/context-files) | Contexto de proyecto que da forma a cada conversación      |
+| [Arquitectura](https://docs.thoragent.web.id/docs/developer-guide/architecture)            | Estructura del proyecto, bucle del agente, clases principales |
+| [Referencia de CLI](https://docs.thoragent.web.id/docs/reference/cli-commands)             | Todos los comandos y flags                                   |
+| [Variables de Entorno](https://docs.thoragent.web.id/docs/reference/environment-variables) | Referencia completa de variables de entorno                  |
 
 ---
 

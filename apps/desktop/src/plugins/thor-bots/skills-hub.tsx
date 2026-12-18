@@ -20,11 +20,11 @@ import type { RosterRow } from './types'
 // the origin, install via skills.manage, and bubble onInstalled so the
 // checklist above gains the row. Search-box fallback kept for offline use.
 
-// Thor's hub is served from GitHub Pages under the thoragent.web.id domain.
+// Thor's hub is served from GitHub Pages under the docs.thoragent.web.id domain.
 // Origins are scheme + host only, as MessageEvent.origin reports them — a path
 // here would never match a pick. The old github.io origin stays accepted for
 // pages loaded before the domain move.
-const HUB_ORIGIN = 'https://thoragent.web.id'
+const HUB_ORIGIN = 'https://docs.thoragent.web.id'
 const LEGACY_HUB_ORIGIN = 'https://thor726.github.io'
 const HUB_PICKER_URL = HUB_ORIGIN + '/docs/skills?embed=picker'
 

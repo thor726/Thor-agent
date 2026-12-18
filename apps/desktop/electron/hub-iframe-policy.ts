@@ -2,7 +2,7 @@
  * Capability carve-outs for the embedded Skills Hub iframe ONLY.
  *
  * The Skills Hub picker (Bot Mode) embeds the public docs site
- * (`https://thoragent.web.id/docs/skills?embed=picker`, or the old GitHub Pages
+ * (`https://docs.thoragent.web.id/docs/skills?embed=picker`, or the old GitHub Pages
  * address `thor726.github.io`, which redirects there). Three default denials
  * make that embed nearly unusable — window.open is killed by the CVE-2026-70608
  * handler, clipboard writes by the session permission handlers, and the frame
@@ -12,7 +12,7 @@
  */
 
 /** The docs site on its own domain (GitHub Pages custom domain). */
-export const THOR_HUB_ORIGIN = 'https://thoragent.web.id'
+export const THOR_HUB_ORIGIN = 'https://docs.thoragent.web.id'
 /** The same Pages site under its old github.io address. */
 export const THOR_HUB_FALLBACK_ORIGIN = 'https://thor726.github.io'
 
