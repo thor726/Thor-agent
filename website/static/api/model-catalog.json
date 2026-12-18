@@ -1,9 +1,9 @@
 {
   "version": 1,
-  "updated_at": "2026-12-10T05:38:05Z",
+  "updated_at": "2026-12-18T19:50:03Z",
   "metadata": {
     "source": "thor-agent repo",
-    "docs": "https://thoragent.web.id/docs/reference/model-catalog"
+    "docs": "https://docs.thoragent.web.id/docs/reference/model-catalog"
   },
   "providers": {
     "openrouter": {

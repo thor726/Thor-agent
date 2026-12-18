@@ -376,18 +376,16 @@ def test_windows_smoke_passes_allow_unsigned_only_for_unsigned_artifacts():
     assert '@unsignedArgs' in invocation
 
 
-def test_windows_stage_steps_receive_signing_vars():
-    """The Windows build legs hand the Azure signing vars to the receipt stage
-    step, so the staged receipt can record whether the leg signed its
-    packages. Without this the receipt cannot tell smoke the candidate is
-    unsigned, and the strict check would fail every unsigned candidate."""
+def test_windows_stage_steps_receive_no_signing_vars():
+    """The Windows signing lane is disabled: stage steps receive empty Azure
+    vars, so receipts record the candidate as unsigned."""
     jobs = _workflow()['jobs']
     leg = jobs[native_builds(jobs)[('win32-x64', 'commit')]]
     for channel in (False, True):
         step = stage_step(leg, channel=channel)
         env = step.get('env') or {}
         for var in ('AZURE_SIGN_ENDPOINT', 'AZURE_SIGN_ACCOUNT', 'AZURE_SIGN_PROFILE'):
-            assert f'vars.{var}' in env.get(var, '') and 'skip-signed' in env[var]
+            assert env.get(var) == '' 
 
 
 APPLE_SIGNING_VARS = {
