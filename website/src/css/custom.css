@@ -302,3 +302,37 @@ pre.prism-code.language-ascii code {
   background: linear-gradient(135deg, #07070d 0%, #0f0f18 100%);
   padding: 4rem 0;
 }
+
+/* ThorHub polish: gold active states and forge-style surfaces */
+.navbar__link--active,
+[data-theme='dark'] .navbar__link:hover {
+  color: #FFD700;
+}
+[data-theme='dark'] .card {
+  background-color: #0f0f18;
+  border: 1px solid rgba(255, 215, 0, 0.12);
+}
+[data-theme='dark'] .pagination-nav__link {
+  border-color: rgba(255, 215, 0, 0.15);
+  background-color: #0f0f18;
+}
+.markdown h1,
+.markdown h2 {
+  letter-spacing: -0.02em;
+}
+[data-theme='dark'] .markdown h2 {
+  border-bottom: 1px solid rgba(255, 215, 0, 0.1);
+  padding-bottom: 0.35rem;
+}
+img,
+table {
+  max-width: 100%;
+}
+@media (max-width: 996px) {
+  .navbar__title {
+    font-size: 1.05rem;
+  }
+  .markdown h1 {
+    font-size: 1.9rem;
+  }
+}

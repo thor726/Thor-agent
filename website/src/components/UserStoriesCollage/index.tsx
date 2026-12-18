@@ -23,93 +23,93 @@ const CATEGORIES: Record<
 > = {
   'dev-workflow': {
     label: 'Dev Workflow',
-    solid: '#60a5fa',
-    soft: 'rgba(96, 165, 250, 0.14)',
-    strip: 'linear-gradient(90deg, #3b82f6, #60a5fa, #a78bfa)',
+    solid: '#FFD700',
+    soft: 'rgba(255, 215, 0, 0.14)',
+    strip: 'linear-gradient(90deg, #B39600, #FFD700, #FFEB80)',
   },
   'personal-assistant': {
     label: 'Personal Assistant',
-    solid: '#34d399',
-    soft: 'rgba(52, 211, 153, 0.14)',
-    strip: 'linear-gradient(90deg, #10b981, #34d399, #a7f3d0)',
+    solid: '#F5C542',
+    soft: 'rgba(245, 197, 66, 0.14)',
+    strip: 'linear-gradient(90deg, #C89222, #F5C542, #FFE9A8)',
   },
   'content-creation': {
     label: 'Content Creation',
-    solid: '#f472b6',
-    soft: 'rgba(244, 114, 182, 0.14)',
-    strip: 'linear-gradient(90deg, #ec4899, #f472b6, #fda4af)',
+    solid: '#E8B84B',
+    soft: 'rgba(232, 184, 75, 0.14)',
+    strip: 'linear-gradient(90deg, #9E7410, #E8B84B, #F7DC9A)',
   },
   'business-ops': {
     label: 'Business Ops',
-    solid: '#fb923c',
-    soft: 'rgba(251, 146, 60, 0.14)',
-    strip: 'linear-gradient(90deg, #f97316, #fb923c, #fcd34d)',
+    solid: '#FFBF00',
+    soft: 'rgba(255, 191, 0, 0.14)',
+    strip: 'linear-gradient(90deg, #B37F00, #FFBF00, #FFDD66)',
   },
   trading: {
     label: 'Trading & Markets',
-    solid: '#facc15',
+    solid: '#FACC15',
     soft: 'rgba(250, 204, 21, 0.16)',
-    strip: 'linear-gradient(90deg, #eab308, #facc15, #fde047)',
+    strip: 'linear-gradient(90deg, #EAB308, #FACC15, #FDE047)',
   },
   research: {
     label: 'Research',
-    solid: '#a78bfa',
-    soft: 'rgba(167, 139, 250, 0.14)',
-    strip: 'linear-gradient(90deg, #8b5cf6, #a78bfa, #c4b5fd)',
+    solid: '#D9B700',
+    soft: 'rgba(217, 183, 0, 0.14)',
+    strip: 'linear-gradient(90deg, #8B6508, #D9B700, #FFD700)',
   },
   creative: {
     label: 'Creative',
-    solid: '#f87171',
-    soft: 'rgba(248, 113, 113, 0.14)',
-    strip: 'linear-gradient(90deg, #ef4444, #f87171, #fca5a5)',
+    solid: '#F0A840',
+    soft: 'rgba(240, 168, 64, 0.14)',
+    strip: 'linear-gradient(90deg, #B45309, #F0A840, #FCD9A0)',
   },
   marketing: {
     label: 'Marketing',
-    solid: '#e879f9',
-    soft: 'rgba(232, 121, 249, 0.14)',
-    strip: 'linear-gradient(90deg, #d946ef, #e879f9, #f0abfc)',
+    solid: '#E5C158',
+    soft: 'rgba(229, 193, 88, 0.14)',
+    strip: 'linear-gradient(90deg, #A16207, #E5C158, #F5E2AC)',
   },
   integrations: {
     label: 'Integrations',
-    solid: '#38bdf8',
-    soft: 'rgba(56, 189, 248, 0.14)',
-    strip: 'linear-gradient(90deg, #0ea5e9, #38bdf8, #7dd3fc)',
+    solid: '#C9A227',
+    soft: 'rgba(201, 162, 39, 0.14)',
+    strip: 'linear-gradient(90deg, #7A5800, #C9A227, #EBD28A)',
   },
   enterprise: {
     label: 'Enterprise',
-    solid: '#94a3b8',
-    soft: 'rgba(148, 163, 184, 0.16)',
-    strip: 'linear-gradient(90deg, #64748b, #94a3b8, #cbd5e1)',
+    solid: '#B8B2A7',
+    soft: 'rgba(184, 178, 167, 0.16)',
+    strip: 'linear-gradient(90deg, #6E6A61, #B8B2A7, #E8E4DC)',
   },
   messaging: {
     label: 'Messaging',
-    solid: '#22d3ee',
-    soft: 'rgba(34, 211, 238, 0.14)',
-    strip: 'linear-gradient(90deg, #06b6d4, #22d3ee, #67e8f9)',
+    solid: '#FFDD33',
+    soft: 'rgba(255, 221, 51, 0.14)',
+    strip: 'linear-gradient(90deg, #D9B700, #FFDD33, #FFF3B0)',
   },
   privacy: {
     label: 'Privacy & Self-Hosted',
-    solid: '#4ade80',
-    soft: 'rgba(74, 222, 128, 0.14)',
-    strip: 'linear-gradient(90deg, #16a34a, #4ade80, #86efac)',
+    solid: '#A8A29E',
+    soft: 'rgba(168, 162, 158, 0.16)',
+    strip: 'linear-gradient(90deg, #57534E, #A8A29E, #D6D3D1)',
   },
   'cost-optimization': {
     label: 'Cost Optimization',
-    solid: '#fbbf24',
+    solid: '#FBBF24',
     soft: 'rgba(251, 191, 36, 0.16)',
-    strip: 'linear-gradient(90deg, #f59e0b, #fbbf24, #fde68a)',
+    strip: 'linear-gradient(90deg, #F59E0B, #FBBF24, #FDE68A)',
   },
   meta: {
     label: 'Meta & Ecosystem',
-    solid: '#c084fc',
-    soft: 'rgba(192, 132, 252, 0.14)',
-    strip: 'linear-gradient(90deg, #a855f7, #c084fc, #d8b4fe)',
+    solid: '#FFE14D',
+    soft: 'rgba(255, 225, 77, 0.14)',
+    strip: 'linear-gradient(90deg, #E6C200, #FFE14D, #FFEB80)',
   },
   general: {
     label: 'General',
-    solid: '#9ca3af',
-    soft: 'rgba(156, 163, 175, 0.16)',
-    strip: 'linear-gradient(90deg, #6b7280, #9ca3af, #d1d5db)',
+    solid: '#9A968E',
+    soft: 'rgba(154, 150, 142, 0.16)',
+    strip: 'linear-gradient(90deg, #5A574F, #9A968E, #D8D4CC)',
   },
 };
 
@@ -135,8 +135,8 @@ function sourceColor(source: string): string {
     case 'reddit': return '#ff4500';
     case 'github': return '#8b949e';
     case 'youtube': return '#ff0033';
-    case 'blog': return '#a78bfa';
-    case 'podcast': return '#8b5cf6';
+    case 'blog': return '#FFD700';
+    case 'podcast': return '#D9B700';
     case 'linkedin': return '#0a66c2';
     case 'gist': return '#8b949e';
     case 'producthunt': return '#da552f';

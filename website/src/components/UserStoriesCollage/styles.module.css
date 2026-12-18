@@ -1,4 +1,4 @@
-/* User Stories collage — masonry grid with category-driven accents. */
+/* User Stories collage — ThorHub black-and-gold masonry grid. */
 
 .wrap {
   max-width: 1280px;
@@ -13,7 +13,7 @@
 .hero h1 {
   font-size: clamp(2rem, 4vw, 3.25rem);
   margin-bottom: 0.75rem;
-  background: linear-gradient(120deg, #a78bfa 0%, #60a5fa 50%, #34d399 100%);
+  background: linear-gradient(120deg, #B39600 0%, #FFD700 55%, #FFEB80 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -50,6 +50,7 @@
   padding: 0 1rem;
 }
 .filterBtn {
+  min-height: 2.25rem;
   padding: 0.35rem 0.85rem;
   border-radius: 999px;
   border: 1px solid var(--ifm-color-emphasis-300);
@@ -77,9 +78,17 @@
   color: var(--ifm-color-emphasis-0);
 }
 [data-theme='dark'] .filterActive {
-  background: #e2e8f0;
-  color: #0f172a;
-  border-color: #e2e8f0;
+  background: #FFD700;
+  color: #07070d;
+  border-color: #FFD700;
+  font-weight: 600;
+}
+[data-theme='dark'] .filterBtn {
+  background: #0f0f18;
+  border-color: rgba(255, 215, 0, 0.18);
+}
+[data-theme='dark'] .filterBtn:hover {
+  border-color: rgba(255, 215, 0, 0.55);
 }
 .filterCount {
   margin-left: 0.35rem;
@@ -118,7 +127,7 @@
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 3px;
-  background: var(--tile-accent, linear-gradient(90deg, #a78bfa, #60a5fa));
+  background: var(--tile-accent, linear-gradient(90deg, #B39600, #FFD700));
   opacity: 0.9;
 }
 .tile::after {
@@ -136,8 +145,12 @@
   border-color: var(--tile-accent-solid, var(--ifm-color-primary));
   box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.25);
 }
+[data-theme='dark'] .tile {
+  background: #0f0f18;
+  border-color: rgba(255, 215, 0, 0.12);
+}
 [data-theme='dark'] .tile:hover {
-  box-shadow: 0 10px 30px -12px rgba(120, 120, 200, 0.45);
+  box-shadow: 0 10px 30px -12px rgba(255, 215, 0, 0.35);
 }
 
 /* Size variants — big tiles get more visual weight */
@@ -174,15 +187,15 @@
   width: 14px;
   height: 14px;
   border-radius: 3px;
-  background: var(--tile-accent-solid, #a78bfa);
+  background: var(--tile-accent-solid, #FFD700);
   flex-shrink: 0;
 }
 .catTag {
   display: inline-block;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: var(--tile-accent-soft, rgba(167, 139, 250, 0.12));
-  color: var(--tile-accent-solid, #a78bfa);
+  background: var(--tile-accent-soft, rgba(255, 215, 0, 0.12));
+  color: var(--tile-accent-solid, #FFD700);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
@@ -258,4 +271,13 @@
   text-align: center;
   color: var(--ifm-color-emphasis-600);
   font-size: 0.95rem;
+}
+
+@media (max-width: 560px) {
+  .hero { padding: 1.75rem 1rem 1.25rem; }
+  .hero p { font-size: 1rem; }
+  .meta { gap: 0.75rem 1.25rem; }
+  .filters { justify-content: flex-start; padding: 0 0.75rem; }
+  .grid { padding: 0 0.75rem; }
+  .tile { padding: 1rem; }
 }
