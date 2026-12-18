@@ -262,6 +262,30 @@ def discover(repository: str, run=output) -> list[dict]:
             raise ValueError(f"{claim_tag} must be an annotated remote tag")
         tag = f"v{version}"
         commit = claim_ref["commit"]
+        final_ref = refs.get(tag)
+        # A spent attempt's claim metadata is never parsed: an abandon marker, or a
+        # final tag that landed on another commit (a later attempt won), settles it
+        # whatever the old tag message says — pre-metadata tags carry plain text.
+        # Outstanding attempts and a final tag on this commit keep full validation.
+        spent = None
+        if marker_ref(version, attempt) in refs:
+            spent = f"abandon marker {marker_ref(version, attempt)} exists"
+        elif final_ref is not None and (
+                final_ref.get("commit", final_ref.get("object")) != commit
+                and set(final_ref) in ({"object"}, {"object", "commit"})):
+            spent = f"{tag} landed on a different commit; this attempt was superseded"
+        if spent is not None:
+            log(f"  {claim_tag} @ {commit[:10]}: BURNED — {spent}; "
+                "claim metadata not parsed")
+            records.append({
+                "version": version, "attempt": attempt, "state": "burned",
+                "autopublish": False, "lanes": [], "claim_tag": claim_tag,
+                "claim_object": claim_ref["object"], "claim_epoch": None,
+                "tag": tag, "commit": commit, "release_id": None,
+                "needs_retarget": False, "candidate_manifest_sha256": None,
+                "docker_manifest_digest": None, "retry": None,
+            })
+            continue
         claim = _tag_message(claim_tag, claim_ref["object"], run)
         try:
             # Normalized: a claim cut before lanes existed reads as the lane set it gated.
@@ -276,17 +300,11 @@ def discover(repository: str, run=output) -> list[dict]:
         if len(family_releases) > 1:
             raise ValueError(f"{claim_tag} owns multiple GitHub releases")
         release = family_releases[0] if family_releases else None
-        final_ref = refs.get(tag)
         needs_retarget = False
         final = None
         retry = None
 
-        if marker_ref(version, attempt) in refs:
-            # An abandoned attempt is spent whatever its version became: a later attempt
-            # may have won and been tagged at another commit (v0.21.6: rc.4 after rc.1-3).
-            state, retry = "burned", None
-            why = f"abandon marker {marker_ref(version, attempt)} exists"
-        elif final_ref is not None:
+        if final_ref is not None:
             if set(final_ref) != {"object", "commit"}:
                 raise ValueError(f"{tag} must be an annotated remote tag")
             if final_ref["commit"] != commit:

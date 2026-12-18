@@ -252,7 +252,8 @@ def _discover_run(tags, releases=(), workflow_runs=()):
             message = next(m for s, _c, m in tags.values() if s == argv[3])
             return f"tagger Fixture <fixture@example.test> {message['claimEpoch']} +0000\n"
         if argv[:3] == ["git", "tag", "-l"]:
-            return json.dumps(tags[argv[3]][2])
+            message = tags[argv[3]][2]
+            return message if isinstance(message, str) else json.dumps(message)
         if argv[:4] == ["gh", "api", "--paginate", "--slurp"]:
             if "/releases?" in argv[-1]:
                 return json.dumps([list(releases)])
@@ -368,16 +369,65 @@ def test_a_same_commit_retry_after_an_abandoned_attempt_publishes():
         ("rc.1-v0.21.6", "burned"), ("rc.2-v0.21.6", "published")]
 
 
-def test_a_final_tag_at_another_commit_than_a_live_attempt_is_still_refused():
-    """Only an abandoned attempt is exempt: a NON-abandoned attempt whose version's final tag
-    points elsewhere is a real inconsistency and keeps failing loudly."""
+def test_a_superseded_attempt_without_json_metadata_is_burned_not_parsed():
+    """v0.21.6's rc.1 shape: a pre-metadata tag (plain-text message, no abandon marker)
+    whose version's final tag landed on a later attempt's commit. The attempt is spent,
+    so discover records it burned without parsing its claim metadata, while the winning
+    attempt on the final tag's commit still validates and publishes."""
     from scripts.releases.sequencer import discover
 
+    winner = "2" * 40
+    final = _final_message("0.21.6", 2, winner, release_id=9, epoch=1_790_000_002)
+    final["claimTagObject"] = "2a".ljust(40, "0")
     tags = {
-        "rc.1-v0.21.6": ("1a".ljust(40, "0"), "1" * 40, _claim_message("0.21.6", 1, "1" * 40)),
-        "v0.21.6": ("f" * 40, "2" * 40, _final_message("0.21.6", 2, "2" * 40, release_id=9)),
+        "rc.1-v0.21.6": ("1a".ljust(40, "0"), "1" * 40, "Thor Agent v0.21.6 rc.1"),
+        "rc.2-v0.21.6": ("2a".ljust(40, "0"), winner,
+                         _claim_message("0.21.6", 2, winner, epoch=1_790_000_002)),
+        "v0.21.6": ("f" * 40, winner, final),
     }
-    with pytest.raises(ValueError, match="points at a different commit than rc.1-v0.21.6"):
+    releases = [{"id": 9, "tag_name": "v0.21.6", "draft": False, "prerelease": False,
+                 "published_at": "2026-10-08T11:51:57Z"}]
+    records = discover("example/project", _discover_run(tags, releases=releases))
+    assert [(r["claim_tag"], r["state"]) for r in records] == [
+        ("rc.1-v0.21.6", "burned"), ("rc.2-v0.21.6", "published")]
+    assert records[0]["claim_epoch"] is None and records[0]["release_id"] is None
+
+
+def test_an_abandoned_attempt_without_json_metadata_is_burned_not_parsed():
+    """The abandon marker alone settles an attempt: its plain-text tag message is never
+    parsed, even with no final tag for the version."""
+    from scripts.releases.sequencer import discover
+
+    commit = "a" * 40
+    tags = {
+        "rc.1-v0.21.5": ("1" * 40, commit, "Thor Agent v0.21.5 rc.1"),
+        "abandoned-rc.1-v0.21.5": ("2" * 40, commit, {}),
+    }
+    records = discover("example/project", _discover_run(tags))
+    assert [(r["claim_tag"], r["state"]) for r in records] == [("rc.1-v0.21.5", "burned")]
+
+
+def test_an_outstanding_attempt_without_json_metadata_is_still_refused():
+    """No marker and no final tag: the attempt is outstanding, so its metadata is parsed
+    and a plain-text message keeps failing loudly."""
+    from scripts.releases.sequencer import discover
+
+    tags = {"rc.1-v0.21.5": ("1" * 40, "a" * 40, "Thor Agent v0.21.5 rc.1")}
+    with pytest.raises(ValueError, match="rc.1-v0.21.5 metadata is invalid"):
+        discover("example/project", _discover_run(tags))
+
+
+def test_a_final_tag_on_the_attempt_commit_still_validates_its_metadata():
+    """A final tag on THIS attempt's commit does not make it spent: the claim metadata
+    is parsed and a plain-text message keeps failing loudly."""
+    from scripts.releases.sequencer import discover
+
+    commit = "a" * 40
+    tags = {
+        "rc.1-v0.21.5": ("1" * 40, commit, "Thor Agent v0.21.5 rc.1"),
+        "v0.21.5": ("f" * 40, commit, _final_message("0.21.5", 1, commit, release_id=7)),
+    }
+    with pytest.raises(ValueError, match="rc.1-v0.21.5 metadata is invalid"):
         discover("example/project", _discover_run(tags))
 
 
@@ -479,7 +529,8 @@ def _sequencer_fixture(*versions, manifest_digest, docker_digest="sha256:" + "b"
                          if object_id == argv[3])
             return f"tagger Fixture <fixture@example.test> {epoch} +0000\n"
         if argv[:3] == ["git", "tag", "-l"]:
-            return json.dumps(tags[argv[3]][2])
+            message = tags[argv[3]][2]
+            return message if isinstance(message, str) else json.dumps(message)
         if "tag" in argv and "-a" in argv:
             return create_tag(argv)
         if argv[0] == "git" and "push" in argv:
