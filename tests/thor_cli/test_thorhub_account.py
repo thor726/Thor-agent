@@ -7,6 +7,8 @@ There is no OAuth, JWT, pool, subscription, tier, or usage window.
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 import thor_cli.thorhub_account as account_mod
@@ -193,3 +195,30 @@ def test_anonymous_tier_gets_the_account_message():
     assert format_thorhub_entitlement_message(info, capability="this feature", in_chat=True) == (
         "This needs a Thor account. Use /login to sign in."
     )
+
+
+def test_balance_fetch_sends_thor_user_agent(monkeypatch):
+    """Cloudflare menolak signature bawaan urllib; fetch saldo wajib ber-User-Agent Thor."""
+    seen = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return json.dumps({"data": _BALANCE}).encode()
+
+    def _urlopen(req, timeout=None):
+        seen["ua"] = req.get_header("User-agent")
+        seen["auth"] = req.get_header("Authorization")
+        return _Resp()
+
+    monkeypatch.setattr(account_mod, "thorhub_api_key", lambda: "sk-thor-test")
+    monkeypatch.setattr(account_mod.urllib.request, "urlopen", _urlopen)
+
+    assert account_mod.fetch_thorhub_balance() == _BALANCE
+    assert seen["ua"] == "Thor-Agent"
+    assert seen["auth"] == "Bearer sk-thor-test"

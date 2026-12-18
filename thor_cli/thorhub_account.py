@@ -167,7 +167,13 @@ def fetch_thorhub_balance(*, timeout: float = 10.0) -> dict | None:
         return None
     req = urllib.request.Request(
         f"{resolve_thorhub_base_url()}/portal/member/me",
-        headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+        headers={
+            "Authorization": f"Bearer {key}",
+            "Accept": "application/json",
+            # Cloudflare di depan ThorHub menolak signature bawaan urllib
+            # (403 error 1010); request harus memperkenalkan diri sebagai Thor.
+            "User-Agent": "Thor-Agent",
+        },
     )
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
