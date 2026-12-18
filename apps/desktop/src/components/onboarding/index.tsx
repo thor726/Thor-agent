@@ -80,9 +80,20 @@ export interface ApiKeyOption {
   short?: string
 }
 
-// Curated order mirrors CANONICAL_PROVIDERS: Fireworks sits #2 overall (after
-// ThorHub OAuth), ahead of OpenRouter and the rest of the key catalog.
+// Curated order mirrors CANONICAL_PROVIDERS: ThorHub first, Fireworks #2,
+// ahead of OpenRouter and the rest of the key catalog. ThorHub is curated
+// here too so its key option survives a failed backend catalog load.
 const API_KEY_OPTIONS: ApiKeyOption[] = [
+  {
+    id: 'thor',
+    name: 'ThorHub',
+    envKey: 'THORHUB_API_KEY',
+    docsUrl: 'https://llm.thormarket.site',
+    short: 'token quota gateway',
+    description:
+      'ThorHub token quota via https://llm.thormarket.site/v1. Paste your own ThorHub API key; models come from the ThorHub catalog.',
+    placeholder: 'sk-thor-...'
+  },
   {
     id: 'fireworks',
     name: 'Fireworks AI',
@@ -445,18 +456,6 @@ function Header({ page }: { page: boolean }) {
 
 export const FEATURED_ID = 'thor'
 
-// Stand-in for the ThorHub row when the OAuth provider list could not be read
-// (it failed or came back empty, which drops the picker onto the key form).
-// Starting sign-in only needs the id; the backend's start reply decides the flow.
-const THOR_FALLBACK: OAuthProvider = {
-  cli_command: 'thor auth add thor',
-  docs_url: 'https://llm.thormarket.site',
-  flow: 'external',
-  id: FEATURED_ID,
-  name: 'ThorHub',
-  status: { logged_in: false }
-}
-
 const SHOW_ALL_KEY = 'thor-onboarding-show-all-v1'
 
 const readShowAll = () => {
@@ -509,8 +508,6 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
         initialEnvKey={apiKeyInitialEnv}
         localEndpoint={localEndpoint}
         manual={manual}
-        onSelect={select}
-        providers={ordered}
       />
     )
   }
@@ -596,9 +593,7 @@ function KeyFormStep({
   hasOauth,
   initialEnvKey,
   localEndpoint,
-  manual,
-  onSelect,
-  providers
+  manual
 }: {
   apiKeyOptions: ApiKeyOption[]
   ctx: OnboardingContext
@@ -606,14 +601,14 @@ function KeyFormStep({
   initialEnvKey?: string
   localEndpoint: boolean
   manual: boolean
-  onSelect: (provider: OAuthProvider) => void
-  providers: OAuthProvider[]
 }) {
-  const thor = localEndpoint ? null : (providers.find(p => p.id === FEATURED_ID) ?? THOR_FALLBACK)
+  // ThorHub leads the key options itself (paste your own key), so no separate
+  // featured row here — that would show ThorHub twice. The custom-endpoint
+  // form is a deliberate destination and skips the ThorHub option.
+  const options = localEndpoint ? apiKeyOptions.filter(o => o.envKey !== 'THORHUB_API_KEY') : apiKeyOptions
 
   return (
     <div className="grid gap-3">
-      {thor ? <FeaturedProviderRow onSelect={onSelect} provider={thor} /> : null}
       <ApiKeyForm
         canGoBack={hasOauth && !localEndpoint}
         initialEnvKey={localEndpoint ? 'OPENAI_BASE_URL' : initialEnvKey}
@@ -621,7 +616,7 @@ function KeyFormStep({
         onSave={(envKey, value, name, apiKey, modelName) =>
           saveOnboardingApiKey(envKey, value, name, ctx, apiKey, modelName)
         }
-        options={apiKeyOptions}
+        options={options}
       />
       {manual ? null : (
         <div className="flex justify-center pt-1">

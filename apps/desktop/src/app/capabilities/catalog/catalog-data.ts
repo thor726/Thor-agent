@@ -4,7 +4,7 @@ import { skillCatalogInstallIdentifier } from '@thor/shared'
 import { CATALOG_ORIGIN } from '@/lib/plugin-catalog'
 import { queryClient } from '@/lib/query-client'
 
-import { curatedFeaturedRank, curationOwnsArtwork, officialCatalogArtwork } from './catalog-curation'
+import { curatedFeaturedRank, curationOwnsArtwork, isHiddenCatalogEntry, officialCatalogArtwork } from './catalog-curation'
 
 export type CatalogKind = 'skills' | 'plugins'
 
@@ -55,9 +55,9 @@ export interface CatalogEntry {
   searchMetadata: string
 }
 
-// The public domain redirects here without CORS headers on the redirect.
-// Use the docs' actual static host, not GitHub's API or repository endpoints.
-const CATALOG_BASE = 'https://nousresearch.github.io/thor-agent/docs/api'
+// Thor docs host serves the generated catalog JSON with CORS headers.
+// Use it directly, not GitHub API or repository endpoints.
+const CATALOG_BASE = 'https://docs.thoragent.web.id/docs/api'
 /** A download with no new bytes for this long is aborted (inactivity, not total time). */
 const CATALOG_STALL_MS = 60_000
 const text = (value: unknown): string => (typeof value === 'string' ? value : '')
@@ -229,7 +229,7 @@ export function parseCatalog(kind: CatalogKind, data: unknown): CatalogEntry[] {
   const entries = new Map<string, CatalogEntry>()
 
   for (const row of data) {
-    if (row && typeof row === 'object' && text(row.name)) {
+    if (row && typeof row === 'object' && text(row.name) && !isHiddenCatalogEntry(kind, row)) {
       const entry = catalogEntry(kind, row)
 
       entries.set(entry.id, entry)

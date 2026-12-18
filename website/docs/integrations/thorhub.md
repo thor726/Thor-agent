@@ -40,9 +40,10 @@ To use ThorHub as one provider:
 
 1. Buy a package at https://llm.thormarket.site/beli and save your own
    `sk-thor-...` key.
-2. In Thor, add a custom (OpenAI-compatible) provider with:
-   - `base_url: https://llm.thormarket.site/v1`
-   - API key: your own ThorHub key.
+2. In Thor, pick the built-in **ThorHub** provider (desktop onboarding
+   or Settings → Providers, or `thor setup` / `thor auth add thor` in the
+   terminal) and paste your own ThorHub key. The endpoint is preset to
+   `https://llm.thormarket.site/v1`; no custom provider is needed.
 3. Switch provider/model with `/model` inside a Thor session, per your
    own choice.
 

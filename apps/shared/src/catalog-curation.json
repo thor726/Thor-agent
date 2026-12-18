@@ -25,5 +25,12 @@
       "touchdesigner",
       "thor-telegram-business"
     ]
+  },
+  "hidden": {
+    "plugins": [
+      "thor-mobile-app-connector",
+      "hermes-mobile-app-connector"
+    ],
+    "skills": []
   }
 }

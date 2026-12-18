@@ -100,7 +100,7 @@ Good defaults:
 
 | Provider | What it is | How to set up |
 |----------|-----------|---------------|
-| **ThorHub** | Token packages, pay-as-you-go | Buy at https://llm.thormarket.site/beli, add the key as a custom provider |
+| **ThorHub** | Token packages, pay-as-you-go | Buy at https://llm.thormarket.site/beli, paste the key into the built-in ThorHub provider |
 | **OpenAI Codex** | ChatGPT or Codex subscription, uses Codex models | Device code auth via `thor model` → **ChatGPT or Codex Subscription** |
 | **Anthropic** | Claude models directly — Max plan + extra usage credits (OAuth), or API key for pay-per-token | `thor model` → OAuth login (requires Max + extra credits), or an Anthropic API key |
 | **OpenRouter** | Multi-provider routing across many models | Enter your API key |

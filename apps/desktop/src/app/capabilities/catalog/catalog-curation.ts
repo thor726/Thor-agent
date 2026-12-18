@@ -2,7 +2,7 @@ import { isOfficialSkillSource } from '@thor/shared'
 
 import curation from '../../../../../shared/src/catalog-curation.json'
 
-const { artwork, featured } = curation
+const { artwork, featured, hidden } = curation
 
 const images = import.meta.glob<string>('../../../../../../website/static/img/catalog/*.jpg', {
   eager: true,
@@ -55,7 +55,7 @@ export type PluginTier = 'official' | 'verified' | 'community'
 export const PLUGIN_TIER_ORDER: readonly PluginTier[] = ['official', 'verified', 'community']
 
 /** Catalog tier straight from the feed (`tier` in plugin-catalog/*.yaml):
- *  official and bundled are Nous, verified is granted by Nous to plugins from
+ *  official and bundled are Thor Labs, verified is granted by Thor Labs to plugins from
  *  the company behind the integration, everything else is community —
  *  including installed-only values (`user`, `git`, desktop kinds). */
 export function pluginTier(entry: { source: string }): PluginTier {
@@ -64,4 +64,13 @@ export function pluginTier(entry: { source: string }): PluginTier {
   }
 
   return entry.source === 'verified' ? 'verified' : 'community'
+}
+
+/** Entries curated out of Thor Market for now (e.g. the mobile app connector
+ *  while Thor has no mobile app of its own). Hiding is display-only: the
+ *  catalog entry, install pin and any installed copy stay untouched. */
+export function isHiddenCatalogEntry(kind: 'skills' | 'plugins', row: CurationRow): boolean {
+  const names = (hidden?.[kind] ?? []) as string[]
+
+  return names.includes(row.name ?? '') || names.includes(row.identifier ?? '')
 }

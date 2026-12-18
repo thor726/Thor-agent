@@ -31,10 +31,20 @@ THORHUB_SESSION_UNKNOWN = "unknown"
 
 
 def _thorhub_http_client(timeout_seconds: float, verify: Any):
-    """httpx client for ThorHub calls (same construction the old Nous helper used)."""
+    """httpx client for ThorHub calls, identifying as Thor Agent.
+
+    The ThorHub host sits behind Cloudflare, which rejects some default
+    library signatures; every ThorHub call carries the Thor user agent.
+    """
     import httpx
 
-    return httpx.Client(timeout=httpx.Timeout(timeout_seconds or 15.0), verify=verify)
+    from thor_cli.version_info import thor_user_agent
+
+    return httpx.Client(
+        timeout=httpx.Timeout(timeout_seconds or 15.0),
+        verify=verify,
+        headers={"User-Agent": thor_user_agent()},
+    )
 
 
 def thorhub_portal_base_url(state: Optional[dict[str, Any]] = None) -> str:

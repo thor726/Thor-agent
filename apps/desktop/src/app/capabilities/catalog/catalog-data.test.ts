@@ -119,9 +119,22 @@ describe('public catalog data', () => {
 
     expect(await fetchCatalog(kind)).toEqual(parseCatalog(kind, rows))
     expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      `https://nousresearch.github.io/thor-agent/docs/api/${kind}.json`,
+      `https://docs.thoragent.web.id/docs/api/${kind}.json`,
       expect.objectContaining({ credentials: 'omit', signal: expect.any(AbortSignal) })
     )
+  })
+
+  it('hides curated-out plugins from Thor Market', () => {
+    const rows = ['thor-mobile-app-connector', 'hermes-mobile-app-connector', 'weixin'].map(name => ({
+      name,
+      tier: 'official',
+      repo: 'https://github.com/thor726/thor-official-plugins',
+      sha: 'a'.repeat(40),
+      version: '1.0.0',
+      description: `${name} plugin`
+    }))
+
+    expect(parseCatalog('plugins', rows).map(entry => entry.name)).toEqual(['weixin'])
   })
 
   it('only renders plugin images hosted on GitHub so the browser never fans out to third-party hosts', () => {

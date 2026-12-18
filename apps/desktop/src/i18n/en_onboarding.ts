@@ -15,12 +15,17 @@ export const enOnboarding: Translations['onboarding'] = {
   chooseLater: "I'll choose a provider later",
   recommended: 'Recommended',
   connected: 'Connected',
-  featuredPitch: 'One subscription, 300+ frontier models — the recommended way to run Thor',
+  featuredPitch: 'Token quota gateway at llm.thormarket.site — the recommended way to run Thor',
   fireworksPitch: 'Direct model API — Fireworks-hosted frontier models',
   localModelsTitle: 'Run models locally',
   localModelsPitch: 'No account needed — download a model and run it on this machine',
   openRouterPitch: 'One key, hundreds of models — a solid default',
   apiKeyOptions: {
+    thor: {
+      short: 'token quota gateway',
+      description:
+        'ThorHub token quota via https://llm.thormarket.site/v1. Paste your own ThorHub API key; models come from the ThorHub catalog.'
+    },
     fireworks: {
       short: 'direct model API',
       description: 'Direct access to models hosted by Fireworks AI.'

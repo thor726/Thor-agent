@@ -153,7 +153,7 @@ thor setup          # Or run the full setup wizard to configure everything at on
 ```
 
 :::tip Fastest path: ThorHub or a direct provider
-Run `thor setup` and pick a provider yourself — for example [ThorHub](../integrations/thorhub.md) (buy token packages at https://llm.thormarket.site/beli and use the key as a custom provider) or any direct provider (Gemini, Groq, OpenAI, Anthropic, OpenRouter) with your own API key. ThorHub is one optional provider; you choose your own defaults.
+Run `thor setup` and pick a provider yourself — for example [ThorHub](../integrations/thorhub.md) (buy token packages at https://llm.thormarket.site/beli and paste the key into the built-in ThorHub provider) or any direct provider (Gemini, Groq, OpenAI, Anthropic, OpenRouter) with your own API key. ThorHub is one optional provider; you choose your own defaults.
 :::
 
 :::tip Already running Thor on another machine?
