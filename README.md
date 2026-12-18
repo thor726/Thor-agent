@@ -2,13 +2,13 @@
   <img src="assets/banner.png" alt="Thor Agent" width="100%">
 </p>
 
-# Thor Agent ☤
+# Thor Agent ⚡
 <p align="center">
   <a href="https://github.com/thor726/Thor-agent/">Thor Agent</a> | <a href="https://github.com/thor726/Thor-agent/">Thor Desktop</a>
 </p>
 <p align="center">
   <a href="https://thor726.github.io/Thor-agent/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentation"></a>
-  <a href="https://github.com/thor726/thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
+  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
   <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
   <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-red?style=for-the-badge" alt="中文"></a>
   <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
@@ -45,7 +45,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 
 ### Windows (native, PowerShell)
 
-> **Heads up:** Native Windows runs Thor without WSL — CLI, gateway, TUI, and tools all work natively. If you'd rather use WSL2, the Linux/macOS one-liner above works there too. Found a bug? Please [file issues](https://github.com/thor726/thor-agent/issues).
+> **Heads up:** Native Windows runs Thor without WSL — CLI, gateway, TUI, and tools all work natively. If you'd rather use WSL2, the Linux/macOS one-liner above works there too. Found a bug? Please [file issues](https://github.com/thor726/Thor-agent/issues).
 
 Run this in PowerShell:
 
@@ -55,7 +55,7 @@ iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts
 
 The source installer delegates Python 3.14, Node.js, npm, pnpm, ripgrep, FFmpeg,
 and Python dependencies to PM. If Git is absent, it stages the verified Git
-for Windows archive in Thor' tool store. It does not replace your system Git.
+for Windows archive in Thor's tool store. It does not replace your system Git.
 See [installation methods](https://thor726.github.io/Thor-agent/docs/getting-started/installation)
 for the separate MSIX/App Installer package and its update ownership.
 
@@ -213,7 +213,7 @@ What gets imported from OpenClaw:
 ## Community
 
 - 📚 [Skills Hub](https://agentskills.io)
-- 🐛 [Issues](https://github.com/thor726/thor-agent/issues)
+- 🐛 [Issues](https://github.com/thor726/Thor-agent/issues)
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — Linux desktop-control MCP server for Thor and other MCP hosts, with AT-SPI accessibility trees, Wayland/X11 input, screenshots, and compositor window targeting.
 - 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — Community WeChat bridge: Run Thor Agent and OpenClaw on the same WeChat account.
 

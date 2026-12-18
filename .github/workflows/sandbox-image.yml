@@ -1,6 +1,6 @@
 name: Sandbox desktop image
 
-# nousresearch/thor-sandbox:desktop is the terminal-backend sandbox base
+# thorlabs29/thor-sandbox:desktop is the terminal-backend sandbox base
 # (nikolaik/python-nodejs) plus a display stack; Bot Screen, computer_use and
 # the bot's browser run inside it when terminal.backend is docker/ssh/etc.
 # It contains NO Thor code, so it does not need to track main.
@@ -45,7 +45,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  IMAGE_NAME: nousresearch/thor-sandbox
+  IMAGE_NAME: thorlabs29/thor-sandbox
 
 jobs:
   # PR code: secret-free build + smoke per arch.

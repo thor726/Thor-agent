@@ -2,11 +2,11 @@
   <img src="assets/banner.png" alt="Thor Agent" width="100%">
 </p>
 
-# Thor Agent ☤
+# Thor Agent ⚡
 
 <p align="center">
   <a href="https://thor726.github.io/Thor-agent/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentation"></a>
-  <a href="https://github.com/thor726/thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
+  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
   <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-lightgrey?style=for-the-badge" alt="English"></a>
   <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
@@ -166,8 +166,8 @@ PM 引导、Python 3.14 测试环境和规范验证命令见
 ## 社区
 
 - 📚 [技能中心](https://agentskills.io)
-- 🐛 [问题反馈](https://github.com/thor726/thor-agent/issues)
-- 💡 [讨论区](https://github.com/thor726/thor-agent/discussions)
+- 🐛 [问题反馈](https://github.com/thor726/Thor-agent/issues)
+- 💡 [讨论区](https://github.com/thor726/Thor-agent/discussions)
 - 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — 社区微信桥接：在同一微信账号上运行 Thor Agent 和 OpenClaw。
 
 ---

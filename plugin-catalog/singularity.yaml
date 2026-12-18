@@ -8,7 +8,7 @@ description: 'Singularity/Apptainer terminal backend: Thor''s terminal, file and
   `terminal.singularity_image`). Formerly built into Thor core; existing users are migrated automatically.
   Disclosure — no Python dependencies and no network calls of its own: it drives the `apptainer` (or
   `singularity`) CLI you install, which pulls the configured image (default
-  `docker://nousresearch/thor-sandbox:desktop`) and caches a SIF under your scratch directory. Your skills
+  `docker://thorlabs29/thor-sandbox:desktop`) and caches a SIF under your scratch directory. Your skills
   and registered credential files are bind-mounted read-only into the container, and because the container
   is a disposable sandbox Thor skips its dangerous-command prompts there, as for its other container backends.'
 maintainer: Thor Labs
