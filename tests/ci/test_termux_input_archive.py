@@ -40,7 +40,7 @@ def test_archive_gate_uses_bootstrap_python_and_trusted_exact_revision():
     assert not {"pull_request", "pull_request_target"} & workflow["on"].keys()
     assert "workflow_dispatch" in workflow["on"] and "push" in workflow["on"]
     job = workflow["jobs"]["archive-inputs"]
-    assert job["environment"] == "release-signing"
+    assert job["environment"] == "release-publishing"
     # The archive is the ci-archive GitHub release, written with the job token.
     assert ARCHIVE_ENV <= job["env"].keys()
     assert job["env"]["THOR_ARCHIVE_RELEASE"] == "ci-archive"
@@ -64,7 +64,7 @@ def test_archive_gate_uses_bootstrap_python_and_trusted_exact_revision():
     for skipped in ({"disposable_run": "98765"}, {"disposable_channel": "native-preview"},
                     {"release-phase": "publish"}, {"release-phase": "promote"}):
         assert not gate(archive["if"], {**DOWNLOADABLE_DISPATCHES["tag"], **skipped}, {}, job_if=False), skipped
-    assert validate["environment"] == "release-signing"
+    assert validate["environment"] == "release-publishing"
     assert is_checkout(validate["steps"][0])
     assert not [name for name, job in release_jobs.items() if "archive-inputs" in needs_of(job)]
 
@@ -89,7 +89,7 @@ def test_scheduled_and_main_consumers_skip_without_archive_access():
     assert termux["on"]["push"]["branches"] == ["main"] and "pull_request" in termux["on"]
     native = termux["jobs"]["native-runtime"]
     probe = termux["jobs"][native["needs"]]
-    assert probe["environment"] == "release-signing"
+    assert probe["environment"] == "release-publishing"
     for configured, release, runs in (("true", False, True), ("false", True, True), ("false", False, False),
                                       ("", False, False)):
         needs = {native["needs"]: {"result": "success", "outputs": {"configured": configured}}}

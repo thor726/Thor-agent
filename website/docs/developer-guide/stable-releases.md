@@ -540,4 +540,4 @@ rebuilding it. Native acceptance uses the same Python serializer, including its
 
 Signing and publication credentials stay in their protected job environments.
 The source CI call does not inherit deployment secrets. Configure the existing
-release-signing and container-publish environments before running this pipeline.
+release-publishing and container-publish environments before running this pipeline.

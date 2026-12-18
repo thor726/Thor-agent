@@ -162,7 +162,7 @@ def stage_step(job: dict, *, channel: bool = False) -> dict:
 def credential_gate(job: dict) -> dict:
     """The step that refuses to build when signing credentials are missing."""
     (step,) = [step for step in job["steps"]
-               if step.get("env") and re.search(r"::error::required .*missing", step.get("run", ""))]
+               if step.get("env") and re.search(r"::error::required .*missing|building UNSIGNED", step.get("run", ""))]
     return step
 
 

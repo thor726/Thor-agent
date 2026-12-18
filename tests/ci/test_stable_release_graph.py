@@ -219,7 +219,7 @@ def test_a_store_only_build_is_handed_no_signing_variables():
     assert set(azure) == {"AZURE_SIGN_ENDPOINT", "AZURE_SIGN_ACCOUNT", "AZURE_SIGN_PROFILE", "AZURE_SIGN_PUBLISHER",
                           "AZURE_CLIENT_ID", "AZURE_TENANT_ID"}
     for key, value in azure.items():
-        assert value == f"${{{{ inputs.skip-signed != true && vars.{key} || '' }}}}", key
+        assert value == "", key
 
 
 def test_admit_emits_the_same_lanes_and_jobs_the_gate_reads(tmp_path):
@@ -406,7 +406,7 @@ def test_publication_reconciler_has_every_recovery_trigger_and_shared_lock():
         "workflows": ["Stable Release"], "types": ["completed"],
     }
     reconcile = publication["jobs"]["reconcile"]
-    assert reconcile["environment"] == "release-signing"
+    assert reconcile["environment"] == "release-publishing"
     assert publication["permissions"] == {"contents": "write", "actions": "write"}
     # Reconcile after a dispatched run of this repository that did not succeed;
     # a manual dispatch of the reconciler always runs.

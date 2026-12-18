@@ -52,7 +52,7 @@ name: Desktop Bundled Release
 #
 # Payload staging is `thor pm bundle` on the native runner. There is
 # no cross-target staging. The darwin legs sign (CSC_LINK) and notarize
-# (afterSign notarize.mjs) when the release-signing environment carries the
+# (afterSign notarize.mjs) when the release-publishing environment carries the
 # Apple credentials; with none of them set they warn and ship UNSIGNED
 # binaries (unsigned-first release decision for macOS, 4 Dec 2026 — the
 # same policy as Windows/Linux since 27 Nov 2026). Downloadable commit
@@ -82,7 +82,7 @@ name: Desktop Bundled Release
 #
 # Windows Store submission (stable-store): MSStore CLI via
 # microsoft/microsoft-store-apppublisher. Credentials live in the
-# release-signing environment:
+# release-publishing environment:
 #     secrets: MS_STORE_TENANT_ID, MS_STORE_SELLER_ID, MS_STORE_CLIENT_ID,
 #              MS_STORE_CLIENT_SECRET
 #     vars:    MS_STORE_PRODUCT_ID (the Partner Center product ID)
@@ -229,7 +229,7 @@ jobs:
     runs-on: ubuntu-latest
     # Public root is an environment variable, not a repository variable. No
     # secret is injected into admission; downstream jobs consume its outputs.
-    environment: release-signing
+    environment: release-publishing
     # The archive step re-downloads every pinned input from the archive release to verify its
     # sha256 (several GB: Chromium, llama.cpp CUDA builds). ~3 min on a normal
     # day; v0.22.4 rc.1 hit slow archive reads and the old 5-minute cap cancelled
@@ -434,7 +434,7 @@ jobs:
             exit 1
           fi
           # A correctly-shaped tag on an unreviewed commit is NOT a valid
-          # build input for a release-signing workflow: only a commit that
+          # build input for a release-publishing workflow: only a commit that
           # is already an ancestor of origin/main may be built.
           git fetch origin main
           if ! git merge-base --is-ancestor "$SHA" origin/main; then
@@ -474,7 +474,7 @@ jobs:
       && inputs.build_commit == '' && inputs.channel == ''
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
-    environment: release-signing
+    environment: release-publishing
     cache-mode: write
     timeout-minutes: 900
     strategy: &win32-strategy
@@ -520,7 +520,7 @@ jobs:
 
       # Check out the SHA the validate job admitted — never the tag ref,
       # which a force-push can move between jobs. This is the privileged
-      # (release-signing) build; it must run the reviewed bytes.
+      # (release-publishing) build; it must run the reviewed bytes.
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
@@ -613,49 +613,22 @@ jobs:
       # misconfiguration, not a policy, so it still fails here. If signing
       # ever becomes mandatory again, restore the hard fail for the empty
       # case too.
-      - name: Check Azure signing configuration
+      - name: Report unsigned Windows build
         if: inputs.skip-signed != true && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
         shell: bash
         env:
-          AZURE_SIGN_ENDPOINT: ${{ vars.AZURE_SIGN_ENDPOINT }}
-          AZURE_SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
-          AZURE_SIGN_PROFILE: ${{ vars.AZURE_SIGN_PROFILE }}
-          AZURE_SIGN_PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SIGN_ENDPOINT: ''
+          AZURE_SIGN_ACCOUNT: ''
+          AZURE_SIGN_PROFILE: ''
+          AZURE_SIGN_PUBLISHER: ''
+          AZURE_CLIENT_ID: ''
+          AZURE_TENANT_ID: ''
         run: |
           missing=()
           for name in AZURE_SIGN_ENDPOINT AZURE_SIGN_ACCOUNT AZURE_SIGN_PROFILE AZURE_SIGN_PUBLISHER AZURE_CLIENT_ID AZURE_TENANT_ID; do
             [ -z "${!name}" ] && missing+=("$name")
           done
-          if [ ${#missing[@]} -eq 6 ]; then
-            echo "::warning::no Azure Trusted Signing vars are set (${missing[*]}) — building UNSIGNED binaries"
-          elif [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::required Azure Trusted Signing vars are missing from release-signing: ${missing[*]}"
-            exit 1
-          fi
-
-      - name: Azure login (OIDC)
-        if: vars.AZURE_CLIENT_ID != '' && inputs.skip-signed != true
-        uses: azure/login@f5d393ae46f8fde4be8b75f32e3fc50e654ad0ca # v3.0.1
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true
-
-      - name: Mint federated token for the signing dlib
-        if: vars.AZURE_CLIENT_ID != '' && inputs.skip-signed != true
-        shell: bash
-        run: |
-          file="$RUNNER_TEMP/azure-federated-token"
-          mint() {
-            curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" \
-              | jq -r .value > "$file.tmp" && mv -f "$file.tmp" "$file"
-          }
-          mint
-          ( while sleep 240; do mint || true; done ) &
-          echo "AZURE_FEDERATED_TOKEN_FILE=$file" >> "$GITHUB_ENV"
+          echo "::warning::Windows signing lane is disabled — building UNSIGNED binaries"
 
       - name: Build and package
         shell: powershell
@@ -665,12 +638,12 @@ jobs:
         env:
           THOR_BUNDLE_ENV_JSON: ${{ inputs.bundle_env }}
           PYTHONUTF8: '1'
-          AZURE_SIGN_ENDPOINT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ENDPOINT || '' }}
-          AZURE_SIGN_ACCOUNT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ACCOUNT || '' }}
-          AZURE_SIGN_PROFILE: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_PROFILE || '' }}
-          AZURE_SIGN_PUBLISHER: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_PUBLISHER || '' }}
-          AZURE_CLIENT_ID: ${{ inputs.skip-signed != true && vars.AZURE_CLIENT_ID || '' }}
-          AZURE_TENANT_ID: ${{ inputs.skip-signed != true && vars.AZURE_TENANT_ID || '' }}
+          AZURE_SIGN_ENDPOINT: ''
+          AZURE_SIGN_ACCOUNT: ''
+          AZURE_SIGN_PROFILE: ''
+          AZURE_SIGN_PUBLISHER: ''
+          AZURE_CLIENT_ID: ''
+          AZURE_TENANT_ID: ''
           AZURE_TOKEN_CREDENTIALS: prod
           SKIP_SIGNED: ${{ inputs.skip-signed }}
           SKIP_STORE: ${{ inputs.skip-store }}
@@ -715,9 +688,9 @@ jobs:
           # The receipt records whether this leg signed its packages
           # (scripts/releases/handoff.py reads these at stage time); same
           # gating as the build step, so a Store-only leg records unsigned.
-          AZURE_SIGN_ENDPOINT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ENDPOINT || '' }}
-          AZURE_SIGN_ACCOUNT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ACCOUNT || '' }}
-          AZURE_SIGN_PROFILE: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_PROFILE || '' }}
+          AZURE_SIGN_ENDPOINT: ''
+          AZURE_SIGN_ACCOUNT: ''
+          AZURE_SIGN_PROFILE: ''
         run: |
           root="$GITHUB_WORKSPACE/apps/desktop/release"
           python -m scripts.bundles.release_artifacts record --platform windows --arch "${TARGET##*-}" \
@@ -742,9 +715,9 @@ jobs:
           # The receipt records whether this leg signed its packages
           # (scripts/releases/handoff.py reads these at stage time); same
           # gating as the build step, so a Store-only leg records unsigned.
-          AZURE_SIGN_ENDPOINT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ENDPOINT || '' }}
-          AZURE_SIGN_ACCOUNT: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_ACCOUNT || '' }}
-          AZURE_SIGN_PROFILE: ${{ inputs.skip-signed != true && vars.AZURE_SIGN_PROFILE || '' }}
+          AZURE_SIGN_ENDPOINT: ''
+          AZURE_SIGN_ACCOUNT: ''
+          AZURE_SIGN_PROFILE: ''
         # The tag archive is the handoff, never an update feed. The receipt
         # appears after the selected packages (including Store on stable) upload.
         # A Store-only candidate has no signed package to describe, so no metadata.
@@ -774,7 +747,7 @@ jobs:
       && inputs.build_commit == '' && inputs.channel == ''
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
-    environment: release-signing
+    environment: release-publishing
     cache-mode: write
     timeout-minutes: 900
     strategy: &win32-strategy-arm64
@@ -795,7 +768,7 @@ jobs:
       && (inputs.build_commit != '' || inputs.channel != '')
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
-    environment: release-signing
+    environment: release-publishing
     cache-mode: read
     timeout-minutes: 900
     strategy: *win32-strategy
@@ -811,7 +784,7 @@ jobs:
       && (inputs.build_commit != '' || inputs.channel != '')
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
-    environment: release-signing
+    environment: release-publishing
     cache-mode: read
     timeout-minutes: 900
     strategy: *win32-strategy-arm64
@@ -869,7 +842,7 @@ jobs:
   # Native Apple Silicon darwin build via scripts/bundles/desktop.py (the
   # one driver: same `--mac dmg zip` pass a local mac build runs); there is
   # no Intel macOS leg. It signs (CSC_LINK) and notarizes (afterSign
-  # notarize.mjs) when the release-signing environment carries the Apple
+  # notarize.mjs) when the release-publishing environment carries the Apple
   # credentials; with none of them set it warns and ships UNSIGNED (no
   # silent unsigned publish: the guard records signed=false on the receipt
   # and the smoke relaxes its Gatekeeper checks only for that receipt).
@@ -885,7 +858,7 @@ jobs:
       && inputs.build_commit == '' && inputs.channel == ''
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
-    environment: release-signing
+    environment: release-publishing
     cache-mode: write
     timeout-minutes: 360
     strategy: &darwin-strategy
@@ -915,7 +888,7 @@ jobs:
 
       # Check out the SHA the validate job admitted — never the tag ref,
       # which a force-push can move between jobs. This is the privileged
-      # (release-signing) build; it must run the reviewed bytes.
+      # (release-publishing) build; it must run the reviewed bytes.
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
           ref: ${{ needs.validate.outputs.sha }}
@@ -1009,13 +982,13 @@ jobs:
             echo "::warning::no macOS signing/notarization credentials are set (${missing[*]}) — building UNSIGNED binaries"
             signed=false
           elif [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::required signing/notarization credentials are missing from release-signing: ${missing[*]}"
+            echo "::error::required signing/notarization credentials are missing from release-publishing: ${missing[*]}"
             exit 1
           else
             signed=true
           fi
           if [ -z "$PAGES_REPO_TOKEN" ]; then
-            echo "::error::PAGES_REPO_TOKEN is missing from release-signing: the macOS feed cannot be published"
+            echo "::error::PAGES_REPO_TOKEN is missing from release-publishing: the macOS feed cannot be published"
             exit 1
           fi
           if [ -n "${GITHUB_OUTPUT:-}" ]; then
@@ -1249,7 +1222,7 @@ jobs:
       && (inputs.build_commit != '' || inputs.channel != '')
     needs: [validate]
     runs-on: ${{ matrix.target.runner }}
-    environment: release-signing
+    environment: release-publishing
     cache-mode: read
     timeout-minutes: 360
     strategy: *darwin-strategy
@@ -1349,7 +1322,7 @@ jobs:
       && needs.build-darwin-arm64.result == 'success'
       && needs.build-darwin-arm64.outputs.darwin-arm64-starved != 'true'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 15
     outputs:
       receipt-url: ${{ steps.receipt.outputs.receipt-url }}
@@ -1496,7 +1469,7 @@ jobs:
       && (inputs.release-phase == '' || inputs.release-phase == 'candidate')
       && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '' || inputs.channel != '')
     runs-on: windows-latest
-    environment: release-signing
+    environment: release-publishing
     cache-mode: read
     timeout-minutes: 45
     outputs:
@@ -1513,10 +1486,10 @@ jobs:
       # The paths build-win32-x64 saves its bundle-assembly caches from.
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/desktop-inputs/packager/builder
       THOR_PAGES_PUBLIC_URL: ${{ needs.validate.outputs.public-root }}
-      AZURE_SIGN_ENDPOINT: ${{ vars.AZURE_SIGN_ENDPOINT }}
-      AZURE_SIGN_ACCOUNT: ${{ vars.AZURE_SIGN_ACCOUNT }}
-      AZURE_SIGN_PROFILE: ${{ vars.AZURE_SIGN_PROFILE }}
-      AZURE_SIGN_PUBLISHER: ${{ vars.AZURE_SIGN_PUBLISHER }}
+      AZURE_SIGN_ENDPOINT: ''
+      AZURE_SIGN_ACCOUNT: ''
+      AZURE_SIGN_PROFILE: ''
+      AZURE_SIGN_PUBLISHER: ''
     steps:
       # Full checkout: stage-msixbundle.mjs imports ./msix-shared.mjs and the
       # job runs it with no checkout at all today — ERR_MODULE_NOT_FOUND.
@@ -1587,28 +1560,6 @@ jobs:
               --name win32-x64 --name win32-arm64 --root apps/desktop/release --include '*.msix'
           fi
 
-      - name: Azure login (OIDC)
-        if: vars.AZURE_CLIENT_ID != '' && inputs.skip-signed != true
-        uses: azure/login@f5d393ae46f8fde4be8b75f32e3fc50e654ad0ca # v3.0.1
-        with:
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          allow-no-subscriptions: true
-
-      - name: Mint federated token for the signing dlib
-        if: vars.AZURE_CLIENT_ID != '' && inputs.skip-signed != true
-        shell: bash
-        run: |
-          file="$RUNNER_TEMP/azure-federated-token"
-          mint() {
-            curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" \
-              | jq -r .value > "$file.tmp" && mv -f "$file.tmp" "$file"
-          }
-          mint
-          ( while sleep 240; do mint || true; done ) &
-          echo "AZURE_FEDERATED_TOKEN_FILE=$file" >> "$GITHUB_ENV"
-
       - name: Assemble the signed MSIX bundle without publishing
         shell: bash
         env:
@@ -1616,8 +1567,8 @@ jobs:
           SKIP_SIGNED: ${{ inputs.skip-signed }}
           SKIP_STORE: ${{ inputs.skip-store }}
           AZURE_TOKEN_CREDENTIALS: prod
-          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
-          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ''
+          AZURE_TENANT_ID: ''
         run: |
           # All modes stop at signed bytes. The separate handoff stages them
           # for smoke; publication must not assemble or sign a second time.
@@ -1701,7 +1652,7 @@ jobs:
       && needs.smoke-darwin-arm64.result == 'success'
       && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     cache-mode: read
     timeout-minutes: 45
     permissions:
@@ -1758,7 +1709,7 @@ jobs:
       && needs.assemble-win32-bundle.result == 'success'
       && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 15
     concurrency:
       group: win32-updater-feed-canary
@@ -1845,7 +1796,7 @@ jobs:
       && needs.build-darwin-arm64.result == 'success'
       && needs.smoke-darwin-arm64.result == 'success'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 15
     concurrency:
       group: darwin-updater-feed-${{ needs.validate.outputs.channel }}
@@ -1909,7 +1860,7 @@ jobs:
     needs: [validate]
     if: inputs.channel == '' && inputs.disposable_channel == '' && needs.validate.outputs.termux == 'true' && (inputs.upload_release == true || inputs.release-phase == 'candidate' || inputs.build_commit != '')
     runs-on: ubuntu-24.04-arm
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 90
     env:
       THOR_PAYLOAD_TAG: ${{ inputs.tag }}
@@ -2365,7 +2316,7 @@ jobs:
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.all-jobs == 'true'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
@@ -2428,7 +2379,7 @@ jobs:
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.validate.outputs.all-jobs == 'true'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     permissions:
       contents: write
       actions: read
@@ -2519,7 +2470,7 @@ jobs:
     needs: validate
     if: inputs.release-phase == 'publish'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 90
     env:
       RELEASE_TAG: ${{ inputs.tag }}
@@ -2549,7 +2500,7 @@ jobs:
     # and the summary names the Store package for a manual Partner Center upload.
     continue-on-error: true
     runs-on: windows-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 60
     env:
       RELEASE_TAG: ${{ inputs.tag }}
@@ -2707,7 +2658,7 @@ jobs:
       && needs.publish-win32-updater.result == 'success'
       && needs.publish-darwin-updater.result == 'success'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:

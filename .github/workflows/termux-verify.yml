@@ -98,7 +98,7 @@ jobs:
           pnpm --dir ui-tui run build
 
   # A job-level `if` cannot read `secrets`, so the gate is a job that exports
-  # whether the release-signing environment is provisioned. Without the Pages
+  # whether the release-publishing environment is provisioned. Without the Pages
   # publisher token the bionic verification below cannot fetch its pinned
   # inputs from the GitHub Release asset archive; skipping it keeps a fork or
   # an unprovisioned main green instead of red.
@@ -106,7 +106,7 @@ jobs:
     name: Detect Pages credentials
     if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 5
     outputs:
       configured: ${{ steps.check.outputs.configured }}
@@ -125,7 +125,7 @@ jobs:
     # token: the release must not pass on a skipped verification.
     if: needs.pages-provisioned.outputs.configured == 'true' || inputs.release == true
     runs-on: ubuntu-24.04-arm
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 45
     permissions:
       contents: write

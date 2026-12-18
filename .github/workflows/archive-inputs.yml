@@ -25,7 +25,7 @@ jobs:
     name: Preserve every pinned HTTP input
     if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target'
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 60
     # gh release create/upload for the ci-archive draft needs write; a read
     # token cannot see or write draft archive releases (run #16 lesson).

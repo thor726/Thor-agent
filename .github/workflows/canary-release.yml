@@ -50,7 +50,7 @@ jobs:
     name: Prune canaries older than 14 days
     runs-on: ubuntu-latest
     needs: tag
-    environment: release-signing
+    environment: release-publishing
     # Prune even when this run had nothing new to tag. The desktop build
     # runs in its own workflow run, so this does not wait on it — the
     # window is 14 days, far wider than any build.

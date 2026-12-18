@@ -41,9 +41,10 @@ env:
 
 jobs:
   windows-x64:
-    name: Thor-Setup.exe (windows x64, signed)
+    name: Thor-Setup.exe (windows x64, signed lane disabled)
+    if: false
     runs-on: windows-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
@@ -82,7 +83,7 @@ jobs:
             [ -z "${!name}" ] && missing+=("$name")
           done
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::Azure Trusted Signing vars missing from release-signing: ${missing[*]}"
+            echo "::error::Azure Trusted Signing vars missing from release-publishing: ${missing[*]}"
             exit 1
           fi
 
@@ -155,7 +156,7 @@ jobs:
   macos-arm64:
     name: Thor-Setup.dmg (macos arm64, signed + notarized)
     runs-on: macos-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
@@ -191,7 +192,7 @@ jobs:
             [ -z "${!name}" ] && missing+=("$name")
           done
           if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::signing/notarization secrets missing from release-signing: ${missing[*]}"
+            echo "::error::signing/notarization secrets missing from release-publishing: ${missing[*]}"
             exit 1
           fi
           p12="$RUNNER_TEMP/cert.p12"

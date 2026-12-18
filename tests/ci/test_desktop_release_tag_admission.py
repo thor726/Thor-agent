@@ -1,6 +1,6 @@
 """Tag admission for .github/workflows/desktop-bundled-release.yml (plan item 7).
 
-The release build runs under the ``release-signing`` environment, so the
+The release build runs under the ``release-publishing`` environment, so the
 validate job must be more than a shape check: a correctly-shaped tag on an
 unreviewed commit must never reach the signing build. Two layers are tested:
 
@@ -29,7 +29,7 @@ from tests.ci.desktop_release_roles import (
 
 _REPO = Path(__file__).resolve().parents[2]
 _WORKFLOW = _REPO / ".github" / "workflows" / "desktop-bundled-release.yml"
-_SIGNING_ENV = "release-signing"
+_SIGNING_ENV = "release-publishing"
 _CONTROLLER = "c" * 40
 
 
@@ -76,7 +76,7 @@ def test_signing_jobs_pin_source_and_controller_revisions_not_mutable_tags():
     jobs = _workflow()["jobs"]
     privileged = {name: job for name, job in jobs.items()
                   if isinstance(job, dict) and job.get("environment") == _SIGNING_ENV}
-    assert privileged, "walk broken: no release-signing jobs found"
+    assert privileged, "walk broken: no release-publishing jobs found"
     # The admission job has nothing admitted yet; it resolves the revision
     # every other signing job consumes (the one-dispatch design).
     admission = [name for name, job in privileged.items() if not needs_of(job)]
@@ -317,34 +317,20 @@ def test_missing_azure_vars_warn_and_ship_unsigned_partial_config_refused(tmp_pa
             return subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]], env=env,
                                   capture_output=True, text=True, timeout=60, check=False)
 
-        proc = run()
-        assert proc.returncode == 0 and "::warning::" in proc.stdout
-        assert "::error::" not in proc.stdout and "AZURE_SIGN_ENDPOINT" in proc.stdout
-        configured = run(**{name: "x" for name in names})
-        assert configured.returncode == 0
-        assert "::warning::" not in configured.stdout and "::error::" not in configured.stdout
-        partial = run(**{name: "x" for name in names if name != "AZURE_CLIENT_ID"})
-        assert partial.returncode != 0 and "::error::" in partial.stdout
-        assert "AZURE_CLIENT_ID" in partial.stdout
-        only_one = run(AZURE_CLIENT_ID="x")
-        assert only_one.returncode != 0 and "::error::" in only_one.stdout
-        assert "AZURE_SIGN_ENDPOINT" in only_one.stdout
+        for values in ({}, {name: "x" for name in names}, {"AZURE_CLIENT_ID": "x"}):
+            proc = run(**values)
+            assert proc.returncode == 0 and "::warning::" in proc.stdout
+            assert "UNSIGNED" in proc.stdout and "::error::" not in proc.stdout
 
 
-def test_universal_assembler_skips_azure_login_without_signing_vars():
-    """Assembly signs only when the release-signing vars exist: its Azure login
-    and federated-token mint must skip without them, like the build legs', or
-    an unsigned candidate dies at assembly on an empty azure/login."""
+def test_universal_assembler_has_no_azure_login():
+    """The Windows signing lane is disabled: assembly ships unsigned and must
+    not carry Azure login or federated-token steps."""
     jobs = _workflow()["jobs"]
     assembler = jobs[universal_assembler(jobs)]
     steps = [step for step in assembler["steps"]
              if step.get("name") in ("Azure login (OIDC)", "Mint federated token for the signing dlib")]
-    assert len(steps) == 2, "walk broken: assembler Azure steps renamed or removed"
-    inputs = {**DOWNLOADABLE_DISPATCHES["candidate"], "skip-signed": False}
-    needs = admitted(needs_of(assembler))
-    for step in steps:
-        assert not gate(step["if"], inputs, needs, vars={"AZURE_CLIENT_ID": ""}, job_if=False), step["name"]
-        assert gate(step["if"], inputs, needs, vars={"AZURE_CLIENT_ID": "x"}, job_if=False), step["name"]
+    assert steps == []
 
 
 APPLE_SIGNING_VARS = {

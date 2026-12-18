@@ -37,7 +37,7 @@ jobs:
     # index commit, any buildx version): v0.22.3 rc.1-rc.4 died on it in the versioned manifest.
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    environment: release-signing
+    environment: release-publishing
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a # v7.0.1
         with:

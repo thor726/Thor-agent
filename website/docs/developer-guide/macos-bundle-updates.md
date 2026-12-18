@@ -62,7 +62,7 @@ The existing checkout updater never mutates the sealed app bundle.
 
 ## Release environment
 
-The existing `release-signing` environment supplies:
+The existing `release-publishing` environment supplies:
 
 - `CSC_LINK` and `CSC_KEY_PASSWORD`: Developer ID Application signing identity.
 - `APPLE_API_KEY_P8`, `APPLE_API_KEY_ID`, `APPLE_API_ISSUER`: notarization.

@@ -33,7 +33,7 @@
 //
 // Gating matches the rest of the pipeline: this module only signs when the
 // Azure Trusted Signing variables are present (the same AZURE_SIGN_* set the
-// release-signing workflow arms provide). Without them — local builds, forks,
+// release-publishing workflow arms provide). Without them — local builds, forks,
 // unsigned canary lanes — it is a no-op with a loud warning, exactly like
 // stage-msixbundle.mjs. The shared Windows tool provisioner supplies the
 // matching SDK, ATS dlib, and .NET runtime even when the cache is empty.

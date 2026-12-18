@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 # Every reusable workflow called below inherits secrets (`secrets: inherit`)
-# because their release-signing jobs need protected-environment secrets. A
+# because their release-publishing jobs need protected-environment secrets. A
 # called workflow only sees them when the caller inherits AND the called job
 # declares the environment: the job-level `environment:` alone attaches the
 # deployment and exposes `vars`, but leaves `secrets.*` empty
@@ -289,7 +289,7 @@ jobs:
     needs: [admit, candidates-darwin-arm64]
     if: fromJSON(needs.admit.outputs.jobs)['transitions-darwin-arm64']
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     outputs:
       windows: ${{ steps.plan.outputs.windows }}
       macos: ${{ steps.plan.outputs.macos }}
@@ -329,7 +329,7 @@ jobs:
     needs: [admit, candidates-win32-bundle]
     if: fromJSON(needs.admit.outputs.jobs)['transitions-win32']
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     outputs:
       windows: ${{ steps.plan.outputs.windows }}
       macos: ${{ steps.plan.outputs.macos }}
@@ -374,7 +374,7 @@ jobs:
     needs: [admit, candidates-darwin-arm64, candidates-win32-arm64,
             candidates-win32-x64, candidates-win32-bundle, candidates-termux]
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     timeout-minutes: 90
     permissions:
       contents: write
@@ -574,7 +574,7 @@ jobs:
     # Blacksmith `imagetools create` cannot commit a manifest list to Docker Hub (404 on the
     # index commit, any buildx version): v0.22.3 rc.1-rc.4 died on it in the versioned manifest.
     runs-on: ubuntu-latest
-    environment: release-signing
+    environment: release-publishing
     permissions:
       contents: write
       actions: read
