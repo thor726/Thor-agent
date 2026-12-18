@@ -10,7 +10,7 @@ default: ">=0.24.0"
 version: "1.0.0"
 category: models
 requires_thor: ">=0.23.6"
-docs_url: https://thor726.github.io/Thor-agent/docs/guides/google-gemini
+docs_url: https://thoragent.web.id/docs/guides/google-gemini
 image: https://raw.githubusercontent.com/thor726/thor-official-plugins/436d7be866a2fafa046a1c14e97ac1474bb7f767/assets/google.jpg
 platforms: []
 capabilities:

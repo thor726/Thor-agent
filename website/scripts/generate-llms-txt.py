@@ -17,8 +17,8 @@ use, web search, and 22 messaging platforms were absent from the index every
 LLM reads to learn what Thor does.
 
 Both publish at:
-  https://thor726.github.io/Thor-agent/docs/llms.txt
-  https://thor726.github.io/Thor-agent/docs/llms-full.txt
+  https://thoragent.web.id/docs/llms.txt
+  https://thoragent.web.id/docs/llms-full.txt
 
 The `/docs/` prefix is not a mistake — Docusaurus serves `website/static/`
 at the `docs/` base path. Clients and IDE plugins that probe the classic
@@ -39,7 +39,7 @@ WEBSITE = SCRIPT_DIR.parent
 DOCS = WEBSITE / "docs"
 STATIC = WEBSITE / "static"
 
-SITE_BASE = "https://thor726.github.io/Thor-agent/docs"
+SITE_BASE = "https://thoragent.web.id/docs"
 
 # The product story: which pages lead, and in what order. Everything not named
 # here is still indexed — ABSORB decides where it lands — so this list is safe
@@ -343,8 +343,8 @@ def emit_llms_full() -> str:
             "Started, Using Thor, Features, Messaging, Integrations, Guides, "
             "Developer Guide, Reference, then everything else.\n"
         ),
-        "Canonical site: https://thor726.github.io/Thor-agent/docs\n",
-        "Short index: https://thor726.github.io/Thor-agent/docs/llms.txt\n",
+        "Canonical site: https://thoragent.web.id/docs\n",
+        "Short index: https://thoragent.web.id/docs/llms.txt\n",
         "\n---\n\n",
     ]
 

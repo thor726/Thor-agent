@@ -20,13 +20,16 @@ import type { RosterRow } from './types'
 // the origin, install via skills.manage, and bubble onInstalled so the
 // checklist above gains the row. Search-box fallback kept for offline use.
 
-// Thor's hub lives on GitHub Pages; the origin is scheme + host only, as
-// MessageEvent.origin reports it — a path here would never match a pick.
-const HUB_ORIGIN = 'https://thor726.github.io'
-const HUB_PICKER_URL = HUB_ORIGIN + '/Thor-agent/docs/skills?embed=picker'
+// Thor's hub is served from GitHub Pages under the thoragent.web.id domain.
+// Origins are scheme + host only, as MessageEvent.origin reports them — a path
+// here would never match a pick. The old github.io origin stays accepted for
+// pages loaded before the domain move.
+const HUB_ORIGIN = 'https://thoragent.web.id'
+const LEGACY_HUB_ORIGIN = 'https://thor726.github.io'
+const HUB_PICKER_URL = HUB_ORIGIN + '/docs/skills?embed=picker'
 
 function isHubOrigin(origin: string) {
-  return origin === HUB_ORIGIN
+  return origin === HUB_ORIGIN || origin === LEGACY_HUB_ORIGIN
 }
 
 /** One `skills.manage action=search` hit. */

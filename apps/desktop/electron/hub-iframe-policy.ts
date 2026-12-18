@@ -2,8 +2,8 @@
  * Capability carve-outs for the embedded Skills Hub iframe ONLY.
  *
  * The Skills Hub picker (Bot Mode) embeds the public docs site
- * (`https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs/skills?embed=picker`, or the
- * GitHub Pages mirror when Vercel refuses the network). Three default denials
+ * (`https://thoragent.web.id/docs/skills?embed=picker`, or the old GitHub Pages
+ * address `thor726.github.io`, which redirects there). Three default denials
  * make that embed nearly unusable — window.open is killed by the CVE-2026-70608
  * handler, clipboard writes by the session permission handlers, and the frame
  * can drift off the picker URL into the un-embeddable docs site. Every carve-out
@@ -11,10 +11,10 @@
  * origin `null`) or any other guest frame never qualifies.
  */
 
-/** The docs site served from Vercel. */
-export const THOR_HUB_ORIGIN = 'https://github.com/thor726/Thor-agent'
-/** Same site, raw-static mirror on raw.githubusercontent.com. */
-export const THOR_HUB_FALLBACK_ORIGIN = 'https://raw.githubusercontent.com'
+/** The docs site on its own domain (GitHub Pages custom domain). */
+export const THOR_HUB_ORIGIN = 'https://thoragent.web.id'
+/** The same Pages site under its old github.io address. */
+export const THOR_HUB_FALLBACK_ORIGIN = 'https://thor726.github.io'
 
 const HUB_ORIGINS = new Set([THOR_HUB_ORIGIN, THOR_HUB_FALLBACK_ORIGIN])
 

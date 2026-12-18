@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="https://github.com/thor726/thor-agent/releases"><img src="https://img.shields.io/badge/Download-macOS%20%C2%B7%20Windows%20%C2%B7%20Linux-FFD700?style=for-the-badge" alt="Download"></a>
-  <a href="https://thor726.github.io/Thor-agent/docs/"><img src="https://img.shields.io/badge/Docs-thor726.github.io-FFD700?style=for-the-badge" alt="Documentation"></a>
+  <a href="https://thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-thor726.github.io-FFD700?style=for-the-badge" alt="Documentation"></a>
   <a href="https://github.com/thor726/thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
 </p>
 
@@ -260,7 +260,7 @@ Remove-Item -Recurse -Force "$env:LOCALAPPDATA\thor\thor-agent\venv"
 
 ## Community
 
-- 📖 [Documentation](https://thor726.github.io/Thor-agent/docs/)
+- 📖 [Documentation](https://thoragent.web.id/docs/)
 - 🐛 [Issues](https://github.com/thor726/thor-agent/issues)
 
 ---

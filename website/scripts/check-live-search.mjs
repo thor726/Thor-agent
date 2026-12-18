@@ -10,7 +10,7 @@
 // read out of the bundle and no external search service to query.
 //
 // Usage: node website/scripts/check-live-search.mjs [--no-browser]
-//   DOCS_URL       site to probe (default https://thor726.github.io/Thor-agent/docs)
+//   DOCS_URL       site to probe (default https://thoragent.web.id/docs)
 //   PLAYWRIGHT_DIR directory holding node_modules/playwright (browser check)
 // Exit 0 = search works; exit 1 = broken. Reasons go to stderr and, in
 // Actions, to the step summary and `::error::` annotations (alert receivers
@@ -20,7 +20,7 @@ import { appendFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-const DOCS_URL = (process.env.DOCS_URL || 'https://thor726.github.io/Thor-agent/docs').replace(/\/$/, '');
+const DOCS_URL = (process.env.DOCS_URL || 'https://thoragent.web.id/docs').replace(/\/$/, '');
 const ORIGIN = new URL(DOCS_URL).origin;
 // Terms that must always match many pages; one per major area of the docs.
 const QUERIES = ['telegram', 'install', 'skills'];

@@ -6812,7 +6812,7 @@ function isThorHubPickerUrl(url: string): boolean {
   try {
     const parsed = new URL(url)
     const isHubOrigin = parsed.origin === THOR_HUB_ORIGIN || parsed.origin === THOR_HUB_FALLBACK_ORIGIN
-    const isPickerPath = parsed.pathname === '/thor-agent/docs/skills' || parsed.pathname === '/docs/skills'
+    const isPickerPath = parsed.pathname === '/docs/skills' || parsed.pathname === '/Thor-agent/docs/skills'
 
     return isHubOrigin && isPickerPath
   } catch {

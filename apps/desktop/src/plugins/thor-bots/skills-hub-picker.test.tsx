@@ -15,7 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { translateBots } from './i18n-test-helper'
 
-const HUB_ORIGIN = 'https://thor726.github.io'
+const HUB_ORIGIN = 'https://thoragent.web.id'
+const LEGACY_HUB_ORIGIN = 'https://thor726.github.io'
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
@@ -90,10 +91,10 @@ afterEach(() => {
 })
 
 describe('hub pick messages', () => {
-  it('embeds the GitHub Pages hub picker', () => {
+  it('embeds the hub picker from the Thor docs domain', () => {
     const frame = openHubBrowser()
 
-    expect(frame.getAttribute('src')).toBe(HUB_ORIGIN + '/Thor-agent/docs/skills?embed=picker')
+    expect(frame.getAttribute('src')).toBe(HUB_ORIGIN + '/docs/skills?embed=picker')
   })
 
   it('accepts an install message from the picker frame on the hub origin', () => {
@@ -102,6 +103,17 @@ describe('hub pick messages', () => {
     postPick(
       { identifier: 'nous/web-research', name: 'Web Research', type: 'thor-skill-pick' },
       { origin: HUB_ORIGIN, source: frame.contentWindow }
+    )
+
+    expect(installCalls()).toEqual([['skills.manage', { action: 'install', query: 'nous/web-research' }]])
+  })
+
+  it('still accepts a pick from the old github.io hub origin', () => {
+    const frame = openHubBrowser()
+
+    postPick(
+      { identifier: 'nous/web-research', name: 'Web Research', type: 'thor-skill-pick' },
+      { origin: LEGACY_HUB_ORIGIN, source: frame.contentWindow }
     )
 
     expect(installCalls()).toEqual([['skills.manage', { action: 'install', query: 'nous/web-research' }]])

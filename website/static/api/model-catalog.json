@@ -3,7 +3,7 @@
   "updated_at": "2026-12-10T05:38:05Z",
   "metadata": {
     "source": "thor-agent repo",
-    "docs": "https://thor726.github.io/Thor-agent/docs/reference/model-catalog"
+    "docs": "https://thoragent.web.id/docs/reference/model-catalog"
   },
   "providers": {
     "openrouter": {

@@ -8,8 +8,8 @@ const config: Config = {
   tagline: 'The self-improving AI agent',
   favicon: 'img/favicon.ico',
 
-  url: 'https://thor726.github.io',
-  baseUrl: '/Thor-agent/docs/',
+  url: 'https://thoragent.web.id',
+  baseUrl: '/docs/',
 
   organizationName: 'thor726',
   projectName: 'thor-agent',

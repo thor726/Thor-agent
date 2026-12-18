@@ -14,7 +14,7 @@ This website is built using [Docusaurus](https://docusaurus.io/), a modern stati
   Docusaurus turns the file path into the page route; GitHub follows the same path. Site routes
   (`/user-guide/profiles`, `/docs/user-guide/profiles`) only work on the rendered site — GitHub
   resolves them as repository paths and 404s, and the `/docs/` form also emits
-  `/docs/zh-Hans/docs/...` 404s in the zh-Hans build because `baseUrl` is already `/Thor-agent/docs/`.
+  `/docs/zh-Hans/docs/...` 404s in the zh-Hans build because `baseUrl` is already `/docs/`.
 - `python3 website/scripts/check_doc_links.py` fails on any route-style link in hand-authored pages
   (EN and the zh-Hans mirror); `--fix` rewrites them. It runs in the `Docs Site Checks` workflow.
   Generated pages (`user-guide/skills/{bundled,optional}`, `reference/*skills-catalog.md`) are
