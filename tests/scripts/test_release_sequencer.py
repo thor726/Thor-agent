@@ -417,17 +417,54 @@ def test_an_outstanding_attempt_without_json_metadata_is_still_refused():
         discover("example/project", _discover_run(tags))
 
 
-def test_a_final_tag_on_the_attempt_commit_still_validates_its_metadata():
-    """A final tag on THIS attempt's commit does not make it spent: the claim metadata
-    is parsed and a plain-text message keeps failing loudly."""
+def test_an_invalid_claim_is_burned_when_its_final_tag_shares_the_commit():
+    """Pre-metadata shape: the rc tag and the final tag are both plain text on the
+    SAME commit. The final tag's existence settles the version, so the attempt is
+    burned without parsing its metadata instead of failing every later pass."""
     from scripts.releases.sequencer import discover
 
     commit = "a" * 40
     tags = {
         "rc.1-v0.21.5": ("1" * 40, commit, "Thor Agent v0.21.5 rc.1"),
-        "v0.21.5": ("f" * 40, commit, _final_message("0.21.5", 1, commit, release_id=7)),
+        "v0.21.5": ("f" * 40, commit, "Thor Agent v0.21.5"),
     }
-    with pytest.raises(ValueError, match="rc.1-v0.21.5 metadata is invalid"):
+    records = discover("example/project", _discover_run(tags))
+    assert [(r["claim_tag"], r["state"]) for r in records] == [("rc.1-v0.21.5", "burned")]
+    assert records[0]["claim_epoch"] is None and records[0]["release_id"] is None
+
+
+def test_an_invalid_predecessor_on_the_winners_commit_is_burned_not_the_winner():
+    """rc.1 (plain text) and the winning rc.2 sit on the same commit as the final
+    tag: rc.1 is burned, rc.2 still validates in full and publishes."""
+    from scripts.releases.sequencer import discover
+
+    commit = "a" * 40
+    final = _final_message("0.21.6", 2, commit, release_id=9, epoch=1_790_000_002)
+    final["claimTagObject"] = "2" * 40
+    tags = {
+        "rc.1-v0.21.6": ("1" * 40, commit, "Thor Agent v0.21.6 rc.1"),
+        "rc.2-v0.21.6": ("2" * 40, commit,
+                         _claim_message("0.21.6", 2, commit, epoch=1_790_000_002)),
+        "v0.21.6": ("f" * 40, commit, final),
+    }
+    releases = [{"id": 9, "tag_name": "v0.21.6", "draft": False, "prerelease": False,
+                 "published_at": "2026-10-08T11:51:57Z"}]
+    records = discover("example/project", _discover_run(tags, releases=releases))
+    assert [(r["claim_tag"], r["state"]) for r in records] == [
+        ("rc.1-v0.21.6", "burned"), ("rc.2-v0.21.6", "published")]
+
+
+def test_a_valid_claim_with_a_mismatched_final_receipt_is_still_refused():
+    """The burned-on-invalid-metadata path must not weaken a valid winner: a claim
+    that validates, with a final receipt naming another attempt, stays an error."""
+    from scripts.releases.sequencer import discover
+
+    commit = "a" * 40
+    tags = {
+        "rc.1-v0.21.5": ("1" * 40, commit, _claim_message("0.21.5", 1, commit)),
+        "v0.21.5": ("f" * 40, commit, _final_message("0.21.5", 2, commit, release_id=7)),
+    }
+    with pytest.raises(ValueError, match="v0.21.5 metadata differs from rc.1-v0.21.5"):
         discover("example/project", _discover_run(tags))
 
 

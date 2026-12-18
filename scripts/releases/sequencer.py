@@ -225,6 +225,19 @@ def _tag_message(tag: str, expected_object: str, run=output) -> dict:
     return message
 
 
+def _burned_record(version: str, attempt: int, claim_tag: str, claim_ref: dict,
+                   tag: str, commit: str) -> dict:
+    """A spent attempt's record: settled, with no claim metadata trusted."""
+    return {
+        "version": version, "attempt": attempt, "state": "burned",
+        "autopublish": False, "lanes": [], "claim_tag": claim_tag,
+        "claim_object": claim_ref["object"], "claim_epoch": None,
+        "tag": tag, "commit": commit, "release_id": None,
+        "needs_retarget": False, "candidate_manifest_sha256": None,
+        "docker_manifest_digest": None, "retry": None,
+    }
+
+
 def discover(repository: str, run=output) -> list[dict]:
     """Derive every stable claim state from remote refs and GitHub objects."""
     from scripts.releases.stable import is_claim_run, tagger_epoch, validate_claim, validate_final
@@ -258,15 +271,14 @@ def discover(repository: str, run=output) -> list[dict]:
         if parsed is None:
             continue
         version, attempt = parsed
-        if set(claim_ref) != {"object", "commit"}:
-            raise ValueError(f"{claim_tag} must be an annotated remote tag")
         tag = f"v{version}"
-        commit = claim_ref["commit"]
+        # A lightweight attempt ref has no peeled commit and no metadata; its
+        # object is the commit it points at.
+        commit = claim_ref.get("commit", claim_ref["object"])
         final_ref = refs.get(tag)
         # A spent attempt's claim metadata is never parsed: an abandon marker, or a
         # final tag that landed on another commit (a later attempt won), settles it
         # whatever the old tag message says — pre-metadata tags carry plain text.
-        # Outstanding attempts and a final tag on this commit keep full validation.
         spent = None
         if marker_ref(version, attempt) in refs:
             spent = f"abandon marker {marker_ref(version, attempt)} exists"
@@ -277,24 +289,36 @@ def discover(repository: str, run=output) -> list[dict]:
         if spent is not None:
             log(f"  {claim_tag} @ {commit[:10]}: BURNED — {spent}; "
                 "claim metadata not parsed")
-            records.append({
-                "version": version, "attempt": attempt, "state": "burned",
-                "autopublish": False, "lanes": [], "claim_tag": claim_tag,
-                "claim_object": claim_ref["object"], "claim_epoch": None,
-                "tag": tag, "commit": commit, "release_id": None,
-                "needs_retarget": False, "candidate_manifest_sha256": None,
-                "docker_manifest_digest": None, "retry": None,
-            })
+            records.append(_burned_record(version, attempt, claim_tag, claim_ref, tag, commit))
             continue
-        claim = _tag_message(claim_tag, claim_ref["object"], run)
         try:
-            # Normalized: a claim cut before lanes existed reads as the lane set it gated.
-            claim = validate_claim(claim, version=version, attempt=attempt, commit=commit)
-        except ValueError as error:
-            raise ValueError(f"{claim_tag} metadata is invalid") from error
-        claim_epoch = claim["claimEpoch"]
-        if tagger_epoch(claim_ref["object"], run) != claim_epoch:
-            raise ValueError(f"{claim_tag} epoch differs from its annotated tagger timestamp")
+            if set(claim_ref) != {"object", "commit"}:
+                raise ValueError(f"{claim_tag} must be an annotated remote tag")
+            claim = _tag_message(claim_tag, claim_ref["object"], run)
+            try:
+                # Normalized: a claim cut before lanes existed reads as the lane set it gated.
+                claim = validate_claim(claim, version=version, attempt=attempt, commit=commit)
+            except ValueError as error:
+                raise ValueError(f"{claim_tag} metadata is invalid") from error
+            claim_epoch = claim["claimEpoch"]
+            if tagger_epoch(claim_ref["object"], run) != claim_epoch:
+                raise ValueError(
+                    f"{claim_tag} epoch differs from its annotated tagger timestamp")
+        except ValueError:
+            if final_ref is None:
+                # Outstanding (no marker, no final tag): invalid metadata stays loud.
+                raise
+            # The final tag exists on this attempt's own commit, but the claim
+            # metadata does not validate, so this attempt cannot be the winner
+            # the receipt binds — pre-metadata tags share one commit with their
+            # final tag. The version is settled either way: record the attempt
+            # burned instead of failing every later pass. A claim that does
+            # validate keeps full final-tag validation below, so a valid winner
+            # is never weakened into a burned record.
+            log(f"  {claim_tag} @ {commit[:10]}: BURNED — {tag} exists but claim "
+                "metadata is invalid; this attempt did not win it")
+            records.append(_burned_record(version, attempt, claim_tag, claim_ref, tag, commit))
+            continue
 
         family_releases = [row for row in releases if row.get("tag_name") in {claim_tag, tag}]
         if len(family_releases) > 1:
