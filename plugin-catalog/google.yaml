@@ -11,7 +11,7 @@ version: "1.0.0"
 category: models
 requires_thor: ">=0.23.6"
 docs_url: https://docs.thoragent.web.id/docs/guides/google-gemini
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/436d7be866a2fafa046a1c14e97ac1474bb7f767/assets/google.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/google.jpg
 platforms: []
 capabilities:
   provides_tools: []

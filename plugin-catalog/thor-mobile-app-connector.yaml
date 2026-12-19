@@ -11,7 +11,7 @@ version: "2.0.3"
 category: platform
 requires_thor: ">=0.23.6"
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/thor-mobile-app-connector
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/ab6dbe0c43f978c6448ba972e9258ac63ad9b28a/assets/thor-mobile-app-connector.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/thor-mobile-app-connector.jpg
 platforms: []
 capabilities:
   provides_tools:

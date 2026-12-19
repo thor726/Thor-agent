@@ -14,10 +14,11 @@ description: >-
   gets only PATSNAP_API_KEY from your profile and sends it in a request header, never in the URL; no
   local processes, files or telemetry.
 maintainer: Thor Labs
-tier: community
+tier: official
 category: tools
 docs_url: https://github.com/thor726/thor-labs-plugins/tree/main/patsnap
 platforms: [windows, macos, linux]
+image: https://raw.githubusercontent.com/thor726/thor-labs-plugins/1100c90b6451551cff6db682e1c7a13e3300e95e/assets/patsnap.jpg
 capabilities:
   provides_tools: []
   provides_hooks: []

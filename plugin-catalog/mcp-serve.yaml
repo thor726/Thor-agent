@@ -17,7 +17,7 @@ tier: official
 category: tools
 requires_thor: ">=0.22.0"
 version: "1.0.2"
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/f814c83d070944b376f16b20379867d64cef3d4b/assets/mcp-serve.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/mcp-serve.jpg
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/mcp-serve
 platforms: []
 capabilities:

@@ -29,7 +29,18 @@
   "hidden": {
     "plugins": [
       "thor-mobile-app-connector",
-      "hermes-mobile-app-connector"
+      "hermes-mobile-app-connector",
+      "caduceus",
+      "caduceus-governance",
+      "nous-girl-theme",
+      "thor-nous-prices",
+      "billing",
+      "meeting-overlay",
+      "popquiz",
+      "test-drive",
+      "thor-gazette",
+      "thor-psfn-avatar",
+      "orbit-desktop"
     ],
     "skills": []
   }

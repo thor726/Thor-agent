@@ -9,7 +9,7 @@ maintainer: Thor Labs
 tier: official
 category: tools
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/touchdesigner
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/abec9e822a23089943dd1d476a104bf746f19f86/assets/touchdesigner.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/touchdesigner.jpg
 platforms: []
 capabilities:
   provides_tools: []

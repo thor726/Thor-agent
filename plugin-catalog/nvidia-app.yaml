@@ -17,6 +17,7 @@ docs_url: https://github.com/thor726/thor-nvidia/tree/main/nvidia-app
 version: "0.1.0"
 platforms: [windows]
 onboarding: true
+image: https://raw.githubusercontent.com/thor726/thor-nvidia/9794c80ffaa0aeb4f61a97f8b696fd6929ea76a3/assets/nvidia-app.jpg
 capabilities:
   provides_tools: []
   provides_hooks: []

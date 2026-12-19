@@ -15,7 +15,7 @@ tier: official
 category: tools
 requires_thor: ">=0.22.3"
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/rea
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/80025332933bf84fb3c7b68f369d9fe59a771e98/assets/rea.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/rea.jpg
 platforms: []
 capabilities:
   provides_tools: []

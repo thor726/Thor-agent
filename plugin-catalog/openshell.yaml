@@ -16,6 +16,7 @@ platforms: [windows, linux]
 known_issues:
   - "Beta: limits and open problems are listed in docs/known-issues.md of the plugin."
   - "Windows: the sandbox can reach every service that listens on this computer's own addresses."
+image: https://raw.githubusercontent.com/thor726/thor-nvidia/9794c80ffaa0aeb4f61a97f8b696fd6929ea76a3/assets/openshell.jpg
 capabilities:
   provides_tools: []
   provides_hooks: [transform_tool_result]

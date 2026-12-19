@@ -12,11 +12,11 @@ description: 'WeCom (Enterprise WeChat) gateway platforms: the wecom AI Bot send
   its local port only when its corp credentials are configured. Credentials come from Thor for the active profile
   (its scoped secrets); the plugin opens no credential file itself.'
 maintainer: Thor Labs
-tier: community
+tier: official
 category: platform
 requires_thor: ">=0.23.2"
 version: "2.0.0"
-image: https://raw.githubusercontent.com/thor726/thor-labs-plugins/45304387f577db8073f67cbe9597e661100b44bb/assets/wecom.jpg
+image: https://raw.githubusercontent.com/thor726/thor-labs-plugins/1100c90b6451551cff6db682e1c7a13e3300e95e/assets/wecom.jpg
 docs_url: https://github.com/thor726/thor-labs-plugins/tree/main/wecom
 platforms: []
 capabilities:

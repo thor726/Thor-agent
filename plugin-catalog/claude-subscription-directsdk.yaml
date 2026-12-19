@@ -15,7 +15,7 @@ category: models
 requires_thor: ">=0.21.4"
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/claude-subscription-directsdk
 version: "0.5.0"
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/6620f7ca295d86cc622e9dc4d5817fd5a695297f/assets/claude-subscription-directsdk.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/claude-subscription-directsdk.jpg
 platforms: []
 capabilities:
   provides_tools: []

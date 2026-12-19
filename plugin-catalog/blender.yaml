@@ -9,7 +9,7 @@ maintainer: Thor Labs
 tier: official
 category: tools
 docs_url: https://github.com/thor726/thor-official-plugins/tree/main/blender
-image: https://raw.githubusercontent.com/thor726/thor-official-plugins/80025332933bf84fb3c7b68f369d9fe59a771e98/assets/blender.jpg
+image: https://raw.githubusercontent.com/thor726/thor-official-plugins/7b0a8afa9476818ca7d93fa0d06196fed218be1a/assets/blender.jpg
 platforms: [windows, macos, linux]
 onboarding: true
 capabilities:

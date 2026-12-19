@@ -4,11 +4,11 @@ sha: 7d46f6daf8cd37b300b79d9286a8f82a94f3e904
 subdir: dingtalk
 description: "DingTalk (钉钉) messaging platform: Stream Mode bot connection, DMs and group chats with @mention gating, AI Card streaming replies, media download, per-user/per-chat allowlists, cron delivery through a robot webhook, and QR-code app registration in the setup wizard. Formerly built into Thor core; existing users are migrated automatically. A Thor Labs plugin: built by Thor Labs, not supported, and likely not maintained going forward. Fixes from the community are welcome. Disclosure — messages, media and sender ids travel between DingTalk's servers (Alibaba) and your Thor gateway over DingTalk's Stream Mode WebSocket using your own app Client ID and Client Secret; replies post to DingTalk session webhooks or the AI Card API, and reactions go through DingTalk's robot API; cron deliveries post to the robot webhook URL you configure. Media download codes in inbound messages are resolved to DingTalk download URLs. The optional setup-wizard QR registration calls DingTalk's registration API (oapi.dingtalk.com), whose scan page is branded OpenClaw."
 maintainer: Thor Labs
-tier: community
+tier: official
 version: "2.0.0"
 category: platform
 docs_url: https://github.com/thor726/thor-labs-plugins/tree/main/dingtalk
-image: https://raw.githubusercontent.com/thor726/thor-labs-plugins/7d46f6daf8cd37b300b79d9286a8f82a94f3e904/assets/dingtalk.jpg
+image: https://raw.githubusercontent.com/thor726/thor-labs-plugins/1100c90b6451551cff6db682e1c7a13e3300e95e/assets/dingtalk.jpg
 platforms: []
 capabilities:
   provides_tools: []
