@@ -82,21 +82,21 @@ describe('Classic Thor is an explicit Desktop pick, never inferred from stock co
   it.each([
     ['display.skin: default', stockDefaultSkin],
     ['display.skin unset', null]
-  ])('a stock user (%s) with no Desktop pick paints Nous on boot, connect and relaunch', async (_label, local) => {
+  ])('a stock user (%s) with no Desktop pick paints Thor Forge on boot, connect and relaunch', async (_label, local) => {
     let run = await launch(local)
-    expect(run.bootPaint).toBe('nous')
+    expect(run.bootPaint).toBe('portal')
     run.connect()
     run.connect() // reconnect re-seed
-    expect(run.api.theme?.themeName).toBe('nous')
-    expect(paintedSkin()).toBe('nous')
+    expect(run.api.theme?.themeName).toBe('portal')
+    expect(paintedSkin()).toBe('portal')
 
     run = await launch(local)
-    expect(run.bootPaint).toBe('nous')
+    expect(run.bootPaint).toBe('portal')
     run.connect()
-    expect(paintedSkin()).toBe('nous')
+    expect(paintedSkin()).toBe('portal')
   })
 
-  it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later Nous pick sticks', async () => {
+  it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later Midnight Blue pick sticks', async () => {
     let run = await launch(stockDefaultSkin)
     expect(run.api.theme?.availableThemes.find(t => t.name === 'classic')?.label).toBe('Classic Thor')
 
@@ -123,7 +123,7 @@ describe('Classic Thor is an explicit Desktop pick, never inferred from stock co
     expect(paintedSkin()).toBe('nous')
   })
 
-  it('/skin gold and /skin thor select Classic; /skin default stays the Desktop default (Nous)', async () => {
+  it('/skin gold selects Classic and /skin thor selects Thor Forge; /skin default stays the Desktop default (Thor Forge)', async () => {
     const run = await launch(stockDefaultSkin)
 
     act(() => void run.api.skin?.('gold'))
@@ -131,10 +131,10 @@ describe('Classic Thor is an explicit Desktop pick, never inferred from stock co
 
     act(() => void run.api.skin?.('nous'))
     act(() => void run.api.skin?.('thor'))
-    expect(run.api.theme?.themeName).toBe('classic')
+    expect(run.api.theme?.themeName).toBe('portal')
 
     act(() => void run.api.skin?.('default'))
-    expect(run.api.theme?.themeName).toBe('nous')
+    expect(run.api.theme?.themeName).toBe('portal')
   })
 
   it('a cache left by the reverted #130015 build (CLI `default` as "Classic Thor") shows ONE Classic and is purged', async () => {

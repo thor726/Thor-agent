@@ -39,6 +39,7 @@ import {
   defaultSkinName,
   nousTheme,
   PORTAL_SKIN_NAME,
+  portalTheme,
   RETIRED_SKINS,
   skinInShell
 } from './presets'
@@ -199,7 +200,7 @@ function synthLightColors(seed: DesktopTheme): DesktopThemeColors {
 
 /** Returns the seed palette for a given skin + mode (no overrides applied). */
 export function getBaseColors(skinName: string, mode: 'light' | 'dark'): DesktopThemeColors {
-  return paletteFor(resolveTheme(skinName) ?? nousTheme, mode)
+  return paletteFor(resolveTheme(skinName) ?? portalTheme, mode)
 }
 
 function paletteFor(seed: DesktopTheme, mode: 'light' | 'dark'): DesktopThemeColors {
@@ -228,7 +229,7 @@ function deriveFrom(seed: DesktopTheme, mode: 'light' | 'dark'): DesktopTheme {
 }
 
 const deriveTheme = (skinName: string, mode: 'light' | 'dark'): DesktopTheme =>
-  deriveFrom({ ...(resolveTheme(skinName) ?? nousTheme), name: skinName }, mode)
+  deriveFrom({ ...(resolveTheme(skinName) ?? portalTheme), name: skinName }, mode)
 
 /** The theme a saved accent was retinted from; any other theme is its own base. */
 export const accentBase = (theme: DesktopTheme): DesktopTheme =>

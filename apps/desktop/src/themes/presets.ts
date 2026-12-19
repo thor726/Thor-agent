@@ -22,6 +22,8 @@ import { THEME_PRESET_PALETTES } from '@thor/shared'
 
 import { EMOJI_FALLBACK, THAI_SANS_FALLBACK } from './font-stacks'
 import { portalTheme } from './portal'
+
+export { portalTheme }
 import { skinToDesktopTheme } from './skin'
 import type { DesktopTheme, DesktopThemeTypography } from './types'
 
@@ -45,7 +47,7 @@ const SYSTEM_MONO =
 export const DEFAULT_TYPOGRAPHY: DesktopThemeTypography = { fontSans: SYSTEM_SANS, fontMono: SYSTEM_MONO }
 
 /**
- * Nous — the canonical Thor desktop identity, forked from the GitHub VS Code
+ * Midnight Blue — an alternate desktop identity, forked from the GitHub VS Code
  * theme (github.github-vscode-theme). Light is GitHub Light Default, dark is
  * GitHub Dark Default, both converted through the same path a Marketplace
  * install takes, so the palette here is byte-identical to importing the
@@ -116,8 +118,7 @@ export const githubTheme: DesktopTheme = {
 /** Catppuccin — Latte in light, Mocha in dark (Catppuccin.catppuccin-vsc). */
 
 /**
- * Nous — the canonical Thor desktop identity: GitHub's chrome carrying Nous
- * blue. Forked from github.github-vscode-theme (Light Default / Dark Default),
+ * Midnight Blue — an alternate desktop identity: GitHub's chrome carrying a blue accent. Forked from github.github-vscode-theme (Light Default / Dark Default),
  * with only the accent family re-seeded; every neutral is upstream's.
  *
  * Two seeds, one blue. `#0053FD` is the brand color and reads at 5.4:1 on the
@@ -128,8 +129,8 @@ export const githubTheme: DesktopTheme = {
  */
 export const nousTheme: DesktopTheme = {
   name: 'nous',
-  label: 'Nous',
-  description: 'GitHub chrome, Nous blue accent',
+  label: 'Midnight Blue',
+  description: 'GitHub chrome, blue accent',
   ...THEME_PRESET_PALETTES.nous,
   typography: {
     fontSans: SYSTEM_SANS,
@@ -533,7 +534,7 @@ export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
 export const BUILTIN_THEME_LIST = Object.values(BUILTIN_THEMES)
 
 /** Skin used when nothing is persisted or the persisted name is retired. */
-export const DEFAULT_SKIN_NAME = 'nous'
+export const DEFAULT_SKIN_NAME = 'portal'
 
 /** The redesigned shell's out-of-the-box skin: its Figma palette. */
 export const PORTAL_SKIN_NAME = 'portal'
@@ -548,8 +549,10 @@ export function defaultSkinName(portalShell: boolean): string {
 /** Whether `name` belongs to this shell's skin set. The Portal skin is the redesign's own
  *  palette: classic neither lists nor paints it (its picker is main's), so a stored Portal pick
  *  reads as "no pick" there — classic paints its default and the pick returns with the redesign. */
-export function skinInShell(name: string, portalShell: boolean): boolean {
-  return portalShell || name !== PORTAL_SKIN_NAME
+export function skinInShell(_name: string, _portalShell: boolean): boolean {
+  // Thor Forge is the default in every shell, so every built-in skin is
+  // listed and painted in both shells.
+  return true
 }
 
 /** Names that no longer resolve to a skin of their own. A stored pick of one

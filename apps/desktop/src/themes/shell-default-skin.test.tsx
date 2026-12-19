@@ -33,14 +33,14 @@ afterEach(() => {
   seen = null
 })
 
-it('paints the redesign in its own palette until the user picks a skin, without saving one', () => {
+it('paints Thor Forge in both shells until the user picks a skin, without saving one', () => {
   mount()
   expect(seen?.themeName).toBe('portal')
   expect(seen?.defaultThemeName).toBe('portal')
 
   act(() => $shellChoice.set(false))
-  expect(seen?.themeName).toBe('nous')
-  expect(seen?.defaultThemeName).toBe('nous')
+  expect(seen?.themeName).toBe('portal')
+  expect(seen?.defaultThemeName).toBe('portal')
 
   act(() => $shellChoice.set(true))
   expect(seen?.themeName).toBe('portal')
@@ -54,15 +54,16 @@ it('keeps an explicit pick in both shells', () => {
 
   act(() => $shellChoice.set(false))
   expect(seen?.themeName).toBe('everforest')
-  expect(seen?.defaultThemeName).toBe('nous')
+  expect(seen?.defaultThemeName).toBe('portal')
 })
 
-it("lists exactly main's skins, in main's order, in classic and adds Portal only in the redesign", () => {
+it("lists the same skins, Thor Forge first, in both shells", () => {
   mount()
   expect(seen?.availableThemes[0]?.name).toBe('portal')
 
   act(() => $shellChoice.set(false))
   expect(seen?.availableThemes.map(theme => theme.name)).toEqual([
+    'portal',
     'nous',
     'github',
     'catppuccin',
@@ -79,22 +80,22 @@ it("lists exactly main's skins, in main's order, in classic and adds Portal only
   ])
 })
 
-it('paints a Portal pick as the classic default in classic and restores it with the redesign', () => {
+it('keeps a Thor Forge pick in classic and in the redesign', () => {
   mount()
   act(() => seen?.setTheme('portal'))
   const stored = window.localStorage.getItem(SKIN_KEY)
 
   act(() => $shellChoice.set(false))
-  expect(seen?.themeName).toBe('nous')
+  expect(seen?.themeName).toBe('portal')
   expect(window.localStorage.getItem(SKIN_KEY)).toBe(stored)
 
   act(() => $shellChoice.set(true))
   expect(seen?.themeName).toBe('portal')
 })
 
-it('refuses the Portal skin as an explicit classic pick', () => {
+it('accepts the Thor Forge skin as an explicit classic pick', () => {
   $shellChoice.set(false)
   mount()
   act(() => seen?.setTheme('portal'))
-  expect(seen?.themeName).toBe('nous')
+  expect(seen?.themeName).toBe('portal')
 })
