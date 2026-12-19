@@ -226,7 +226,6 @@ What gets imported from OpenClaw:
 If Thor Agent is useful to you, a ⭐ star on this repo helps other self-hosters find it.
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — Linux desktop-control MCP server for Thor and other MCP hosts, with AT-SPI accessibility trees, Wayland/X11 input, screenshots, and compositor window targeting.
 - 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android companion app for Thor Agent.
-- 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — Community WeChat bridge: Run Thor Agent and OpenClaw on the same WeChat account.
 
 ---
 

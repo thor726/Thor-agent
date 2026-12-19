@@ -177,7 +177,6 @@ Consulta `thor claw migrate --help` para todas las opciones, o usa la habilidad 
 - 🐛 [Issues](https://github.com/thor726/Thor-agent/issues)
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — Servidor MCP de control de escritorio Linux para Thor y otros hosts MCP, con árboles de accesibilidad AT-SPI, entrada Wayland/X11, capturas de pantalla y targeting de ventanas del compositor.
 - 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Aplicación Android complementaria: empareja con Thor en tu computadora o úsala con el proveedor que quieras, ThorHub incluido.
-- 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — Puente WeChat comunitario: Ejecuta Thor Agent y OpenClaw en la misma cuenta de WeChat.
 
 ---
 

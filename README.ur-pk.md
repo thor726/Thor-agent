@@ -207,7 +207,6 @@ thor claw migrate --overwrite  # موجودہ متصادم فائلوں کو ا�
 - 🐛 [مسائل (Issues)](https://github.com/thor726/Thor-agent/issues)
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — تھور اور دیگر MCP ہوسٹس کے لیے لینکس (Linux) ڈیسک ٹاپ کنٹرول MCP سرور، جس میں AT-SPI ایکسیسیبلٹی ٹریز، Wayland/X11 ان پٹ، سکرین شاٹس، اور کمپوزیٹر ونڈو ٹارگیٹنگ شامل ہے۔
 - 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — اینڈرائیڈ ساتھی ایپ: اپنے کمپیوٹر پر Thor کے ساتھ پیئر کریں یا اپنی مرضی کے پرووائیڈر کے ساتھ استعمال کریں، ThorHub سمیت۔
-- 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — کمیونٹی وی چیٹ (WeChat) برج: تھور ایجنٹ اور OpenClaw کو ایک ہی وی چیٹ اکاؤنٹ پر چلائیں۔
 
 ---
 

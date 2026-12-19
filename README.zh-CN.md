@@ -169,7 +169,6 @@ PM 引导、Python 3.14 测试环境和规范验证命令见
 - 🐛 [问题反馈](https://github.com/thor726/Thor-agent/issues)
 - 💡 [讨论区](https://github.com/thor726/Thor-agent/discussions)
 - 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android 配套应用：与电脑上的 Thor 配对，或使用任意服务商（包括 ThorHub）独立运行。
-- 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — 社区微信桥接：在同一微信账号上运行 Thor Agent 和 OpenClaw。
 
 ---
 
