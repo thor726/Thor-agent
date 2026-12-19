@@ -28,8 +28,6 @@
   },
   "hidden": {
     "plugins": [
-      "thor-mobile-app-connector",
-      "hermes-mobile-app-connector",
       "caduceus",
       "caduceus-governance",
       "nous-girl-theme",

@@ -125,7 +125,7 @@ describe('public catalog data', () => {
   })
 
   it('hides curated-out plugins from Thor Market', () => {
-    const rows = ['thor-mobile-app-connector', 'hermes-mobile-app-connector', 'weixin'].map(name => ({
+    const rows = ['caduceus', 'billing', 'weixin'].map(name => ({
       name,
       tier: 'official',
       repo: 'https://github.com/thor726/thor-official-plugins',
