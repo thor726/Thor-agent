@@ -527,7 +527,14 @@ describe.each([
     const updateAll = vi.fn().mockResolvedValue({
       ok: true,
       results: [
-        { connectionId: 'homelab', kind: 'remote', label: 'Homelab', ok: false, reason: 'target-changed', skipped: true }
+        {
+          connectionId: 'homelab',
+          kind: 'remote',
+          label: 'Homelab',
+          ok: false,
+          reason: 'target-changed',
+          skipped: true
+        }
       ]
     })
 
@@ -621,10 +628,8 @@ describe('saved connection status in the redesign', () => {
   })
 
   const badgeFor = (label: string) =>
-    screen
-      .getByText(label)
-      .closest('[data-slot="connection-title"]')
-      ?.querySelector('[data-slot="connection-status"]')?.textContent ?? null
+    screen.getByText(label).closest('[data-slot="connection-title"]')?.querySelector('[data-slot="connection-status"]')
+      ?.textContent ?? null
 
   afterEach(() => {
     setGatewayState('idle')

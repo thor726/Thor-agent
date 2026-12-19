@@ -59,7 +59,14 @@ export function SharedMetricsConsentDialog({ enabled, profile: fallbackProfile }
   const scope = useStore($apiRequestScope)
   const profile = normalizeProfileKey(scope.profile ?? fallbackProfile)
 
-  return <SharedMetricsConsentDialogForOwner connectionId={scope.connectionId} enabled={enabled} key={JSON.stringify([scope.connectionId, profile])} profile={profile} />
+  return (
+    <SharedMetricsConsentDialogForOwner
+      connectionId={scope.connectionId}
+      enabled={enabled}
+      key={JSON.stringify([scope.connectionId, profile])}
+      profile={profile}
+    />
+  )
 }
 
 interface SharedMetricsConsentDialogOwnerProps extends SharedMetricsConsentDialogProps {
@@ -80,21 +87,19 @@ function SharedMetricsConsentDialogForOwner({ connectionId, enabled, profile }: 
   const portal = usePortalShell()
 
   const scopedRequest = useMemo(
-    () => sharedMetricsProfileRequester(
-      <T,>(method: string, params: Record<string, unknown> = {}) =>
-        requestGatewayForAgent<T>(connectionId, profile, method, params),
-      profile
-    ),
+    () =>
+      sharedMetricsProfileRequester(
+        <T,>(method: string, params: Record<string, unknown> = {}) =>
+          requestGatewayForAgent<T>(connectionId, profile, method, params),
+        profile
+      ),
     [connectionId, profile]
   )
 
   // Never over the provider picker, the free-tier welcome, onboarding or a tour on screen:
   // the question belongs to the moment after setup.
   const onboardingSettled =
-    (onboarding.configured === true || onboarding.firstRunSkipped) &&
-    !onboarding.manual &&
-    surfaceClear &&
-    !tourActive
+    (onboarding.configured === true || onboarding.firstRunSkipped) && !onboarding.manual && surfaceClear && !tourActive
 
   const ready = enabled && onboardingSettled
 

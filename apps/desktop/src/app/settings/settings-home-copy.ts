@@ -44,8 +44,7 @@ export interface SettingsHomeCopy {
 const COPY: Record<BundledLocale, SettingsHomeCopy> = {
   en: {
     description: {
-      firstVisit:
-        'How Thor works for you, across every agent. Settings for a single agent live on that agent’s page.',
+      firstVisit: 'How Thor works for you, across every agent. Settings for a single agent live on that agent’s page.',
       dismissed:
         'These settings apply to all your agents. Each agent has its own settings for the model it uses and the providers it connects to.'
     },

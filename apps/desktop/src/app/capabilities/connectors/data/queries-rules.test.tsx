@@ -64,6 +64,4 @@ describe('connector rules on the Connectors page', () => {
 
     await waitFor(() => expect(asked(request, 'connectors.policy.get')).toBe(true))
   })
-
 })
-

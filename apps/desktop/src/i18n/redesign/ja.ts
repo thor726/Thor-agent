@@ -3,7 +3,8 @@ import type { RedesignOverlay } from './types'
 // Japanese wording for the redesigned shell: only the keys whose text differs from the base catalog.
 export const jaRedesign: RedesignOverlay = {
   inbox: {
-    emptyDesc: 'この受信トレイには、このエージェントのルーティンがここに送った結果が表示されます。ルーティンの配信設定と最近の実行はルーティンで確認できます。',
+    emptyDesc:
+      'この受信トレイには、このエージェントのルーティンがここに送った結果が表示されます。ルーティンの配信設定と最近の実行はルーティンで確認できます。',
     newResultsTitle: (count: number) => `ルーティンの新しい結果が ${count} 件あります`
   },
   sharedMetrics: {
@@ -77,13 +78,13 @@ export const jaRedesign: RedesignOverlay = {
         '/import は接続先のマシンにエージェントをインストールしますが、そのマシンはこのコンピューターではありません。そのマシンで `thor profile import <archive>` を実行してください。',
       historyThor: 'エージェント',
       checkpointsDisabled:
-        'このチャットではチェックポイントが有効になっていません（config.yaml で checkpoints.enabled を設定してください）。',
+        'このチャットではチェックポイントが有効になっていません（config.yaml で checkpoints.enabled を設定してください）。'
     },
     sessionCommands: {
       busy: (command: string) =>
         `チャットが使用中です — エージェントはまだ応答中です。先に現在の応答を停止してから（停止ボタン、またはターミナルでは Ctrl+C）/${command} を実行してください。`,
       busyCompressing: (command: string) =>
-        `チャットが使用中です — /compress を実行中です。完了したら /${command} を実行してください。`,
+        `チャットが使用中です — /compress を実行中です。完了したら /${command} を実行してください。`
     }
   },
   sendDiagnostics: {
@@ -150,8 +151,7 @@ export const jaRedesign: RedesignOverlay = {
         unavailableDetail: reason => `Thor が Web アプリを提供できませんでした: ${reason}`,
         restartBusy:
           '保存しました。チャットが実行中のため、Thor は再起動しませんでした。終了したら「Thor を再起動」を選んでください。',
-        restartFailed:
-          '保存しましたが、Thor を再起動できませんでした。「Thor を再起動」を選んで再試行してください。',
+        restartFailed: '保存しましたが、Thor を再起動できませんでした。「Thor を再起動」を選んで再試行してください。',
         restartFailedBecause: reason => `Thor を再起動できませんでした: ${reason}`,
         startTimedOut: 'Thor が 90 秒以内に Web アプリを提供しませんでした。',
         stopTimedOut: 'Thor が 90 秒以内に Web アプリの提供を停止しませんでした。',
@@ -294,7 +294,7 @@ export const jaRedesign: RedesignOverlay = {
     },
     appliesToNewSessions: name => `${name} は新しいチャットに適用されます。`,
     bulkUpdated: count => `${count} 件を新しいチャット向けに更新しました。`,
-    changesApplyNewSessions: '変更は新しいチャットに適用されます。',
+    changesApplyNewSessions: '変更は新しいチャットに適用されます。'
   },
   gatewayGroupOpen: {
     lookupFailed: 'マシンでこのグループを検索できませんでした。もう一度お試しください。'
@@ -597,8 +597,7 @@ export const jaRedesign: RedesignOverlay = {
       switchToMachine: 'このマシンに切り替える',
       restartBody: 'このマシンで実行中の応答は停止します。数秒で復帰し、自動で再接続します。'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: 'マシン',
       gatewayTitle: 'マシン',
@@ -730,7 +729,7 @@ export const jaRedesign: RedesignOverlay = {
     cwdStagedMessage:
       'このアクティブなチャットへの cwd の変更を適用するにはデスクトップバックエンドを再起動してください。',
     sessionExported: 'チャットをエクスポートしました',
-    sessionExportFailed: 'チャットをエクスポートできませんでした',
+    sessionExportFailed: 'チャットをエクスポートできませんでした'
   },
   tips: {
     items: {

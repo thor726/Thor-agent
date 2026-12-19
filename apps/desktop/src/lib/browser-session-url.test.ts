@@ -23,9 +23,9 @@ describe('browser-session-url', () => {
     expect(
       sessionRouteOwnerForWindow({ connectionId: 'dados-fly', profile: 'default' }, '?profile=thor-contributor')
     ).toEqual({ connectionId: 'dados-fly', profile: 'default' })
-    expect(
-      sessionRouteOwnerForWindow({ connectionId: 'local', profile: 'home' }, '?profile=thor-contributor')
-    ).toEqual({ connectionId: 'local', profile: 'home' })
+    expect(sessionRouteOwnerForWindow({ connectionId: 'local', profile: 'home' }, '?profile=thor-contributor')).toEqual(
+      { connectionId: 'local', profile: 'home' }
+    )
   })
 
   it('clears stale ?profile= in Webapp when viewing a remote or different local profile session, keeping router state', () => {

@@ -293,7 +293,6 @@ export function ComposerModelRow({
   redesigned,
   sessionId
 }: ComposerModelRowProps) {
-
   if (!redesigned) {
     return null
   }
@@ -331,19 +330,19 @@ export function ComposerModelRow({
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1" data-slot="composer-model-row">
-        <ComposerWorkspaceControls
-          busy={busy}
-          cwd={cwd}
-          disabled={disabled}
-          onChangeCwd={onChangeCwd}
-          profile={profile}
-          sessionId={sessionId}
-        />
+      <ComposerWorkspaceControls
+        busy={busy}
+        cwd={cwd}
+        disabled={disabled}
+        onChangeCwd={onChangeCwd}
+        profile={profile}
+        sessionId={sessionId}
+      />
       <span className="min-w-0 flex-1" />
-        <>
-          <ModelPill disabled={disabled} model={model} />
-          <ReasoningPill disabled={disabled} model={model} />
-        </>
+      <>
+        <ModelPill disabled={disabled} model={model} />
+        <ReasoningPill disabled={disabled} model={model} />
+      </>
     </div>
   )
 }

@@ -29,12 +29,10 @@ export function fieldCopy(field: MessagingEnvVarInfo, m: Translations['messaging
   }
 }
 
-
 /** Stable row identity: a user id is only unique within its platform. */
 export const pairingKey = (user: PairingUser) => `${user.platform}:${user.user_id}`
 
 export const pairingLabel = (user: PairingUser) => user.user_name || user.user_id
-
 
 const PLATFORM_INTRO: Record<string, string> = {
   telegram:
@@ -48,8 +46,7 @@ const PLATFORM_INTRO: Record<string, string> = {
   matrix: 'Sign in to your homeserver with the bot account, then copy the access token, user ID, and homeserver URL.',
   signal:
     'Run a signal-cli REST bridge somewhere reachable, then point Thor at the URL and the registered phone number.',
-  whatsapp:
-    'Start the WhatsApp bridge that ships with Thor, scan the QR code on first run, then enable the platform.',
+  whatsapp: 'Start the WhatsApp bridge that ships with Thor, scan the QR code on first run, then enable the platform.',
   bluebubbles:
     'Run BlueBubbles Server on a Mac with iMessage, expose its API, then point Thor at the URL with the server password.',
   homeassistant:
@@ -75,4 +72,3 @@ const PLATFORM_INTRO: Record<string, string> = {
 
 export const introCopy = (platform: MessagingPlatformInfo, m: Translations['messaging']) =>
   m.platformIntro[platform.id] || PLATFORM_INTRO[platform.id] || platform.description
-

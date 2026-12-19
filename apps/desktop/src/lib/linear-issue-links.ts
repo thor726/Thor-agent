@@ -64,9 +64,7 @@ export interface LinearIssuePreview {
 /** An error's `retryable` says the failure tells nothing about the issue (network, rate limit, 5xx),
  *  so a hover or focus asks again before the error's TTL runs out. */
 export type LinearIssuePreviewEntry =
-  | { data: LinearIssuePreview; status: 'ready' }
-  | { retryable: boolean; status: 'error' }
-  | { status: 'loading' }
+  { data: LinearIssuePreview; status: 'ready' } | { retryable: boolean; status: 'error' } | { status: 'loading' }
 
 /** The (connection, profile) a preview is asked of: the same owner model as PR previews. */
 export type LinearIssueOwner = GithubPrOwner

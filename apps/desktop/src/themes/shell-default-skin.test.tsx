@@ -57,7 +57,7 @@ it('keeps an explicit pick in both shells', () => {
   expect(seen?.defaultThemeName).toBe('portal')
 })
 
-it("lists the same skins, Thor Forge first, in both shells", () => {
+it('lists the same skins, Thor Forge first, in both shells', () => {
   mount()
   expect(seen?.availableThemes[0]?.name).toBe('portal')
 

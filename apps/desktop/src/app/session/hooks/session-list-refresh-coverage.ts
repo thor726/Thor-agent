@@ -198,10 +198,7 @@ export function dropTombstoned(sessions: SessionInfo[]): SessionInfo[] {
 // at fetch start, and reject any row whose removal lifecycle moved toward
 // removal underneath the request. A release edge (failed RPC, unarchive)
 // re-admits the row as before.
-export function dropRemovalRaced(
-  sessions: SessionInfo[],
-  snapshot: SessionTombstoneGenerationSnapshot
-): SessionInfo[] {
+export function dropRemovalRaced(sessions: SessionInfo[], snapshot: SessionTombstoneGenerationSnapshot): SessionInfo[] {
   const raced = (session: SessionInfo): boolean =>
     tombstoneRowIds(session).some(id => sessionRemovalIntersected(snapshot, id))
 
@@ -288,10 +285,7 @@ export function sessionKeysForRows(
   return keys.size > 0 ? [...keys] : undefined
 }
 
-export function recordListSliceRefreshCommit(
-  target: DeltaWriteTarget,
-  params: ListSliceRefreshCommitParams
-): void {
+export function recordListSliceRefreshCommit(target: DeltaWriteTarget, params: ListSliceRefreshCommitParams): void {
   const isAll = params.sessionProfile === 'all' || params.sessionProfile === ALL_PROFILES
   const excludedProfiles = failedProfileNames(params.errors)
 
