@@ -248,10 +248,11 @@ expiring Actions artifacts.
 
 Windows, macOS, and Termux candidate jobs stage packages and metadata under
 `releases/tag/<attempt ref>/` before acceptance. No stable feed is written at
-this stage. The stable APT pool path also carries the attempt ref:
-`releases/termux/stable/pool/<attempt ref>/<c>/<name>.deb`. The pool upload is
-immutable with a one-year cache header, so a recut of the same version writes a
-different pool key.
+this stage. The Termux APT channels are flat repositories published as assets
+of the `apt-stable` / `apt-canary` prereleases (the .deb is far over the git
+file limit of the Pages host): candidate publish puts only the .deb on
+`apt-stable`, and promotion uploads the indexes last and deletes the previous
+version's .deb after read-back.
 Immutable uploads accept an existing object only when its bytes match. If an
 archive object, final-tag digest, versioned Docker tag, or read-back differs, stop
 recovery rather than replacing the accepted candidate.

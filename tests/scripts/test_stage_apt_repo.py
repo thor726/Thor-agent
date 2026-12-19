@@ -412,3 +412,38 @@ def test_multi_key_import_is_rejected_not_first_key_used(
         assert not (dists / "InRelease").exists()
         assert not (dists / "Release.gpg").exists()
     assert not (out / "key.asc").exists()
+
+
+def test_flat_layout_is_side_by_side_without_by_hash(tmp_path):
+    """The published shape: one flat repo uploaded as GitHub Release
+    assets, because the .deb exceeds the 100 MB git file limit."""
+    import hashlib
+
+    pool = tmp_path / "pool-in"
+    pool.mkdir()
+    make_deb(pool / "thor-agent_1.2.3_aarch64.deb", "thor-agent", "1.2.3-1")
+    out = tmp_path / "repo"
+    code = stage_apt_repo.main(
+        ["--pool", str(pool), "--out", str(out), "--suite", "thor-stable", "--flat"]
+    )
+    assert code == 3  # unsigned: no key file
+    assert (out / "thor-agent_1.2.3_aarch64.deb").is_file()
+    assert not (out / "dists").exists() and not (out / "pool").exists()
+    text = (out / "Packages").read_text(encoding="utf-8")
+    record = dict(line.split(": ", 1) for line in text.strip().splitlines())
+    assert record["Filename"] == "thor-agent_1.2.3_aarch64.deb"
+    assert gzip.decompress((out / "Packages.gz").read_bytes()).decode() == text
+    release = (out / "Release").read_text(encoding="utf-8")
+    assert "Suite: thor-stable\n" in release
+    assert "Acquire-By-Hash" not in release and "Components:" not in release
+    for name in ("Packages", "Packages.gz"):
+        data = (out / name).read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        assert [digest, str(len(data)), name] in [line.split() for line in release.splitlines()]
+    assert stage_apt_repo.existing_published(out, "thor-stable", flat=True) == {
+        ("thor-agent", "1.2.3-1")}
+    with pytest.raises(SystemExit):
+        stage_apt_repo.main(
+            ["--pool", str(pool), "--out", str(tmp_path / "x"),
+             "--suite", "thor-stable", "--flat", "--pool-subdir", "rc.1-v1.2.3"]
+        )

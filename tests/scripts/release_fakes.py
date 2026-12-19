@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import MutableMapping
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -141,6 +142,23 @@ class DiskFakeGh:
         if cmd[:2] == ["release", "create"]:
             (self.state_dir / cmd[2]).mkdir(parents=True, exist_ok=True)
             return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:2] == ["release", "view"]:
+            tag_dir = self.state_dir / cmd[2]
+            if not tag_dir.is_dir():
+                return subprocess.CompletedProcess(args, 1, "", "release not found")
+            if "--json" in cmd:
+                names = sorted(p.name for p in tag_dir.iterdir() if p.is_file())
+                return subprocess.CompletedProcess(args, 0, "\n".join(names), "")
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:2] == ["release", "upload"]:
+            source = Path(cmd[3])
+            target = self.state_dir / cmd[2] / source.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(source.read_bytes())
+            return subprocess.CompletedProcess(args, 0, "", "")
+        if cmd[:2] == ["release", "delete-asset"]:
+            (self.state_dir / cmd[2] / cmd[3]).unlink(missing_ok=True)
+            return subprocess.CompletedProcess(args, 0, "", "")
         if cmd[:1] == ["api"]:
             if cmd[1:3] == ["--method", "POST"]:
                 url = cmd[3]
@@ -193,6 +211,26 @@ class DiskFakeGh:
         raise AssertionError(f"unexpected gh call: {cmd}")
 
 
+def _flat_apt_wrapper(fake: DiskFakeGh):
+    """publish_flat_apt against the fake gh + on-disk read-back, so the
+    flat APT channel publish/promote paths run with no network."""
+    from scripts.termux import publish_flat_apt as flat
+
+    original = flat.publish_flat_apt
+
+    def wrapper(apt_dir, channel, **kwargs):
+        kwargs.setdefault("runner", fake)
+
+        def opener(url, timeout=60):
+            path = fake.state_dir / flat.release_tag(channel) / url.rsplit("/", 1)[1]
+            return io.BytesIO(path.read_bytes())
+
+        kwargs.setdefault("opener", opener)
+        return original(apt_dir, channel, **kwargs)
+
+    return flat, wrapper
+
+
 def install_fake_gh(monkeypatch, state_dir: Path) -> DiskFakeGh:
     """Point scripts.releases.gh_assets at a DiskFakeGh for this process."""
     fake = DiskFakeGh(state_dir)
@@ -218,6 +256,8 @@ def install_fake_gh(monkeypatch, state_dir: Path) -> DiskFakeGh:
         kw.pop("runner", None)
         return originals["ensure_release"](tag, runner=fake, **kw)
     monkeypatch.setattr(gh_assets, "ensure_release", _ensure)
+    flat, wrapper = _flat_apt_wrapper(fake)
+    monkeypatch.setattr(flat, "publish_flat_apt", wrapper)
     return fake
 
 
@@ -241,6 +281,8 @@ def install_fake_gh_driver() -> DiskFakeGh:
         kw.pop("runner", None)
         return originals["ensure_release"](tag, runner=fake, **kw)
     module.ensure_release = _ensure
+    flat, wrapper = _flat_apt_wrapper(fake)
+    flat.publish_flat_apt = wrapper
     return fake
 
 

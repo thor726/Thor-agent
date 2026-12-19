@@ -324,7 +324,12 @@ def materialize(manifest: dict, root: Path, *, public_base: str, store_only: boo
         raise ValueError("Package receipts differ from candidate file receipts")
     selected = [item for item in files if item["path"].startswith("Store-") and item["path"].endswith(".msixbundle")] if store_only else files
     if metadata_only:
-        selected = [item for item in selected if not item["path"].endswith(PACKAGE_SUFFIXES)]
+        # The flat APT .deb rides along: promote uploads it to the
+        # apt-stable release beside the indexes, and it is bound by the
+        # same candidate receipts as every other file.
+        selected = [item for item in selected
+                    if not item["path"].endswith(PACKAGE_SUFFIXES)
+                    or (item["path"].startswith("apt/") and item["path"].endswith(".deb"))]
     if store_only and len(selected) != 1:
         raise ValueError("Expected one Store candidate")
     from scripts.releases import gh_assets
@@ -352,8 +357,11 @@ def materialize(manifest: dict, root: Path, *, public_base: str, store_only: boo
 
 
 def publish(manifest: dict, root: Path, public_base: str) -> None:
-    """Verify versioned uploads and stage APT content-addressed files, not indexes."""
-    from scripts.releases.pages import put
+    """Verify versioned uploads and put the Termux .deb on the APT channel
+    release, not the indexes: the flat repo's indexes still point at the
+    previous version until promote, and the .deb is far over the git file
+    limit of the Pages host, so it lives as a GitHub Release asset."""
+    from scripts.termux.publish_flat_apt import publish_flat_apt
 
     materialize(manifest, root, public_base=public_base)
     windows = [row for row in manifest["packages"] if row["platform"] == "windows"]
@@ -361,10 +369,8 @@ def publish(manifest: dict, root: Path, public_base: str) -> None:
         paths = {item["url"]: item["path"] for item in manifest["files"]}
         (universal,) = {paths[row["artifact"]["url"]] for row in windows}
         validate_windows_bundle(root / universal, windows)
-    for file in (root / "apt").rglob("*"):
-        rel = file.relative_to(root / "apt").as_posix()
-        if file.is_file() and (rel.startswith("pool/") or "/by-hash/" in rel):
-            put(tag=manifest["tag"], key=f"releases/termux/stable/{rel}", file=file, key_is_full=True, immutable=True)
+    if any(row["platform"] == "termux" for row in manifest["packages"]):
+        publish_flat_apt(root / "apt", "stable", deb_only=True)
 
 
 def write_appinstaller(out: Path, *, identity: str, publisher: str, version: str,
@@ -436,8 +442,8 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
         print("::warning::No Windows packages in this release: the Windows update "
               "channel stays on its previous release")
     apt = root / "apt"
-    indexes = sorted(p for p in apt.rglob("*") if p.is_file() and not p.relative_to(apt).as_posix().startswith("pool/") and "/by-hash/" not in p.relative_to(apt).as_posix())
-    indexes.sort(key=lambda p: p.name == "InRelease")
+    # Flat repo: indexes sit in the apt root beside the .deb.
+    indexes = sorted(p for p in apt.glob("*") if p.is_file() and p.suffix != ".deb")
     # Termux is opt-in: a release that did not build it leaves the APT channel
     # on the previous Termux release, and ships no indexes to publish.
     termux = any(row["platform"] == "termux" for row in manifest["packages"])
@@ -459,8 +465,12 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
 
     if appinstaller is not None:
         publish_pointer("releases/win32/stable/stable.appinstaller", appinstaller)
-    for file in indexes:
-        publish_pointer(f"releases/termux/stable/{file.relative_to(apt).as_posix()}", file)
+    if termux:
+        # Package first, indexes last, stale .deb deleted after read-back:
+        # publish_flat_apt owns that order on the apt-stable release.
+        from scripts.termux.publish_flat_apt import publish_flat_apt
+
+        publish_flat_apt(apt, "stable")
 
 
 def main(argv: list[str] | None = None) -> None:

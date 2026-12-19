@@ -72,9 +72,11 @@ name: Desktop Bundled Release
 # Storage (Fase 3, R2 retired): large archive objects (installers, bundles,
 # receipts) are GitHub Release assets on this repo, written/read with the
 # job token via scripts/releases/gh_assets.py (THOR_ARCHIVE_RELEASE names
-# the archive release). Small public files (feeds, channel records, the
-# Termux APT repo) are committed to thor726/thor-agent-releases and served
-# by GitHub Pages; jobs that publish them check that repo out with the
+# the archive release). The Termux APT channels are flat repos published as
+# assets of the apt-stable / apt-canary prereleases (the .deb is far over
+# the git file limit of the Pages host). Small public files (feeds, channel
+# records) are committed to thor726/thor-agent-releases and served by
+# GitHub Pages; jobs that publish them check that repo out with the
 # PAGES_REPO_TOKEN secret (fine-grained PAT, Contents read/write on
 # thor-agent-releases only) into pages-host/ and set PAGES_REPO_DIR.
 # THOR_PAGES_PUBLIC_URL is a non-secret var defaulting to the Pages origin.
@@ -1872,7 +1874,6 @@ jobs:
       # before the release exists); gh needs GH_TOKEN or it errors out and
       # the gate misreads that as "release not found".
       GH_TOKEN: ${{ github.token }}
-      THOR_PAGES_PUBLIC_URL: ${{ vars.THOR_PAGES_PUBLIC_URL || 'https://thor726.github.io/thor-agent-releases' }}
     steps:
       # Use the admitted commit, not a tag that can move after validation.
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
@@ -1883,14 +1884,6 @@ jobs:
           filter: blob:none
           fetch-tags: ${{ inputs.build_commit == '' }}
 
-      - name: Check out the Pages release host
-        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
-        with:
-          repository: thor726/thor-agent-releases
-          token: ${{ secrets.PAGES_REPO_TOKEN }}
-          path: pages-host
-      - name: Point the Pages publisher at the host checkout
-        run: echo "PAGES_REPO_DIR=$GITHUB_WORKSPACE/pages-host" >> "$GITHUB_ENV"
       - name: Set up the locked build toolchain
         id: pm
         uses: ./.github/actions/setup-pm
@@ -2142,7 +2135,7 @@ jobs:
             printf '%s\n' "$TERMUX_APT_GPG_KEY" > "$RUNNER_TEMP/termux-apt-gpg.asc"
           fi
 
-      - name: Stage the APT repo and publish to Pages
+      - name: Stage the flat APT repo and publish to the channel release
         if: inputs.build_commit == ''
         shell: bash
         env:
@@ -2154,19 +2147,14 @@ jobs:
           # Passphrase-protected signing keys only; unset for bare keys.
           TERMUX_APT_GPG_PASSPHRASE: ${{ secrets.TERMUX_APT_GPG_PASSPHRASE }}
         run: |
-          # stage_apt_repo.py builds dists/<suite>/ + pool/ under --out and
-          # signs Release/InRelease with the key file. Exit 3 is an
+          # stage_apt_repo.py --flat builds the flat repo (indexes + .deb
+          # side by side) under --out and signs Release/InRelease with the
+          # key file. Exit 3 is an
           # UNSIGNED Release (bad/missing signing key): it must NOT fail
           # the run — the repo stages unsigned with an explicit warning,
           # and a valid key restores signing with no code change (rc.12:
           # TERMUX_APT_GPG_KEY failed `gpg --import` with a CRC error).
-          # The candidate phase keys the pool by the attempt ref: the pool
-          # upload is immutable with a one-year cache header, so a recut of
-          # the same version must never reuse a pool key.
-          stage_args=(--pool termux-build/deb --out termux-build/apt --suite "thor-$CHANNEL")
-          if [ "$RELEASE_PHASE" = candidate ]; then
-            stage_args+=(--pool-subdir "$RELEASE_CLAIM_TAG")
-          fi
+          stage_args=(--pool termux-build/deb --out termux-build/apt --suite "thor-$CHANNEL" --flat)
           stage_rc=0
           python3 scripts/termux/stage_apt_repo.py "${stage_args[@]}" \
             --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc" || stage_rc=$?
@@ -2190,7 +2178,7 @@ jobs:
             -v "$PWD/termux-build/apt:/apt:ro" \
             -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
             -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
-            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "thor-$CHANNEL" "$version"
+            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "./" "$version"
           if [ -n "$PREVIOUS_TAG" ]; then
             previous=(termux-build/previous/deb/*.deb)
             test "${#previous[@]}" -eq 1
@@ -2200,7 +2188,7 @@ jobs:
               -v "$PWD/${previous[0]}:/previous.deb:ro" \
               -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
               -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
-              "termux/termux-docker@$digest" bash /tmp/check-apt.sh "thor-$CHANNEL" "$version"
+              "termux/termux-docker@$digest" bash /tmp/check-apt.sh "./" "$version"
           fi
 
           args=(--include 'deb/*.deb' --include 'apt/**/*')
@@ -2213,59 +2201,21 @@ jobs:
           python -m scripts.releases.handoff stage --tag "${THOR_ARCHIVE_TAG:-$THOR_PAYLOAD_TAG}" --commit "$RELEASE_COMMIT" \
             --name termux --root termux-build "${args[@]}"
           if [ "$RELEASE_PHASE" = candidate ]; then exit 0; fi
-          # --key-is-full is MANDATORY on every feed-dir upload: without it
-          # the publisher re-prefixes the key into the tag archive
-          # (releases/tag/<tag>/) and the APT feed never lands at
-          # releases/termux/<channel>/.
-          shopt -s globstar nullglob
-          # cd into the staged repo for the glob, but resolve the pages
-          # client absolutely first -- after the cd, scripts/ is no longer
-          # in the cwd and a bare `python -m scripts.releases.pages` would ENOENT.
-          export PYTHONPATH="$GITHUB_WORKSPACE"
-          cd termux-build/apt
-          files=(pool/**/*.deb "dists/thor-$CHANNEL"/main/binary-aarch64/by-hash/*/*
-                 "dists/thor-$CHANNEL/main/binary-aarch64/Packages"
-                 "dists/thor-$CHANNEL/main/binary-aarch64/Packages.gz"
-                 "dists/thor-$CHANNEL/Release")
-          # Signed-only artifacts exist only when the repo was signed.
-          if [ "$apt_signed" -eq 1 ]; then
-            files+=(key.asc
-                    "dists/thor-$CHANNEL/Release.gpg"
-                    "dists/thor-$CHANNEL/InRelease")
-          fi
-          # APT reads InRelease first. Stage every referenced index and
-          # package into the Pages worktree, then commit+push once.
-          for f in "${files[@]}"; do
-            test -f "$f"
-            python3 -m scripts.releases.pages put \
-              --tag "$THOR_PAYLOAD_TAG" \
-              --key "releases/termux/$CHANNEL/$f" \
-              --file "$f" \
-              --key-is-full
-          done
-          python3 -m scripts.releases.pages publish \
-            --message "termux publish $CHANNEL APT repo for $THOR_PAYLOAD_TAG" --push
+          # The flat repo publishes as assets of the apt-<channel>
+          # prerelease: the .deb is far over the 100 MB git file limit of
+          # the Pages host. publish_flat_apt uploads the package first and
+          # InRelease last, reads the indexes back from the public URL,
+          # and only then deletes the previous version's .deb.
+          python3 scripts/termux/publish_flat_apt.py \
+            --dir termux-build/apt --channel "$CHANNEL" --repo "$GITHUB_REPOSITORY"
 
-          # Verify the public Pages path. Pages deploys lag the push, so
-          # retry until the new key.asc is served (bounded). An unsigned
-          # repo has no key.asc to verify.
-          public_repo="${THOR_PAGES_PUBLIC_URL%/}/releases/termux/$CHANNEL"
-          if [ "$apt_signed" -eq 1 ]; then
-            for attempt in $(seq 1 30); do
-              if curl --fail --silent --show-error "$public_repo/key.asc" -o "$RUNNER_TEMP/termux-public-key.asc" \
-                 && cmp -s key.asc "$RUNNER_TEMP/termux-public-key.asc"; then
-                break
-              fi
-              [ "$attempt" = 30 ] && { echo "::error::Pages did not serve the new key.asc in time"; exit 1; }
-              sleep 20
-            done
-          fi
+          public_repo="https://github.com/$GITHUB_REPOSITORY/releases/download/apt-$CHANNEL"
           docker run --rm --platform linux/arm64 --user 1000:1000 \
             "${apt_check_env[@]}" \
-            -v "$PWD:/apt:ro" \
-            -v "$GITHUB_WORKSPACE/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
-            -v "$GITHUB_WORKSPACE/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
-            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "thor-$CHANNEL" "$version" "$public_repo"
+            -v "$PWD/termux-build/apt:/apt:ro" \
+            -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
+            -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
+            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "./" "$version" "$public_repo"
 
   builds-pending:
     name: Mark the builds table as in progress

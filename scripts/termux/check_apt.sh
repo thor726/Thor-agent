@@ -14,7 +14,18 @@ mkdir -p "$work/lists/partial" "$work/archives/partial"
 # stages unsigned when the signing key is unusable (rc.12: the
 # TERMUX_APT_GPG_KEY secret failed `gpg --import`), and the install itself
 # is still verified end to end — only the signature check is off.
-if [ -n "${THOR_APT_UNSIGNED:-}" ]; then
+# Suite "./" is the flat repository published as GitHub Release assets
+# (apt-stable / apt-canary): no component, and no by-hash (asset names
+# cannot contain slashes). Any other suite is the dists/ layout.
+if [ "$suite" = "./" ]; then
+  if [ -n "${THOR_APT_UNSIGNED:-}" ]; then
+    printf 'deb [trusted=yes] %s ./\n' "$repository" > "$work/sources.list"
+    apt_label=UNSIGNED
+  else
+    printf 'deb [signed-by=/apt/key.asc] %s ./\n' "$repository" > "$work/sources.list"
+    apt_label=SIGNED
+  fi
+elif [ -n "${THOR_APT_UNSIGNED:-}" ]; then
   printf 'deb [trusted=yes by-hash=force] %s %s main\n' "$repository" "$suite" > "$work/sources.list"
   apt_label=UNSIGNED
 else

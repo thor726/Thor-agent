@@ -285,9 +285,11 @@ paths, and its fixed prefix. Its installed root contains `app`, `tools`,
 hooks manage the declared CLI symlinks under `$PREFIX/bin` and refuse foreign
 conflicts. They do not compile dependencies during installation.
 
-`stage_apt_repo.py` owns repository metadata and signatures. Stable and canary
-suites are `thor-stable` and `thor-canary`. Package files publish before
-signed metadata. [Stable release admission](stable-releases.md) coordinates
+`stage_apt_repo.py --flat` owns repository metadata and signatures, and
+`publish_flat_apt.py` uploads the flat repo to the `apt-stable` /
+`apt-canary` GitHub prereleases. Package files publish before signed
+metadata, and the previous version's .deb is deleted only after the new
+indexes read back byte-identical. [Stable release admission](stable-releases.md) coordinates
 acceptance and publication across distributions.
 
 ## Public artifact handoffs

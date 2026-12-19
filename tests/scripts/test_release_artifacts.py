@@ -28,6 +28,22 @@ class RecordedPuts(list):
 
 
 @pytest.fixture
+def recorded_apt(monkeypatch):
+    """publish_flat_apt calls in order: (channel, deb_only, sorted file names)."""
+    from scripts.termux import publish_flat_apt as flat_apt
+
+    calls = []
+
+    def recording(apt_dir, channel, **kwargs):
+        calls.append((channel, kwargs.get("deb_only", False),
+                      sorted(p.name for p in Path(apt_dir).glob("*") if p.is_file())))
+        return flat_apt.public_base("thor726/Thor-agent", channel)
+
+    monkeypatch.setattr(flat_apt, "publish_flat_apt", recording)
+    return calls
+
+
+@pytest.fixture
 def recorded_puts(monkeypatch):
     from scripts.releases import pages
 
@@ -133,7 +149,7 @@ def staged_candidate(tmp_path, release_transport, https_origin, recorded_puts):
                 (built / feed).write_text(legs[feed], encoding='utf-8')
                 includes.append(feed)
             if platform == 'termux':
-                for name in ('pool/package.deb', 'dists/thor-stable/InRelease', 'dists/thor-stable/Release'):
+                for name in ('package.deb', 'InRelease', 'Release', 'Packages', 'Packages.gz', 'key.asc'):
                     path = built / 'apt' / name
                     path.parent.mkdir(parents=True, exist_ok=True)
                     path.write_bytes(f'index transport fixture: {name}'.encode())
@@ -188,13 +204,15 @@ def _without_windows(manifest):
     return cut
 
 
-def test_publish_without_a_windows_row_publishes_only_termux(tmp_path, release_transport, staged_candidate, recorded_puts, https_origin):
+def test_publish_without_a_windows_row_publishes_only_termux(tmp_path, release_transport, staged_candidate, recorded_puts, recorded_apt, https_origin):
     """publish() already guards the bundle check with `if windows:`; a Windows-less
-    manifest must publish the Termux pool and nothing else."""
+    manifest must put only the Termux .deb on the apt-stable release."""
     manifest, _, base = staged_candidate
     recorded_puts.clear()
     artifacts.publish(_without_windows(manifest), tmp_path / "publish", base)
-    assert recorded_puts == ["releases/termux/stable/pool/package.deb"]
+    assert recorded_puts == []
+    assert recorded_apt == [("stable", True, [
+        "InRelease", "Packages", "Packages.gz", "Release", "key.asc", "package.deb"])]
 
 
 def test_materialize_downloads_candidate_files_from_the_archive_release(
@@ -237,9 +255,9 @@ def test_materialize_downloads_candidate_files_from_the_archive_release(
 
 
 def test_promote_without_a_windows_row_leaves_the_windows_channel_on_the_previous_release(
-        tmp_path, monkeypatch, release_transport, staged_candidate, recorded_puts, https_origin):
-    """promote() must not crash on a Windows-less manifest: the macOS feed and the APT
-    indexes still publish, and no stable.appinstaller is written."""
+        tmp_path, monkeypatch, release_transport, staged_candidate, recorded_puts, recorded_apt, https_origin):
+    """promote() must not crash on a Windows-less manifest: the macOS feed and the
+    flat APT repo still publish, and no stable.appinstaller is written."""
     import urllib.request
 
     manifest, _, base = staged_candidate
@@ -247,9 +265,9 @@ def test_promote_without_a_windows_row_leaves_the_windows_channel_on_the_previou
     recorded_puts.clear()
     artifacts.promote(_without_windows(manifest), tmp_path / "promote", base)
     assert page_bytes(release_transport.worktree, "releases/darwin/stable/stable-mac.yml") is not None
-    assert recorded_puts == [
-        "releases/termux/stable/dists/thor-stable/Release",
-        "releases/termux/stable/dists/thor-stable/InRelease"]
+    assert recorded_puts == []
+    assert recorded_apt == [("stable", False, [
+        "InRelease", "Packages", "Packages.gz", "Release", "key.asc", "package.deb"])]
     assert "releases/win32/stable/stable.appinstaller" not in https_origin.store
 
 
@@ -364,7 +382,7 @@ def test_publish_rejects_a_universal_bundle_whose_identity_differs_from_its_pack
     assert recorded_puts == []
 
 
-def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, release_transport, staged_candidate, recorded_puts, https_origin):
+def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, release_transport, staged_candidate, recorded_puts, recorded_apt, https_origin):
     manifest, _, base = staged_candidate
     tag, commit = manifest['tag'], manifest['commit']
     raw = https_origin.store[f"releases/tag/{manifest['archive']}/release-candidates.json"][0]
@@ -388,19 +406,25 @@ def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, releas
 
     recorded_puts.clear()
     artifacts.publish(manifest, tmp_path / 'publish', base)
-    assert recorded_puts == ['releases/termux/stable/pool/package.deb']
+    # Candidate publish puts only the .deb on apt-stable; indexes wait.
+    assert recorded_puts == []
+    assert recorded_apt == [("stable", True, [
+        "InRelease", "Packages", "Packages.gz", "Release", "key.asc", "package.deb"])]
     recorded_puts.clear()
+    recorded_apt.clear()
     artifacts.promote(manifest, tmp_path / 'promote', base)
-    # The mac feed lands in the worktree via darwin.finalize; the pointers
-    # and APT indexes go through pages.put, in that order.
+    # The mac feed lands in the worktree via darwin.finalize; the Windows
+    # pointer goes through pages.put and the flat APT repo through
+    # publish_flat_apt, in that order.
     assert page_bytes(release_transport.worktree, 'releases/darwin/stable/stable-mac.yml') is not None
-    assert recorded_puts == [
-        'releases/win32/stable/stable.appinstaller',
-        'releases/termux/stable/dists/thor-stable/Release', 'releases/termux/stable/dists/thor-stable/InRelease']
-    # Promotion materializes only feed legs and indexes; packages stay receipt-bound in the archive.
+    assert recorded_puts == ['releases/win32/stable/stable.appinstaller']
+    assert recorded_apt == [("stable", False, [
+        "InRelease", "Packages", "Packages.gz", "Release", "key.asc", "package.deb"])]
+    # Promotion materializes only feed legs, indexes and the flat APT .deb;
+    # other packages stay receipt-bound in the archive.
     for item in manifest['files']:
         local = tmp_path / 'promote' / item['path']
-        if item['path'].endswith(artifacts.PACKAGE_SUFFIXES):
+        if item['path'].endswith(artifacts.PACKAGE_SUFFIXES) and not item['path'].startswith('apt/'):
             assert not local.exists(), item['path']
         else:
             assert local.read_bytes() == https_origin.store[f"releases/tag/{manifest['archive']}/{item['path']}"][0]

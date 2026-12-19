@@ -1,12 +1,20 @@
 #!/usr/bin/env python3
-"""Stage a static APT repository layout (dists/ + pool/) from a pool of .debs.
+"""Stage a static APT repository layout from a pool of .debs.
 
-Pure stdlib. Builds dists/<suite>/{Packages,Packages.gz,Release,InRelease,Release.gpg}
-and copies .debs into pool/<first-char>/.
+Pure stdlib. Default layout: dists/<suite>/{Packages,Packages.gz,Release,
+InRelease,Release.gpg} with .debs copied into pool/<first-char>/.
+With --flat, everything lands side by side in the output root
+(Packages, Packages.gz, Release, InRelease, Release.gpg, key.asc and the
+.deb files themselves): a flat APT repository whose source line ends in
+"./". That is the published shape -- the whole flat repo is uploaded as
+assets of one GitHub Release per channel (apt-stable / apt-canary),
+because the .deb is far over the 100 MB per-file limit of the git repo
+behind GitHub Pages. Flat repos carry no by-hash tree (release asset
+names cannot contain slashes), so Acquire-By-Hash stays off there.
 
 Usage:
   python stage_apt_repo.py --pool POOL_DIR --out OUT_DIR \
-      --suite thor-stable|thor-canary [--gpg-key-file PATH]
+      --suite thor-stable|thor-canary [--flat] [--gpg-key-file PATH]
 
 Exit codes:
   0 - success
@@ -216,9 +224,12 @@ def deb_version_key(version: str):
 # Staging
 # ---------------------------------------------------------------------------
 
-def existing_published(out_dir: Path, suite: str) -> set:
-    """(package, version) pairs already published in dists/<suite>/Packages."""
-    packages_file = out_dir / "dists" / suite / COMPONENT / f"binary-{ARCH}" / "Packages"
+def existing_published(out_dir: Path, suite: str, flat: bool = False) -> set:
+    """(package, version) pairs already published in the staged Packages."""
+    packages_file = (
+        out_dir / "Packages" if flat
+        else out_dir / "dists" / suite / COMPONENT / f"binary-{ARCH}" / "Packages"
+    )
     published = set()
     if packages_file.exists():
         text = packages_file.read_text(encoding="utf-8-sig")
@@ -242,6 +253,7 @@ def stage(
     suite: str,
     gpg_key_file: Path | None,
     pool_subdir: str = "",
+    flat: bool = False,
 ) -> int:
     # The pool upload is immutable with a one-year cache header, so a recut
     # of the same version must not reuse a pool key; only an attempt ref
@@ -249,14 +261,18 @@ def stage(
     # doubles as the guard against path escapes.
     if pool_subdir and parse_attempt_ref(pool_subdir) is None:
         die(f"--pool-subdir must be an attempt ref (rc.<N>-vX.Y.Z), got {pool_subdir!r}")
+    if flat and pool_subdir:
+        # Flat assets are replaced in place on the channel release; the
+        # attempt-scoped pool key only exists for immutable pool uploads.
+        die("--pool-subdir cannot be combined with --flat")
     debs = sorted(pool_dir.glob("*.deb"))
     if not debs:
         die(f"no .deb files found in pool {pool_dir}")
 
-    published = existing_published(out_dir, suite)
+    published = existing_published(out_dir, suite, flat)
 
-    dists = out_dir / "dists" / suite
-    binary_dir = dists / COMPONENT / f"binary-{ARCH}"
+    dists = out_dir if flat else out_dir / "dists" / suite
+    binary_dir = out_dir if flat else dists / COMPONENT / f"binary-{ARCH}"
     binary_dir.mkdir(parents=True, exist_ok=True)
 
     stanzas = []
@@ -269,13 +285,17 @@ def stage(
                 "(published apt assets are immutable)"
             )
         arch = fields["Architecture"]
-        prefix = f"{pool_subdir}/" if pool_subdir else ""
-        target = out_dir / "pool" / pool_subdir / deb.name[0].lower() / deb.name
+        if flat:
+            target = out_dir / deb.name
+            filename = deb.name
+        else:
+            prefix = f"{pool_subdir}/" if pool_subdir else ""
+            target = out_dir / "pool" / pool_subdir / deb.name[0].lower() / deb.name
+            filename = f"pool/{prefix}{deb.name[0].lower()}/{deb.name}"
         target.parent.mkdir(parents=True, exist_ok=True)
-        # Unconditional write: the pool file must always equal the source so
+        # Unconditional write: the staged file must always equal the source so
         # the stanza hashes below can never describe a stale/different file.
         target.write_bytes(raw)
-        filename = f"pool/{prefix}{deb.name[0].lower()}/{deb.name}"
         size = len(raw)
         sha256 = hashlib.sha256(raw).hexdigest()
         stanzas.append(
@@ -318,8 +338,12 @@ def stage(
         f"Suite: {suite}",
         f"Codename: {suite}",
         f"Architectures: {ARCH}",
-        f"Components: {COMPONENT}",
-        "Acquire-By-Hash: yes",
+    ]
+    if not flat:
+        # Flat repos have no components and no by-hash tree (release
+        # asset names cannot contain slashes).
+        release_fields += [f"Components: {COMPONENT}", "Acquire-By-Hash: yes"]
+    release_fields += [
         f"Description: Thor Agent apt repository ({suite})",
         "Date: " + time.strftime("%a, %d %b %Y %H:%M:%S UTC", time.gmtime()),
     ]
@@ -327,15 +351,16 @@ def stage(
     sha512 = []
     for name in ("Packages", "Packages.gz"):
         p = binary_dir / name
-        rel = f"{COMPONENT}/binary-{ARCH}/{name}"
+        rel = name if flat else f"{COMPONENT}/binary-{ARCH}/{name}"
         size = p.stat().st_size
         data = p.read_bytes()
         for algorithm, rows in (("SHA256", checksums), ("SHA512", sha512)):
             digest = hashlib.new(algorithm.lower(), data).hexdigest()
             rows.append(f" {digest} {size:8d} {rel}")
-            immutable = binary_dir / "by-hash" / algorithm / digest
-            immutable.parent.mkdir(parents=True, exist_ok=True)
-            immutable.write_bytes(data)
+            if not flat:
+                immutable = binary_dir / "by-hash" / algorithm / digest
+                immutable.parent.mkdir(parents=True, exist_ok=True)
+                immutable.write_bytes(data)
     release = "\n".join(release_fields) + "\n"
     release += "SHA256:\n" + "\n".join(checksums) + "\n"
     release += "SHA512:\n" + "\n".join(sha512) + "\n"
@@ -353,7 +378,8 @@ def stage(
             )
             return 3
         try:
-            sign(dists, release_path, gpg_key_file)
+            sign(dists, release_path, gpg_key_file,
+                 key_path=out_dir / "key.asc" if flat else None)
         except SigningKeyError as e:
             # rc.12: TERMUX_APT_GPG_KEY held non-PGP bytes and `gpg
             # --import` died with a CRC error, failing the whole termux
@@ -491,7 +517,8 @@ def _verify_signature(
         )
 
 
-def sign(dists: Path, release_path: Path, gpg_key_file: Path) -> None:
+def sign(dists: Path, release_path: Path, gpg_key_file: Path,
+         key_path: Path | None = None) -> None:
     """Sign Release as InRelease + detached Release.gpg in an ISOLATED
     temp GNUPGHOME, verify the signatures fail-closed, then publish the
     signing key's public half at the repo root.
@@ -550,7 +577,7 @@ def sign(dists: Path, release_path: Path, gpg_key_file: Path) -> None:
         pub = _gpg_run(homedir, ["--armor", "--export", key_id]).stdout
         if not pub.strip():
             raise StageError("gpg exported an empty public key")
-        (dists.parent.parent / "key.asc").write_bytes(pub)
+        (key_path or dists.parent.parent / "key.asc").write_bytes(pub)
     finally:
         shutil.rmtree(homedir, ignore_errors=True)
 
@@ -559,23 +586,25 @@ def main(argv: list | None = None) -> int:
     ap = argparse.ArgumentParser(description="Stage a static APT repo layout.")
     ap.add_argument("--pool", required=True, type=Path)
     ap.add_argument("--out", required=True, type=Path)
-    # thor-nightly is the suite actually published today
-    # (https://thor726.github.io/thor-agent-releases/releases/termux/nightly/,
-    # verified 2026-09-06); thor-stable/thor-canary are what CI stages
-    # for the stable/canary channels.
+    # thor-stable/thor-canary are the suites CI stages for the stable and
+    # canary channels (published flat on the apt-stable / apt-canary
+    # GitHub prereleases); thor-nightly remains accepted for old tooling.
     ap.add_argument(
         "--suite", required=True,
         choices=["thor-stable", "thor-canary", "thor-nightly"],
     )
     ap.add_argument("--gpg-key-file", type=Path, default=None)
     ap.add_argument("--pool-subdir", default="")
+    ap.add_argument("--flat", action="store_true",
+                    help="stage a flat repository (all files side by side)")
     args = ap.parse_args(argv)
 
     if not args.pool.is_dir():
         die(f"pool dir not found: {args.pool}")
     args.out.mkdir(parents=True, exist_ok=True)
     try:
-        return stage(args.pool, args.out, args.suite, args.gpg_key_file, args.pool_subdir)
+        return stage(args.pool, args.out, args.suite, args.gpg_key_file,
+                     args.pool_subdir, args.flat)
     except StageError as e:
         die(str(e))
 

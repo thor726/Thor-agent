@@ -7,17 +7,17 @@ description: "Install Thor Agent on Android from its signed Termux APT repositor
 # Thor on Android with Termux
 
 The Termux package runs Thor on **aarch64 (arm64-v8a)** Android devices.
-Two APT channels are published under
-`https://thor726.github.io/thor-agent-releases/releases/termux/<channel>`:
+Two APT channels are published as flat repositories on GitHub Releases,
+under `https://github.com/thor726/Thor-agent/releases/download/apt-<channel>/`:
 
-| Channel | APT suite | Contents |
-| --- | --- | --- |
-| `stable` | `thor-stable` | Tagged `vMAJOR.MINOR.PATCH` releases that passed the stable release gate |
-| `canary` | `thor-canary` | Prerelease builds from canary tags; versions carry `~canary.<timestamp>` |
+| Channel | Contents |
+| --- | --- |
+| `stable` | Tagged `vMAJOR.MINOR.PATCH` releases that passed the stable release gate |
+| `canary` | Prerelease builds from canary tags; versions carry `~canary.<timestamp>` |
 
-The steps below use `stable`. To follow prereleases, replace `stable` with
-`canary` and `thor-stable` with `thor-canary` in steps 2 and 4. Both
-channels are signed with the same key.
+The steps below use `stable`. To follow prereleases, replace `apt-stable`
+with `apt-canary` in steps 2 and 4. Both channels are signed with the
+same key.
 
 The package includes Python, Node.js, npm, uv, ripgrep, ffmpeg, and their runtime libraries.
 The first `thor dashboard` downloads pnpm and installs the web UI's JavaScript dependencies.
@@ -46,7 +46,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
    ```bash
    mkdir -p "$PREFIX/etc/apt/keyrings"
    curl -fsSL \
-     https://thor726.github.io/thor-agent-releases/releases/termux/stable/key.asc \
+     https://github.com/thor726/Thor-agent/releases/download/apt-stable/key.asc \
      -o "$PREFIX/etc/apt/keyrings/thor-agent.asc"
    ```
 
@@ -68,7 +68,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
 
    ```bash
    printf '%s\n' \
-     "deb [signed-by=$PREFIX/etc/apt/keyrings/thor-agent.asc] https://thor726.github.io/thor-agent-releases/releases/termux/stable thor-stable main" \
+     "deb [signed-by=$PREFIX/etc/apt/keyrings/thor-agent.asc] https://github.com/thor726/Thor-agent/releases/download/apt-stable/ ./" \
      > "$PREFIX/etc/apt/sources.list.d/thor-agent.list"
    ```
 
@@ -107,8 +107,8 @@ pkg upgrade thor-agent
 `thor update` refuses to modify an APT-owned installation.
 It prints the package-manager command instead.
 Canary versions contain `~canary.<timestamp>` and sort before the corresponding
-stable version. Each suite only lists its own channel's packages; to move
-between channels, edit the channel path and suite in `thor-agent.list`, then
+stable version. Each channel only lists its own packages; to move between
+channels, edit the channel in `thor-agent.list`, then
 `pkg update && pkg upgrade thor-agent`.
 
 ## Gateway
