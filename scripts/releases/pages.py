@@ -489,13 +489,29 @@ def publish_worktree(repo_dir: str | Path, message: str, *, push: bool = False) 
                             capture_output=True, text=True, check=False)
     if staged.returncode == 0:
         return None
+    # GitHub rejects any single file over 100 MB at push time, and the
+    # rejection used to surface as a bare CalledProcessError with the
+    # reason swallowed. Fail here, naming the file, instead.
+    names = (subprocess.run(["git", "-C", str(worktree), "diff", "--cached",
+                            "--name-only"], check=True, capture_output=True,
+                           text=True).stdout or "").splitlines()
+    for name in names:
+        staged_file = worktree / name
+        if staged_file.is_file() and staged_file.stat().st_size > 99_000_000:
+            raise ValueError(
+                f"Pages object too large for the git host (100 MB limit): "
+                f"{name} is {staged_file.stat().st_size} bytes; host it as a "
+                f"release asset or on a server instead of committing it")
     subprocess.run(["git", "-c", "user.name=Thor Release Automation",
                     "-c", "user.email=release-bot@users.noreply.github.com",
                     "-C", str(worktree), "commit", "-m", message],
                    check=True, capture_output=True, text=True, timeout=120)
     if push:
-        subprocess.run(["git", "-C", str(worktree), "push"],
-                       check=True, capture_output=True, text=True)
+        pushed = subprocess.run(["git", "-C", str(worktree), "push"],
+                                capture_output=True, text=True, check=False)
+        if pushed.returncode != 0:
+            raise ValueError(
+                f"Pages worktree push failed: {pushed.stderr.strip()}")
     return subprocess.run(["git", "-C", str(worktree), "rev-parse", "HEAD"],
                           check=True, capture_output=True, text=True).stdout.strip()
 

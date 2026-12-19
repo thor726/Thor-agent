@@ -60,7 +60,7 @@ try {
         # validation LOUDLY; every manifest/identity/version/arch/install
         # check below still applies, and a present-but-invalid signature
         # still fails. Never self-sign here: smoke tests the shipped bytes.
-        Write-Warning "Artifact is UNSIGNED (receipt signed=false); skipping Authenticode validation — install uses -AllowUnsigned"
+        Write-Warning "Artifact is UNSIGNED (receipt signed=false); skipping Authenticode validation - install uses -AllowUnsigned"
         @{ signed=$false; status="$($signature.Status)"; publisher=$null } |
             ConvertTo-Json | Set-Content -LiteralPath (Join-Path $Out 'artifact-signature.json')
     } else {
