@@ -215,7 +215,13 @@ function paletteFor(seed: DesktopTheme, mode: 'light' | 'dark'): DesktopThemeCol
 // (never shadowed — see ingestBackendSkin), but its customCSS is carried
 // separately in $backendCustomCSS. The seed's own customCSS (non-built-in
 // backend skins) wins when both exist.
-const customCSSOf = (seed: DesktopTheme): string | undefined => seed.customCSS ?? $backendCustomCSS.get()[seed.name]
+const customCSSOf = (seed: DesktopTheme): string | undefined => {
+  const carried = $backendCustomCSS.get()[seed.name]
+
+  // A built-in seed can carry its own CSS (Thor Forge) while a user skin of
+  // the same/default name carries theirs separately; both belong on the page.
+  return [seed.customCSS, carried].filter(Boolean).join('\n') || undefined
+}
 
 function deriveFrom(seed: DesktopTheme, mode: 'light' | 'dark'): DesktopTheme {
   return {
