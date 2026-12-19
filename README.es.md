@@ -7,7 +7,7 @@
   <a href="https://github.com/thor726/Thor-agent/">Thor Agent</a> | <a href="https://github.com/thor726/Thor-agent/">Thor Desktop</a>
 </p>
 <p align="center">
-  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentación"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-A3E635?style=for-the-badge" alt="Documentación"></a>
   <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/Licencia-MIT-green?style=for-the-badge" alt="Licencia: MIT"></a>
   <a href="https://github.com/thor726/Thor-agent"><img src="https://img.shields.io/badge/Creado%20por-Thor%20Labs-blueviolet?style=for-the-badge" alt="Creado por Thor Labs"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-blue?style=for-the-badge" alt="English"></a>
@@ -90,7 +90,7 @@ thor doctor       # Diagnostica cualquier problema
 
 Thor funciona con cualquier proveedor que quieras — eso no cambiará. Ejecuta `thor setup` y elige tu propio proveedor y modelo; cada proveedor tiene su propia clave API y facturación. Esa es la forma normal de usar Thor.
 
-Si prefieres comprar tokens en lugar de gestionar una cuenta de proveedor, **[ThorHub](https://llm.thormarket.site)** es la tienda de tokens propia de Thor: compra un paquete de tokens en https://llm.thormarket.site/beli (QRIS), recibe una subclave (`sk-thor-...`) y añádela en Thor como proveedor personalizado. Consulta tu saldo cuando quieras con `/topup` (cuando hay una clave ThorHub configurada) y recarga en https://llm.thormarket.site/beli/topup. Detalles completos en la [página de documentación de ThorHub](https://docs.thoragent.web.id/docs/integrations/thorhub).
+Si prefieres comprar tokens en lugar de gestionar una cuenta de proveedor, **[ThorHub](https://llm.thormarket.site)** es la tienda de tokens propia de Thor: compra un paquete de tokens en https://llm.thormarket.site/beli (QRIS), recibe una subclave (`sk-thor-...`) y elige ThorHub en `thor setup` (es una opción de proveedor integrada, junto a cualquier otro proveedor) y pega la clave. Consulta tu saldo cuando quieras con `/topup` (cuando hay una clave ThorHub configurada) y recarga en https://llm.thormarket.site/beli/topup. Detalles completos en la [página de documentación de ThorHub](https://docs.thoragent.web.id/docs/integrations/thorhub).
 
 ThorHub es una tienda de tokens de pago, no un plan gratuito — y solo cubre tokens de modelo, no la búsqueda web, la generación de imágenes, el TTS ni un navegador en la nube. Esas herramientas necesitan su propia clave, que se añade con `thor tools`.
 
@@ -176,6 +176,7 @@ Consulta `thor claw migrate --help` para todas las opciones, o usa la habilidad 
 - 📚 [Skills Hub](https://agentskills.io)
 - 🐛 [Issues](https://github.com/thor726/Thor-agent/issues)
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — Servidor MCP de control de escritorio Linux para Thor y otros hosts MCP, con árboles de accesibilidad AT-SPI, entrada Wayland/X11, capturas de pantalla y targeting de ventanas del compositor.
+- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Aplicación Android complementaria: empareja con Thor en tu computadora o úsala con el proveedor que quieras, ThorHub incluido.
 - 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — Puente WeChat comunitario: Ejecuta Thor Agent y OpenClaw en la misma cuenta de WeChat.
 
 ---

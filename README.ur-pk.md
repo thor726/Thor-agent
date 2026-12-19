@@ -7,7 +7,7 @@
 # تھور ایجنٹ ⚡ (Thor Agent)
 
 <p align="center">
-  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentation"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-A3E635?style=for-the-badge" alt="Documentation"></a>
   <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
   <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
   <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-lightgrey?style=for-the-badge" alt="English"></a>
@@ -106,7 +106,7 @@ thor doctor       # کسی بھی مسئلے کی تشخیص کریں
 
 Thor آپ کے پسندیدہ پرووائیڈر کے ساتھ کام کرتا ہے — یہ چیز تبدیل نہیں ہو رہی۔ `thor setup` چلائیں اور اپنا پرووائیڈر اور ماڈل خود منتخب کریں؛ ہر پرووائیڈر کی اپنی API کی اور بلنگ ہوتی ہے۔ Thor چلانے کا یہی معمول کا طریقہ ہے۔
 
-اگر آپ پرووائیڈر اکاؤنٹ سنبھالنے کے بجائے ٹوکن خریدنا چاہتے ہیں، تو **[ThorHub](https://llm.thormarket.site)** Thor کی اپنی ٹوکن دکان ہے: https://llm.thormarket.site/beli پر ٹوکن پیکج خریدیں (QRIS)، سب کی (`sk-thor-...`) حاصل کریں، اور اسے Thor میں حسب ضرورت پرووائیڈر کے طور پر شامل کریں۔ اپنا بیلنس کسی بھی وقت `/topup` (جب ThorHub key ترتیب شدہ ہو) سے چیک کریں، اور https://llm.thormarket.site/beli/topup پر ٹاپ اپ کریں۔ مکمل تفصیلات [ThorHub دستاویزات کے صفحے](https://docs.thoragent.web.id/docs/integrations/thorhub) پر موجود ہیں۔
+اگر آپ پرووائیڈر اکاؤنٹ سنبھالنے کے بجائے ٹوکن خریدنا چاہتے ہیں، تو **[ThorHub](https://llm.thormarket.site)** Thor کی اپنی ٹوکن دکان ہے: https://llm.thormarket.site/beli پر ٹوکن پیکج خریدیں (QRIS)، سب کی (`sk-thor-...`) حاصل کریں، اور `thor setup` میں ThorHub منتخب کریں (یہ ایک بلٹ اِن پرووائیڈر آپشن ہے، باقی تمام پرووائیڈرز کے ساتھ) اور key لگائیں۔ اپنا بیلنس کسی بھی وقت `/topup` (جب ThorHub key ترتیب شدہ ہو) سے چیک کریں، اور https://llm.thormarket.site/beli/topup پر ٹاپ اپ کریں۔ مکمل تفصیلات [ThorHub دستاویزات کے صفحے](https://docs.thoragent.web.id/docs/integrations/thorhub) پر موجود ہیں۔
 
 ThorHub ایک بامعاوضہ ٹوکن دکان ہے، مفت درجہ نہیں — اور یہ صرف ماڈل ٹوکنز کا احاطہ کرتی ہے، ویب سرچ، امیج جنریشن، TTS، یا کلاؤڈ براؤزر کا نہیں۔ ان ٹولز میں سے ہر ایک کو اپنی کی چاہیے، جسے آپ `thor tools` سے شامل کرتے ہیں۔
 
@@ -206,6 +206,7 @@ thor claw migrate --overwrite  # موجودہ متصادم فائلوں کو ا�
 - 📚 [سکلز ہب (Skills Hub)](https://agentskills.io)
 - 🐛 [مسائل (Issues)](https://github.com/thor726/Thor-agent/issues)
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — تھور اور دیگر MCP ہوسٹس کے لیے لینکس (Linux) ڈیسک ٹاپ کنٹرول MCP سرور، جس میں AT-SPI ایکسیسیبلٹی ٹریز، Wayland/X11 ان پٹ، سکرین شاٹس، اور کمپوزیٹر ونڈو ٹارگیٹنگ شامل ہے۔
+- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — اینڈرائیڈ ساتھی ایپ: اپنے کمپیوٹر پر Thor کے ساتھ پیئر کریں یا اپنی مرضی کے پرووائیڈر کے ساتھ استعمال کریں، ThorHub سمیت۔
 - 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — کمیونٹی وی چیٹ (WeChat) برج: تھور ایجنٹ اور OpenClaw کو ایک ہی وی چیٹ اکاؤنٹ پر چلائیں۔
 
 ---

@@ -7,7 +7,7 @@
   <a href="https://github.com/thor726/Thor-agent/">Thor Agent</a> | <a href="https://github.com/thor726/Thor-agent/">Thor Desktop</a>
 </p>
 <p align="center">
-  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-GitHub-FFD700?style=for-the-badge" alt="Documentation"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-A3E635?style=for-the-badge" alt="Documentation"></a>
   <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
   <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
   <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-red?style=for-the-badge" alt="中文"></a>
@@ -111,6 +111,7 @@ For more context, see the upstream Astral reports: [astral-sh/uv#13553](https://
 
 ```bash
 thor              # Interactive CLI — start a conversation
+thor desktop      # Desktop app (Windows, Linux, macOS Apple Silicon)
 thor model        # Choose your LLM provider and model
 thor tools        # Configure which tools are enabled
 thor config set   # Set individual config values
@@ -129,9 +130,15 @@ thor doctor       # Diagnose any issues
 
 Thor works with whatever provider you want — that's not changing. Run `thor setup` and pick your own provider and model; each provider has its own API key and billing. That is the normal way to run Thor.
 
-If you would rather buy tokens than manage a provider account, **[ThorHub](https://llm.thormarket.site)** is Thor's own token store: buy a token package at https://llm.thormarket.site/beli (QRIS), get a sub-key (`sk-thor-...`), and add it in Thor as a custom provider. Check your balance any time with `/topup` (when a ThorHub key is configured) and top up at https://llm.thormarket.site/beli/topup. Full details on the [ThorHub docs page](https://docs.thoragent.web.id/docs/integrations/thorhub).
+If you would rather buy tokens than manage a provider account, **[ThorHub](https://llm.thormarket.site)** is Thor's own token store: buy a token package at https://llm.thormarket.site/beli (QRIS), get a sub-key (`sk-thor-...`), and pick ThorHub in `thor setup` (it is a built-in provider option, alongside every other provider) and paste the key. Check your balance any time with `/topup` (when a ThorHub key is configured) and top up at https://llm.thormarket.site/beli/topup. Full details on the [ThorHub docs page](https://docs.thoragent.web.id/docs/integrations/thorhub).
 
 ThorHub is a paid token store, not a free tier — and it only covers model tokens, not web search, image generation, TTS, or a cloud browser. Those tools each need their own key, which you add with `thor tools`.
+
+---
+
+## Thor Mobile (Android)
+
+**[Thor Mobile](https://github.com/thor726/Thor-agent-Mobile)** is the Android companion app: pair it with Thor on your computer (gateway address + session token) to chat remotely, switch model/provider, and browse sessions, or run it standalone with any provider you choose — ThorHub included. Download the APK from the [mobile releases](https://github.com/thor726/Thor-agent-Mobile/releases).
 
 ---
 
@@ -218,6 +225,7 @@ What gets imported from OpenClaw:
 
 If Thor Agent is useful to you, a ⭐ star on this repo helps other self-hosters find it.
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — Linux desktop-control MCP server for Thor and other MCP hosts, with AT-SPI accessibility trees, Wayland/X11 input, screenshots, and compositor window targeting.
+- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android companion app for Thor Agent.
 - 🔌 [ThorClaw](https://github.com/AaronWong1999/thorclaw) — Community WeChat bridge: Run Thor Agent and OpenClaw on the same WeChat account.
 
 ---
