@@ -7,12 +7,12 @@
   <a href="https://github.com/thor726/Thor-agent/">Thor Agent</a> | <a href="https://github.com/thor726/Thor-agent/">Thor Desktop</a>
 </p>
 <p align="center">
-  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-A3E635?style=for-the-badge" alt="Documentation"></a>
-  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
-  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-red?style=for-the-badge" alt="中文"></a>
-  <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
-  <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-orange?style=for-the-badge" alt="Español"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-FFD700?style=for-the-badge&labelColor=000000" alt="Documentation"></a>
+  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-FFD700?style=for-the-badge&labelColor=000000" alt="License: MIT"></a>
+  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-FFD700?style=for-the-badge&labelColor=000000" alt="Built by Thor Labs"></a>
+  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-FFD700?style=for-the-badge&labelColor=000000" alt="中文"></a>
+  <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-FFD700?style=for-the-badge&labelColor=000000" alt="اردو"></a>
+  <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-FFD700?style=for-the-badge&labelColor=000000" alt="Español"></a>
 </p>
 
 **The self-improving AI agent by [Thor Labs](https://github.com/thor726).** It's the only agent with a built-in learning loop — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations, and builds a deepening model of who you are across sessions. Run it on a $5 VPS, a GPU cluster, or serverless infrastructure that costs nearly nothing when idle. It's not tied to your laptop — talk to it from Telegram while it works on a cloud VM.

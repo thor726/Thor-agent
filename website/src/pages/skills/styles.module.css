@@ -589,9 +589,9 @@
   font-size: 0.66rem;
   padding: 0.12rem 0.4rem;
   border-radius: 3px;
-  background: rgba(96, 165, 250, 0.06);
-  color: rgba(96, 165, 250, 0.8);
-  border: 1px solid rgba(96, 165, 250, 0.1);
+  background: rgba(231, 200, 115, 0.06);
+  color: rgba(231, 200, 115, 0.8);
+  border: 1px solid rgba(231, 200, 115, 0.1);
 }
 
 
@@ -800,10 +800,10 @@
   display: block;
   margin-top: 0.65rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid rgba(96, 165, 250, 0.2);
+  border: 1px solid rgba(231, 200, 115, 0.2);
   border-radius: 5px;
-  background: rgba(96, 165, 250, 0.06);
-  color: rgba(96, 165, 250, 0.9);
+  background: rgba(231, 200, 115, 0.06);
+  color: rgba(231, 200, 115, 0.9);
   font-size: 0.78rem;
   text-decoration: none;
   text-align: center;
@@ -811,9 +811,9 @@
 }
 
 .docsLink:hover {
-  background: rgba(96, 165, 250, 0.12);
-  color: rgba(96, 165, 250, 1);
-  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(231, 200, 115, 0.12);
+  color: rgba(231, 200, 115, 1);
+  border-color: rgba(231, 200, 115, 0.35);
   text-decoration: none;
 }
 
@@ -1212,12 +1212,31 @@
 
 .pickBtn:hover {
   background: var(--ifm-color-primary);
-  /* --ifm-background-color is transparent in light mode (#91491). */
-  color: var(--ifm-color-emphasis-0, #f7f8fa);
+  /* Gold fill takes black text in both themes. */
+  color: #111111;
   text-decoration: none;
 }
 
 .pickBtn:focus-visible {
   outline: 2px solid var(--ifm-color-primary);
   outline-offset: 2px;
+}
+
+/* Touch / narrow fallback for the thor:// install link (see index.tsx). */
+.installFallback {
+  margin-top: 0.5rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(255, 215, 0, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 215, 0, 0.05);
+}
+.installFallbackNote {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ifm-font-color-base);
+}
+[data-theme="light"] .installFallback {
+  border-color: rgba(138, 109, 0, 0.35);
+  background: rgba(138, 109, 0, 0.06);
 }

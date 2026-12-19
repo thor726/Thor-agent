@@ -304,15 +304,15 @@
 }
 
 .categoryBtnActive {
-  border-color: rgba(125, 211, 252, 0.7);
-  background: rgba(125, 211, 252, 0.14);
-  color: #bae6fd;
+  border-color: rgba(212, 175, 55, 0.7);
+  background: rgba(212, 175, 55, 0.14);
+  color: #FFF0B3;
   font-weight: 600;
-  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.35), 0 0 14px rgba(125, 211, 252, 0.18);
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.35), 0 0 14px rgba(212, 175, 55, 0.18);
 }
 
 .categoryBtnActive .tierCount {
-  background: rgba(125, 211, 252, 0.2);
+  background: rgba(212, 175, 55, 0.2);
 }
 
 /* Header shown above the flat grid when a category filter or search is active */
@@ -385,7 +385,7 @@
   grid-area: view;
   border: none;
   background: transparent;
-  color: #7dd3fc;
+  color: #E7C873;
   font-size: 0.82rem;
   cursor: pointer;
   padding: 0.25rem 0;
@@ -418,9 +418,9 @@
 }
 
 .categoryChip {
-  border: 1px solid rgba(125, 211, 252, 0.25);
-  background: rgba(125, 211, 252, 0.07);
-  color: #7dd3fc;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  background: rgba(212, 175, 55, 0.07);
+  color: #E7C873;
   border-radius: 6px;
   padding: 0.1rem 0.45rem;
   font-size: 0.72rem;
@@ -428,7 +428,7 @@
 }
 
 .categoryChip:hover {
-  background: rgba(125, 211, 252, 0.14);
+  background: rgba(212, 175, 55, 0.14);
 }
 
 .main {
@@ -598,9 +598,9 @@
   font-weight: 600;
   padding: 0.15rem 0.45rem;
   border-radius: 4px;
-  border: 1px solid rgba(96, 165, 250, 0.45);
-  background: rgba(96, 165, 250, 0.12);
-  color: rgba(96, 165, 250, 0.95);
+  border: 1px solid rgba(231, 200, 115, 0.45);
+  background: rgba(231, 200, 115, 0.12);
+  color: rgba(231, 200, 115, 0.95);
   white-space: nowrap;
   flex-shrink: 0;
   margin-top: 0.1rem;
@@ -690,9 +690,9 @@
   font-size: 0.66rem;
   padding: 0.12rem 0.4rem;
   border-radius: 3px;
-  background: rgba(96, 165, 250, 0.06);
-  color: rgba(96, 165, 250, 0.8);
-  border: 1px solid rgba(96, 165, 250, 0.1);
+  background: rgba(231, 200, 115, 0.06);
+  color: rgba(231, 200, 115, 0.8);
+  border: 1px solid rgba(231, 200, 115, 0.1);
 }
 
 /* Sinks to the card's bottom edge so install boxes and links align across a grid row; the
@@ -780,12 +780,12 @@
 }
 
 .shaLink {
-  color: rgba(96, 165, 250, 0.9);
+  color: rgba(231, 200, 115, 0.9);
   text-decoration: none;
 }
 
 .shaLink:hover {
-  color: rgba(96, 165, 250, 1);
+  color: rgba(231, 200, 115, 1);
   text-decoration: none;
 }
 
@@ -851,10 +851,10 @@
   display: block;
   margin-top: 0.65rem;
   padding: 0.45rem 0.65rem;
-  border: 1px solid rgba(96, 165, 250, 0.2);
+  border: 1px solid rgba(231, 200, 115, 0.2);
   border-radius: 5px;
-  background: rgba(96, 165, 250, 0.06);
-  color: rgba(96, 165, 250, 0.9);
+  background: rgba(231, 200, 115, 0.06);
+  color: rgba(231, 200, 115, 0.9);
   font-size: 0.78rem;
   text-decoration: none;
   text-align: center;
@@ -862,9 +862,9 @@
 }
 
 .docsLink:hover {
-  background: rgba(96, 165, 250, 0.12);
-  color: rgba(96, 165, 250, 1);
-  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(231, 200, 115, 0.12);
+  color: rgba(231, 200, 115, 1);
+  border-color: rgba(231, 200, 115, 0.35);
   text-decoration: none;
 }
 
@@ -951,17 +951,17 @@
   font-family: "DM Sans", sans-serif;
   font-size: 0.85rem;
   padding: 0.55rem 1.25rem;
-  border: 1px solid rgba(96, 165, 250, 0.25);
+  border: 1px solid rgba(231, 200, 115, 0.25);
   border-radius: 6px;
-  background: rgba(96, 165, 250, 0.05);
-  color: rgba(96, 165, 250, 0.9);
+  background: rgba(231, 200, 115, 0.05);
+  color: rgba(231, 200, 115, 0.9);
   text-decoration: none;
   transition: all 0.2s;
 }
 
 .emptyCtaSecondary:hover {
-  background: rgba(96, 165, 250, 0.1);
-  color: rgba(96, 165, 250, 1);
+  background: rgba(231, 200, 115, 0.1);
+  color: rgba(231, 200, 115, 1);
   text-decoration: none;
 }
 
@@ -1235,7 +1235,8 @@
 
 .pickBtn:hover {
   background: var(--ifm-color-primary);
-  color: #fff;
+  /* Gold fill takes black text in both themes. */
+  color: #111111;
   text-decoration: none;
 }
 
@@ -1257,7 +1258,7 @@ a.pickBtn {
   text-underline-offset: 3px;
 }
 
-/* Dark-theme gold (#ffd700, 1.4:1 on white) and sky blue (#7dd3fc / #60a5fa)
+/* Dark-theme gold (#ffd700, 1.4:1 on white) and sky blue (#E7C873 / #60a5fa)
    are unreadable on the light page. Text uses the theme's darker amber and a
    blue that clears WCAG AA; tints stay translucent versions of the same hues. */
 [data-theme="light"] .heroLink,
@@ -1319,26 +1320,26 @@ a.pickBtn {
 
 [data-theme="light"] .categoryViewAll,
 [data-theme="light"] .categoryViewAll:hover {
-  color: #075985;
+  color: #614D00;
 }
 
 [data-theme="light"] .categoryBtnActive,
 [data-theme="light"] .categoryBtnActive:hover {
-  border-color: rgba(7, 89, 133, 0.55);
-  background: rgba(7, 89, 133, 0.1);
+  border-color: rgba(97, 77, 0, 0.55);
+  background: rgba(97, 77, 0, 0.1);
   box-shadow: none;
-  color: #075985;
+  color: #614D00;
 }
 
 [data-theme="light"] .categoryBtnActive .tierCount {
-  background: rgba(7, 89, 133, 0.14);
-  color: #075985;
+  background: rgba(97, 77, 0, 0.14);
+  color: #614D00;
 }
 
 [data-theme="light"] .categoryChip {
-  border-color: rgba(7, 89, 133, 0.35);
-  background: rgba(7, 89, 133, 0.08);
-  color: #075985;
+  border-color: rgba(97, 77, 0, 0.35);
+  background: rgba(97, 77, 0, 0.08);
+  color: #614D00;
 }
 
 [data-theme="light"] .card {
@@ -1384,22 +1385,22 @@ a.pickBtn {
 
 [data-theme="light"] .docsLink,
 [data-theme="light"] .emptyCtaSecondary {
-  border-color: rgba(29, 78, 216, 0.35);
-  background: rgba(29, 78, 216, 0.06);
+  border-color: rgba(138, 109, 0, 0.35);
+  background: rgba(138, 109, 0, 0.06);
   color: var(--plugin-catalog-link);
 }
 
 [data-theme="light"] .docsLink:hover,
 [data-theme="light"] .emptyCtaSecondary:hover {
-  color: #1e3a8a;
-  border-color: rgba(30, 58, 138, 0.45);
-  background: rgba(29, 78, 216, 0.1);
+  color: #3D3000;
+  border-color: rgba(61, 48, 0, 0.45);
+  background: rgba(138, 109, 0, 0.1);
 }
 
 [data-theme="light"] .versionPill,
 [data-theme="light"] .platformPill {
-  border-color: rgba(29, 78, 216, 0.4);
-  background: rgba(29, 78, 216, 0.08);
+  border-color: rgba(138, 109, 0, 0.4);
+  background: rgba(138, 109, 0, 0.08);
   color: var(--plugin-catalog-link);
 }
 
@@ -1440,4 +1441,23 @@ a.pickBtn {
 
 [data-theme="light"] .filterPanelOpen {
   border-color: rgba(28, 30, 33, 0.12);
+}
+
+/* Touch / narrow fallback for the thor:// install link (see index.tsx). */
+.installFallback {
+  margin-bottom: 0.75rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(255, 215, 0, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 215, 0, 0.05);
+}
+.installFallbackNote {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ifm-font-color-base);
+}
+[data-theme="light"] .installFallback {
+  border-color: rgba(138, 109, 0, 0.35);
+  background: rgba(138, 109, 0, 0.06);
 }

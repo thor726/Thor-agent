@@ -38,6 +38,18 @@ import { pickFeatured } from "../../../../apps/shared/src/catalog-featured";
 /** Mirrors the `max-width: 600px` blocks in styles.module.css. */
 const MOBILE_PANEL_QUERY = "(max-width: 600px)";
 
+/**
+ * The thor:// install link only resolves where Thor Desktop registered the
+ * scheme. On touch / narrow screens there is no handler, so the tap would
+ * silently do nothing — show a copy-the-command panel instead.
+ */
+function isTouchOrNarrow(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse), (max-width: 768px)").matches
+  );
+}
+
 const TIER_ORDER = ["all", "official", "verified", "community"];
 
 // Sort orders. "stars" is the extractor's own order (stars desc, name), so it
@@ -93,6 +105,8 @@ function PluginCard({
   // A broken banner URL swaps to the placeholder instead of collapsing, so the card keeps its
   // height (every card in a grid row shares one height; see .grid in styles.module.css).
   const [imageBroken, setImageBroken] = useState(false);
+  const [showInstallFallback, setShowInstallFallback] = useState(false);
+  const installCmd = plugin.installCommand || `thor plugins install ${plugin.name}`;
   const showImage = Boolean(plugin.image) && !imageBroken;
   const pagePath = pluginPagePath(plugin.name);
   const docs = docsHref(plugin);
@@ -251,14 +265,38 @@ function PluginCard({
             + Add to this Agent
           </button>
         ) : (
-          <a
-            className={styles.pickBtn}
-            href={desktopInstallLink(plugin.name)}
-            title="Opens the Install Plugin dialog in Thor Desktop at the reviewed version. No app? Use the install command below."
-            onClick={(e) => e.stopPropagation()}
-          >
-            Open in Thor Desktop
-          </a>
+          <>
+            <a
+              className={styles.pickBtn}
+              href={desktopInstallLink(plugin.name)}
+              title="Opens the Install Plugin dialog in Thor Desktop at the reviewed version. No app? Use the install command below."
+              aria-expanded={showInstallFallback}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isTouchOrNarrow()) {
+                  e.preventDefault();
+                  setShowInstallFallback((v) => !v);
+                }
+              }}
+            >
+              Open in Thor Desktop
+            </a>
+            {showInstallFallback && (
+              <div
+                className={styles.installFallback}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <p className={styles.installFallbackNote}>
+                  This button opens Thor Desktop. On a phone, copy this
+                  command and run it in your Thor terminal instead:
+                </p>
+                <div className={styles.installHint}>
+                  <code>{installCmd}</code>
+                  <CopyButton text={installCmd} />
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {
@@ -314,8 +352,8 @@ function PluginCard({
               )}
             </div>
             <div className={styles.installHint}>
-              <code>{plugin.installCommand}</code>
-              <CopyButton text={plugin.installCommand} />
+              <code>{installCmd}</code>
+              <CopyButton text={installCmd} />
             </div>
             <div className={styles.cardLinks}>
               <RouteLink className={styles.docsLink} to={pagePath} onClick={(e) => e.stopPropagation()}>

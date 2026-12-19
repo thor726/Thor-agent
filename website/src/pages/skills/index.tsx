@@ -108,149 +108,149 @@ const SOURCE_CONFIG: Record<
 > = {
   "built-in": {
     label: "Built-in",
-    color: "#4ade80",
-    bg: "rgba(74, 222, 128, 0.08)",
-    border: "rgba(74, 222, 128, 0.2)",
+    color: "#FFD700",
+    bg: "rgba(255, 215, 0, 0.08)",
+    border: "rgba(255, 215, 0, 0.2)",
     icon: "\u{2713}",
   },
   optional: {
     label: "Optional",
-    color: "#fbbf24",
-    bg: "rgba(251, 191, 36, 0.08)",
-    border: "rgba(251, 191, 36, 0.2)",
+    color: "#E7C873",
+    bg: "rgba(231, 200, 115, 0.08)",
+    border: "rgba(231, 200, 115, 0.2)",
     icon: "\u{2B50}",
   },
   Anthropic: {
     label: "Anthropic",
-    color: "#d4845a",
-    bg: "rgba(212, 132, 90, 0.08)",
-    border: "rgba(212, 132, 90, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{25C6}",
   },
   LobeHub: {
     label: "LobeHub",
-    color: "#60a5fa",
-    bg: "rgba(96, 165, 250, 0.08)",
-    border: "rgba(96, 165, 250, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{25CB}",
   },
   "skills.sh": {
     label: "skills.sh",
-    color: "#34d399",
-    bg: "rgba(52, 211, 153, 0.08)",
-    border: "rgba(52, 211, 153, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2734}",
   },
   ClawHub: {
     label: "ClawHub",
-    color: "#f472b6",
-    bg: "rgba(244, 114, 182, 0.08)",
-    border: "rgba(244, 114, 182, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2726}",
   },
   "browse.sh": {
     label: "browse.sh",
-    color: "#22d3ee",
-    bg: "rgba(34, 211, 238, 0.08)",
-    border: "rgba(34, 211, 238, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{29BF}",
   },
   OpenAI: {
     label: "OpenAI",
-    color: "#10b981",
-    bg: "rgba(16, 185, 129, 0.08)",
-    border: "rgba(16, 185, 129, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2737}",
   },
   HuggingFace: {
     label: "HuggingFace",
-    color: "#fbbf24",
-    bg: "rgba(251, 191, 36, 0.08)",
-    border: "rgba(251, 191, 36, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{1F917}",
   },
   NVIDIA: {
     label: "NVIDIA",
-    color: "#76b900",
-    bg: "rgba(118, 185, 0, 0.08)",
-    border: "rgba(118, 185, 0, 0.25)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{25B6}",
   },
   VoltAgent: {
     label: "VoltAgent",
-    color: "#facc15",
-    bg: "rgba(250, 204, 21, 0.08)",
-    border: "rgba(250, 204, 21, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{26A1}",
   },
   GitHub: {
     label: "GitHub",
-    color: "#94a3b8",
-    bg: "rgba(148, 163, 184, 0.08)",
-    border: "rgba(148, 163, 184, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   "Well-Known": {
     label: "Well-Known",
-    color: "#818cf8",
-    bg: "rgba(129, 140, 248, 0.08)",
-    border: "rgba(129, 140, 248, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   gstack: {
     label: "gstack",
-    color: "#fb923c",
-    bg: "rgba(251, 146, 60, 0.08)",
-    border: "rgba(251, 146, 60, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   MiniMax: {
     label: "MiniMax",
-    color: "#f87171",
-    bg: "rgba(248, 113, 113, 0.08)",
-    border: "rgba(248, 113, 113, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   "Weights & Biases": {
     label: "Weights & Biases",
-    color: "#facc15",
-    bg: "rgba(250, 204, 21, 0.08)",
-    border: "rgba(250, 204, 21, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   Qdrant: {
     label: "Qdrant",
-    color: "#f43f5e",
-    bg: "rgba(244, 63, 94, 0.08)",
-    border: "rgba(244, 63, 94, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   Pinecone: {
     label: "Pinecone",
-    color: "#a3e635",
-    bg: "rgba(163, 230, 53, 0.08)",
-    border: "rgba(163, 230, 53, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{2756}",
   },
   Notion: {
     label: "Notion",
-    color: "#e5e7eb",
-    bg: "rgba(229, 231, 235, 0.08)",
-    border: "rgba(229, 231, 235, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{25A0}",
   },
   Airtable: {
     label: "Airtable",
-    color: "#fcb400",
-    bg: "rgba(252, 180, 0, 0.08)",
-    border: "rgba(252, 180, 0, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{25A6}",
   },
   Shopify: {
     label: "Shopify",
-    color: "#95bf47",
-    bg: "rgba(149, 191, 71, 0.08)",
-    border: "rgba(149, 191, 71, 0.2)",
+    color: "#A8A29E",
+    bg: "rgba(168, 162, 158, 0.08)",
+    border: "rgba(168, 162, 158, 0.2)",
     icon: "\u{25B2}",
   },
 };
@@ -290,6 +290,18 @@ function highlightMatch(text: string, query: string): React.ReactNode {
       <mark className={styles.highlight}>{text.slice(idx, idx + query.length)}</mark>
       {text.slice(idx + query.length)}
     </>
+  );
+}
+
+/**
+ * The thor:// install link only resolves where Thor Desktop registered the
+ * scheme. On touch / narrow screens there is no handler, so the tap would
+ * silently do nothing — show a copy-the-command panel instead.
+ */
+function isTouchOrNarrow(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse), (max-width: 768px)").matches
   );
 }
 
@@ -357,6 +369,10 @@ function SkillCard({
   const src = SOURCE_CONFIG[skill.source] || SOURCE_CONFIG["optional"];
   const icon = CATEGORY_ICONS[skill.category] || "\u{1F4E6}";
   const installUrl = skillCatalogInstallUrl(skill);
+  const installCmd =
+    skill.installCmd ||
+    `thor skills install ${skillCatalogInstallIdentifier(skill) || skill.name}`;
+  const [showInstallFallback, setShowInstallFallback] = useState(false);
 
   return (
     <div
@@ -410,13 +426,37 @@ function SkillCard({
         </div>
 
         {!onPick && installUrl && (
-          <a
-            className={styles.pickBtn}
-            href={installUrl}
-            onClick={(e) => e.stopPropagation()}
-          >
-            Install in Thor
-          </a>
+          <>
+            <a
+              className={styles.pickBtn}
+              href={installUrl}
+              aria-expanded={showInstallFallback}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (isTouchOrNarrow()) {
+                  e.preventDefault();
+                  setShowInstallFallback((v) => !v);
+                }
+              }}
+            >
+              Install in Thor
+            </a>
+            {showInstallFallback && (
+              <div
+                className={styles.installFallback}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <p className={styles.installFallbackNote}>
+                  This button opens Thor Desktop. On a phone, copy this
+                  command and run it in your Thor terminal instead:
+                </p>
+                <div className={styles.installHint}>
+                  <code>{installCmd}</code>
+                  <CopyButton text={installCmd} />
+                </div>
+              </div>
+            )}
+          </>
         )}
 
         {expanded && (
@@ -487,10 +527,8 @@ function SkillCard({
               </div>
             )}
             <div className={styles.installHint}>
-              <code>{skill.installCmd || `thor skills install ${skillCatalogInstallIdentifier(skill) || skill.name}`}</code>
-              <CopyButton
-                text={skill.installCmd || `thor skills install ${skillCatalogInstallIdentifier(skill) || skill.name}`}
-              />
+              <code>{installCmd}</code>
+              <CopyButton text={installCmd} />
             </div>
             {onPick ? (
               <button
@@ -934,12 +972,12 @@ export default function SkillsDashboard() {
               <StatCard
                 value={allSkillsLocal.filter((s) => s.source === "built-in").length}
                 label="Built-in"
-                color="#4ade80"
+                color="#FFD700"
               />
               <StatCard
                 value={allSkillsLocal.filter((s) => s.source === "optional").length}
                 label="Optional"
-                color="#fbbf24"
+                color="#E7C873"
               />
               <StatCard
                 value={
@@ -948,12 +986,12 @@ export default function SkillsDashboard() {
                   ).length
                 }
                 label="Community"
-                color="#60a5fa"
+                color="#A8A29E"
               />
               <StatCard
                 value={new Set(allSkillsLocal.map((s) => s.category)).size}
                 label="Categories"
-                color="#a78bfa"
+                color="#D4AF37"
               />
             </div>
           </div>

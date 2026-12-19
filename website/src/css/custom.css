@@ -1,6 +1,6 @@
 /**
  * Thor Agent — Custom Docusaurus Theme
- * Matches the landing page branding: amber-on-dark, terminal aesthetic
+ * Matches the landing page branding: gold-on-black, terminal aesthetic
  * Colors from landingpage/style.css
  */
 
@@ -8,15 +8,15 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
-  /* Dark amber palette for light mode — readable on white (WCAG AA compliant)
-     Current gold #A3E635 has only 1.4:1 contrast on white; these tones pass 4.5:1+ */
-  --ifm-color-primary: #4D7C0F;
-  --ifm-color-primary-dark: #3F6212;
-  --ifm-color-primary-darker: #365314;
-  --ifm-color-primary-darkest: #1A2E05;
-  --ifm-color-primary-light: #65A30D;
-  --ifm-color-primary-lighter: #84CC16;
-  --ifm-color-primary-lightest: #A3E635;
+  /* Dark gold palette for light mode — readable on white (WCAG AA compliant).
+     Brand gold #FFD700 has only ~1.4:1 contrast on white; these tones pass 4.5:1+. */
+  --ifm-color-primary: #8A6D00;
+  --ifm-color-primary-dark: #755C00;
+  --ifm-color-primary-darker: #614D00;
+  --ifm-color-primary-darkest: #3D3000;
+  --ifm-color-primary-light: #B8860B;
+  --ifm-color-primary-lighter: #D4AF37;
+  --ifm-color-primary-lightest: #FFD700;
 
   --ifm-font-family-base: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, Helvetica, Arial, sans-serif;
   --ifm-font-family-monospace: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
@@ -24,75 +24,75 @@
   --ifm-code-font-size: 90%;
   --ifm-heading-font-weight: 600;
 
-  --ifm-link-color: #3F6212;
-  --ifm-link-hover-color: #1A2E05;
+  --ifm-link-color: #755C00;
+  --ifm-link-hover-color: #3D3000;
 
-  /* Catalog tier pills are inline styles. Gold #A3E635 is 1.4:1 on white;
-     these light-mode tones stay above 4.5:1. Dark mode overrides below. */
+  /* Catalog tier pills are inline styles. Gold #FFD700 is ~1.4:1 on white;
+     these light-mode gold / warm-gray tones stay above 4.5:1. Dark overrides below. */
   --plugin-catalog-official: var(--ifm-color-primary-darker);
-  --plugin-catalog-official-bg: rgba(54, 83, 20, 0.1);
-  --plugin-catalog-official-border: rgba(54, 83, 20, 0.4);
-  --plugin-catalog-verified: #0f766e;
-  --plugin-catalog-verified-bg: rgba(15, 118, 110, 0.1);
-  --plugin-catalog-verified-border: rgba(15, 118, 110, 0.4);
-  --plugin-catalog-community: #475569;
-  --plugin-catalog-community-bg: rgba(71, 85, 105, 0.1);
-  --plugin-catalog-community-border: rgba(71, 85, 105, 0.35);
-  /* Link blue for light-only catalog overrides (sky blue is 2:1 on white). */
-  --plugin-catalog-link: #1d4ed8;
+  --plugin-catalog-official-bg: rgba(138, 109, 0, 0.1);
+  --plugin-catalog-official-border: rgba(138, 109, 0, 0.4);
+  --plugin-catalog-verified: #7A5C00;
+  --plugin-catalog-verified-bg: rgba(212, 175, 55, 0.14);
+  --plugin-catalog-verified-border: rgba(138, 109, 0, 0.35);
+  --plugin-catalog-community: #57534E;
+  --plugin-catalog-community-bg: rgba(87, 83, 78, 0.1);
+  --plugin-catalog-community-border: rgba(87, 83, 78, 0.35);
+  /* Dark gold for light-only catalog overrides (brand gold is ~1.4:1 on white). */
+  --plugin-catalog-link: #755C00;
 }
 
 /* Dark mode — the PRIMARY mode, matches landing page */
 [data-theme='dark'] {
-  --ifm-color-primary: #A3E635;
-  --ifm-color-primary-dark: #84CC16;
-  --ifm-color-primary-darker: #65A30D;
-  --ifm-color-primary-darkest: #4D7C0F;
-  --ifm-color-primary-light: #BDF05A;
-  --ifm-color-primary-lighter: #C9E980;
-  --ifm-color-primary-lightest: #D9F99D;
+  --ifm-color-primary: #FFD700;
+  --ifm-color-primary-dark: #E5C100;
+  --ifm-color-primary-darker: #CCAC00;
+  --ifm-color-primary-darkest: #A68A00;
+  --ifm-color-primary-light: #FFDF33;
+  --ifm-color-primary-lighter: #FFE766;
+  --ifm-color-primary-lightest: #FFF0B3;
 
   --ifm-background-color: #0a0a0a;
   --ifm-background-surface-color: #141414;
   --ifm-navbar-background-color: #0a0a0aEE;
   --ifm-footer-background-color: #0a0a0a;
-  --ifm-color-emphasis-100: #14142a;
-  --ifm-color-emphasis-200: #1a1a30;
+  --ifm-color-emphasis-100: #1C1917;
+  --ifm-color-emphasis-200: #292524;
 
   --ifm-font-color-base: #e8e8e8;
   --ifm-font-color-secondary: #8b929c;
 
-  --ifm-link-color: #A3E635;
-  --ifm-link-hover-color: #84CC16;
+  --ifm-link-color: #FFD700;
+  --ifm-link-hover-color: #FFE766;
 
-  --plugin-catalog-official: #a3e635;
-  --plugin-catalog-official-bg: rgba(163, 230, 53, 0.08);
-  --plugin-catalog-official-border: rgba(163, 230, 53, 0.25);
-  --plugin-catalog-verified: #5eead4;
-  --plugin-catalog-verified-bg: rgba(94, 234, 212, 0.08);
-  --plugin-catalog-verified-border: rgba(94, 234, 212, 0.25);
-  --plugin-catalog-community: #94a3b8;
-  --plugin-catalog-community-bg: rgba(148, 163, 184, 0.08);
-  --plugin-catalog-community-border: rgba(148, 163, 184, 0.2);
+  --plugin-catalog-official: #FFD700;
+  --plugin-catalog-official-bg: rgba(255, 215, 0, 0.08);
+  --plugin-catalog-official-border: rgba(255, 215, 0, 0.25);
+  --plugin-catalog-verified: #E7C873;
+  --plugin-catalog-verified-bg: rgba(231, 200, 115, 0.08);
+  --plugin-catalog-verified-border: rgba(231, 200, 115, 0.25);
+  --plugin-catalog-community: #A8A29E;
+  --plugin-catalog-community-bg: rgba(168, 162, 158, 0.08);
+  --plugin-catalog-community-border: rgba(168, 162, 158, 0.2);
 
   --ifm-code-background: #141414;
 
-  --ifm-toc-border-color: rgba(163, 230, 53, 0.08);
-  --ifm-hr-border-color: rgba(163, 230, 53, 0.08);
+  --ifm-toc-border-color: rgba(255, 215, 0, 0.08);
+  --ifm-hr-border-color: rgba(255, 215, 0, 0.08);
 
-  --docusaurus-highlighted-code-line-bg: rgba(163, 230, 53, 0.08);
+  --docusaurus-highlighted-code-line-bg: rgba(255, 215, 0, 0.08);
 }
 
 /* Subtle dot grid background matching landing page */
 [data-theme='dark'] .main-wrapper {
-  background-image: radial-gradient(rgba(163, 230, 53, 0.02) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 215, 0, 0.02) 1px, transparent 1px);
   background-size: 32px 32px;
 }
 
 /* Navbar styling */
 .navbar {
   backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(163, 230, 53, 0.08);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.08);
 }
 
 /* backdrop-filter creates a stacking context that hides
@@ -114,22 +114,22 @@
 }
 
 [data-theme='dark'] .menu__link--active:not(.menu__link--sublist) {
-  background-color: rgba(163, 230, 53, 0.08);
-  border-left: 3px solid #A3E635;
+  background-color: rgba(255, 215, 0, 0.08);
+  border-left: 3px solid #FFD700;
   padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 3px);
 }
 
 /* Light mode sidebar active */
 [data-theme='light'] .menu__link--active:not(.menu__link--sublist) {
-  background-color: rgba(77, 124, 15, 0.08);
-  border-left: 3px solid #4D7C0F;
+  background-color: rgba(138, 109, 0, 0.08);
+  border-left: 3px solid #8A6D00;
   padding-left: calc(var(--ifm-menu-link-padding-horizontal) - 3px);
 }
 
 /* Code blocks */
 [data-theme='dark'] .prism-code {
   background-color: #101010 !important;
-  border: 1px solid rgba(163, 230, 53, 0.06);
+  border: 1px solid rgba(255, 215, 0, 0.06);
 }
 
 /* Text diagrams: preserve spacing, disable ligatures, and prefer box-drawing-safe fonts */
@@ -170,7 +170,7 @@ pre.prism-code.language-ascii code {
   width: 100%;
   max-width: 900px;
   margin: 1.25rem auto 0.5rem;
-  border: 1px solid rgba(163, 230, 53, 0.08);
+  border: 1px solid rgba(255, 215, 0, 0.08);
   border-radius: 12px;
   background: #101010;
 }
@@ -184,8 +184,8 @@ pre.prism-code.language-ascii code {
 
 /* Admonitions — gold-tinted */
 [data-theme='dark'] .alert--info {
-  --ifm-alert-background-color: rgba(163, 230, 53, 0.05);
-  --ifm-alert-border-color: rgba(163, 230, 53, 0.15);
+  --ifm-alert-background-color: rgba(255, 215, 0, 0.05);
+  --ifm-alert-border-color: rgba(255, 215, 0, 0.15);
 }
 
 /* Table styling */
@@ -194,27 +194,27 @@ pre.prism-code.language-ascii code {
 }
 
 [data-theme='dark'] table th {
-  background-color: rgba(163, 230, 53, 0.06);
-  border-color: rgba(163, 230, 53, 0.12);
+  background-color: rgba(255, 215, 0, 0.06);
+  border-color: rgba(255, 215, 0, 0.12);
 }
 
 [data-theme='dark'] table td {
-  border-color: rgba(163, 230, 53, 0.06);
+  border-color: rgba(255, 215, 0, 0.06);
 }
 
 /* Light mode table styling */
 [data-theme='light'] table th {
-  background-color: rgba(77, 124, 15, 0.06);
-  border-color: rgba(77, 124, 15, 0.15);
+  background-color: rgba(138, 109, 0, 0.06);
+  border-color: rgba(138, 109, 0, 0.15);
 }
 
 [data-theme='light'] table td {
-  border-color: rgba(77, 124, 15, 0.10);
+  border-color: rgba(138, 109, 0, 0.10);
 }
 
 /* Footer */
 .footer {
-  border-top: 1px solid rgba(163, 230, 53, 0.08);
+  border-top: 1px solid rgba(255, 215, 0, 0.08);
 }
 
 .footer a {
@@ -223,12 +223,12 @@ pre.prism-code.language-ascii code {
 }
 
 [data-theme='dark'] .footer a:hover {
-  color: #A3E635;
+  color: #FFD700;
   text-decoration: none;
 }
 
 [data-theme='light'] .footer a:hover {
-  color: #3F6212;
+  color: #614D00;
   text-decoration: none;
 }
 
@@ -243,18 +243,18 @@ pre.prism-code.language-ascii code {
 }
 
 [data-theme='dark'] ::-webkit-scrollbar-thumb {
-  background: #1a1a30;
+  background: #292524;
   border-radius: 4px;
 }
 
 [data-theme='dark'] ::-webkit-scrollbar-thumb:hover {
-  background: #2a2a40;
+  background: #44403C;
 }
 
 /* Search bar */
 [data-theme='dark'] .DocSearch-Button {
   background-color: #141414;
-  border: 1px solid rgba(163, 230, 53, 0.08);
+  border: 1px solid rgba(255, 215, 0, 0.08);
 }
 
 /* ─── Mobile sidebar improvements ─────────────────────────────────────────── */
@@ -270,7 +270,7 @@ pre.prism-code.language-ascii code {
     font-weight: 600;
     font-size: 1rem;
     padding: 0.75rem 0.75rem;
-    border-bottom: 1px solid rgba(163, 230, 53, 0.06);
+    border-bottom: 1px solid rgba(255, 215, 0, 0.06);
   }
 
   /* Category caret — more visible */
@@ -281,7 +281,7 @@ pre.prism-code.language-ascii code {
   /* Indent subcategories clearly */
   .menu__list .menu__list {
     padding-left: 0.75rem;
-    border-left: 1px solid rgba(163, 230, 53, 0.06);
+    border-left: 1px solid rgba(255, 215, 0, 0.06);
     margin-left: 0.5rem;
   }
 
@@ -306,14 +306,14 @@ pre.prism-code.language-ascii code {
 /* ThorHub polish: gold active states and forge-style surfaces */
 .navbar__link--active,
 [data-theme='dark'] .navbar__link:hover {
-  color: #A3E635;
+  color: var(--ifm-color-primary);
 }
 [data-theme='dark'] .card {
   background-color: #141414;
-  border: 1px solid rgba(163, 230, 53, 0.12);
+  border: 1px solid rgba(255, 215, 0, 0.12);
 }
 [data-theme='dark'] .pagination-nav__link {
-  border-color: rgba(163, 230, 53, 0.15);
+  border-color: rgba(255, 215, 0, 0.15);
   background-color: #141414;
 }
 .markdown h1,
@@ -321,7 +321,7 @@ pre.prism-code.language-ascii code {
   letter-spacing: -0.02em;
 }
 [data-theme='dark'] .markdown h2 {
-  border-bottom: 1px solid rgba(163, 230, 53, 0.1);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.1);
   padding-bottom: 0.35rem;
 }
 img,
@@ -337,22 +337,24 @@ table {
   }
 }
 
-/* Portal-style controls: flat panels, small radii, lime focus */
+/* Portal-style controls: flat panels, small radii, gold focus */
 :root {
   --ifm-global-radius: 6px;
   --ifm-button-border-radius: 6px;
   --ifm-card-border-radius: 8px;
 }
-[data-theme='dark'] .button--primary {
-  background-color: #A3E635;
-  border-color: #A3E635;
-  color: #11150b;
+[data-theme='dark'] .button--primary,
+[data-theme='light'] .button--primary {
+  background-color: #FFD700;
+  border-color: #FFD700;
+  color: #111111;
   font-weight: 600;
 }
-[data-theme='dark'] .button--primary:hover {
-  background-color: #BDF05A;
-  border-color: #BDF05A;
-  color: #11150b;
+[data-theme='dark'] .button--primary:hover,
+[data-theme='light'] .button--primary:hover {
+  background-color: #FFE766;
+  border-color: #FFE766;
+  color: #111111;
 }
 [data-theme='dark'] .menu__link,
 [data-theme='dark'] .navbar__link {

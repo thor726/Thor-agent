@@ -13,7 +13,7 @@
 .hero h1 {
   font-size: clamp(2rem, 4vw, 3.25rem);
   margin-bottom: 0.75rem;
-  background: linear-gradient(120deg, #4D7C0F 0%, #A3E635 55%, #D9F99D 100%);
+  background: linear-gradient(120deg, #8A6D00 0%, #FFD700 55%, #FFF0B3 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -78,17 +78,17 @@
   color: var(--ifm-color-emphasis-0);
 }
 [data-theme='dark'] .filterActive {
-  background: #A3E635;
+  background: #FFD700;
   color: #0a0a0a;
-  border-color: #A3E635;
+  border-color: #FFD700;
   font-weight: 600;
 }
 [data-theme='dark'] .filterBtn {
   background: #141414;
-  border-color: rgba(163, 230, 53, 0.18);
+  border-color: rgba(255, 215, 0, 0.18);
 }
 [data-theme='dark'] .filterBtn:hover {
-  border-color: rgba(163, 230, 53, 0.55);
+  border-color: rgba(255, 215, 0, 0.55);
 }
 .filterCount {
   margin-left: 0.35rem;
@@ -127,7 +127,7 @@
   position: absolute;
   top: 0; left: 0; right: 0;
   height: 3px;
-  background: var(--tile-accent, linear-gradient(90deg, #4D7C0F, #A3E635));
+  background: var(--tile-accent, linear-gradient(90deg, #8A6D00, #FFD700));
   opacity: 0.9;
 }
 .tile::after {
@@ -147,10 +147,10 @@
 }
 [data-theme='dark'] .tile {
   background: #141414;
-  border-color: rgba(163, 230, 53, 0.12);
+  border-color: rgba(255, 215, 0, 0.12);
 }
 [data-theme='dark'] .tile:hover {
-  box-shadow: 0 10px 30px -12px rgba(163, 230, 53, 0.35);
+  box-shadow: 0 10px 30px -12px rgba(255, 215, 0, 0.35);
 }
 
 /* Size variants — big tiles get more visual weight */
@@ -187,15 +187,15 @@
   width: 14px;
   height: 14px;
   border-radius: 3px;
-  background: var(--tile-accent-solid, #A3E635);
+  background: var(--tile-accent-solid, #FFD700);
   flex-shrink: 0;
 }
 .catTag {
   display: inline-block;
   padding: 0.15rem 0.55rem;
   border-radius: 999px;
-  background: var(--tile-accent-soft, rgba(163, 230, 53, 0.12));
-  color: var(--tile-accent-solid, #A3E635);
+  background: var(--tile-accent-soft, rgba(255, 215, 0, 0.12));
+  color: var(--tile-accent-solid, #FFD700);
   font-weight: 600;
   letter-spacing: 0.04em;
 }

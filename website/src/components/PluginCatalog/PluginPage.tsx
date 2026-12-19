@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import Layout from "@theme/Layout";
 import Link from "@docusaurus/Link";
 import Head from "@docusaurus/Head";
@@ -30,6 +30,18 @@ interface PluginPageData {
   moreByAuthor: CatalogPlugin[];
   generatedAt: string | null;
   starsFetchedAt: string | null;
+}
+
+/**
+ * The thor:// install link only resolves where Thor Desktop registered the
+ * scheme. On touch / narrow screens there is no handler, so the tap would
+ * silently do nothing — show a copy-the-command panel instead.
+ */
+function isTouchOrNarrow(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    window.matchMedia("(pointer: coarse), (max-width: 768px)").matches
+  );
 }
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
@@ -81,6 +93,8 @@ export default function PluginPage({ data }: { data: PluginPageData }) {
     : null;
   const added = formatDate(plugin.addedAt);
   const updated = formatDate(plugin.updatedAt);
+  const [showInstallFallback, setShowInstallFallback] = useState(false);
+  const installCmd = plugin.installCommand || `thor plugins install ${plugin.name}`;
   const metaDescription = (prose || plugin.description || `${plugin.name} — a Thor Agent plugin`).slice(0, 160);
 
   return (
@@ -163,13 +177,32 @@ export default function PluginPage({ data }: { data: PluginPageData }) {
                 className={styles.installBtn}
                 href={desktopInstallLink(plugin.name)}
                 title="Opens the Install Plugin dialog in Thor Desktop at the reviewed version. No app? Use the install command."
+                aria-expanded={showInstallFallback}
+                onClick={(e) => {
+                  if (isTouchOrNarrow()) {
+                    e.preventDefault();
+                    setShowInstallFallback((v) => !v);
+                  }
+                }}
               >
                 Open in Thor Desktop
               </a>
               <div className={styles.installCmd}>
-                <code>{plugin.installCommand}</code>
-                <CopyButton text={plugin.installCommand} />
+                <code>{installCmd}</code>
+                <CopyButton text={installCmd} />
               </div>
+              {showInstallFallback && (
+                <div className={styles.installFallback}>
+                  <p className={styles.installFallbackNote}>
+                    This button opens Thor Desktop. On a phone, copy this
+                    command and run it in your Thor terminal instead:
+                  </p>
+                  <div className={styles.installCmd}>
+                    <code>{installCmd}</code>
+                    <CopyButton text={installCmd} />
+                  </div>
+                </div>
+              )}
             </div>
             <div className={styles.links}>
               <a className={styles.link} href={repo} target="_blank" rel="noopener noreferrer">Repository ↗</a>

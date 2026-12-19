@@ -149,14 +149,14 @@
 
 .versionPill {
   font-weight: 600;
-  border-color: rgba(96, 165, 250, 0.45);
-  background: rgba(96, 165, 250, 0.12);
-  color: rgba(96, 165, 250, 0.95);
+  border-color: rgba(231, 200, 115, 0.45);
+  background: rgba(231, 200, 115, 0.12);
+  color: rgba(231, 200, 115, 0.95);
 }
 
 [data-theme="light"] .versionPill {
-  border-color: rgba(29, 78, 216, 0.45);
-  background: rgba(29, 78, 216, 0.08);
+  border-color: rgba(138, 109, 0, 0.45);
+  background: rgba(138, 109, 0, 0.08);
   color: var(--plugin-catalog-link);
 }
 
@@ -189,7 +189,8 @@
   border: 1px solid var(--ifm-color-primary);
   border-radius: 8px;
   background: var(--ifm-color-primary);
-  color: #fff;
+  /* Gold fill takes black text in both themes. */
+  color: #111111;
   font-size: 0.9rem;
   font-weight: 600;
   text-decoration: none;
@@ -198,7 +199,7 @@
 
 .installBtn:hover {
   filter: brightness(1.1);
-  color: #fff;
+  color: #111111;
   text-decoration: none;
 }
 
@@ -610,4 +611,22 @@
   .heroBody {
     padding: 1.25rem 1.15rem 1.15rem;
   }
+}
+
+/* Touch / narrow fallback for the thor:// install link (see PluginPage.tsx). */
+.installFallback {
+  flex-basis: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid rgba(255, 215, 0, 0.25);
+  border-radius: 8px;
+  background: rgba(255, 215, 0, 0.05);
+}
+.installFallbackNote {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+[data-theme="light"] .installFallback {
+  border-color: rgba(138, 109, 0, 0.35);
+  background: rgba(138, 109, 0, 0.06);
 }
