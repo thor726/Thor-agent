@@ -2515,6 +2515,8 @@
     "onboarding.apiKeyOptions.openai.short",
     "onboarding.apiKeyOptions.openrouter.description",
     "onboarding.apiKeyOptions.openrouter.short",
+    "onboarding.apiKeyOptions.thor.description",
+    "onboarding.apiKeyOptions.thor.short",
     "onboarding.apiKeyOptions.xai.description",
     "onboarding.apiKeyOptions.xai.short",
     "onboarding.authorizeThere",

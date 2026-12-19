@@ -89,7 +89,7 @@ const API_KEY_OPTIONS: ApiKeyOption[] = [
     name: 'ThorHub',
     envKey: 'THORHUB_API_KEY',
     docsUrl: 'https://llm.thormarket.site',
-    short: 'token quota gateway',
+    short: 'ThorHub token quota',
     description:
       'ThorHub token quota via https://llm.thormarket.site/v1. Paste your own ThorHub API key; models come from the ThorHub catalog.',
     placeholder: 'sk-thor-...'

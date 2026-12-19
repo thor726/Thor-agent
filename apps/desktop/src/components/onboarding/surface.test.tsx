@@ -67,7 +67,7 @@ it('bounds manual V2 setup, preserves key drafts on outside clicks, and returns 
   opener.focus()
   fireEvent.click(opener)
   expect(screen.getByRole('dialog', { name: en.onboarding.headerTitle })).toBeTruthy()
-  const key = screen.getByPlaceholderText('Paste API key')
+  const key = screen.getByPlaceholderText('sk-thor-...')
   fireEvent.change(key, { target: { value: 'unsaved-test-draft' } })
   await act(async () => {
     const { promise, resolve } = Promise.withResolvers<void>()
