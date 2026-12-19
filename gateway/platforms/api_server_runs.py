@@ -248,6 +248,18 @@ def terminal_run_status(result: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     return status, fields
 
 
+def _approval_event_choices(*, smart_denied: bool, allow_session: bool, allow_permanent: bool) -> list[str]:
+    if smart_denied or not allow_session:
+        return ["once", "deny"]
+    return ["once", "session", "always", "deny"] if allow_permanent else ["once", "session", "deny"]
+
+
+def _thor_version() -> str:
+    """Canonical base version for API protocol and compatibility payloads."""
+    from thor_cli.version_info import get_version_info
+    return get_version_info().base_version
+
+
 def _run_not_found(_openai_error, run_id: str) -> web.Response:
     return _json_error(_openai_error, f"Run not found: {run_id}", code="run_not_found", status=404)
 

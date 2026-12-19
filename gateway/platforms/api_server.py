@@ -50,7 +50,7 @@ _STATIC_FEATURE_FLAGS = {
     "run_approval_response": True, "tool_progress_events": True, "approval_events": True,
     "session_resources": True, "model_options": True, "session_chat": True,
     "session_chat_streaming": True, "session_fork": True, "session_model_lock": True,
-    "reasoning_streaming": True,
+    "mobile_push": True, "reasoning_streaming": True,
     "admin_config_rw": False, "jobs_admin": False, "memory_write_api": False,
     "skills_api": True, "audio_api": False, "realtime_voice": False,
     "session_continuity_header": "X-Thor-Session-Id",
@@ -77,13 +77,10 @@ _CAPABILITY_ENDPOINTS = (
     ("session_fork", ("POST", "/api/sessions/{session_id}/fork")),
     ("session_chat", ("POST", "/api/sessions/{session_id}/chat")),
     ("session_chat_stream", ("POST", "/api/sessions/{session_id}/chat/stream")),
-    ("session_model_lock", ("POST", "/api/sessions/{session_id}/model")))
-
-
-def _approval_event_choices(*, smart_denied: bool, allow_session: bool, allow_permanent: bool) -> list[str]:
-    if smart_denied or not allow_session:
-        return ["once", "deny"]
-    return ["once", "session", "always", "deny"] if allow_permanent else ["once", "session", "deny"]
+    ("session_model_lock", ("POST", "/api/sessions/{session_id}/model")),
+    ("mobile_push_pair", ("POST", "/api/mobile-push/pair", "mobile_push")),
+    ("mobile_push_unpair", ("DELETE", "/api/mobile-push/pair", "mobile_push")), ("mobile_push_status", ("GET", "/api/mobile-push/status", "mobile_push")),
+    ("mobile_push_prefs", ("PUT", "/api/mobile-push/prefs", "mobile_push")), ("mobile_push_test", ("POST", "/api/mobile-push/test", "mobile_push")))
 
 
 def _approval_request_event(run_id: str, approval_data: Optional[dict[str, Any]], **fields: Any) -> dict[str, Any]:
@@ -112,7 +109,9 @@ from gateway.config import Platform, PlatformConfig
 from gateway.display_config import resolve_display_setting
 from gateway.platforms import api_server_room_dispatch as _room_dispatch
 from gateway.platforms import api_server_room_grants as _room_grants
+from gateway.platforms import api_server_mobile_push as _mobile_push
 from gateway.platforms import api_server_runs as _api_runs
+from gateway.platforms.api_server_runs import _approval_event_choices, _thor_version
 from gateway.platforms.api_server_openai_routes import OpenAICompatRoutesMixin
 from gateway.platforms.api_server_memory_sessions import ApiServerMemorySessions
 from gateway.platforms.api_server_bot_chat import reset_local_title_owner
@@ -142,12 +141,6 @@ async def _call_verifier(verifier, *args, **kwargs):
     if asyncio.iscoroutinefunction(verifier):
         return await verifier(*args, **kwargs)
     return await asyncio.to_thread(verifier, *args, **kwargs)
-
-
-def _thor_version() -> str:
-    """Canonical base version for API protocol and compatibility payloads."""
-    from thor_cli.version_info import get_version_info
-    return get_version_info().base_version
 
 
 # Default settings
@@ -1584,7 +1577,7 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
             ("POST", "/api/jobs/{job_id}/resume", self._handle_resume_job),
             ("POST", "/api/jobs/{job_id}/run", self._handle_run_job)]
         routes.extend(_room_grants._http_routes(self))
-        routes.extend(_api_runs._http_routes(self))
+        routes.extend(_api_runs._http_routes(self) + _mobile_push._http_routes(self))
         if _CRON_AVAILABLE:
             # Chronos fire webhook (NAS -> agent): authenticated by a NAS-minted JWT.
             routes.append(("POST", "/api/cron/fire", self._handle_cron_fire))
@@ -3073,6 +3066,8 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
         final_response = _resolve_media_to_data_urls(
             result.get("final_response", "") if is_dict else "")
         headers = self._session_headers(effective_session_id or session_id, gateway_session_key)
+        if _response_status(result) == "completed":
+            _mobile_push.wake_message_async(effective_session_id or session_id)
         return web.json_response(
             {"object": "thor.session.chat.completion", "status": _response_status(result),
              "session_id": effective_session_id or session_id,
@@ -3167,6 +3162,8 @@ class APIServerAdapter(OpenAICompatRoutesMixin, BasePlatformAdapter):
                     # GET /v1/runs/{run_id}; POST /v1/runs already records output in `_finish`.
                     output=final_response, usage=usage,
                     last_event=f"run.{status}", **fields)
+                if status == "completed":
+                    _mobile_push.wake_message_async(effective_session_id)
             except asyncio.CancelledError:
                 self._set_run_status(run_id, "cancelled", last_event="run.cancelled")
                 raise

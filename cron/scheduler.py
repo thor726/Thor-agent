@@ -3036,6 +3036,19 @@ class _RunDelivery:
     side_effect_ownership_lost: bool = False
 
 
+def _wake_mobile_push_cron() -> None:
+    """Best-effort Thor Mobile wake for a cron delivery (kind only, no content).
+
+    No-op when no phone is paired; never raises into the delivery path.
+    """
+    try:
+        from gateway.mobile_push import wake_async
+
+        wake_async("cron")
+    except Exception:
+        logger.debug("mobile push cron wake failed", exc_info=True)
+
+
 def _save_compose_deliver(
     d: _RunDelivery, fence: _FireOwnership, final_response: str, output: str, *,
     adapters, loop, verbose: bool, execution_token,
@@ -3104,6 +3117,7 @@ def _save_compose_deliver(
         # Nothing to send: an origin-less job is ``not_configured``, never a queued "delivery".
         if d.unresolved_origin or _normalize_deliver_value(
                 _delivery_lane_value(job, for_failure=not d.success)) == "local":
+            _wake_mobile_push_cron()
             return
         queued_job = dict(job)
         if d.failure_incident_id:
@@ -3117,6 +3131,7 @@ def _save_compose_deliver(
             # The queue owns this send even if subsequent bookkeeping fails.
             d.delivery_attempted = True
         job['last_delivery_queued'] = {'canonical': {'status': queued['status'], 'execution_id': execution_id}}
+        _wake_mobile_push_cron()
         return
     try:
         with fence.side_effect_fence() as owns_delivery:
@@ -3137,6 +3152,7 @@ def _save_compose_deliver(
             raise
         d.delivery_error = str(de)
         logger.error("Delivery failed for job %s: %s", job["id"], de)
+    _wake_mobile_push_cron()
 
 
 def _deliver_crash_failure(
