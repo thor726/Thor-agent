@@ -80,12 +80,12 @@ export const zhRedesign: RedesignOverlay = {
       importRemote:
         '/import 在运行 Thor 的机器上安装智能体，而该机器不是这台电脑。请在那台机器上运行 `thor profile import <archive>`。',
       historyThor: '智能体',
-      checkpointsDisabled: '此对话未启用检查点（在 config.yaml 中设置 checkpoints.enabled）。',
+      checkpointsDisabled: '此对话未启用检查点（在 config.yaml 中设置 checkpoints.enabled）。'
     },
     sessionCommands: {
       busy: (command: string) =>
         `对话忙碌中 — 智能体仍在回复。请先停止当前回复（Stop 按钮，或在终端中按 Ctrl+C），然后再运行 /${command}。`,
-      busyCompressing: (command: string) => `对话忙碌中 — 正在运行 /compress；完成后再运行 /${command}。`,
+      busyCompressing: (command: string) => `对话忙碌中 — 正在运行 /compress；完成后再运行 /${command}。`
     }
   },
   sendDiagnostics: {
@@ -424,8 +424,7 @@ export const zhRedesign: RedesignOverlay = {
       loadFailed: '无法加载智能体插件',
       alreadyInstalled: (name: string) => `${name} 已安装到此智能体。`,
       updated: (name: string) => `${name} 已更新到当前目录固定提交。重启 Thor 后生效。`,
-      autoUpdateTip: (hours: number) =>
-        `Thor 检查时（每 ${hours} 小时）自动应用插件更新。更新后的代码在新对话中加载。`,
+      autoUpdateTip: (hours: number) => `Thor 检查时（每 ${hours} 小时）自动应用插件更新。更新后的代码在新对话中加载。`,
       uninstallConfirmBody: (name: string, profile: string) =>
         `这将从智能体 ${profile} 中删除该插件的文件。它附带的桌面部分也会一并移除。之后可随时从目录或 Git 重新安装。`,
       uninstalled: (name: string) => `${name} 已卸载。重启 Thor 后完全卸载。`,
@@ -433,7 +432,7 @@ export const zhRedesign: RedesignOverlay = {
     },
     appliesToNewSessions: name => `${name} 将应用于新对话。`,
     bulkUpdated: count => `已为新对话更新 ${count} 项。`,
-    changesApplyNewSessions: '更改将应用于新对话。',
+    changesApplyNewSessions: '更改将应用于新对话。'
   },
   gatewayGroupOpen: {
     lookupFailed: '无法在机器上查找此群组，请重试。'
@@ -767,8 +766,7 @@ export const zhRedesign: RedesignOverlay = {
       switchToMachine: '切换到这台机器',
       restartBody: '这台机器上正在运行的回复会停止。几秒后它会恢复并自动重新连接。'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: '机器',
       messagingStopped: '消息服务已停止',
@@ -943,7 +941,7 @@ export const zhRedesign: RedesignOverlay = {
     sessionBusy: '对话忙碌中',
     cwdStagedMessage: '重启桌面后端后，工作目录更改才会应用到当前活跃对话。',
     sessionExported: '对话已导出',
-    sessionExportFailed: '无法导出对话',
+    sessionExportFailed: '无法导出对话'
   },
   tips: {
     items: {

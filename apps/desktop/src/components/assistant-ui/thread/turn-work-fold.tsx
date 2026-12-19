@@ -232,7 +232,6 @@ export function FoldedMessageMark(): ReactNode {
   return whole && !keepsSomething ? <span aria-hidden className="hidden" data-slot="aui_work-folded-message" /> : null
 }
 
-
 /** The single line a finished turn's work folds into. */
 export function TurnWorkSummary({
   durationS,

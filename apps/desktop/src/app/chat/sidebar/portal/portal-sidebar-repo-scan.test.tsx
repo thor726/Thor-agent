@@ -87,9 +87,7 @@ describe('PortalSidebar repo discovery warm-up', () => {
 
     // Even when $projectTree already holds items from the previous profile,
     // switching profiles warms and scans the newly focused profile.
-    $projectTree.set([
-      { id: '/srv/old', isAuto: true, label: 'old', path: '/srv/old', repos: [], sessionCount: 0 }
-    ])
+    $projectTree.set([{ id: '/srv/old', isAuto: true, label: 'old', path: '/srv/old', repos: [], sessionCount: 0 }])
 
     await act(async () => {
       $activeGatewayProfile.set('coder')

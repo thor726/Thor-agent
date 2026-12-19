@@ -4165,7 +4165,11 @@ describe('resumeSession warm-cache mapping integrity', () => {
         expect($messages.get()).toEqual(cachedMessages)
         gatewayReady.resolve()
         await waitFor(() =>
-          expect(getLatestSessionMessages).toHaveBeenCalledWith('stored-first-paint', { connectionId: 'remote-linux', profile: 'work' }, { handoff: 'consume' })
+          expect(getLatestSessionMessages).toHaveBeenCalledWith(
+            'stored-first-paint',
+            { connectionId: 'remote-linux', profile: 'work' },
+            { handoff: 'consume' }
+          )
         )
         const provisional = $messages.get()
         expect(provisional).toEqual(cachedMessages)

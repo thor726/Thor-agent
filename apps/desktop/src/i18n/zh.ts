@@ -60,7 +60,7 @@ export const zhOverrides = {
   simplifiedAgents: simplifiedAgentsCopy['zh'],
   gatewayGroupOpen: {
     opening: '正在打开群聊…',
-    lookupFailed: "无法在网关上查找此群组，请重试。",
+    lookupFailed: '无法在网关上查找此群组，请重试。',
     missing: '此群聊已不存在。'
   },
   catalog: zhCatalog,
@@ -201,7 +201,8 @@ export const zhOverrides = {
       backendStopped: '后端已停止',
       desktopBootFailed: '桌面启动失败',
       gatewayConnectionLost: '与网关的连接已断开',
-      gatewayConnectionLostDetail: 'Still retrying in the background. You can keep reading and drafting — open Gateway settings if this persists.',
+      gatewayConnectionLostDetail:
+        'Still retrying in the background. You can keep reading and drafting — open Gateway settings if this persists.',
       gatewaySignInRequired: '需要登录网关',
       ipcBridgeUnavailable: '桌面 IPC 桥不可用。'
     },
@@ -1472,8 +1473,7 @@ export const zhOverrides = {
       duplicateSsh: (label: string) => `已存在指向此 SSH 主机的连接（“${label}”）。`,
       sameBackendHint: (label: string) => `与“${label}”是同一后端`,
       localAddHint: '“本地”不可用：应用管理的本地连接已存在（永远只有一个）。',
-      cloudAddHint:
-        '提示：在上方登录 Thor Cloud 可自动添加你的机器——此表单仅用于手动注册已知的机器 URL。',
+      cloudAddHint: '提示：在上方登录 Thor Cloud 可自动添加你的机器——此表单仅用于手动注册已知的机器 URL。',
       save: '保存连接',
       saving: '保存中…',
       cancel: '取消',
@@ -1481,7 +1481,8 @@ export const zhOverrides = {
     },
     managedUpdates: {
       title: '托管更新',
-      intro: '以事务方式更新由桌面端托管的 SSH 安装：先排空会话，再更新远端检出，最后恢复每个 profile，并生成关联回执。',
+      intro:
+        '以事务方式更新由桌面端托管的 SSH 安装：先排空会话，再更新远端检出，最后恢复每个 profile，并生成关联回执。',
       sshConnection: '桌面端托管的 SSH 安装',
       update: '更新',
       updating: '更新中…',
@@ -1613,8 +1614,7 @@ export const zhOverrides = {
       failedLoad: 'API 密钥加载失败',
       empty: '此类别暂时没有配置项。',
       customTitle: '自定义密钥',
-      customHint:
-        '.env 中、Thor 本身未定义的环境变量。可用于技能、脚本、MCP 服务器或你自己的工具。',
+      customHint: '.env 中、Thor 本身未定义的环境变量。可用于技能、脚本、MCP 服务器或你自己的工具。',
       addCustomKey: '添加自定义密钥',
       customKeyName: '变量名',
       customKeyNamePlaceholder: '例如 MY_SERVICE_API_KEY',
@@ -1664,8 +1664,7 @@ export const zhOverrides = {
       authenticate: '认证',
       noOutput: '暂无输出。',
       deepLinkTitle: '添加 MCP 服务器？',
-      deepLinkDescription:
-        '一个链接请求将此 MCP 服务器添加到 Thor。请检查下方的完整配置——它来自该链接，而非 Thor。',
+      deepLinkDescription: '一个链接请求将此 MCP 服务器添加到 Thor。请检查下方的完整配置——它来自该链接，而非 Thor。',
       deepLinkStdioWarning: '此服务器会使用下方所示命令在你的电脑上运行本地进程。仅在信任其来源时继续。',
       deepLinkConfirm: '添加服务器',
       deepLinkNameInvalid: '名称须为 1-64 个字母、数字、点、连字符或下划线。',
@@ -1683,7 +1682,7 @@ export const zhOverrides = {
       perMonth: amount => `${amount}/月`,
       creditsPerMonth: amount => `${amount} 额度/月`,
       usageLabel: label => `${label}用量`,
-  freeTier: {
+      freeTier: {
         signIn: '登录',
         title: '你正在使用 Thor Labs 免费服务',
         message: '登录 Thor Labs 账户以解锁更多模型和工具。',
@@ -1945,7 +1944,8 @@ export const zhOverrides = {
       removedMessage: provider => `${provider} 已移除。`,
       revokeFailedTitle: '已移除本地凭据 — 远程撤销失败',
       revokeFailedMessage: provider => `已移除 ${provider} 的本地登录，但远程撤销失败。`,
-      revokeFailedMessageWithUrl: (provider, url) => `已移除 ${provider} 的本地登录，但远程撤销失败。请在 ${url} 撤销访问权限。`,
+      revokeFailedMessageWithUrl: (provider, url) =>
+        `已移除 ${provider} 的本地登录，但远程撤销失败。请在 ${url} 撤销访问权限。`,
       manageConnections: '管理已关联的应用',
       signOutLocal: '在此设备上退出登录',
       disconnectAccount: '断开账户连接',
@@ -2210,9 +2210,7 @@ export const zhOverrides = {
       restartRequiredTip: '重启 Thor 后此插件才会生效。',
       restartRequiredToast: (name: string) => `${name} 已开启。重启 Thor 后生效。`,
       restartRequiredBanner: (count: number, names: string) =>
-        count === 1
-          ? `${names} 需要重启 Thor 才能生效。`
-          : `${count} 个插件需要重启 Thor 才能生效：${names}。`,
+        count === 1 ? `${names} 需要重启 Thor 才能生效。` : `${count} 个插件需要重启 Thor 才能生效：${names}。`,
       legacyBackend: '此后端版本较旧，不支持按键名切换插件 — 请更新 Thor 后再在此管理。',
       portableBadge: '便携',
       alreadyInstalled: (name: string) => `${name} 已安装在此配置中。`,
@@ -2581,7 +2579,7 @@ export const zhOverrides = {
       installedDetail: '填写凭据以完成连接。',
       installFailed: (name: string) => `无法安装 ${name}`,
       lazyOff: '插件自动安装已关闭（security.allow_lazy_installs），因此 Thor 不会在此安装。',
-      runCommand: '在终端中安装：',
+      runCommand: '在终端中安装：'
     },
     search: '搜索消息平台…',
     statusFilter: {
@@ -2690,7 +2688,8 @@ export const zhOverrides = {
       refused: (platform: string) => `${platform} 拒绝了关联。请获取新代码后重试。`,
       qrAlt: (platform: string) => `共享 ${platform} 机器人的二维码`,
       managed: '由 Team Gateway 管理',
-      managedNote: (platform: string) => `此实例的消息由 Team Gateway 承载，因此网关每次启动都会关闭 ${platform} 的直连。若要与中继同时使用，请在网关环境中设置 GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true（直连会使实例无法缩容到零，并可能重复投递消息）。`,
+      managedNote: (platform: string) =>
+        `此实例的消息由 Team Gateway 承载，因此网关每次启动都会关闭 ${platform} 的直连。若要与中继同时使用，请在网关环境中设置 GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true（直连会使实例无法缩容到零，并可能重复投递消息）。`,
       managedIntro: '此代理的账号在 ThorHub 中关联。',
       openPortal: '在 ThorHub 中关联账号',
       noNewAccount: (platform: string) =>
@@ -2789,8 +2788,7 @@ export const zhOverrides = {
       matrix: '用机器人账户登录你的 homeserver，然后复制访问令牌、用户 ID 和 homeserver URL。',
       signal: '在可访问的位置运行 signal-cli REST 桥接，然后把 Thor 指向该 URL 和已注册的电话号码。',
       whatsapp: '启动 Thor 自带的 WhatsApp 桥接，首次运行时扫描二维码，然后启用该平台。',
-      bluebubbles:
-        '在装有 iMessage 的 Mac 上运行 BlueBubbles Server，暴露其 API，然后用服务器密码把 Thor 指向该 URL。',
+      bluebubbles: '在装有 iMessage 的 Mac 上运行 BlueBubbles Server，暴露其 API，然后用服务器密码把 Thor 指向该 URL。',
       homeassistant: '在 Home Assistant 中打开你的个人资料并创建长期访问令牌。把它连同你的 HA URL 一起粘贴到这里。',
       email: '使用专用邮箱。对于 Gmail/Workspace,创建应用专用密码并使用 imap.gmail.com / smtp.gmail.com。',
       sms: '从 Twilio 控制台获取你的 Account SID 和 Auth Token，以及一个可发送短信的电话号码。',
@@ -2801,8 +2799,7 @@ export const zhOverrides = {
       weixin:
         '运行 `thor gateway setup`，选择 Weixin，然后使用个人微信账号扫描并确认二维码。Thor 会通过腾讯 iLink Bot API 连接并保存凭据。',
       qqbot: '在 QQ 开放平台 (q.qq.com) 注册一个应用，复制 App ID 和 Client Secret。',
-      api_server:
-        '把 Thor 暴露为兼容 OpenAI 的 API。设置一个鉴权密钥，然后把 Open WebUI / LobeChat 等指向 host:port。',
+      api_server: '把 Thor 暴露为兼容 OpenAI 的 API。设置一个鉴权密钥，然后把 Open WebUI / LobeChat 等指向 host:port。',
       webhook: '运行一个 HTTP 服务器，供其他工具 (GitHub、GitLab、自定义应用)POST。用 secret 验证签名。'
     }
   },
@@ -3841,8 +3838,7 @@ export const zhOverrides = {
     copy: '复制',
     copied: '已复制',
     done: '完成',
-    applyingBody:
-      'Thor 更新器会在自己的窗口中接管，并在完成后自动重新打开 Thor。更新期间请不要自行重新打开 Thor。',
+    applyingBody: 'Thor 更新器会在自己的窗口中接管，并在完成后自动重新打开 Thor。更新期间请不要自行重新打开 Thor。',
     applyingBodyBackend: '远程后端正在应用更新并将重启。恢复后 Thor 会自动重新连接。',
     applyingClose: '此窗口会在更新期间关闭，随后 Thor 会自动重新打开。',
     applyingBodyAppInstaller: 'Thor 会关闭，Windows 会完成更新，然后 Thor 自动重新打开——无需任何操作。',
@@ -4227,8 +4223,7 @@ export const zhOverrides = {
       showTerminal: '显示终端',
       promptCacheLive: '缓存有效',
       promptCacheCold: '缓存失效',
-      promptCacheLiveTitle: until =>
-        `提示缓存有效至 ${until} — 下一条消息会复用它，更便宜也更快开始`,
+      promptCacheLiveTitle: until => `提示缓存有效至 ${until} — 下一条消息会复用它，更便宜也更快开始`,
       promptCacheColdTitle: '提示缓存已失效 — 下一条消息会按全价重新处理完整提示',
       togglePromptCache: '提示缓存',
       hideTerminal: '隐藏终端',
@@ -4838,7 +4833,8 @@ export const zhOverrides = {
     sudoRequestClosed: '命令已不再等待密码。请再运行一次。',
     secretSendFailed: '无法发送密钥',
     sudoTitle: '管理员密码',
-    sudoDesc: '输入 sudo 密码前，请先检查命令。Thor 将密码保存在内存中，并传给 sudo 而不是模型，用于此命令及本次会话中之后的任何 sudo 命令。命令的输出仍会发送给模型。',
+    sudoDesc:
+      '输入 sudo 密码前，请先检查命令。Thor 将密码保存在内存中，并传给 sudo 而不是模型，用于此命令及本次会话中之后的任何 sudo 命令。命令的输出仍会发送给模型。',
     sudoCommandUnavailable: '此 agent 未提供命令。如果无法在对话中确认，请取消。',
     sudoInstallDesc:
       'Thor 需要你的 sudo 密码，以在网关主机上安装 Bot Screen 软件包（TigerVNC + Xfce）。它只会发送到该主机。',
@@ -4878,8 +4874,7 @@ export const zhOverrides = {
     sessionOpenFailed: '无法打开此会话',
     sessionUnavailable: '会话不可用',
     sessionOwnerConflictTitle: '无法打开此聊天',
-    sessionOwnerConflictBody:
-      '已打开另一个具有相同 ID 的聊天。请先关闭它，或在新窗口中打开此聊天。',
+    sessionOwnerConflictBody: '已打开另一个具有相同 ID 的聊天。请先关闭它，或在新窗口中打开此聊天。',
     createSessionFailed: '无法创建新会话',
     promptFailed: '提示词发送失败',
     providerCredentialRequired: '发送第一条消息前请先添加提供方凭据。',

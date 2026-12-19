@@ -392,7 +392,13 @@ function ConfirmingModelPanel({
 }
 
 /** Which account the sign-in landed on. */
-function SignedInLines({ leaving, signedIn: { email, handoffLines } }: { leaving: boolean; signedIn: OnboardingSignedIn }) {
+function SignedInLines({
+  leaving,
+  signedIn: { email, handoffLines }
+}: {
+  leaving: boolean
+  signedIn: OnboardingSignedIn
+}) {
   const { t } = useI18n()
 
   return (

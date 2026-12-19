@@ -70,12 +70,12 @@ export const arRedesign: RedesignOverlay = {
       importRemote:
         'يثبّت /import وكيلاً على الجهاز الذي يشغّل Thor، وهو ليس هذا الجهاز. شغّل `thor profile import <archive>` على ذلك الجهاز.',
       historyThor: 'الوكيل',
-      checkpointsDisabled: 'نقاط الاستعادة غير مفعّلة لهذه المحادثة (اضبط checkpoints.enabled في config.yaml).',
+      checkpointsDisabled: 'نقاط الاستعادة غير مفعّلة لهذه المحادثة (اضبط checkpoints.enabled في config.yaml).'
     },
     sessionCommands: {
       busy: (command: string) =>
         `المحادثة مشغولة — ما زال الوكيل يرد. أوقف الرد الحالي أولاً (زر الإيقاف، أو Ctrl+C في الطرفية)، ثم شغّل /${command}.`,
-      busyCompressing: (command: string) => `المحادثة مشغولة — يجري تنفيذ /compress؛ شغّل /${command} عند انتهائه.`,
+      busyCompressing: (command: string) => `المحادثة مشغولة — يجري تنفيذ /compress؛ شغّل /${command} عند انتهائه.`
     }
   },
   sendDiagnostics: {
@@ -305,7 +305,7 @@ export const arRedesign: RedesignOverlay = {
       autoUpdateTip: (hours: number) =>
         `تطبيق تحديثات الإضافات تلقائيًا عندما يفحصها Thor (كل ${hours} ساعة). تُحمَّل الشيفرة المحدّثة في المحادثات الجديدة.`
     },
-    appliesToNewSessions: name => `ينطبق على المحادثات الجديدة في ${name}`,
+    appliesToNewSessions: name => `ينطبق على المحادثات الجديدة في ${name}`
   },
   gatewayGroupOpen: {
     lookupFailed: 'تعذّر العثور على هذه المجموعة على الجهاز. حاول مجددًا.'
@@ -554,8 +554,7 @@ export const arRedesign: RedesignOverlay = {
       switchToMachine: 'التبديل إلى هذا الجهاز',
       restartBody: 'ستتوقف الردود الجارية على هذا الجهاز. سيعود خلال ثوانٍ ويعيد الاتصال تلقائيًا.'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: 'الجهاز',
       gatewayNeedsSetup: 'الجهاز يحتاج إعدادا',
@@ -682,7 +681,7 @@ export const arRedesign: RedesignOverlay = {
     resumeStrandedTitle: 'تعذّر تحميل هذه المحادثة',
     sessionBusy: 'المحادثة مشغولة',
     sessionExported: 'تم تصدير المحادثة',
-    sessionExportFailed: 'فشل تصدير المحادثة',
+    sessionExportFailed: 'فشل تصدير المحادثة'
   },
   tips: {
     items: {

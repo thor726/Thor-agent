@@ -165,7 +165,9 @@ it('paints its own background and ink from the theme snapshot, whatever the page
   expect(notice.style.color).toBe(palette.foreground)
   expect(notice.style.position).toBe('fixed')
   expect(notice.style.inset).toBe('0px')
-  expect((boltOf(within(root).getByRole('alert')).firstElementChild as HTMLElement).style.background).toBe('rgb(255, 215, 0)')
+  expect((boltOf(within(root).getByRole('alert')).firstElementChild as HTMLElement).style.background).toBe(
+    'rgb(255, 215, 0)'
+  )
   const button = within(root).getByRole('button', { name: 'Reload' })
   expect(button.style.backgroundColor).toBe(palette.accent)
   expect(button.style.color).toBe(palette.accentForeground)

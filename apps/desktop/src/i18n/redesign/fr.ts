@@ -23,7 +23,7 @@ export const frRedesign: RedesignOverlay = {
   firstRun: {
     intro: {
       greeting: 'Bonjour, je suis votre agent.'
-    },
+    }
   },
   connectors: {
     disclaimer: 'La connexion est facultative. N’autorisez que les applications que vous voulez confier à l’agent.',
@@ -104,7 +104,7 @@ export const frRedesign: RedesignOverlay = {
       busy: (command: string) =>
         `discussion occupée — l’agent est encore en train de répondre. Arrêtez d’abord la réponse en cours (bouton Arrêter ou Ctrl+C dans un terminal), puis lancez /${command}.`,
       busyCompressing: (command: string) =>
-        `discussion occupée — un /compress est en cours ; lancez /${command} quand il sera terminé.`,
+        `discussion occupée — un /compress est en cours ; lancez /${command} quand il sera terminé.`
     },
     desktopCommands: {
       configFooter:
@@ -117,7 +117,7 @@ export const frRedesign: RedesignOverlay = {
       importRemote:
         '/import installe un agent sur la machine qui exécute Thor, qui n’est pas cet appareil. Lancez `thor profile import <archive>` sur cette machine.',
       checkpointsDisabled:
-        'Les points de restauration ne sont pas activés pour cette discussion (définissez checkpoints.enabled dans config.yaml).',
+        'Les points de restauration ne sont pas activés pour cette discussion (définissez checkpoints.enabled dans config.yaml).'
     }
   },
   keepAwakeOffer: {
@@ -292,8 +292,7 @@ export const frRedesign: RedesignOverlay = {
         unavailableDetail: reason => `Thor n'a pas pu servir l'application web : ${reason}`,
         restartBusy:
           'Enregistré. Une discussion est en cours, Thor n’a donc pas redémarré. Choisissez « Redémarrer Thor » une fois qu’elle est terminée.',
-        restartFailed:
-          "Enregistré, mais Thor n'a pas pu redémarrer. Choisissez « Redémarrer Thor » pour réessayer.",
+        restartFailed: "Enregistré, mais Thor n'a pas pu redémarrer. Choisissez « Redémarrer Thor » pour réessayer.",
         restartFailedBecause: reason => `Thor n'a pas pu redémarrer : ${reason}`,
         startTimedOut: "Thor n'a pas servi l'application web en 90 secondes.",
         stopTimedOut: "Thor n'a pas cessé de servir l'application web en 90 secondes.",
@@ -462,7 +461,7 @@ export const frRedesign: RedesignOverlay = {
     },
     changesApplyNewSessions: 'Les modifications s’appliquent aux nouvelles discussions.',
     appliesToNewSessions: name => `${name} s’applique aux nouvelles discussions.`,
-    bulkUpdated: count => `${count} ${count === 1 ? 'élément' : 'éléments'} mis à jour pour les nouvelles discussions.`,
+    bulkUpdated: count => `${count} ${count === 1 ? 'élément' : 'éléments'} mis à jour pour les nouvelles discussions.`
   },
   starmap: {
     emptyDesc:
@@ -813,8 +812,7 @@ export const frRedesign: RedesignOverlay = {
       restartBody:
         'Les réponses en cours sur cette machine s’arrêtent. Thor revient en quelques secondes et se reconnecte seul.'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: 'Ordinateur',
       gatewayRestarting: 'redémarrage de Thor…',
@@ -890,8 +888,7 @@ export const frRedesign: RedesignOverlay = {
     },
     approval: {
       access: {
-        alwaysDescription:
-          'Le dossier est ajouté au bac à sable de cet agent. Thor ne le redemandera dans aucun chat.'
+        alwaysDescription: 'Le dossier est ajouté au bac à sable de cet agent. Thor ne le redemandera dans aucun chat.'
       },
       network: {
         alwaysDescription:
@@ -971,7 +968,7 @@ export const frRedesign: RedesignOverlay = {
       'Redémarrez le backend desktop pour appliquer les modifications de cwd à cette discussion active.',
     sessionExported: 'Discussion exportée',
     sessionExportFailed: 'Impossible d’exporter la discussion',
-    yoloSystem: active => `YOLO ${active ? 'on' : 'off'} pour cette discussion`,
+    yoloSystem: active => `YOLO ${active ? 'on' : 'off'} pour cette discussion`
   },
   tips: {
     items: {

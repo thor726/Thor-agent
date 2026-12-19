@@ -40,7 +40,14 @@ import { recordIaAction } from '@/store/ia-metrics'
 import { $interfaceMode, type InterfaceMode } from '@/store/interface-mode'
 import { $activeGatewayProfile, defaultAgentDisplayName } from '@/store/profile'
 import { $projectOwnerBySessionId, $projects } from '@/store/projects'
-import { $activeSessionId, $freshDraftReady, $messages, knownSessionOwner, ownerLookupSessionRows, sessionPinId } from '@/store/session'
+import {
+  $activeSessionId,
+  $freshDraftReady,
+  $messages,
+  knownSessionOwner,
+  ownerLookupSessionRows,
+  sessionPinId
+} from '@/store/session'
 import { $sessionColorById, $sessionColorOverrides, sessionColorFor } from '@/store/session-color'
 import { $sessionDotStateById, hasLiveTurn, type SessionDotState } from '@/store/session-dot-state'
 import { $focusedSessionIsTile, $focusedTreePaneId } from '@/store/session-focus'
@@ -663,9 +670,7 @@ function StoredSessionRow({
       aria-current={selected ? 'page' : undefined}
       className="portal-session-row"
       data-working={liveTurn ? 'true' : undefined}
-      onClick={event =>
-        activateSessionRow({ event, navigate, onResumeSession: props.onResumeSession, row, surface })
-      }
+      onClick={event => activateSessionRow({ event, navigate, onResumeSession: props.onResumeSession, row, surface })}
       // Alt+Up/Down moves the row a place, the keyboard's way to the order a drag makes.
       onKeyDown={
         onMove &&
@@ -800,19 +805,19 @@ function StoredSessionRow({
       {!ambiguous && (
         <span className="contents" data-row-actions>
           <Tooltip>
-          <SessionActionsMenu {...actions} {...menu.placement} onOpenChange={menu.onOpenChange}>
-            <TooltipTrigger asChild>
-              <Button
-                aria-label={`${t.sidebar.row.sessionActions}: ${title}`}
-                className="portal-row-action"
-                ref={menu.triggerRef}
-                size="icon-xs"
-                variant="ghost"
-              >
-                <MoreHorizontal aria-hidden />
-              </Button>
-            </TooltipTrigger>
-          </SessionActionsMenu>
+            <SessionActionsMenu {...actions} {...menu.placement} onOpenChange={menu.onOpenChange}>
+              <TooltipTrigger asChild>
+                <Button
+                  aria-label={`${t.sidebar.row.sessionActions}: ${title}`}
+                  className="portal-row-action"
+                  ref={menu.triggerRef}
+                  size="icon-xs"
+                  variant="ghost"
+                >
+                  <MoreHorizontal aria-hidden />
+                </Button>
+              </TooltipTrigger>
+            </SessionActionsMenu>
             <TooltipContent>{t.sidebar.row.sessionActions}</TooltipContent>
           </Tooltip>
         </span>
@@ -970,10 +975,7 @@ export function SimplifiedSessionList({
   const partitionClusters = (clusters: PortalBranchCluster[]) =>
     props.showAgent
       ? [clusters]
-      : [
-          clusters.filter(cluster => isPinned(cluster.parent)),
-          clusters.filter(cluster => !isPinned(cluster.parent))
-        ]
+      : [clusters.filter(cluster => isPinned(cluster.parent)), clusters.filter(cluster => !isPinned(cluster.parent))]
 
   const orderedClusters = partitionClusters(allClusters).flat()
 
@@ -1002,7 +1004,10 @@ export function SimplifiedSessionList({
   }
 
   const keep = (row: SessionInfo) =>
-    row.provisional || isRowSelected(row) || hasLiveTurn(dots[row.id] ?? 'idle') || visited.keys.includes(sessionRowKey(row))
+    row.provisional ||
+    isRowSelected(row) ||
+    hasLiveTurn(dots[row.id] ?? 'idle') ||
+    visited.keys.includes(sessionRowKey(row))
 
   const fold = resolveSessionFold(
     orderedClusters,

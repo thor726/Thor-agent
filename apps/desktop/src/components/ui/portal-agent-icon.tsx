@@ -26,7 +26,9 @@ export function PortalAgentIcon({ color, className, profile, size, variant = 'so
         )}
         style={{
           backgroundColor: `color-mix(in srgb, ${tileColor} 12%, transparent)`,
-          ...(size ? { borderRadius: size > 32 ? 'var(--portal-radius-surface)' : undefined, height: size, width: size } : {})
+          ...(size
+            ? { borderRadius: size > 32 ? 'var(--portal-radius-surface)' : undefined, height: size, width: size }
+            : {})
         }}
       >
         <svg

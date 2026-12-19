@@ -601,5 +601,4 @@ describe('BillingSettings', () => {
     expect(screen.getByRole('button', { name: /Buy credits/ }).hasAttribute('disabled')).toBe(false)
     expect(screen.getByText('Plan limits')).toBeTruthy()
   })
-
 })

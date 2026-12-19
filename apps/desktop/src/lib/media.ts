@@ -3,7 +3,12 @@ import { fileUrlToNativePath, LOCAL_CONNECTION_ID } from '@thor/shared'
 import { capabilityScoped, type OwnerScope, sessionFileOwnerScope, thorApi } from '@/api/client'
 import type { ThorConnection } from '@/global'
 import { translateNow } from '@/i18n'
-import { desktopFsCacheKey, type DesktopFsSessionScope, isReadFileErrorResult, readDesktopFileDataUrl } from '@/lib/desktop-fs'
+import {
+  desktopFsCacheKey,
+  type DesktopFsSessionScope,
+  isReadFileErrorResult,
+  readDesktopFileDataUrl
+} from '@/lib/desktop-fs'
 import { hostHas } from '@/lib/host-capabilities'
 import { LruCache } from '@/lib/lru-cache'
 import { capitalize } from '@/lib/text'
