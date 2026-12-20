@@ -139,7 +139,9 @@ def publish_flat_apt(
     if deb_only:
         return base
     _verify_readback(opener, base, indexes)
-    keep = {path.name for path in debs}
+    # GitHub sanitizes '~' in asset names to '.'; never delete the
+    # just-uploaded package under its sanitized name.
+    keep = {path.name.replace("~", ".") for path in debs}
     for name in previous:
         if name.endswith(".deb") and name not in keep:
             _run(runner, ["gh", "release", "delete-asset", tag, name,

@@ -447,3 +447,23 @@ def test_flat_layout_is_side_by_side_without_by_hash(tmp_path):
             ["--pool", str(pool), "--out", str(tmp_path / "x"),
              "--suite", "thor-stable", "--flat", "--pool-subdir", "rc.1-v1.2.3"]
         )
+
+
+def test_flat_canary_deb_filename_is_github_asset_safe(tmp_path):
+    """Canary versions carry '~', which GitHub Release uploads rename to
+    '.'; the staged file and Packages Filename must already use the
+    sanitized name."""
+    pool = tmp_path / "pool-in"
+    pool.mkdir()
+    make_deb(pool / "thor-agent_1.2.3~canary.20261220T000000Z-1_aarch64.deb",
+             "thor-agent", "1.2.3~canary.20261220T000000Z-1")
+    out = tmp_path / "repo"
+    code = stage_apt_repo.main(
+        ["--pool", str(pool), "--out", str(out), "--suite", "thor-canary", "--flat"]
+    )
+    assert code == 3  # unsigned: no key file
+    assert (out / "thor-agent_1.2.3.canary.20261220T000000Z-1_aarch64.deb").is_file()
+    text = (out / "Packages").read_text(encoding="utf-8")
+    record = dict(line.split(": ", 1) for line in text.strip().splitlines())
+    assert record["Filename"] == "thor-agent_1.2.3.canary.20261220T000000Z-1_aarch64.deb"
+    assert record["Version"] == "1.2.3~canary.20261220T000000Z-1"

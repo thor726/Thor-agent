@@ -286,8 +286,13 @@ def stage(
             )
         arch = fields["Architecture"]
         if flat:
-            target = out_dir / deb.name
-            filename = deb.name
+            # GitHub Release asset names cannot carry '~' (canary deb
+            # versions do): the upload silently renames it to '.', so the
+            # staged file and the Packages Filename must use the sanitized
+            # name or apt fetches a 404 and stale-asset cleanup can delete
+            # the just-uploaded package under its sanitized name.
+            filename = deb.name.replace("~", ".")
+            target = out_dir / filename
         else:
             prefix = f"{pool_subdir}/" if pool_subdir else ""
             target = out_dir / "pool" / pool_subdir / deb.name[0].lower() / deb.name
