@@ -2296,6 +2296,10 @@ DEFAULT_CONFIG = {
     "updates": {
         # Passive version/banner checks only; explicit `thor update --check` remains enabled.
         "check": True,
+        # Version (or main-channel target commit) the user chose not to be
+        # offered again at startup; a newer version is offered again. Set by
+        # the startup update menu, cleared after a successful update.
+        "skipped_version": "",
         # Pre-update backup. quick = snapshot small critical state (pairing JSONs, cron jobs,
         # config.yaml, .env, auth.json, profile DBs) into <THOR_HOME>/state-snapshots/, skipping
         # files >1 GiB; restore via ``/snapshot``. full = quick PLUS a ``thor backup`` zip in

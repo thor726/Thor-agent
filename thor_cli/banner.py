@@ -245,6 +245,8 @@ def format_banner_version_label() -> str:
 # === Non-blocking update check ===
 
 _update_result: Optional[int] = None
+_update_check_result: Optional[dict] = None
+_update_notice_suppressed = False
 _update_check_done = threading.Event()
 
 
@@ -282,9 +284,12 @@ def prefetch_update_check():
         return
 
     def _run():
-        global _update_result
-        _update_result = source_check.check_for_updates(passive=True).get("behind")
-        _update_check_done.set()
+        global _update_result, _update_check_result
+        try:
+            _update_check_result = source_check.check_for_updates(passive=True)
+            _update_result = _update_check_result.get("behind")
+        finally:
+            _update_check_done.set()
     _daemon(None, _run)
 
 
@@ -317,6 +322,24 @@ def get_update_result(timeout: float = 0.5) -> Optional[int]:
     """Get result of prefetched check. Returns None if not ready."""
     _update_check_done.wait(timeout=timeout)
     return _update_result
+
+
+def get_update_check_result(timeout: float = 0.5) -> Optional[dict]:
+    """Full prefetched check result, or None if not ready within ``timeout``."""
+    if not _update_check_done.wait(timeout=timeout):
+        return None
+    return _update_check_result
+
+
+def suppress_update_notice() -> None:
+    """Silence the banner/deferred update line for this process.
+
+    The startup update menu (``thor_cli.update_prompt``) already offered the
+    update (or the user skipped this version), so the banner must not repeat
+    it. Launches where no menu was shown keep the notice.
+    """
+    global _update_notice_suppressed
+    _update_notice_suppressed = True
 
 
 def _format_update_notice(behind: int) -> str:
@@ -362,7 +385,7 @@ def _defer_update_notice(max_wait: float = 30.0) -> None:
     _deferred_update_notice_started = True
 
     def _wait_and_print() -> None:
-        if _update_check_done.wait(timeout=max_wait) and _update_result:
+        if _update_check_done.wait(timeout=max_wait) and _update_result and not _update_notice_suppressed:
             cprint(_render_markup_to_ansi(_format_update_notice(_update_result)))
     _daemon("update-notice", _wait_and_print)  # never break the session over an update notice
 
@@ -743,6 +766,8 @@ def build_welcome_banner(
     # finishes before render, so a blocking wait adds its full timeout to every startup. If not
     # ready, a daemon thread prints the same notice above the prompt when it lands.
     def _update_line():
+        if _update_notice_suppressed:
+            return
         behind = get_update_result(timeout=0.05)
         if behind is None and not _update_check_done.is_set():
             _defer_update_notice()

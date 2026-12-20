@@ -1542,6 +1542,16 @@ def cmd_chat(args):
 
     _start_chat_background_prefetch()
 
+    # Startup update offer (Update now / Later / skip this version) for
+    # interactive launches; a no-op for one-shot, piped, or managed installs.
+    from thor_cli.update_prompt import maybe_offer_update
+
+    maybe_offer_update(
+        args,
+        provider_configured=provider_configured,
+        prefetch_enabled=_termux_should_prefetch_update_check(),
+    )
+
     # --yolo: bypass all dangerous command approvals. main() also sets this
     # before _prepare_agent_startup() — the authoritative site, since it runs
     # before tool imports freeze _YOLO_MODE_FROZEN. This is a safety net for
@@ -2251,8 +2261,10 @@ def cmd_update(args):
         _finalize_update_receipt(1, f"{type(_update_exc).__name__}: {_update_exc}")
         raise
     else:
+        from thor_cli.update_prompt import clear_skipped_version
         from thor_cli.update_receipt import COMMAND_BOUNDARY_STOP_REASON
 
+        clear_skipped_version()
         _finalize_update_receipt(0, COMMAND_BOUNDARY_STOP_REASON)
 
     finally:
