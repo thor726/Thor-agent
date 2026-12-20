@@ -332,7 +332,7 @@ def _deny_rules_unverifiable(config) -> bool:
         if not get_config_backend().supports_file_tooling():
             return True
         from thor_cli.config import get_config_path
-        text = get_config_path().read_text(encoding="utf-8-sig", errors="replace")
+        text = get_config_path().read_text(encoding="utf-8-sig", errors="replace")  # config-reader: ok — only raw text survives a failed parse
     except Exception:
         return True
     return "\x00" in text or _DENY_KEY_RE.search(text) is not None

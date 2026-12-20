@@ -69,5 +69,6 @@ def test_bedrock_flow_sees_pool_key_when_no_env(monkeypatch, capsys):
         _model_flow_bedrock_api_key({}, "us-east-1")
 
     out = capsys.readouterr().out
-    # The flow should show the pool-backed key, not prompt for a new one
-    assert "pool-secret" in out[:200] or "pool-sec" in out[:200]
+    # The flow should recognize the pool-backed key without printing any of it.
+    assert "Bedrock API Key: configured" in out
+    assert "pool-secret" not in out and "pool-sec" not in out

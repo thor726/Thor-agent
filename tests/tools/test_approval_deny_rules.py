@@ -43,11 +43,11 @@ class TestMatchUserDenyRule:
         monkeypatch.setattr(approval_context, "_get_approval_config", lambda: {"mode": "manual"})
         assert mod._match_user_deny_rule("rm -rf build/") is None
 
-    def test_config_load_failure_fails_open(self, monkeypatch):
+    def test_config_load_failure_fails_closed(self, monkeypatch):
         def boom():
             raise RuntimeError("config unavailable")
         monkeypatch.setattr(approval_context, "_get_approval_config", boom)
-        assert mod._match_user_deny_rule("git push --force") is None
+        assert mod._match_user_deny_rule("git push --force") is not None
 
     def test_quote_obfuscation_still_matches(self, deny_config):
         """Deobfuscation variants from the detector also feed deny matching."""
