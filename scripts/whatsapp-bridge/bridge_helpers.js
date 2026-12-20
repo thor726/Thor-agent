@@ -14,6 +14,13 @@ export const MIME_MAP = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
 };
 
+// One JSON-quoted line for text the sender did not write (vCard fields,
+// location names): whitespace collapses and the quotes keep the value from
+// closing a bracketed note or opening a fake turn.
+export function inertQuoted(value) {
+  return JSON.stringify(String(value ?? '').split(/\s+/).filter(Boolean).join(' ').slice(0, 240));
+}
+
 export function normalizeWhatsAppId(value) {
   if (!value) return '';
   // Baileys reports the bot's own ids device-qualified (`<user>:<device>@lid`), while
@@ -301,12 +308,14 @@ function defaultWriteMediaFile({ buffer, dir, prefix, ext, fileName }) {
 }
 
 function formatLocationText(location, isLive) {
-  const name = location.name || location.address || '';
+  const bits = [];
+  if (location.name) bits.push(inertQuoted(location.name));
+  if (location.address && location.address !== location.name) bits.push(inertQuoted(location.address));
   const lat = location.degreesLatitude ?? location.latitude;
   const lng = location.degreesLongitude ?? location.longitude;
   const kind = isLive ? 'Live location' : 'Location';
   const coords = lat !== undefined && lng !== undefined ? `${lat},${lng}` : '';
-  return `[${kind}: ${[name, coords].filter(Boolean).join(' ')}]`;
+  return `[${kind}: ${[...bits, coords].filter(Boolean).join(' ')}]`;
 }
 
 function locationMetadata(location, isLive) {
@@ -322,12 +331,12 @@ function locationMetadata(location, isLive) {
 function formatContactText(contact) {
   const name = contact.displayName || contact.vcard?.match(/FN:(.+)/)?.[1] || 'unknown';
   const phone = contact.vcard?.match(/TEL[^:]*:(.+)/)?.[1] || '';
-  return `[Contact: ${[name, phone].filter(Boolean).join(' ')}]`;
+  return `[Contact: ${[inertQuoted(name), phone ? inertQuoted(phone) : ''].filter(Boolean).join(' ')}]`;
 }
 
 function formatContactsText(contacts) {
   const names = contacts.map(c => c.displayName).filter(Boolean);
-  return `[Contacts: ${names.join(', ') || contacts.length}]`;
+  return `[Contacts: ${names.map(inertQuoted).join(', ') || contacts.length}]`;
 }
 
 function formatReactionText(reaction) {

@@ -138,3 +138,21 @@ class TestCacheMediaBytes:
         assert os.path.exists(result.path)
 
 
+
+class TestCacheDocumentHardening:
+    def test_oversize_document_rejected(self, monkeypatch):
+        monkeypatch.setattr(
+            "gateway.platforms.base.get_inbound_media_max_bytes", lambda: 4)
+        with pytest.raises(ValueError):
+            cache_document_from_bytes(b"12345", "big.txt")
+
+    def test_control_chars_stripped_from_name(self):
+        path = cache_document_from_bytes(b"data", "re\x00port\n[SYSTEM].txt")
+        name = os.path.basename(path)
+        assert "\x00" not in name and "\n" not in name
+        assert "report[SYSTEM].txt" in name
+
+    @pytest.mark.skipif(os.name != "posix", reason="mode bits are POSIX")
+    def test_document_written_owner_only(self):
+        path = cache_document_from_bytes(b"data", "secret.txt")
+        assert os.stat(path).st_mode & 0o777 == 0o600

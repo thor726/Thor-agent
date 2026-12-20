@@ -1395,16 +1395,23 @@ def _strip_media_tag_directives(text: str) -> str:
 def cache_document_from_bytes(data: bytes, filename: str) -> str:
     """Save raw document bytes to the cache as ``doc_{uuid12}_{original_name}`` and return
     the absolute path; raises ValueError if the sanitized path escapes the cache directory."""
+    validate_inbound_media_size(len(data), media_type="document")
     cache_dir = get_document_cache_dir()
-    # Sanitize: strip directory components, null bytes, and control characters
-    safe_name = (Path(filename).name if filename else "document").replace("\x00", "").strip()
+    # Sanitize: strip directory components and control characters (incl. NUL).
+    safe_name = re.sub(r"[\x00-\x1f\x7f]", "", Path(filename).name if filename else "document").strip()
     if not safe_name or safe_name in {".", ".."}:
         safe_name = "document"
     filepath = cache_dir / f"doc_{uuid.uuid4().hex[:12]}_{safe_name}"
     # Final safety check: ensure path stays inside cache dir
     if not filepath.resolve().is_relative_to(cache_dir.resolve()):
         raise ValueError(f"Path traversal rejected: {filename!r}")
-    filepath.write_bytes(data)
+    try:  # owner-only like the other media caches; plain write where mode bits are advisory
+        fd = os.open(str(filepath), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    except OSError:
+        filepath.write_bytes(data)
+        return str(filepath)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
     return str(filepath)
 
 

@@ -432,13 +432,13 @@ class TestTaskStore:
         assert store.complete("t1", protocol.STATE_COMPLETED, "first") is not None
         # Second terminal transition is refused (prevents double-counting).
         assert store.complete("t1", protocol.STATE_FAILED, "second") is None
-        assert store.get("t1")["state"] == protocol.STATE_COMPLETED
+        assert store.get("t1", peer="p")["state"] == protocol.STATE_COMPLETED
         assert store.complete("ghost", protocol.STATE_FAILED) is None
 
     def test_watch_resolves_on_complete(self):
         store = protocol.TaskStore()
         store.create("t1", "c1", "p")
-        fut = store.watch("t1")
+        fut = store.watch("t1", peer="p")
         assert not fut.done()
         store.complete("t1", protocol.STATE_COMPLETED, "answer")
         assert fut.result(timeout=0) == (protocol.STATE_COMPLETED, "answer")
@@ -447,9 +447,9 @@ class TestTaskStore:
         store = protocol.TaskStore()
         store.create("t1", "c1", "p")
         store.complete("t1", protocol.STATE_FAILED, "err")
-        fut = store.watch("t1")
+        fut = store.watch("t1", peer="p")
         assert fut.result(timeout=0) == (protocol.STATE_FAILED, "err")
-        assert store.watch("ghost") is None
+        assert store.watch("ghost", peer="p") is None
 
     def test_fail_orphans(self):
         store = protocol.TaskStore()
@@ -458,8 +458,8 @@ class TestTaskStore:
         store._tasks["t-old"]["created_at"] = time.time() - 600
         failed = store.fail_orphans(timeout_seconds=300)
         assert failed == ["t-old"]
-        assert store.get("t-old")["state"] == protocol.STATE_FAILED
-        assert store.get("t-new")["state"] == protocol.STATE_SUBMITTED
+        assert store.get("t-old", peer="p")["state"] == protocol.STATE_FAILED
+        assert store.get("t-new", peer="p")["state"] == protocol.STATE_SUBMITTED
         # Second sweep does nothing (already terminal).
         assert store.fail_orphans(timeout_seconds=300) == []
 
@@ -490,9 +490,9 @@ class TestTaskStore:
         )
 
         assert pending is None
-        assert adapter.tasks.get(terminal["id"])["state"] == protocol.STATE_COMPLETED
-        assert adapter.tasks.get("t-live")["state"] == protocol.STATE_WORKING
-        assert adapter.tasks.get("t-within-reply-window")["state"] == protocol.STATE_WORKING
+        assert adapter.tasks.get(terminal["id"], "dev", "dev", peer="peer")["state"] == protocol.STATE_COMPLETED
+        assert adapter.tasks.get("t-live", peer="p")["state"] == protocol.STATE_WORKING
+        assert adapter.tasks.get("t-within-reply-window", peer="p")["state"] == protocol.STATE_WORKING
 
         adapter._pop_pending("t-live")
         assert adapter._fail_orphans_once() == ["t-live"]
@@ -543,7 +543,7 @@ class TestTaskStore:
 
         assert not thread.is_alive()
         assert result == [(protocol.STATE_COMPLETED, "reply")]
-        assert adapter.tasks.get("t-live")["state"] == protocol.STATE_COMPLETED
+        assert adapter.tasks.get("t-live", peer="peer")["state"] == protocol.STATE_COMPLETED
 
     def test_stream_disconnect_releases_active_request(self, monkeypatch):
         adapter, _base = _make_live_adapter(monkeypatch)
@@ -574,7 +574,7 @@ class TestTaskStore:
 
         adapter._rpc_message_stream(Handler(), 1, {}, "peer")
 
-        stored = adapter.tasks.get("t-live")
+        stored = adapter.tasks.get("t-live", peer="peer")
         assert stored["state"] == protocol.STATE_FAILED
         assert stored["reply"] == "[client disconnected]"
         assert "t-live" not in adapter._pending
@@ -586,20 +586,20 @@ class TestTaskStore:
         store.create("t2", "c2", "p")
         store.create("t3", "c1", "p")
         store.complete("t1", protocol.STATE_COMPLETED)
-        recs, _ = store.list(context_id="c1")
+        recs, _ = store.list(context_id="c1", peer="p")
         assert [r["task_id"] for r in recs] == ["t3", "t1"]
-        recs, _ = store.list(state=protocol.STATE_SUBMITTED)
+        recs, _ = store.list(state=protocol.STATE_SUBMITTED, peer="p")
         assert {r["task_id"] for r in recs} == {"t2", "t3"}
 
     def test_push_config_lifecycle(self):
         store = protocol.TaskStore()
         store.create("t1", "c1", "p")
-        cfg = store.set_push_config("t1", "https://example.com/hook")
+        cfg = store.set_push_config("t1", "https://example.com/hook", peer="p")
         assert cfg["configId"].startswith("cfg-")
         assert cfg["createdAt"]
         assert store.pop_push_url("t1") == "https://example.com/hook"
         assert store.pop_push_url("t1") == ""  # consumed
-        assert store.set_push_config("ghost", "https://x/") is None
+        assert store.set_push_config("ghost", "https://x/", peer="p") is None
 
 
 # ═════════════════════════════════════════════════════════════════════════════

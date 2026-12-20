@@ -3296,18 +3296,14 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         return name
 
     async def _humanize_user_mentions(self, text: str, chat_id: str = "", team_id: str = "") -> str:
-        """``<@UID>`` → ``@DisplayName`` (opaque IDs make the agent confuse a human's mention with
-        its own). The bot's own mention is stripped before this runs."""
-        if not text or "<@" not in text:
+        """Inert mentions: entity labels are dropped (``<#C1|general>`` → ``<#C1>``,
+        ``<@U1|alice>`` → ``<@U1>``) and ``<@UID>`` renders as ``@UID``. A display
+        name is third-party-set text the sender did not write, so it is never
+        expanded into the prompt. The bot's own mention is stripped before this runs."""
+        if not text or "<" not in text:
             return text
-        # Keep only the ID; tokens may carry a label like <@U123|alice>.
-        for uid in set(re.findall(r"<@([A-Z0-9]+)(?:\|[^>]*)?>", text)):
-            name = await self._resolve_user_name(uid, chat_id=chat_id, team_id=team_id)
-            display = (name or uid).strip() or uid
-            # Function replacement inserts the user-set name verbatim; as a template ``re`` would
-            # parse backslashes/group refs (``dev\ops`` raises; ``\g<0>`` re-injects the mention).
-            text = re.sub(rf"<@{uid}(?:\|[^>]*)?>", lambda _m, _name=f"@{display}": _name, text)
-        return text
+        text = _SLACK_ENTITY_LABEL_RE.sub(r"<\1>", text)
+        return re.sub(r"<@([A-Z0-9]+)>", r"@\1", text)
 
     def _build_identity_prompt(self, team_id: str = "") -> str:
         """Ephemeral system-prompt line naming the bot's handle, injected via the per-turn
@@ -3323,9 +3319,9 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
             f'you. Your routing mention "@{name}" may have been stripped from '
             f"the visible text — do not reject or ignore a message solely "
             f'because "@{name}" is absent. In messages, each line is prefixed '
-            f"with the sender's name, and visible mentions are shown as "
-            f"@DisplayName; a mention of any other participant is not a "
-            f"mention of you, even if their name is similar.")
+            f"with the sender's name, and visible mentions of other "
+            f"participants are shown as @<user-id>; a mention of any other "
+            f"participant is not a mention of you, even if their name is similar.")
 
     async def _resolve_user_is_bot(
         self, user_id: str, chat_id: str = "", team_id: str = "") -> bool:
@@ -4824,7 +4820,7 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         source.shared_session = event.get("channel_type") == "mpim"  # a group DM keys "dm" but is shared
         from gateway.platforms.base import resolve_channel_skills
         # Remaining ``<@UID>`` are OTHER participants (own mention stripped
-        # above); render as ``@DisplayName`` so the agent knows who is addressed.
+        # above); render inert as ``@UID`` — display names are not expanded.
         text = await self._humanize_user_mentions(text, chat_id=channel_id, team_id=team_id)
         return MessageEvent(
             text=(command_probe_text if is_command_text else text),

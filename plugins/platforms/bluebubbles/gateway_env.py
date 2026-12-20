@@ -17,7 +17,8 @@ ENV_OVERRIDES = (
             ("send_read_receipts", "BLUEBUBBLES_SEND_READ_RECEIPTS", "true", is_truthy_value),
             ("require_mention", "BLUEBUBBLES_REQUIRE_MENTION", "", truthy_token),
         ),
-        optional=(("mention_patterns", "BLUEBUBBLES_MENTION_PATTERNS", mention_patterns),),
+        optional=(("mention_patterns", "BLUEBUBBLES_MENTION_PATTERNS", mention_patterns),
+                  ("webhook_token", "BLUEBUBBLES_WEBHOOK_TOKEN")),
     ),
     home_step(Platform.BLUEBUBBLES, "BLUEBUBBLES_HOME_CHANNEL"),
 )

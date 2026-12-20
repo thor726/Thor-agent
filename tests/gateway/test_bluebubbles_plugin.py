@@ -781,3 +781,85 @@ class TestBlueBubblesAttachmentAuthorization:
 
         assert response.status == 200
         assert mark_read.await_count == (1 if verdict is True else 0)
+
+
+
+class TestBlueBubblesWebhookToken:
+    """Optional dedicated webhook token: password stops authenticating webhooks."""
+
+    def test_token_rides_in_register_url_not_password(self, monkeypatch):
+        adapter = _make_adapter(monkeypatch, webhook_token="hook-token")
+        assert adapter._webhook_auth_value == "hook-token"
+        assert "hook-token" in adapter._webhook_register_url
+        assert "secret" not in adapter._webhook_register_url
+        assert "secret" in adapter._legacy_webhook_register_url
+
+    def test_whitespace_token_is_unset(self, monkeypatch):
+        monkeypatch.delenv("BLUEBUBBLES_WEBHOOK_TOKEN", raising=False)
+        adapter = _make_adapter(monkeypatch, webhook_token="   ")
+        assert adapter.webhook_token == ""
+        assert adapter._webhook_auth_value == "secret"
+
+    @pytest.mark.asyncio
+    async def test_password_rejected_when_token_set(self, monkeypatch):
+        adapter = _make_adapter(monkeypatch, webhook_token="hook-token")
+        rejected = await adapter._handle_webhook(
+            _FakeBlueBubblesRequest({"type": "typing"}, password="secret"))
+        assert rejected.status == 401
+        accepted = await adapter._handle_webhook(
+            _FakeBlueBubblesRequest({"type": "typing"}, password="hook-token"))
+        assert accepted.status == 200
+
+    @pytest.mark.asyncio
+    async def test_password_still_works_without_token(self, monkeypatch):
+        monkeypatch.delenv("BLUEBUBBLES_WEBHOOK_TOKEN", raising=False)
+        adapter = _make_adapter(monkeypatch)
+        accepted = await adapter._handle_webhook(
+            _FakeBlueBubblesRequest({"type": "typing"}, password="secret"))
+        assert accepted.status == 200
+
+    def test_register_deletes_legacy_password_registration(self, monkeypatch):
+        adapter = _make_adapter(monkeypatch, webhook_token="hook-token")
+        deleted = []
+        adapter.client = TestBlueBubblesWebhookRegistration._mock_client(
+            get_response={"status": 200, "data": [
+                {"id": 1, "url": adapter._webhook_register_url},
+                {"id": 2, "url": adapter._legacy_webhook_register_url},
+            ]})
+
+        async def mock_delete(url, **_kw):
+            deleted.append(url)
+
+            class R:
+                status_code = 200
+
+                def raise_for_status(self):
+                    pass
+            return R()
+
+        adapter.client.delete = mock_delete
+        assert asyncio.run(adapter._register_webhook()) is True
+        assert len(deleted) == 1 and "/api/v1/webhook/2" in deleted[0]
+
+    def test_unregister_removes_current_and_legacy(self, monkeypatch):
+        adapter = _make_adapter(monkeypatch, webhook_token="hook-token")
+        deleted = []
+        adapter.client = TestBlueBubblesWebhookRegistration._mock_client(
+            get_response={"status": 200, "data": [
+                {"id": 1, "url": adapter._webhook_register_url},
+                {"id": 2, "url": adapter._legacy_webhook_register_url},
+            ]})
+
+        async def mock_delete(url, **_kw):
+            deleted.append(url)
+
+            class R:
+                status_code = 200
+
+                def raise_for_status(self):
+                    pass
+            return R()
+
+        adapter.client.delete = mock_delete
+        assert asyncio.run(adapter._unregister_webhook()) is True
+        assert len(deleted) == 2

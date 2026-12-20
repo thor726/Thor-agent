@@ -29,7 +29,8 @@ def test_a_resend_evicted_from_the_process_memory_is_still_a_retry(monkeypatch):
         task, _ = adapter._prepare_task({"tenant": "dev", "message": dict(first)}, "peer-x", agent=agent)
         assert task["status"]["state"] == protocol.STATE_COMPLETED
     assert len({seen[0], *seen[2:]}) == 1
-    log = protocol.load_conversation("ctx-evict", limit=0)
+    scoped = protocol.scoped_context_id("dev", "dev", "peer-x", "ctx-evict")
+    log = protocol.load_conversation(scoped, limit=0)
     assert [entry["role"] for entry in log].count("user") == 1
     # The resends never spent the context's turn budget: the next distinct message is turn 2.
-    assert adapter._turns.track("ctx-evict") == 2
+    assert adapter._turns.track(scoped) == 2

@@ -70,7 +70,7 @@ def _push(monkeypatch, url: str) -> None:
 
     adapter = A2AAdapter(PlatformConfig(enabled=True))
     adapter.tasks.create("t1", "c1", "peer")
-    assert adapter.tasks.set_push_config("t1", url) is not None
+    assert adapter.tasks.set_push_config("t1", url, peer="peer") is not None
     adapter._send_push_notification("t1", "c1", "done", protocol.STATE_COMPLETED)
 
 
@@ -123,7 +123,7 @@ def test_push_follows_the_owning_profiles_private_url_policy(monkeypatch, serve,
     finally:
         tokens.reset()
     adapter.tasks.create("t1", "c1", "peer")
-    adapter.tasks.set_push_config("t1", f"http://receiver.lan:{target.server_port}/hook")
+    adapter.tasks.set_push_config("t1", f"http://receiver.lan:{target.server_port}/hook", peer="peer")
 
     pusher = threading.Thread(target=adapter._send_push_notification,
                               args=("t1", "c1", "done", protocol.STATE_COMPLETED))

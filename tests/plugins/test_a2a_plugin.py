@@ -750,7 +750,7 @@ class TestReplyCapture:
 class TestTaskRpcHandlers:
     def test_tasks_get_unknown_uses_spec_error_code(self):
         adapter = _bare_adapter()
-        resp = adapter._rpc_tasks_get(1, {"taskId": "ghost"})
+        resp = adapter._rpc_tasks_get(1, {"taskId": "ghost"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
 
@@ -761,7 +761,7 @@ class TestTaskRpcHandlers:
         for _ in range(4):
             adapter._turns.track("ctx-loopy")
         adapter.tasks.create("task-c", "ctx-loopy", "peer")
-        resp = adapter._rpc_tasks_cancel(1, {"taskId": "task-c"})
+        resp = adapter._rpc_tasks_cancel(1, {"taskId": "task-c"}, "peer")
         assert resp["result"]["status"]["state"] == "TASK_STATE_CANCELED"
         # Turn counter went back to zero: next track() is turn 1.
         assert adapter._turns.track("ctx-loopy") == 1
@@ -770,12 +770,12 @@ class TestTaskRpcHandlers:
         adapter = _bare_adapter()
         adapter.tasks.create("task-t", "ctx-t", "peer")
         adapter.tasks.complete("task-t", protocol.STATE_COMPLETED, "done")
-        resp = adapter._rpc_tasks_cancel(1, {"taskId": "task-t"})
+        resp = adapter._rpc_tasks_cancel(1, {"taskId": "task-t"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_CANCELABLE
 
     def test_cancel_unknown_task(self):
         adapter = _bare_adapter()
-        resp = adapter._rpc_tasks_cancel(1, {"taskId": "ghost"})
+        resp = adapter._rpc_tasks_cancel(1, {"taskId": "ghost"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
     def test_tasks_list_filters_by_context(self):
@@ -783,7 +783,7 @@ class TestTaskRpcHandlers:
         adapter.tasks.create("t1", "ctx-a", "p")
         adapter.tasks.create("t2", "ctx-b", "p")
         adapter.tasks.complete("t1", protocol.STATE_COMPLETED, "x")
-        resp = adapter._rpc_tasks_list(1, {"contextId": "ctx-a"})
+        resp = adapter._rpc_tasks_list(1, {"contextId": "ctx-a"}, "p")
         tasks = resp["result"]["tasks"]
         assert [t["id"] for t in tasks] == ["t1"]
 
@@ -793,13 +793,13 @@ class TestTaskRpcHandlers:
             adapter.tasks.create(f"tl-{i}", "ctx-l", "p")
             adapter.tasks.complete(f"tl-{i}", protocol.STATE_COMPLETED, "x")
         resp = adapter._rpc_tasks_list(1, {
-            "contextId": "ctx-l", "status": "TASK_STATE_COMPLETED", "pageSize": 2})
+            "contextId": "ctx-l", "status": "TASK_STATE_COMPLETED", "pageSize": 2}, "p")
         result = resp["result"]
         assert len(result["tasks"]) == 2
         assert result["nextPageToken"] == "2"
         resp2 = adapter._rpc_tasks_list(1, {
             "contextId": "ctx-l", "status": "TASK_STATE_COMPLETED",
-            "pageSize": 2, "pageToken": result["nextPageToken"]})
+            "pageSize": 2, "pageToken": result["nextPageToken"]}, "p")
         assert len(resp2["result"]["tasks"]) == 2
         ids = {t["id"] for t in result["tasks"]} | {t["id"] for t in resp2["result"]["tasks"]}
         assert len(ids) == 4  # no overlap between pages
@@ -808,12 +808,12 @@ class TestTaskRpcHandlers:
     def test_push_config_create_unknown_task(self):
         adapter = _bare_adapter()
         resp = adapter._rpc_push_config_create(1, {
-            "taskId": "ghost", "pushNotificationConfig": {"url": "https://x/h"}})
+            "taskId": "ghost", "pushNotificationConfig": {"url": "https://x/h"}}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
     def test_push_config_create_requires_url(self):
         adapter = _bare_adapter()
-        resp = adapter._rpc_push_config_create(1, {"taskId": "t"})
+        resp = adapter._rpc_push_config_create(1, {"taskId": "t"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_INVALID_PARAMS
 
 
@@ -824,9 +824,9 @@ class TestTaskRpcHandlers:
         create_resp = adapter._rpc_push_config_create(1, {
             "taskId": "task-g2",
             "pushNotificationConfig": {"url": "https://example.com/hook"},
-        })
+        }, "peer")
         config_id = create_resp["result"]["configId"]
-        resp = adapter._rpc_push_config_get(1, {"taskId": "task-g2", "id": config_id})
+        resp = adapter._rpc_push_config_get(1, {"taskId": "task-g2", "id": config_id}, "peer")
         assert resp["result"]["configId"] == config_id
 
     def test_push_config_get_wrong_config_id_returns_error(self):
@@ -836,20 +836,20 @@ class TestTaskRpcHandlers:
         adapter._rpc_push_config_create(1, {
             "taskId": "task-g3",
             "pushNotificationConfig": {"url": "https://example.com/hook"},
-        })
-        resp = adapter._rpc_push_config_get(1, {"taskId": "task-g3", "id": "cfg-wrong"})
+        }, "peer")
+        resp = adapter._rpc_push_config_get(1, {"taskId": "task-g3", "id": "cfg-wrong"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
     def test_push_config_get_unknown_task(self):
         """Get for non-existent task returns not-found."""
         adapter = _bare_adapter()
-        resp = adapter._rpc_push_config_get(1, {"taskId": "ghost"})
+        resp = adapter._rpc_push_config_get(1, {"taskId": "ghost"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
     def test_push_config_get_requires_task_id(self):
         """Get without taskId returns invalid-params."""
         adapter = _bare_adapter()
-        resp = adapter._rpc_push_config_get(1, {})
+        resp = adapter._rpc_push_config_get(1, {}, "peer")
         assert resp["error"]["code"] == protocol.ERR_INVALID_PARAMS
 
 
@@ -857,14 +857,14 @@ class TestTaskRpcHandlers:
         """List returns empty array for a task with no push config."""
         adapter = _bare_adapter()
         adapter.tasks.create("task-l2", "ctx-l2", "peer")
-        resp = adapter._rpc_push_config_list(1, {"taskId": "task-l2"})
+        resp = adapter._rpc_push_config_list(1, {"taskId": "task-l2"}, "peer")
         assert resp["result"]["configs"] == []
 
 
     def test_push_config_delete_unknown_task(self):
         """Delete for non-existent task returns not-found."""
         adapter = _bare_adapter()
-        resp = adapter._rpc_push_config_delete(1, {"taskId": "ghost"})
+        resp = adapter._rpc_push_config_delete(1, {"taskId": "ghost"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
     def test_push_config_delete_by_config_id(self):
@@ -874,9 +874,9 @@ class TestTaskRpcHandlers:
         create_resp = adapter._rpc_push_config_create(1, {
             "taskId": "task-d2",
             "pushNotificationConfig": {"url": "https://example.com/hook"},
-        })
+        }, "peer")
         config_id = create_resp["result"]["configId"]
-        resp = adapter._rpc_push_config_delete(1, {"taskId": "task-d2", "id": config_id})
+        resp = adapter._rpc_push_config_delete(1, {"taskId": "task-d2", "id": config_id}, "peer")
         assert resp["result"]["deleted"] is True
 
     def test_push_config_delete_wrong_config_id(self):
@@ -886,8 +886,8 @@ class TestTaskRpcHandlers:
         adapter._rpc_push_config_create(1, {
             "taskId": "task-d3",
             "pushNotificationConfig": {"url": "https://example.com/hook"},
-        })
-        resp = adapter._rpc_push_config_delete(1, {"taskId": "task-d3", "id": "cfg-wrong"})
+        }, "peer")
+        resp = adapter._rpc_push_config_delete(1, {"taskId": "task-d3", "id": "cfg-wrong"}, "peer")
         assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
 
@@ -1198,7 +1198,7 @@ class TestInboundRoundTrip:
             assert protocol.metrics.tasks_failed == failed_before + 1
             assert protocol.metrics.tasks_completed == completed_before
             # The task store agrees.
-            rec = adapter.tasks.get(task["id"])
+            rec = adapter.tasks.get(task["id"], peer="ip:127.0.0.1")
             assert rec["state"] == "TASK_STATE_FAILED"
             await adapter.disconnect()
 
@@ -1608,7 +1608,7 @@ class TestMultiAgentRouting:
         assert [task["status"]["state"] for task in tasks] == [protocol.STATE_COMPLETED] * 5
         assert len(seen) == 5 and len(set(seen)) == 1
         assert persisted.count("user") == 1
-        assert adapter._turns.track("ctx-dev") == 2
+        assert adapter._turns.track(protocol.scoped_context_id("dev", "dev", "peer-x", "ctx-dev")) == 2
         # That track call was the second distinct turn; the third trips the guard as before.
         fresh = protocol.text_message(protocol.ROLE_USER, "again", context_id="ctx-dev")
         rejected, _ = adapter._prepare_task({"tenant": "dev", "message": fresh}, "peer-x", agent=agent)
@@ -1639,7 +1639,7 @@ class TestMultiAgentRouting:
         assert pending is None
         assert terminal["status"]["state"] == protocol.STATE_COMPLETED
         assert protocol.extract_text(terminal["artifacts"][0]) == "dev reply"
-        assert adapter.tasks.get(terminal["id"])["state"] == protocol.STATE_COMPLETED
+        assert adapter.tasks.get(terminal["id"], "dev", "dev", peer="peer-x")["state"] == protocol.STATE_COMPLETED
 
 
 class TestClientTenantAndDiscovery:
@@ -1757,10 +1757,10 @@ class TestV1SpecRegressionFixes:
         dev = adapter._agents["dev"]
         adapter.tasks.create("task-r", "ctx-r", "peer", *adapter._scope_for_agent(research))
         adapter.tasks.complete("task-r", protocol.STATE_COMPLETED, "secret")
-        assert adapter._rpc_tasks_get(1, {"id": "task-r", "tenant": "research"}, agent=research)["result"]["id"] == "task-r"
-        assert adapter._rpc_tasks_get(2, {"id": "task-r", "tenant": "dev"}, agent=dev)["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
-        assert adapter._rpc_tasks_cancel(3, {"id": "task-r", "tenant": "dev"}, agent=dev)["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
-        list_resp = adapter._rpc_tasks_list(4, {"tenant": "dev"}, agent=dev)
+        assert adapter._rpc_tasks_get(1, {"id": "task-r", "tenant": "research"}, "peer", agent=research)["result"]["id"] == "task-r"
+        assert adapter._rpc_tasks_get(2, {"id": "task-r", "tenant": "dev"}, "peer", agent=dev)["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
+        assert adapter._rpc_tasks_cancel(3, {"id": "task-r", "tenant": "dev"}, "peer", agent=dev)["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
+        list_resp = adapter._rpc_tasks_list(4, {"tenant": "dev"}, "peer", agent=dev)
         assert list_resp["result"]["tasks"] == []
 
     def test_push_config_is_tenant_scoped(self):
@@ -1779,9 +1779,9 @@ class TestV1SpecRegressionFixes:
         ok = adapter._rpc_push_config_create(1, {
             "taskId": "task-r", "tenant": "research",
             "pushNotificationConfig": {"url": "https://example.com/hook"},
-        }, agent=research)
+        }, "peer", agent=research)
         assert ok["result"]["configId"].startswith("cfg-")
-        hidden = adapter._rpc_push_config_get(2, {"taskId": "task-r", "tenant": "dev"}, agent=dev)
+        hidden = adapter._rpc_push_config_get(2, {"taskId": "task-r", "tenant": "dev"}, "peer", agent=dev)
         assert hidden["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
 
     def test_malformed_params_returns_jsonrpc_error_not_500(self, monkeypatch):
@@ -1969,3 +1969,73 @@ def test_load_conversation_skips_non_dict_lines(monkeypatch, tmp_path):
         f.write("42\n")
     convo = protocol.load_conversation("ctx-mixed")
     assert len(convo) == 1 and convo[0]["text"] == "hello"
+
+
+
+class TestPeerIsolation:
+    """Exact slug+tenant+peer scope: another peer (or the default route)
+    gets not-found for get/list/cancel/push-config/watch."""
+
+    def test_cross_peer_task_hidden(self):
+        adapter = _bare_adapter()
+        adapter.tasks.create("task-a", "ctx-a", "alice")
+        adapter.tasks.set_push_config("task-a", "https://example.com/hook", peer="alice")
+        assert adapter._rpc_tasks_get(1, {"taskId": "task-a"}, "alice")["result"]["id"] == "task-a"
+        for resp in (
+            adapter._rpc_tasks_get(2, {"taskId": "task-a"}, "bob"),
+            adapter._rpc_tasks_cancel(3, {"taskId": "task-a"}, "bob"),
+            adapter._rpc_push_config_get(4, {"taskId": "task-a"}, "bob"),
+            adapter._rpc_push_config_delete(6, {"taskId": "task-a"}, "bob"),
+            adapter._rpc_push_config_create(
+                7, {"taskId": "task-a",
+                    "pushNotificationConfig": {"url": "https://example.com/x"}}, "bob"),
+        ):
+            assert resp["error"]["code"] == protocol.ERR_TASK_NOT_FOUND
+        assert adapter._rpc_tasks_list(8, {}, "bob")["result"]["tasks"] == []
+        # Push-config list is empty (not an error) outside the peer scope.
+        assert adapter._rpc_push_config_list(5, {"taskId": "task-a"}, "bob")["result"]["configs"] == []
+        assert adapter.tasks.watch("task-a", peer="bob") is None
+        assert adapter.tasks.watch("task-a", peer="alice") is not None
+
+    def test_default_route_does_not_see_tenant_tasks(self):
+        adapter = _bare_adapter()
+        adapter.tasks.create("task-t", "ctx-t", "alice", "research", "research")
+        # Default route (empty slug/tenant), even as the same peer: hidden.
+        assert adapter._rpc_tasks_get(1, {"taskId": "task-t"}, "alice")["error"]["code"] \
+            == protocol.ERR_TASK_NOT_FOUND
+        assert adapter._rpc_tasks_list(2, {}, "alice")["result"]["tasks"] == []
+        assert adapter.tasks.get("task-t", peer="alice") is None
+        assert adapter.tasks.get("task-t", "research", "research", peer="alice") is not None
+
+    def test_scoped_session_id_separates_peers_same_context(self):
+        adapter = _bare_adapter()
+        captured = []
+
+        async def capture(event):
+            captured.append(event)
+
+        async def run():
+            adapter._loop = asyncio.get_running_loop()
+            adapter._message_handler = object()
+            adapter.handle_message = capture
+            params = {"message": protocol.text_message(
+                protocol.ROLE_USER, "hello", context_id="ctx-shared")}
+            _t1, pending_a = adapter._prepare_task(params, "alice")
+            _t2, pending_b = adapter._prepare_task(params, "bob")
+            await asyncio.sleep(0)
+            return pending_a, pending_b
+
+        pending_a, pending_b = asyncio.run(run())
+        try:
+            # Wire contextId stays raw; host session keys differ per peer.
+            assert pending_a["context_id"] == pending_b["context_id"] == "ctx-shared"
+            assert pending_a["scoped_id"] != pending_b["scoped_id"]
+            assert pending_a["scoped_id"].startswith("a2a-")
+            chat_ids = {event.source.chat_id for event in captured}
+            assert chat_ids == {pending_a["scoped_id"], pending_b["scoped_id"]}
+            rec = adapter.tasks.get(pending_a["task_id"], peer="alice")
+            assert rec["scoped_id"] == pending_a["scoped_id"]
+            assert rec["context_id"] == "ctx-shared"
+        finally:
+            adapter._pop_pending(pending_a["task_id"])
+            adapter._pop_pending(pending_b["task_id"])

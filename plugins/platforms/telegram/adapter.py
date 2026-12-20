@@ -311,7 +311,7 @@ from plugins.platforms.telegram.telegram_split import _strip_mdv2, quotable_text
 # MarkdownV2 has no table syntax, so pipe tables become bullet groups via convert_table_to_bullets().
 from gateway.platforms.helpers import (
     TABLE_SEPARATOR_RE as _TABLE_SEPARATOR_RE, caption_is_command, compile_mention_patterns, hand_off_split, hash_for_log,
-    prompt_id_counter, tag_safe_display_name)
+    inert_quoted, prompt_id_counter, tag_safe_display_name)
 
 # Internal safety bounds (not user knobs): no reconnect/teardown path may hang on a dead CLOSE-WAIT
 # socket PTB's polling task is blocked on in epoll.
@@ -5902,9 +5902,9 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
             title = getattr(venue, "title", None)
             address = getattr(venue, "address", None)
             if title:
-                parts.append(f"Venue: {title}")
+                parts.append(f"Venue: {inert_quoted(title)}")
             if address:
-                parts.append(f"Address: {address}")
+                parts.append(f"Address: {inert_quoted(address)}")
         parts += [
             f"latitude: {lat}", f"longitude: {lon}", f"Map: https://www.google.com/maps/search/?api=1&query={lat},{lon}",
             "Ask what they'd like to find nearby (restaurants, cafes, etc.) and any preferences."]

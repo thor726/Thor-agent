@@ -19,6 +19,10 @@ requires_env:
     prompt: "BlueBubbles server password"
     password: true
 optional_env:
+  - name: BLUEBUBBLES_WEBHOOK_TOKEN
+    description: "Dedicated webhook auth token (recommended: keeps the server password out of the registered webhook URL)"
+    prompt: "BlueBubbles webhook token (optional)"
+    password: true
   - name: BLUEBUBBLES_ALLOWED_USERS
     description: "Comma-separated iMessage addresses (phone/email) allowed to talk to the bot"
     prompt: "Allowed iMessage addresses (comma-separated)"

@@ -137,6 +137,13 @@ class BlueBubblesAdapter(BasePlatformAdapter):
         self.password = str(extra.get("password") or _get_scoped_secret("BLUEBUBBLES_PASSWORD", "") or "")
         if not self.password.strip():
             self.password = ""
+        # Optional dedicated webhook token: the registered webhook URL carries
+        # its auth value, so a separate token keeps the full-API server
+        # password out of that URL. Whitespace-only is unset (password fallback).
+        self.webhook_token = str(extra.get("webhook_token")
+                                 or _get_scoped_secret("BLUEBUBBLES_WEBHOOK_TOKEN", "") or "")
+        if not self.webhook_token.strip():
+            self.webhook_token = ""
         self.webhook_host = _extra_or_secret(extra, "webhook_host", "BLUEBUBBLES_WEBHOOK_HOST", DEFAULT_WEBHOOK_HOST)
         self.webhook_port = int(_extra_or_secret(extra, "webhook_port", "BLUEBUBBLES_WEBHOOK_PORT", str(DEFAULT_WEBHOOK_PORT)))
         path = str(_extra_or_secret(extra, "webhook_path", "BLUEBUBBLES_WEBHOOK_PATH", DEFAULT_WEBHOOK_PATH))
@@ -281,19 +288,30 @@ class BlueBubblesAdapter(BasePlatformAdapter):
         host = "localhost" if self.webhook_host in _LOCAL_HOSTS else self.webhook_host
         return f"http://{host}:{self.webhook_port}{self.webhook_path}"
 
-    def _webhook_register_url_with(self, password_param: str) -> str:
-        return f"{self._webhook_url}?password={password_param}" if self.password else self._webhook_url
+    @property
+    def _webhook_auth_value(self) -> str:
+        """Value inbound webhooks must present: the dedicated token when set
+        (the server password then stops working), else the password."""
+        return getattr(self, "webhook_token", "") or self.password
+
+    def _webhook_register_url_with(self, auth_param: str) -> str:
+        return f"{self._webhook_url}?password={auth_param}" if auth_param else self._webhook_url
 
     @property
     def _webhook_register_url(self) -> str:
-        """Registered webhook URL with the password as a query param: BlueBubbles posts to the exact
+        """Registered webhook URL with the auth value as a query param: BlueBubbles posts to the exact
         registered URL and cannot set custom headers, so this is the only way to authenticate inbound
         webhooks without disabling auth."""
+        return self._webhook_register_url_with(quote(self._webhook_auth_value, safe=""))
+
+    @property
+    def _legacy_webhook_register_url(self) -> str:
+        """Pre-token registration URL (server password); only used to clean it up."""
         return self._webhook_register_url_with(quote(self.password, safe=""))
 
     @property
     def _webhook_register_url_for_log(self) -> str:
-        return self._webhook_register_url_with("***")
+        return self._webhook_register_url_with("***" if self._webhook_auth_value else "")
 
     async def _find_registered_webhooks(self, url: str) -> list:
         """Return list of BB webhook entries matching *url*."""
@@ -311,6 +329,7 @@ class BlueBubblesAdapter(BasePlatformAdapter):
         webhook_url, log_url = self._webhook_register_url, self._webhook_register_url_for_log
         if await self._find_registered_webhooks(webhook_url):
             logger.info("[bluebubbles] webhook already registered: %s", log_url)
+            await self._delete_legacy_webhook_registrations()
             return True
         try:
             res = await self._api_post("/api/v1/webhook",
@@ -318,6 +337,7 @@ class BlueBubblesAdapter(BasePlatformAdapter):
             status = res.get("status", 0)
             if 200 <= status < 300:
                 logger.info("[bluebubbles] webhook registered with server: %s", log_url)
+                await self._delete_legacy_webhook_registrations()
                 return True
             logger.warning("[bluebubbles] webhook registration returned status %s: %s", status, res.get("message"))
             return False
@@ -325,16 +345,33 @@ class BlueBubblesAdapter(BasePlatformAdapter):
             logger.warning("[bluebubbles] failed to register webhook with server: %s", _safe_error(exc, self.server_url))
             return False
 
+    async def _delete_legacy_webhook_registrations(self) -> None:
+        """With a dedicated token set, drop the old password-bearing registration
+        so the server password stops riding in a registered URL. Best-effort."""
+        token = getattr(self, "webhook_token", "")
+        if not token or not self.password or token == self.password or not self.client:
+            return
+        with suppress(Exception):
+            for wh in await self._find_registered_webhooks(self._legacy_webhook_register_url):
+                if wh_id := wh.get("id"):
+                    (await self.client.delete(self._api_url(f"/api/v1/webhook/{wh_id}"))).raise_for_status()
+
     async def _unregister_webhook(self) -> bool:
-        """Remove *all* registrations matching our URL (cleans up crash duplicates)."""
+        """Remove *all* registrations matching our URL (cleans up crash duplicates,
+        plus the legacy password URL when a dedicated token is set)."""
         if not self.client:
             return False
         removed = False
+        urls = [self._webhook_register_url]
+        token = getattr(self, "webhook_token", "")
+        if token and self.password and token != self.password:
+            urls.append(self._legacy_webhook_register_url)
         try:
-            for wh in await self._find_registered_webhooks(self._webhook_register_url):
-                if wh_id := wh.get("id"):
-                    (await self.client.delete(self._api_url(f"/api/v1/webhook/{wh_id}"))).raise_for_status()
-                    removed = True
+            for url in urls:
+                for wh in await self._find_registered_webhooks(url):
+                    if wh_id := wh.get("id"):
+                        (await self.client.delete(self._api_url(f"/api/v1/webhook/{wh_id}"))).raise_for_status()
+                        removed = True
             if removed:
                 logger.info("[bluebubbles] webhook unregistered: %s", self._webhook_register_url_for_log)
         except Exception as exc:
@@ -591,7 +628,7 @@ class BlueBubblesAdapter(BasePlatformAdapter):
     async def _handle_webhook(self, request):
         from aiohttp import web
 
-        if not secrets_match(self._webhook_token(request), self.password):
+        if not secrets_match(self._webhook_token(request), self._webhook_auth_value):
             return web.json_response({"error": "unauthorized"}, status=401)
         try:
             payload = self._parse_webhook_body(await request.read())

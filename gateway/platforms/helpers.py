@@ -128,6 +128,14 @@ def tag_safe_display_name(value: Any) -> str:
     return " ".join("".join(ch for ch in text if ch not in "[]|").split())
 
 
+def inert_quoted(value: Any, max_chars: int = 240) -> str:
+    """One JSON-quoted line for text the sender did not write (sticker keywords, venue
+    names, vCard fields): whitespace collapses to one line and the quotes keep the
+    value from closing a bracketed note or opening a fake turn. Capped at
+    ``max_chars`` so a hostile field cannot flood the prompt."""
+    return json.dumps(" ".join(str(value or "").split())[:max_chars], ensure_ascii=False)
+
+
 def display_width(text: str) -> int:
     """Terminal-style display columns: East-Asian wide/full-width characters count as two.
     Chat clients clip button labels by rendered width, not by codepoints, so a 25-character

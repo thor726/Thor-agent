@@ -14,6 +14,14 @@ from gateway.config import Platform
 
 logger = logging.getLogger(__name__)
 
+# Peer-agent turns are untrusted input: their ``@file:``-style references must
+# stay literal, never expand against this host's workspace.
+_A2A_PLATFORMS = frozenset({"a2a", "a2a-platform"})
+
+
+def _is_a2a_platform(value) -> bool:
+    return str(getattr(value, "value", value) or "").strip().lower() in _A2A_PLATFORMS
+
 
 async def expand_references(text, *, cwd, context_length, plugins=True):
     """``(text, refusal)``: the expanded text, or the refusal when the injection was refused. A failed
@@ -46,6 +54,8 @@ def _inbound_cwd(runner, source):
 
 async def inbound_references(runner, source, session_key, text):
     """``expand_references`` for an inbound turn: a local session's policy cwd, else the terminal cwd."""
+    if _is_a2a_platform(getattr(source, "platform", None)):
+        return text, None
     try:
         cwd = _inbound_cwd(runner, source)
         context_length = await runner._inbound_model_context_length(source, session_key)
@@ -62,6 +72,8 @@ async def turn_references(runner, event, source, session_key, text):
     execution, and the returned text, the stored user row, is ``text`` with the same attached
     context, as a typed turn stores it: later turns still read the content. A refused local turn
     leaves its refusal on ``event`` for the prepare step to answer with."""
+    if _is_a2a_platform(getattr(source, "platform", None)):
+        return text
     from gateway.session_cli_turn import cli_turn, rebind_api_text
     api_text = cli_turn(event.message_id).get('api_text')
     target = text if api_text is None else api_text
@@ -88,7 +100,11 @@ async def managed_turn_text(authority, row, policy):
     workspace. Built-in kinds only for a bypass session, which loads no plugins; the context length
     is the frozen policy's, never the profile file a bypass session must not read. ``None`` text means
     the admitted text as committed."""
-    text = (row.get('payload') or {}).get('text')
+    payload = row.get('payload') or {}
+    if any(_is_a2a_platform(v) for v in (getattr(policy, "platform", None),
+                                          payload.get('platform'), row.get('platform'))):
+        return None, None
+    text = payload.get('text')
     if not isinstance(text, str) or "@" not in text:
         return None, None
     try:

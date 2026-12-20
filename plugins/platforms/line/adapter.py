@@ -42,9 +42,9 @@ from gateway.platforms._shared import (
 from gateway.platforms.base import (
     gateway_trust_env, BasePlatformAdapter, SendResult, describe_proxy_error, env_proxy_for_redaction,
     cache_audio_from_bytes_async, cache_document_from_bytes_async, cache_image_from_bytes_async,
-    cache_video_from_bytes_async,
+    cache_video_from_bytes_async, read_httpx_body_with_limit,
 )
-from gateway.platforms.helpers import MessageDeduplicator, cancel_task
+from gateway.platforms.helpers import MessageDeduplicator, cancel_task, inert_quoted
 from gateway.platforms.event import MessageEvent, MessageType
 from gateway.config import Platform
 
@@ -196,17 +196,31 @@ class RequestCache:
         self._transition(request_id, {State.READY, State.ERROR}, State.DELIVERED)
 
 
-# LINE source type → (id key, normalized chat_type)
-_SOURCE_KINDS = {"group": ("groupId", "group"), "room": ("roomId", "room"), "user": ("userId", "dm")}
+# LINE source type → (id key, normalized chat_type, id prefix)
+_SOURCE_KINDS = {"group": ("groupId", "group", "C"), "room": ("roomId", "room", "R"),
+                 "user": ("userId", "dm", "U")}
+# Loose shape only (prefix + bounded token): real ids are 33 chars, but the
+# gate's job is keeping attacker-shaped values out of session keys / reply
+# routing, not re-implementing LINE's id minting.
+_LINE_ID_RE = re.compile(r"^[UCR][A-Za-z0-9_-]{1,127}$")
+
+
+def _valid_line_id(value: Any, prefix: str = "") -> bool:
+    return (isinstance(value, str) and bool(_LINE_ID_RE.match(value))
+            and (not prefix or value.startswith(prefix)))
 
 
 def _resolve_chat(source: dict[str, Any]) -> tuple[str, str]:
     """Return ``(chat_id, chat_type)`` from a LINE event ``source`` block (user/group/room).
 
-    Source: PR #21023 (perng), unchanged.
+    An id that fails the shape/prefix check resolves to ``""`` so every
+    downstream gate (allowlist, reply token, session key) fails closed.
     """
     kind = _SOURCE_KINDS.get((source or {}).get("type", ""))
-    return ("", "dm") if kind is None else (source.get(kind[0], ""), kind[1])
+    if kind is None:
+        return "", "dm"
+    chat_id = source.get(kind[0], "")
+    return (chat_id if _valid_line_id(chat_id, kind[2]) else ""), kind[1]
 
 
 def _allowed_for_source(
@@ -215,10 +229,12 @@ def _allowed_for_source(
 
     See #18153.
     """
+    sid, chat_type = _resolve_chat(source)
+    if not sid:  # malformed/missing id fails closed even under allow_all
+        return False
     if allow_all:
         return True
-    sid, chat_type = _resolve_chat(source)
-    return bool(sid) and sid in {"dm": user_ids, "group": group_ids, "room": room_ids}[chat_type]
+    return sid in {"dm": user_ids, "group": group_ids, "room": room_ids}[chat_type]
 
 
 class _LineClient:
@@ -261,11 +277,12 @@ class _LineClient:
 
     async def fetch_content(self, message_id: str) -> bytes:
         async with self._session(30.0) as session:
-            url = LINE_CONTENT_URL_FMT.format(message_id=message_id)
+            url = LINE_CONTENT_URL_FMT.format(message_id=_urlquote(str(message_id), safe=""))
             async with session.get(url, headers={"Authorization": f"Bearer {self._token}"}) as resp:
                 if resp.status >= 400:
                     raise RuntimeError(f"LINE content {resp.status}")
-                return await resp.read()
+                return await read_httpx_body_with_limit(
+                    resp, media_type="media", body=resp.content.iter_chunked(65536))
 
     async def get_bot_user_id(self) -> Optional[str]:
         """Fetch this channel's own userId so we can filter self-messages."""
@@ -546,7 +563,8 @@ class LineAdapter(BasePlatformAdapter):
         reply_token = event.get("replyToken", "")
         source = event.get("source") or {}
         chat_id, chat_type = _resolve_chat(source)
-        user_id = source.get("userId", "") or chat_id
+        raw_user_id = source.get("userId", "")
+        user_id = raw_user_id if _valid_line_id(raw_user_id, "U") else chat_id
         if chat_id and reply_token:  # stash the reply token for outbound use
             self._reply_tokens[chat_id] = (reply_token, time.time() + LINE_REPLY_TOKEN_TTL_SECONDS)
         media_urls: list[str] = []
@@ -560,11 +578,14 @@ class LineAdapter(BasePlatformAdapter):
                 media_urls, media_types = [local_path], [media_type]
             text = f"[{msg_type}]"
         elif msg_type == "sticker":
-            text = f"[sticker: {', '.join(msg['keywords'])}]" if msg.get("keywords") else "[sticker]"
+            keywords = msg.get("keywords") or []
+            text = (f"[sticker: {inert_quoted(', '.join(str(k) for k in keywords))}]"
+                    if keywords else "[sticker]")
         elif msg_type == "location":
-            text = f"[location: {msg.get('title', '')} {msg.get('address', '')}]".strip()
+            bits = [inert_quoted(v) for v in (msg.get("title"), msg.get("address")) if v]
+            text = f"[location: {' '.join(bits)}]" if bits else "[location]"
         else:
-            text = f"[unsupported message type: {msg_type}]"
+            text = f"[unsupported message type: {inert_quoted(msg_type)}]"
         if chat_type == "dm" and self._client:  # best-effort typing indicator (DM only)
             asyncio.create_task(self._client.loading(chat_id))
         source_obj = self.build_source(
