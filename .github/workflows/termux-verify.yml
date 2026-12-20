@@ -168,10 +168,10 @@ jobs:
           # release with Termux promotes, that release does not exist yet:
           # report and pass, but once it exists the indexes must answer.
           base="https://github.com/$GITHUB_REPOSITORY/releases/download/apt-stable"
-          if ! curl --fail --silent --show-error "$base/Release" -o /tmp/apt-release; then
+          if ! curl --fail --location --silent --show-error "$base/Release" -o /tmp/apt-release; then
             echo "::notice::apt-stable channel not published yet; flat APT check skipped."
             exit 0
           fi
           grep -q '^Suite: thor-stable$' /tmp/apt-release
-          curl --fail --silent --show-error "$base/Packages" -o /tmp/apt-packages
+          curl --fail --location --silent --show-error "$base/Packages" -o /tmp/apt-packages
           printf 'FLAT_APT_OK\n'
