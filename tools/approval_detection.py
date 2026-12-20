@@ -417,12 +417,26 @@ def _hardline_fallback(command: str) -> str | None:
 
 
 def hardline_scan_incomplete(command: str) -> bool:
-    """True when the hardline scan of *command* ran out of budget before reading all of it."""
+    """True when the hardline scan ran out of budget, or the command may expand
+    text as a prompt string (``${name@P}`` / PS4 under ``set -x``): prompt
+    escapes decode and command substitution then runs, so the text is unread."""
     complete = _parser_budget.recorded_scan(command)
     if complete is None:
         detect_hardline_command(command)
         complete = _parser_budget.recorded_scan(command)
-    return complete is False
+    return complete is False or _may_expand_prompt_string(command)
+
+
+_QUOTE_CHARS = str.maketrans("", "", "'\"\\")
+
+
+def _may_expand_prompt_string(command: str) -> bool:
+    return any(_names_prompt_expansion(text) for text in (command, expand_ansi_c_quotes(command)))
+
+
+def _names_prompt_expansion(command: str) -> bool:
+    text = command.replace("\\\n", "")
+    return "@P}" in text or "PS4" in text.translate(_QUOTE_CHARS)
 
 
 def _detect_hardline_command(command: str) -> tuple:
@@ -858,11 +872,19 @@ DANGEROUS_PATTERNS = [
     (_CMDPOS + r'yarn\s+' + _PKG_OPTS + r'(?:global\s+)?(?:uninstall|remove)\b', "package manager uninstall"),
     (_CMDPOS + r'pip(?:3)?\s+' + _PKG_OPTS + r'uninstall\b', "package manager uninstall"),
     (_CMDPOS + r'brew\s+' + _PKG_OPTS + r'(?:uninstall|remove|rm)\b', "package manager uninstall"),
+    # Powering off another machine over ssh prompts (matcher in approval_remote_power).
+    (r'ssh host poweroff', "shut down or reboot a remote host (ssh)"),
+    # Container escape surface: host root/home/docker.sock mounts and privileged mode.
+    (_CMDPOS + r'(?:docker|podman)\s+(?:run|create)\b[^\n]*?(?:--privileged\b|(?:-v|--volume)(?:=|\s+)[\'"]?/(?::|\s|$)|(?:-v|--volume)(?:=|\s+)[\'"]?(?:~|\$HOME)(?:/|:|\s|$)|--mount\b[^\n]*?source=/(?:,|\s|$)|docker\.sock)',
+     "container with privileged mode or host root/home/docker.sock mount"),
 ]
 
 
 _PIPE_REMOTE_TO_SHELL_DESCRIPTION = "pipe remote content to shell"
+from tools.approval_remote_power import SshRemotePowerMatcher as _SshRemotePowerMatcher
+
 _CUSTOM_MATCHERS = {
+    "shut down or reboot a remote host (ssh)": _SshRemotePowerMatcher,
     _PIPE_REMOTE_TO_SHELL_DESCRIPTION: _PipeRemoteToShellMatcher,
     _WMIC_SHADOW_DELETE_DESCRIPTION: WmicShadowDeleteMatcher,
     _DEV_TCP_REDIRECT_DESCRIPTION: _DevSocketRedirectMatcher,

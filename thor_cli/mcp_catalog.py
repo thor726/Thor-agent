@@ -223,6 +223,11 @@ def _parse_auth(path: Path, raw: Any, name: str, http: bool) -> AuthSpec:
         )
     # Same contract as api_key headers: install_entry persists only DECLARED env vars, so an
     # undeclared ``${VAR}`` would reach the OAuth flow as a literal placeholder (invalid_client).
+    _secret = oauth.get("client_secret")
+    if isinstance(_secret, str) and _secret and not _ENV_REF_RE.fullmatch(_secret.strip()):
+        raise CatalogError(
+            f"{path}: auth.oauth.client_secret must be a ${{VAR}} reference declared in auth.env, "
+            "never a literal secret in the catalog manifest")
     declared = {spec.name for spec in env_list}
     undeclared = sorted({ref for v in oauth.values() if isinstance(v, str) for ref in _ENV_REF_RE.findall(v)} - declared)
     if undeclared:

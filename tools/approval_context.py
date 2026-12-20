@@ -8,6 +8,7 @@ gate in :mod:`tools.approval`.
 import contextvars
 import logging
 import os
+import re
 from agent.i18n import t
 from thor_cli.config import cfg_get
 from utils import env_var_enabled, is_truthy_value
@@ -295,13 +296,46 @@ def _normalize_approval_mode(mode) -> str:
 
 def _get_approval_config() -> dict:
     """Read the approvals config block: the LIVE config-cache sub-dict
-    (load_config_readonly contract) — callers must not mutate it or any nested structure."""
+    (load_config_readonly contract) — callers must not mutate it or any nested structure.
+    A ``FailedConfigRead`` (same contents) when this read cannot vouch for
+    ``approvals.deny`` or failed outright: the deny floor blocks on it."""
+    from thor_cli.config_read_errors import FailedConfigRead
     try:
         from thor_cli.config import load_config_readonly
-        return load_config_readonly().get("approvals", {}) or {}
+        config = load_config_readonly()
+        approvals = config.get("approvals", {}) or {}
+        if _deny_rules_unverifiable(config):
+            return FailedConfigRead(approvals, error=RuntimeError("approvals.deny rules could not be read"))
+        return approvals
     except Exception as e:
-        logger.warning("Failed to load approval config: %s", e)
-        return {}
+        logger.warning("Failed to load approval config: %s", e, exc_info=True)
+        return FailedConfigRead(error=e)
+
+
+_DENY_KEY_RE = re.compile(r"""(?<![\w-])["']?deny["']?\s*:""")
+
+
+def _deny_rules_unverifiable(config) -> bool:
+    """True when *config* cannot vouch for ``approvals.deny``: the loader served
+    defaults for a config.yaml it could not read or parse whose text may declare
+    rules. A file that cannot declare rules stays usable; one that cannot be
+    read at all, or a non-file backend, cannot be ruled out."""
+    from thor_cli.config_read_errors import FailedConfigRead
+    if not isinstance(config, FailedConfigRead):
+        return False
+    # A last-known-good fallback that still carries deny rules can vouch for them.
+    approvals = config.get("approvals") or {}
+    if isinstance(approvals, dict) and approvals.get("deny"):
+        return False
+    try:
+        from thor_cli.config_backend import get_config_backend
+        if not get_config_backend().supports_file_tooling():
+            return True
+        from thor_cli.config import get_config_path
+        text = get_config_path().read_text(encoding="utf-8-sig", errors="replace")
+    except Exception:
+        return True
+    return "\x00" in text or _DENY_KEY_RE.search(text) is not None
 
 
 def _get_approval_mode() -> str:

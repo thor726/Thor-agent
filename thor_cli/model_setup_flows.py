@@ -846,7 +846,7 @@ def _model_flow_anthropic(config, current_model=""):
                     source_suffix = format_secret_source_suffix(var)
                     if source_suffix:
                         break
-            print(f"  Anthropic credentials: {existing_key[:12]}... ✓{source_suffix}")
+            print(f"  Anthropic credentials: configured ✓{source_suffix}")
         elif cc_available:
             print("  Claude Code credentials: ✓ (auto-detected)")
         print()

@@ -28,11 +28,14 @@ const TYPES = {
 };
 
 http.createServer((req, res) => {
-  const url = decodeURIComponent(req.url.split("?")[0]);
+  let url;
+  try { url = decodeURIComponent(req.url.split("?")[0]); }
+  catch { res.writeHead(400).end("bad request"); return; }
   let file = path.join(ROOT, url === "/" ? "/index.html" : url);
 
-  // Refuse to serve outside the root even if the path walks up.
-  if (!file.startsWith(ROOT)) { res.writeHead(403).end("forbidden"); return; }
+  // Refuse to serve outside the root even if the path walks up. Compare with a
+  // separator so a sibling sharing the root prefix is not mistaken for inside.
+  if (file !== ROOT && !file.startsWith(path.join(ROOT, path.sep))) { res.writeHead(403).end("forbidden"); return; }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
   if (!fs.existsSync(file)) { res.writeHead(404).end("not found"); return; }
 
@@ -47,6 +50,6 @@ http.createServer((req, res) => {
     "Accept-Ranges": "bytes",
   });
   fs.createReadStream(file).pipe(res);
-}).listen(PORT, () => {
-  console.log(`scrollcraft: ${ROOT}\n  http://localhost:${PORT}`);
+}).listen(PORT, "127.0.0.1", () => {
+  console.log(`scrollcraft: ${ROOT}\n  http://127.0.0.1:${PORT}`);
 });

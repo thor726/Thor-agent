@@ -101,6 +101,12 @@ _CGNAT_NETWORK = ipaddress.ip_network("100.64.0.0/10")
 # answer an IPv4 name (on the reporting macOS host, fake-IP TUN DNS returns it alongside the
 # plain address). ``ip.ipv4_mapped`` does not read it; ``_embedded_ipv4`` handles it explicitly.
 _IPV4_TRANSLATED_NETWORK = ipaddress.ip_network("::ffff:0:0:0/96")
+# NAT64 well-known prefix: DNS64 answers embed the IPv4; classify by the embedded address.
+_NAT64_WELL_KNOWN_NETWORK = ipaddress.ip_network("64:ff9b::/96")
+# Forms only the metadata floor reads: local-use NAT64, IPv4-compatible (6to4/Teredo via ipaddress).
+_NAT64_LOCAL_USE_NETWORK = ipaddress.ip_network("64:ff9b:1::/48")
+_IPV4_COMPATIBLE_NETWORK = ipaddress.ip_network("::/96")
+_NAT64_LOCAL_USE_PREFIX_LENGTHS = (48, 56, 64, 96)
 
 # IPv6 special-use ranges that are not general-purpose public destinations but that ipaddress
 # reports as global on some or all supported Python versions (fec0::/10 and 2001:20::/28 on every
@@ -337,14 +343,41 @@ def _embedded_ipv4(ip: _IPAddress) -> _IPAddress:
     if isinstance(ip, ipaddress.IPv6Address):
         if ip.ipv4_mapped is not None:
             return ip.ipv4_mapped
-        if ip in _IPV4_TRANSLATED_NETWORK:
+        if ip in _IPV4_TRANSLATED_NETWORK or ip in _NAT64_WELL_KNOWN_NETWORK:
             return ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return ip
 
 
-def _is_always_blocked_ip(ip: _IPAddress) -> bool:
+def _rfc6052_ipv4(ip, prefix_len: int):
+    value = int(ip)
+    if prefix_len == 96:
+        return ipaddress.IPv4Address(value & 0xFFFFFFFF)
+    without_u_octet = (value >> 64) << 56 | (value & ((1 << 56) - 1))
+    return ipaddress.IPv4Address((without_u_octet >> (88 - prefix_len)) & 0xFFFFFFFF)
+
+
+def _floor_ipv4_readings(ip) -> list:
+    """*ip* unwrapped plus every IPv4 it carries as 6to4, Teredo, IPv4-compatible
+    or local-use NAT64, for the metadata floor."""
     ip = _embedded_ipv4(ip)
-    return ip in _ALWAYS_BLOCKED_IPS or any(ip in net for net in _ALWAYS_BLOCKED_NETWORKS)
+    readings = [ip]
+    if isinstance(ip, ipaddress.IPv6Address):
+        if ip.sixtofour is not None:
+            readings.append(ip.sixtofour)
+        if ip.teredo is not None:
+            readings.extend(ip.teredo)
+        if ip in _IPV4_COMPATIBLE_NETWORK:
+            readings.append(_rfc6052_ipv4(ip, 96))
+        if ip in _NAT64_LOCAL_USE_NETWORK:
+            readings.extend(_rfc6052_ipv4(ip, n) for n in _NAT64_LOCAL_USE_PREFIX_LENGTHS)
+    return readings
+
+
+def _is_always_blocked_ip(ip: _IPAddress) -> bool:
+    return any(
+        addr in _ALWAYS_BLOCKED_IPS or any(addr in net for net in _ALWAYS_BLOCKED_NETWORKS)
+        for addr in _floor_ipv4_readings(ip)
+    )
 
 
 def _is_declared_fake_ip(ip: _IPAddress) -> bool:
@@ -493,7 +526,7 @@ class SSRFConnectionBlocked(ValueError):
     """Raised when connect-time DNS resolution violates the URL safety policy."""
 
 
-def _resolved_http_connect_ips(host: str, port: int, scheme: str) -> list[str]:
+def _resolved_http_connect_ips(host: str, port: int, scheme: str, *, public_only: bool = False) -> list[str]:
     """Resolve and validate *host* at TCP-connect time; return dialable IP strings. Closes the
     DNS-rebinding gap between pre-flight validation and connect for direct httpx clients. The
     result is capped at ``_MAX_SSRF_CONNECT_IPS``, but EVERY answer is validated."""
@@ -502,7 +535,7 @@ def _resolved_http_connect_ips(host: str, port: int, scheme: str) -> list[str]:
         raise SSRFConnectionBlocked("Blocked request with empty hostname")
     if hostname in _BLOCKED_HOSTNAMES:
         raise SSRFConnectionBlocked(f"Blocked request to internal hostname: {hostname}")
-    allow_private = _global_allow_private_urls() or _allows_private_ip_resolution(hostname, scheme)
+    allow_private = not public_only and (_global_allow_private_urls() or _allows_private_ip_resolution(hostname, scheme))
     try:
         addr_info = _getaddrinfo(hostname, port)
     except socket.gaierror as exc:
@@ -513,6 +546,8 @@ def _resolved_http_connect_ips(host: str, port: int, scheme: str) -> list[str]:
             raise SSRFConnectionBlocked(
                 f"Blocked request - unparseable IP address {raw!r} for hostname {hostname}"
             ) from ValueError(f"{ip_str!r} does not appear to be an IPv4 or IPv6 address")
+        if public_only and any(_is_blocked_ip(addr) or not addr.is_global for addr in _floor_ipv4_readings(ip)):
+            raise SSRFConnectionBlocked("File transfers require public addresses")
         reason = _resolved_ip_block_reason(ip, allow_private)
         if reason is not None:
             raise SSRFConnectionBlocked(f"Blocked request to {reason} during connect: {hostname} -> {ip_str}")
@@ -528,13 +563,14 @@ class _SSRFGuardedBackendBase:
     Host/SNI stay on the original hostname; Unix sockets are refused outright. Candidate IPs are
     tried in order and the last connect error is re-raised so callers see the real failure."""
 
-    def __init__(self, backend: Any, schemes_by_origin_var: Any):
+    def __init__(self, backend: Any, schemes_by_origin_var: Any, *, public_only: bool = False):
         self._backend = backend
         self._schemes_by_origin_var = schemes_by_origin_var
+        self._public_only = public_only
 
     def _connect_ips(self, host: str, port: int) -> list[str]:
         scheme = self._schemes_by_origin_var.get({}).get((host, port)) or ("https" if port == 443 else "http")
-        return _resolved_http_connect_ips(host, port, scheme)
+        return _resolved_http_connect_ips(host, port, scheme, public_only=self._public_only)
 
     @staticmethod
     def _connect_errors() -> tuple:
@@ -552,9 +588,9 @@ class _SSRFGuardedBackendBase:
 
 
 class _SSRFGuardedAsyncNetworkBackend(_SSRFGuardedBackendBase):
-    def __init__(self, schemes_by_origin_var: Any):
+    def __init__(self, schemes_by_origin_var: Any, *, public_only: bool = False):
         from httpcore._backends.auto import AutoBackend
-        super().__init__(AutoBackend(), schemes_by_origin_var)
+        super().__init__(AutoBackend(), schemes_by_origin_var, public_only=public_only)
 
     async def connect_tcp(self, host: str, port: int, timeout: float | None = None,
                           local_address: str | None = None, socket_options: Any = None) -> Any:
@@ -575,9 +611,9 @@ class _SSRFGuardedAsyncNetworkBackend(_SSRFGuardedBackendBase):
 
 
 class _SSRFGuardedNetworkBackend(_SSRFGuardedBackendBase):
-    def __init__(self, schemes_by_origin_var: Any):
+    def __init__(self, schemes_by_origin_var: Any, *, public_only: bool = False):
         from httpcore._backends.sync import SyncBackend
-        super().__init__(SyncBackend(), schemes_by_origin_var)
+        super().__init__(SyncBackend(), schemes_by_origin_var, public_only=public_only)
 
     def connect_tcp(self, host: str, port: int, timeout: float | None = None,
                     local_address: str | None = None, socket_options: Any = None) -> Any:
