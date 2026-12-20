@@ -338,7 +338,7 @@ import {
   });
 
   assert.equal(event.mediaType, 'location');
-  assert.equal(event.body, '[Location: HQ 41.015,28.979]');
+  assert.equal(event.body, '[Location: "HQ" 41.015,28.979]');
   assert.deepEqual(event.nativeMetadata.location, {
     name: 'HQ',
     address: '',
