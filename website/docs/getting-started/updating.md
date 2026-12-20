@@ -121,6 +121,16 @@ thor config set updates.check false
 
 This suppresses both cached update notices and passive update-check network requests. The default is `true`. Explicit `thor update --check` and `thor update` still work; this setting does not control the Desktop application's updater.
 
+### Startup update offer
+
+When you open `thor` in a terminal and a newer version is available, Thor offers three choices before chat starts: **Update now**, **Later**, and **Don't show again until the next version**. Pick with the arrow keys and Enter, or by number, like `thor setup`.
+
+- **Update now** runs the same update as `thor update`, then starts chat on the new version.
+- **Later** stores nothing: the offer appears again on every launch until you update.
+- **Don't show again until the next version** remembers only this version in `updates.skipped_version`; the next version is offered again. A successful `thor update` clears `updates.skipped_version`.
+
+One-shot commands, piped output, and package-managed installs (Docker, Nix, Termux APT) never show this menu.
+
 ### What happens during an update
 
 For an admitted source checkout, `thor update` runs these phases:

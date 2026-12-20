@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from thor_cli import banner, update_prompt
+from thor_cli import banner, startup_update_offer
 from thor_cli import config as config_mod
 from thor_cli import relaunch as relaunch_mod
 
@@ -29,7 +29,7 @@ def offer_env(monkeypatch):
              "update_ok": True}
     monkeypatch.delenv("THOR_UPDATE_PROMPT_DONE", raising=False)
     monkeypatch.delenv("THOR_NONINTERACTIVE", raising=False)
-    monkeypatch.setattr(update_prompt, "_is_interactive", lambda args: True)
+    monkeypatch.setattr(startup_update_offer, "_is_interactive", lambda args: True)
     monkeypatch.setattr(banner, "get_update_check_result",
                         lambda timeout=0: state["result"])
     monkeypatch.setattr(banner, "suppress_update_notice",
@@ -38,15 +38,15 @@ def offer_env(monkeypatch):
     monkeypatch.setattr(config_mod, "get_managed_update_command", lambda: None)
     monkeypatch.setattr(config_mod, "set_config_value",
                         lambda k, v: state["saved"].append((k, v)))
-    monkeypatch.setattr(update_prompt, "_prompt", lambda result: state["choice"])
-    monkeypatch.setattr(update_prompt, "clear_skipped_version",
+    monkeypatch.setattr(startup_update_offer, "_prompt", lambda result: state["choice"])
+    monkeypatch.setattr(startup_update_offer, "clear_skipped_version",
                         lambda: state.__setitem__("cleared", state["cleared"] + 1))
 
     def fake_update():
         state["updated"] += 1
         return state["update_ok"]
 
-    monkeypatch.setattr(update_prompt, "_update_now", fake_update)
+    monkeypatch.setattr(startup_update_offer, "_update_now", fake_update)
     monkeypatch.setattr(relaunch_mod, "relaunch",
                         lambda extra: state.__setitem__("relaunched", state["relaunched"] + 1))
     return state
@@ -55,7 +55,7 @@ def offer_env(monkeypatch):
 def _offer(**over):
     kw = {"provider_configured": True, "prefetch_enabled": True}
     kw.update(over)
-    update_prompt.maybe_offer_update(_args(), **kw)
+    startup_update_offer.maybe_offer_update(_args(), **kw)
 
 
 def test_later_stores_nothing_and_offers_again(offer_env):
@@ -133,14 +133,14 @@ def test_no_offer_for_managed_install(offer_env, monkeypatch):
 def test_interactive_gate(monkeypatch):
     monkeypatch.delenv("THOR_UPDATE_PROMPT_DONE", raising=False)
     monkeypatch.delenv("THOR_NONINTERACTIVE", raising=False)
-    monkeypatch.setattr(update_prompt.sys.stdin, "isatty", lambda: True)
-    monkeypatch.setattr(update_prompt.sys.stdout, "isatty", lambda: True)
-    assert update_prompt._is_interactive(_args())
-    assert not update_prompt._is_interactive(_args(query="hi"))
-    assert not update_prompt._is_interactive(_args(oneshot_exit=True))
-    assert not update_prompt._is_interactive(_args(output_format="json"))
+    monkeypatch.setattr(startup_update_offer.sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(startup_update_offer.sys.stdout, "isatty", lambda: True)
+    assert startup_update_offer._is_interactive(_args())
+    assert not startup_update_offer._is_interactive(_args(query="hi"))
+    assert not startup_update_offer._is_interactive(_args(oneshot_exit=True))
+    assert not startup_update_offer._is_interactive(_args(output_format="json"))
     monkeypatch.setenv("THOR_NONINTERACTIVE", "1")
-    assert not update_prompt._is_interactive(_args())
+    assert not startup_update_offer._is_interactive(_args())
 
 
 def test_prompt_escape_and_ctrl_c_mean_later(monkeypatch):
@@ -154,7 +154,7 @@ def test_prompt_escape_and_ctrl_c_mean_later(monkeypatch):
         return cancel_returns
 
     monkeypatch.setattr(curses_ui, "curses_radiolist", fake_menu)
-    assert update_prompt._prompt(_result()) == 1
+    assert startup_update_offer._prompt(_result()) == 1
     assert seen["choices"] == ["Update now", "Later",
                                 "Don't show again until the next version"]
     assert seen["selected"] == 1 and seen["cancel_returns"] == 1
@@ -163,12 +163,12 @@ def test_prompt_escape_and_ctrl_c_mean_later(monkeypatch):
         raise KeyboardInterrupt
 
     monkeypatch.setattr(curses_ui, "curses_radiolist", boom)
-    assert update_prompt._prompt(_result()) == 1
+    assert startup_update_offer._prompt(_result()) == 1
 
 
 def test_title_names_version_and_behind_count():
-    assert "v0.25.0" in update_prompt._title(_result())
-    assert "3 commits behind" in update_prompt._title(
+    assert "v0.25.0" in startup_update_offer._title(_result())
+    assert "3 commits behind" in startup_update_offer._title(
         _result(sourceVersion=None, behind=3))
 
 
@@ -177,8 +177,8 @@ def test_clear_skipped_version_only_when_set(monkeypatch):
     monkeypatch.setattr(config_mod, "unset_config_value", unset.append)
     monkeypatch.setattr(config_mod, "load_config",
                         lambda: {"updates": {"skipped_version": "0.25.0"}})
-    update_prompt.clear_skipped_version()
+    startup_update_offer.clear_skipped_version()
     assert unset == ["updates.skipped_version"]
     monkeypatch.setattr(config_mod, "load_config", dict)
-    update_prompt.clear_skipped_version()
+    startup_update_offer.clear_skipped_version()
     assert unset == ["updates.skipped_version"]

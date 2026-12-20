@@ -1544,13 +1544,18 @@ def cmd_chat(args):
 
     # Startup update offer (Update now / Later / skip this version) for
     # interactive launches; a no-op for one-shot, piped, or managed installs.
-    from thor_cli.update_prompt import maybe_offer_update
+    # The menu module is not part of the update pipeline (thor_cli/update_*),
+    # and a broken offer must never break startup.
+    try:
+        from thor_cli.startup_update_offer import maybe_offer_update
 
-    maybe_offer_update(
-        args,
-        provider_configured=provider_configured,
-        prefetch_enabled=_termux_should_prefetch_update_check(),
-    )
+        maybe_offer_update(
+            args,
+            provider_configured=provider_configured,
+            prefetch_enabled=_termux_should_prefetch_update_check(),
+        )
+    except Exception:
+        pass
 
     # --yolo: bypass all dangerous command approvals. main() also sets this
     # before _prepare_agent_startup() — the authoritative site, since it runs
@@ -2261,10 +2266,14 @@ def cmd_update(args):
         _finalize_update_receipt(1, f"{type(_update_exc).__name__}: {_update_exc}")
         raise
     else:
-        from thor_cli.update_prompt import clear_skipped_version
         from thor_cli.update_receipt import COMMAND_BOUNDARY_STOP_REASON
 
-        clear_skipped_version()
+        try:
+            from thor_cli.startup_update_offer import clear_skipped_version
+
+            clear_skipped_version()
+        except Exception:
+            pass
         _finalize_update_receipt(0, COMMAND_BOUNDARY_STOP_REASON)
 
     finally:

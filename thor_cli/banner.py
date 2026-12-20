@@ -334,7 +334,7 @@ def get_update_check_result(timeout: float = 0.5) -> Optional[dict]:
 def suppress_update_notice() -> None:
     """Silence the banner/deferred update line for this process.
 
-    The startup update menu (``thor_cli.update_prompt``) already offered the
+    The startup update menu (``thor_cli.startup_update_offer``) already offered the
     update (or the user skipped this version), so the banner must not repeat
     it. Launches where no menu was shown keep the notice.
     """
