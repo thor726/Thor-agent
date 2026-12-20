@@ -2244,7 +2244,7 @@ jobs:
           mkdir -p "$tools"
           git fetch --depth=1 origin main
           git archive origin/main scripts/termux scripts/releases/versioning.py | tar -x -C "$tools"
-          python3 "$tools/scripts/termux/stage_apt_repo.py" \
+          PYTHONPATH="$tools:$PWD" python3 "$tools/scripts/termux/stage_apt_repo.py" \
             --pool termux-build/deb --out termux-build/apt \
             --suite "thor-$CHANNEL" --flat \
             --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc"
