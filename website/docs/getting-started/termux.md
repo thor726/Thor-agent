@@ -59,7 +59,7 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
    The repository key fingerprint is:
 
    ```text
-   C572 B5FD D1A2 9CCF A9A9 12B6 840B 0848 E139 156D
+   4496 9DB1 59D8 3056 5B70 A313 1C5E 92BA 0B3E 5A40
    ```
 
    If the fingerprint differs, stop. Do not disable signature verification.

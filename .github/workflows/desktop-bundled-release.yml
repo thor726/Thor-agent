@@ -199,6 +199,11 @@ on:
         required: false
         type: boolean
         default: false
+      apt_reseed:
+        description: 'Rebuild the Termux .deb for an existing tag and republish its signed flat APT channel (jobs=termux, upload_release=true)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -365,6 +370,7 @@ jobs:
           RELEASE_PHASE: ${{ inputs.release-phase }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           UPLOAD_RELEASE: ${{ inputs.upload_release }}
+          APT_RESEED: ${{ inputs.apt_reseed }}
           TERMUX_UPGRADE_FROM_TAG: ${{ inputs.termux_upgrade_from_tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -405,12 +411,17 @@ jobs:
           if [ -z "$TAG" ]; then
             echo "::error::either tag or build_commit is required"; exit 1
           fi
+          if [ "${APT_RESEED:-}" = true ]; then
+            if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] || [ "$GITHUB_REF" != "refs/heads/$DEFAULT_BRANCH" ] || [ "$JOBS" != termux ] || [ "$UPLOAD_RELEASE" != true ] || [ -n "$RELEASE_PHASE" ]; then
+              echo '::error::apt_reseed requires a default-branch dispatch with jobs=termux and upload_release=true'; exit 1
+            fi
+          fi
           case "$RELEASE_PHASE" in
             candidate|publish)
               python -m scripts.releases.stable verify
               exit 0
               ;;
-            '') [[ "$TAG" == *+canary.* ]] || { echo 'Use Stable Release for stable tags' >&2; exit 1; } ;;
+            '') if [ "${APT_RESEED:-}" != true ]; then [[ "$TAG" == *+canary.* ]] || { echo 'Use Stable Release for stable tags' >&2; exit 1; }; fi ;;
             *) echo 'Unknown release phase' >&2; exit 1 ;;
           esac
           case "$TAG" in
@@ -420,7 +431,9 @@ jobs:
             v[0-9]*.[0-9]*.[0-9]*)
               echo "tag: $TAG"
               PYVER=$(sed -n 's/^version = "\([^"]*\)"/\1/p' pyproject.toml | head -1)
-              if [ "$TAG" != "v$PYVER" ]; then
+              # apt_reseed rebuilds an already-published tag whose
+              # pyproject version was stamped at release time, not in-tree.
+              if [ "${APT_RESEED:-}" != true ] && [ "$TAG" != "v$PYVER" ]; then
                 echo "::error::tag $TAG does not match pyproject.toml version $PYVER"
                 exit 1
               fi
@@ -2136,7 +2149,7 @@ jobs:
           fi
 
       - name: Stage the flat APT repo and publish to the channel release
-        if: inputs.build_commit == ''
+        if: inputs.build_commit == '' && inputs.apt_reseed != true
         shell: bash
         env:
           CHANNEL: ${{ steps.channel.outputs.channel }}
@@ -2215,6 +2228,44 @@ jobs:
             -v "$PWD/termux-build/apt:/apt:ro" \
             -v "$PWD/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
             -v "$PWD/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
+            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "./" "$version" "$public_repo"
+
+      - name: Reseed the signed flat APT channel for an existing tag
+        # The .deb was assembled from the tag checkout, which may predate
+        # the flat-APT tooling on main; stage/publish/check with main's
+        # scripts. Signing is mandatory here: an unsigned reseed fails.
+        if: inputs.apt_reseed == true
+        shell: bash
+        env:
+          CHANNEL: ${{ steps.channel.outputs.channel }}
+          TERMUX_APT_GPG_PASSPHRASE: ${{ secrets.TERMUX_APT_GPG_PASSPHRASE }}
+        run: |
+          tools="$RUNNER_TEMP/apt-tools"
+          mkdir -p "$tools"
+          git fetch --depth=1 origin main
+          git archive origin/main scripts/termux scripts/releases/versioning.py | tar -x -C "$tools"
+          python3 "$tools/scripts/termux/stage_apt_repo.py" \
+            --pool termux-build/deb --out termux-build/apt \
+            --suite "thor-$CHANNEL" --flat \
+            --gpg-key-file "$RUNNER_TEMP/termux-apt-gpg.asc"
+          test -f termux-build/apt/InRelease
+          test -f termux-build/apt/key.asc
+          debs=(termux-build/deb/*.deb)
+          test "${#debs[@]}" -eq 1
+          version=$(dpkg-deb --field "${debs[0]}" Version)
+          digest=$(python3 -c 'from pm.lock import termux_docker_digest; print(termux_docker_digest())')
+          docker run --rm --platform linux/arm64 --user 1000:1000 --network none \
+            -v "$PWD/termux-build/apt:/apt:ro" \
+            -v "$tools/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
+            -v "$tools/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
+            "termux/termux-docker@$digest" bash /tmp/check-apt.sh "./" "$version"
+          python3 "$tools/scripts/termux/publish_flat_apt.py" \
+            --dir termux-build/apt --channel "$CHANNEL" --repo "$GITHUB_REPOSITORY"
+          public_repo="https://github.com/$GITHUB_REPOSITORY/releases/download/apt-$CHANNEL"
+          docker run --rm --platform linux/arm64 --user 1000:1000 \
+            -v "$PWD/termux-build/apt:/apt:ro" \
+            -v "$tools/scripts/termux/check_apt.sh:/tmp/check-apt.sh:ro" \
+            -v "$tools/scripts/termux/validate_installed.py:/tmp/validate_installed.py:ro" \
             "termux/termux-docker@$digest" bash /tmp/check-apt.sh "./" "$version" "$public_repo"
 
   builds-pending:
