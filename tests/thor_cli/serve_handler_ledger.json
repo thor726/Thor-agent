@@ -2,7 +2,7 @@
  "counts": {
   "http": {
    "keep-host-wide": 1,
-   "undecided": 353
+   "undecided": 354
   },
   "rpc": {
    "authority": 114,
@@ -343,6 +343,7 @@
   {"current_path": "thor_cli.dashboard_auth.routes:auth_native_refresh", "decision": "undecided", "handler": "POST /auth/native/refresh", "kind": "http", "ref": ""},
   {"current_path": "thor_cli.dashboard_auth.routes:auth_native_token", "decision": "undecided", "handler": "POST /auth/native/token", "kind": "http", "ref": ""},
   {"current_path": "thor_cli.dashboard_auth.routes:auth_password_login", "decision": "undecided", "handler": "POST /auth/password-login", "kind": "http", "ref": ""},
+  {"current_path": "thor_cli.dashboard_auth.routes:auth_session_token_exchange", "decision": "undecided", "handler": "POST /auth/session-token-exchange", "kind": "http", "ref": ""},
   {"current_path": "thor_cli.web_routers.webapp:redeem_window_ticket", "decision": "undecided", "handler": "POST /webapp/window-session", "kind": "http", "ref": ""},
   {"current_path": "thor_cli.web_routers.config_env:update_config", "decision": "undecided", "handler": "PUT /api/config", "kind": "http", "ref": ""},
   {"current_path": "thor_cli.web_routers.analytics:update_config_raw", "decision": "undecided", "handler": "PUT /api/config/raw", "kind": "http", "ref": ""},

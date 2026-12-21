@@ -154,7 +154,8 @@ def test_root_container_teardown_hands_every_sandbox_mount_back_before_removal(
             image="python:3.12-slim", cwd="/root", timeout=5, task_id="chown-back", persistent_filesystem=True,
             persist_across_processes=scenario.startswith("persist"), run_as_host_user=run_as_host_user,
             volumes=[f"{nested_ro}:/root/.thor/skills:ro"],
-            extra_args=["-v", f"{shared}:/workspace/shared", *user_args])
+            extra_args=["-v", f"{shared}:/workspace/shared", *user_args],
+            allow_unsafe_args=True)  # harness simulates deliberately-root containers
     env = _env()
     if scenario.startswith("reclaim-fails"):
         assert record.exists(), calls

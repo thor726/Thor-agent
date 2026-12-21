@@ -144,16 +144,28 @@ class SessionTokenProvider(NonInteractiveMixin, DashboardAuthProvider):
 
     def _load_state(self) -> dict:
         try:
-            data = json.loads(self._path().read_text(encoding="utf-8"))
+            data = json.loads(self._path().read_text(encoding="utf-8-sig"))
             return data if isinstance(data, dict) else {}
         except (OSError, ValueError):
             return {}
 
     def _save_state(self, state: dict) -> None:
-        from utils import atomic_write_text
+        # Own atomic write: plugins must not import core utils (boundary lint).
+        import tempfile
         path = self._path()
         path.parent.mkdir(parents=True, exist_ok=True)
-        atomic_write_text(path, json.dumps(state), mode=0o600)
+        fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".session-token-")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                handle.write(json.dumps(state))
+            os.chmod(tmp, 0o600)
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
 
     def _token_hash(self) -> str:
         return hashlib.sha256(self._token.encode("utf-8")).hexdigest()

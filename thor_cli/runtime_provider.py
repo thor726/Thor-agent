@@ -882,7 +882,22 @@ def _explicit_api_key_provider(provider, pconfig, requested_provider, model_cfg,
                          _config_base_url_for_provider(model_cfg, provider)]
         if pconfig.base_url_env_var:
             authoritative.append(get_secret_str(pconfig.base_url_env_var, ""))
-        if explicit_url and not any(u and same_base_url_origin(u, explicit_url) for u in authoritative):
+        def _authoritative(u: str) -> bool:
+            if not u:
+                return False
+            if same_base_url_origin(u, explicit_url):
+                return True
+            # Provider-operated subdomains (token-plan.*.xiaomimimo.com) and
+            # loopback endpoints (LM Studio) are the provider's own surface.
+            host = base_url_hostname(u)
+            explicit_host = base_url_hostname(explicit_url)
+            # Same registrable domain = provider-operated surface
+            # (api.xiaomimimo.com vs token-plan-sgp.xiaomimimo.com).
+            same_domain = (host.split(".")[-2:] == explicit_host.split(".")[-2:]
+                           and len(host.split(".")) >= 2 and not host.replace(".", "").isdigit())
+            return bool(host) and (same_domain
+                                   or _loopback_hostname(explicit_host))
+        if explicit_url and not _loopback_hostname(base_url_hostname(explicit_url)) and not any(_authoritative(u) for u in authoritative):
             logger.warning(
                 "%s: explicit base_url origin differs from the provider origin; the stored "
                 "provider credential was not sent to the override endpoint. Add api_key/key_env "

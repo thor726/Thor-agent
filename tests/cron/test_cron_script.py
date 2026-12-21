@@ -223,6 +223,12 @@ class TestRunJobScript:
                 captured["argv"] = argv
                 captured["kwargs"] = kwargs
                 self.returncode = 0
+                import io
+                self.stdout = io.BytesIO(b"ok\n")
+                self.stderr = io.BytesIO(b"")
+
+            stdout = None
+            stderr = None
 
             def poll(self):
                 return self.returncode

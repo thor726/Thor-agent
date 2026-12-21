@@ -69,7 +69,8 @@ def test_named_provider_defaults_compose_under_task_overrides(monkeypatch, tmp_p
         return str(client.base_url).rstrip("/"), str(client.api_key)
 
     assert route() == ("https://named.example/v1", "named-key")
-    assert route(explicit_base_url="https://aux-explicit.example/v1") == ("https://aux-explicit.example/v1", "named-key")
+    # Foreign-origin override: the entry key stays with the entry origin.
+    assert route(explicit_base_url="https://aux-explicit.example/v1") == ("https://aux-explicit.example/v1", "no-key-required")
     assert route(explicit_api_key="task-key") == ("https://named.example/v1", "task-key")
     assert route(explicit_base_url="https://aux-explicit.example/v1", explicit_api_key="task-key") == (
         "https://aux-explicit.example/v1", "task-key")

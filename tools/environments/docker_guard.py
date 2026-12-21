@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 GUARD_VERSION = 1
 
 _SYSTEM_PATH = ("/usr/local/sbin", "/usr/local/bin", "/usr/sbin", "/usr/bin", "/sbin", "/bin")
-_WRITABLE_PATH_ROOTS = ("/workspace", "/root", "/home", "/tmp", "/var/tmp")
+_WRITABLE_PATH_ROOTS = ("/workspace", "/root", "/home", "/tmp", "/var/tmp")  # no-tmp: ok — container-side PATH roots, not host scratch
 _DANGEROUS_CAPS = {"ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "SETFCAP", "DAC_READ_SEARCH"}
 _HOST_NS_FLAGS = ("--pid", "--ipc", "--uts", "--cgroupns")
 _LD_VARS = ("LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT")
