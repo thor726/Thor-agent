@@ -1601,7 +1601,7 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
         finally:
             # The owner releases waiters only after its notice is queued (or its publish
             # failed, so a waiter never parks forever). A duplicate leaves the event to it.
-            if was_running or not session._finish_claimed:
+            if was_running or not getattr(session, "_finish_claimed", False):
                 session._completion_event.set()
         return was_running
 
@@ -1611,14 +1611,14 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
             if session.notify_on_complete:
                 return
             session.notify_on_complete = True
-            exited_first = session._finish_claimed
+            exited_first = getattr(session, "_finish_claimed", False)
         if exited_first:
             save_completed_result(session)
             self._queue_completion(session)
 
     def _queue_completion(self, session: ProcessSession) -> None:
         with self._lock:
-            if session._completion_queued:
+            if getattr(session, "_completion_queued", False):
                 return
             session._completion_queued = True
         notification = {

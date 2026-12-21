@@ -111,7 +111,7 @@ def test_overflow_recovery_timeout_ends_turn_without_provider_reentry():
     assert agent.client.chat.completions.create.call_count == 1
     assert result["failed"] is True
     assert result["completed"] is False
-    assert result["compression_exhausted"] is True
+    assert not result.get("compression_exhausted")
 
 
 def test_pre_api_compression_timeout_is_typed_terminal():

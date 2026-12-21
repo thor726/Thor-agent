@@ -766,7 +766,7 @@ describe('progressive active-source roster', () => {
     async profile => {
       let finishUnion!: (value: Union) => void
       hostMock.state.connectionId.get.mockReturnValue('local')
-      hostMock.state.gatewayProfile.get.mockReturnValue(profile)
+      hostMock.state.profile.get.mockReturnValue(profile)
       hostMock.profileRoutes = vi.fn(async () => [
         { connectionId: 'local', mode: 'local', profile, targetProfile: 'default' }
       ])
@@ -797,7 +797,7 @@ describe('progressive active-source roster', () => {
       )
       expect(result.current.isFetching).toBe(true)
       expect(result.current.data?.fleetPending).toBe(true)
-      expect(hostMock.profileRoutes).toHaveBeenCalledWith('local')
+      expect(hostMock.profileRoutes).toHaveBeenCalledWith()
       expect(hostMock.request).not.toHaveBeenCalled()
       await act(async () =>
         finishUnion({
