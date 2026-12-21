@@ -13,6 +13,16 @@ import logging
 import re
 from typing import Any, Optional
 
+from agent.message_metadata import is_unread_excerpt, mark_unread_excerpt
+from persistence.workers.vocabulary import PROACTIVE_PRUNE_COLD_CREDIT_MODEL_CONFIG_KEY, PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY
+ARCHIVE_POINTER_SEP = " — full result: "
+_ARCHIVE_POINTER_RE = re.compile(r" — full result: \S*cache/pruned/[A-Za-z0-9_.-]+")
+
+
+def has_archive_pointer(content: str) -> bool:
+    """True for a prune stub that names its archived original: already shortened, never re-summarized."""
+    return len(content) < 2_000 and ARCHIVE_POINTER_SEP in content and _ARCHIVE_POINTER_RE.search(content) is not None
+
 logger = logging.getLogger("agent.context_compressor")
 
 
@@ -23,14 +33,93 @@ def _cc():
     return context_compressor
 
 
+def excerpt_running_turn(rows: list[dict[str, Any]], engine: Any) -> None:
+    """Shrink a UID-less engine's restored tool round, not its ask, call IDs or loaded skills.
+
+    Apply the engine's threshold to the aggregate: many modest results can fill the
+    window together. Keep the newest output whole once the round fits the budget.
+    """
+    tools = [i for i, row in enumerate(rows) if isinstance(row, dict) and row.get("role") == "tool"
+             and isinstance(row.get("content"), str)]
+    size = sum(len(rows[i]["content"]) for i in tools)
+    configured = getattr(engine, "proactive_prune_min_result_chars", None)
+    budget = configured if isinstance(configured, int) and configured > 0 else 8000
+    if size <= budget:
+        return
+    cc = _cc()
+    calls = cc._tool_calls_by_id(rows)
+    protected = cc._collect_protected_skill_names(rows, 0)
+    from agent.compression_marker import ELISION_MARKER_MAX_LEN, elide_middle
+
+    # A full unread stub per call can itself overflow a wide parallel round.
+    # Keep both ends even at the expense of the target when markers alone won't fit.
+    share = budget // len(tools)
+    edge = max(1, (share - ELISION_MARKER_MAX_LEN) // 2)
+    for i in tools:
+        original = rows[i]
+        body = original["content"]
+        name, args = calls.get(original.get("tool_call_id", ""), ("unknown", ""))
+        if cc._is_protected_skill_row(name, args, protected) or not cc._is_demotable_text(body, 0):
+            continue
+        if len(body) <= share:
+            continue
+        excerpt = body if is_unread_excerpt(original) else unread_excerpt_stub(name, args, body)
+        if len(excerpt) > share:
+            excerpt = elide_middle(body, edge, edge)
+        if len(excerpt) >= len(body):
+            continue
+        rows[i] = {**original, "content": excerpt}
+        mark_unread_excerpt(rows[i])
+        rows[i].pop("api_content", None)
+        size -= len(body) - len(excerpt)
+        if size <= budget:
+            break
+
+
+def _search_fields(content: str) -> dict:
+    # Project instructions are appended after dispatch, outside the result JSON.
+    body = content.partition("\n\n[Subdirectory context discovered: ")[0]
+    if body.startswith("<persisted-output>\n"):
+        preview = re.search(r"\nPreview \(first \d+ chars\):\n", body)
+        if not preview:
+            return {}
+        body = body[preview.end():]
+    # Dense search previews keep scalar fields before the untrusted match text.
+    if body.startswith("<tool-result-metadata>\n"):
+        header, end, _ = body.partition("\n</tool-result-metadata>")
+        return _cc()._json_dict(header.split("\n", 1)[1]) if end else {}
+    return _cc()._json_dict(body)
+
+
+def search_stub(args: dict, content: str) -> str:
+    """A paged search may have counted only one match beyond the returned page."""
+    result = _search_fields(content)
+    count = result.get("total_count")
+    if type(count) is not int or count < 0:
+        count = "?"
+    elif result.get("total_count_is_lower_bound") is True:
+        count = f"at least {count}"
+    suffix = " (truncated)" if result.get("truncated") is True else ""
+    return (
+        f"[search_files] {args.get('target', 'content')} search for "
+        f"'{args.get('pattern', '?')}' in {args.get('path', '.')} -> {count} matches{suffix}"
+    )
+
+
 def terminal_stub(args: dict, content: str, line_count: int) -> str:
     """One-line terminal stub. Lines are counted on the decoded ``output`` (the JSON envelope has no
     literal newlines), and a failed command keeps its last non-empty output line. The whole stub stays
     under ``_PRUNE_MIN_CHARS``, so a later pass never takes it for a result to summarise again."""
     cmd = " ".join(_cc()._str_arg(args, "command").splitlines())
     cmd = cmd if len(cmd) <= 80 else cmd[:77] + "..."
+    body = _cc()._json_dict(content)
+    if body.get("executed") is False:  # refused before execution (terminal_tool ``_Rejected``)
+        reason = " ".join(str(body.get("error") or "").split())
+        stub = f"[terminal] did not run `{cmd}`"
+        room = _cc()._PRUNE_MIN_CHARS - 1 - len(stub) - len(" | ")
+        return stub + (f" | {reason[:room]}" if reason and room >= 20 else "")
     exit_code = m.group(1) if (m := re.search(r'"exit_code"\s*:\s*(-?\d+)', content)) else "?"
-    output = _cc()._json_dict(content).get("output")
+    output = body.get("output")
     lines = output.splitlines() if isinstance(output, str) else []
     if isinstance(output, str):
         line_count = len(lines)
@@ -40,6 +129,118 @@ def terminal_stub(args: dict, content: str, line_count: int) -> str:
     if exit_code not in ("?", "0") and last and room >= 20:
         stub += f" | last: {last[:room]}"
     return stub
+
+
+def delegate_stub(args: dict, content: str, content_len: int) -> str:
+    tasks = args.get("tasks")
+    batch = isinstance(tasks, list) and bool(tasks)  # the tool runs the batch whenever tasks is non-empty
+    first = tasks[0] if batch and isinstance(tasks[0], dict) else {}
+    goal = " ".join(_cc()._str_arg(first if batch else args, "goal").splitlines())
+    goal = goal if len(goal) <= 60 else goal[:57] + "..."
+    detail = f"{len(tasks)} tasks, first: '{goal}'" if batch else f"'{goal}'"
+    return f"[delegate_task] {detail} ({content_len:,} chars result)" + _cc()._result_failure_suffix(content)
+
+
+def stub_arguments(args: dict) -> str:
+    result = ""
+    for key, value in args.items():
+        preview = " ".join(str(value).splitlines())[:40]
+        result += f" {key}={preview}"
+        if len(result) >= 120:
+            return result[:120]
+    return result
+
+
+def _changed_rows(messages: list[dict[str, Any]], pruned: list[dict[str, Any]]) -> int:
+    return sum(original is not replacement and original != replacement for original, replacement in zip(messages, pruned))
+
+
+def _keep_running_turn(
+    messages: list[dict[str, Any]], pruned: list[dict[str, Any]], turn_start: int | None,
+) -> tuple[list[dict[str, Any]], int] | None:
+    """*pruned* with the turn in progress (from its user row at *turn_start*) put back whole, and how many
+    shortened rows that restored; ``None`` when *turn_start* names no user row (skip this round).
+
+    The post-tool site runs between tool rounds of a live turn; a count-only tail let a long tool loop
+    stub its own earlier calls, so the model re-ran them or answered blind. ``None`` means the list holds
+    no running turn (the turn-start site prunes only the history before it). An index that is not a user
+    row (``reanchor_current_turn_user_idx`` answers -1 when no user row survived a compaction) cannot say
+    where the running turn starts, so the round fails closed instead of falling back to the count."""
+    if turn_start is None:
+        return pruned, 0
+    if not (isinstance(turn_start, int) and 0 <= turn_start < len(messages)
+            and isinstance(messages[turn_start], dict) and messages[turn_start].get("role") == "user"):
+        return None
+    return [*pruned[:turn_start], *messages[turn_start:]], _changed_rows(messages[turn_start:], pruned[turn_start:])
+
+
+# Tools whose result is a JSON envelope ({"output": "...", "exit_code": N}) rather than bare text, so a
+# line count taken on the raw string counts escaped newlines and always reports one line (#137105).
+_JSON_ENVELOPE_TOOLS = frozenset({"terminal", "execute_code"})
+
+# Head and tail kept from an unread tool result that the pressure pass must still demote. Large enough to
+# carry the shape of the output (headers, the first rows, the final error), small enough to fit the tail share.
+_UNREAD_STUB_EXCERPT_CHARS = 600
+# Opens the note an excerpt stub appends after its one-line summary; the generated summary ends here.
+_UNREAD_NOTE_SEP = " — the full output was demoted unread"
+
+
+def tool_output_text(tool_name: str, content: str) -> str:
+    """The text a tool result actually shows the model, for counting lines in it.
+
+    A terminal/execute_code result is a JSON envelope (``{"output": "...\\n...", "exit_code": 0}``) whose
+    newlines are escaped, so counting on the envelope reports 1 line for a 2,000-line output (#137105). Other
+    results carry their payload bare. Unparseable content is its own text.
+    """
+    if tool_name not in _JSON_ENVELOPE_TOOLS or not content.lstrip().startswith("{"):
+        return content
+    try:
+        parsed = json.loads(content)
+    except (ValueError, TypeError):
+        return content
+    if not isinstance(parsed, dict):
+        return content
+    parts = [parsed[key] for key in ("output", "stdout", "result", "text") if isinstance(parsed.get(key), str)]
+    return "\n".join(parts) if parts else content
+
+
+def unread_excerpt_stub(tool_name: str, tool_args: str, content: str) -> str:
+    """Stub for an unread tool result that must still give way (it alone exceeds the tail's hard share).
+
+    A one-line summary leaves the model unable to tell what it lost, so it re-runs the call — side effects
+    included — or answers blind. Keep the beginning and the end of the output and say how to page the rest,
+    the same way the compaction stub points at session history (#137105)."""
+    summary = _cc()._summarize_tool_result(tool_name, tool_args, content)
+    output_text = tool_output_text(tool_name, content)
+    if len(output_text) <= _UNREAD_STUB_EXCERPT_CHARS * 2:
+        return summary
+    head = output_text[:_UNREAD_STUB_EXCERPT_CHARS]
+    tail = output_text[-_UNREAD_STUB_EXCERPT_CHARS:]
+    return (
+        f"{summary}{_UNREAD_NOTE_SEP}; its first {_UNREAD_STUB_EXCERPT_CHARS:,} and last "
+        f"{_UNREAD_STUB_EXCERPT_CHARS:,} chars follow. Re-read the rest from the source (or page it with a "
+        f"narrower command) rather than re-running this call."
+        f"\n--- begin excerpt ---\n{head}\n--- end of head / start of tail ---\n{tail}\n--- end excerpt ---"
+    )
+
+
+def fallback_tool_action(tool_name: str, tool_args: str, msg: dict[str, Any], text: str) -> str:
+    """Static-fallback Completed-Actions line for one dropped tool row, summarized from the whole
+    (redacted) result: eliding a JSON envelope first broke it, so terminal's ``executed: false`` refusal
+    marker was lost and a refused call read as one that ran. A row the prune already shortened (marked
+    unread excerpt, or a ``[``-led stub naming its archived original; a JSON envelope merely quoting a
+    pointer is still parsed) keeps its own generated summary: re-summarizing it turned "did not run" into
+    "ran ... -> exit ?". Only that summary line is kept, never the excerpt of output after it."""
+    cc = _cc()
+    content = msg.get("content")
+    if isinstance(content, str) and (
+        is_unread_excerpt(msg) or (content.startswith("[") and has_archive_pointer(content))
+    ):
+        # A blocked multiline command can put its verdict after a newline.
+        summary = content.partition(_UNREAD_NOTE_SEP)[0].rsplit(ARCHIVE_POINTER_SEP, 1)[0]
+        return cc._compact_fallback_turn(summary)
+    raw = cc._redact_compaction_text(content) if isinstance(content, str) else text
+    return cc._compact_fallback_turn(cc._summarize_tool_result(tool_name, tool_args, raw or ""))
 
 
 class ProactivePruneMixin:
@@ -112,8 +313,9 @@ class ProactivePruneMixin:
         next_rearm_tokens = after + runway
         if session_db and session_id:
             _cc_ = _cc()
-            from persistence.sqlite.state.errors import HeldRowRewrittenError
-            model_config_patch = {_cc_.PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY: next_rearm_tokens}
+            from persistence.core.errors import HeldRowRewritten
+            model_config_patch = {PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY: next_rearm_tokens,
+                                  PROACTIVE_PRUNE_COLD_CREDIT_MODEL_CONFIG_KEY: cold_credit}
             StaleHeldHistory = _cc_.StaleHeldHistory
             _DB_PERSISTED_MARKER = _cc_._DB_PERSISTED_MARKER
             rewritten = None

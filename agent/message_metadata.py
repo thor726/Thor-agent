@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from time import time as wall_time
 from uuid import uuid4
 from typing import Any, List, Mapping, MutableMapping, Optional, TypeVar
@@ -19,9 +22,8 @@ from agent.conversation_compression_archive import MERGED_DURABLE_ROWS, RETIRED_
 # stored-row CAS digest and the durable row adopted onto the live dict. Never transcript payload.
 DB_ROW_SNAPSHOT = "_db_row_snapshot"
 CANONICAL_ROW = "_canonical_row"
-# Set by the agent flush on a batch row (never a live dict) whose ``message_uid`` the agent itself saw durable in
-# this session (written by an earlier flush, or loaded from the store with its marker). Only such a row, with no
-# row address or snapshot, may be skipped as a re-insert of an ACTIVE uid; a bare copied uid proves nothing.
+# Set on a batch row, never a live dict, for a known durable UID or a retry of a locally reserved
+# tool-batch UID. The writer still checks the active row and payload; a copied UID proves nothing.
 RESTORED_FROM_STORE = "_restored_from_store"
 REPAIR_BOOKKEEPING_FIELDS = frozenset({DB_ROW_SNAPSHOT, CANONICAL_ROW, RESTORED_FROM_STORE})
 # Unanswered text a merged user row held before the current turn was absorbed
@@ -42,13 +44,25 @@ ABSORBED_MESSAGE_UIDS = "_absorbed_message_uids"
 # ``tool_calls`` (``messages.tool_call_uids``) and its tool-result rows carry the matching uid
 # (``messages.tool_call_uid``). The provider-facing ``id`` is untouched; these never reach the wire.
 TOOL_CALL_UIDS = "_tool_call_uids"
+# Set beside it, on a batch row only, while the reserved tool-batch write it retries is unacknowledged.
+TOOL_WRITE_RETRY = "_tool_write_retry"
+REPAIR_BOOKKEEPING_FIELDS = frozenset({DB_ROW_SNAPSHOT, CANONICAL_ROW, RESTORED_FROM_STORE, TOOL_WRITE_RETRY})
+
 TOOL_CALL_UID = "_tool_call_uid"
+MERGED_TURN_SPANS = "_merged_turn_spans"
+TURN_TOKEN = "_turn_token"
+TYPED_ASK = "typed_ask"
+WITHHELD_PROMPT = "withheld_prompt"
+PRE_LLM_BLOCK_WITHHELD_PROMPT = "[Message withheld: a pre_llm_call policy hook blocked it.]"
+# The producing turn's token on a row the agent appends during that turn (in memory only): a flush collects the uid
+# of a row into ``_current_turn_uids`` only when it carries the current turn's token, never by position or text.
+_CURRENT_TURN_TOKEN: ContextVar[Optional[str]] = ContextVar("thor_current_turn_token", default=None)
 PERSISTENCE_ONLY_MESSAGE_FIELDS = frozenset(
     # Membership is the real contract, NOT the leading underscore: the chat-completions transport happens
     # to sweep underscore keys, but turn_context.py pops this set from every outgoing copy and a strict
     # backend 400s on any key it does not know.
     {"timestamp", "display_kind", "display_metadata", "_row_id", "_submit_row_session_id",
-     MERGED_TURN_PREFIX, MESSAGE_UID, ABSORBED_MESSAGE_UIDS, TOOL_CALL_UIDS, TOOL_CALL_UID,
+     MERGED_TURN_PREFIX, MERGED_TURN_SPANS, TURN_TOKEN, MESSAGE_UID, ABSORBED_MESSAGE_UIDS, TOOL_CALL_UIDS, TOOL_CALL_UID,
      # The alternation repair's row counts: an in-place compaction reads them off the live dict.
      MERGED_DURABLE_ROWS, UNNAMED_DURABLE_ROWS, RETIRED_DURABLE_ROWS}
 ) | REPAIR_BOOKKEEPING_FIELDS
@@ -84,20 +98,6 @@ def stamp_data_use(message: MutableMapping[str, Any], requires: list[str]) -> No
     message[DATA_USE] = list(requires)
     _set_display_metadata_key(message, DATA_USE, list(requires))
 
-
-# What the user typed on a turn a ``pre_llm_call`` hook vetoed, kept inside ``display_metadata``. The row's
-# ``content`` is the withheld placeholder, so every reader that hands transcript text to a model (wire
-# replay, compaction, session_search, memory providers, background review) only ever sees that; transcript
-# views render this key instead (agent/turn_context.py::_withhold_blocked_prompt).
-WITHHELD_PROMPT = "withheld_prompt"
-PRE_LLM_BLOCK_WITHHELD_PROMPT = "[Message withheld: a pre_llm_call policy hook blocked it.]"
-
-
-# The ask of a multimodal turn (the text of its persisted parts: image-path hints, not ``[screenshot]``), kept inside
-# ``display_metadata`` when the turn's injected context (recalled memory, ``pre_llm_call`` and gateway notes)
-# is appended to ``content`` as a text part: the DB stores that content as one flattened string, so nothing
-# else can tell the ask from the injection.
-TYPED_ASK = "typed_ask"
 
 
 def stamp_typed_ask(message: MutableMapping[str, Any], text: str) -> None:
@@ -475,5 +475,101 @@ def append_message(
     timestamp: Optional[float] = None,
 ) -> _Message:
     """Stamp and append one live transcript message."""
-    messages.append(stamp_message_timestamp(message, timestamp=timestamp))
+    messages.append(tag_turn_row(stamp_message_timestamp(message, timestamp=timestamp)))
     return message
+
+
+def begin_turn_token(agent: Any) -> None:
+    """A fresh token for the turn ``agent`` starts; rows it appends on this thread carry it (``append_message``)."""
+    from agent.message_metadata import mint_uid
+
+    agent._current_turn_token = token = mint_uid()
+    _CURRENT_TURN_TOKEN.set(token)
+
+
+@contextmanager
+def turn_token_scope() -> Generator[None, None, None]:
+    """Scope the running turn's token (``begin_turn_token``) to one turn: the enclosing value is restored after."""
+    outer = _CURRENT_TURN_TOKEN.set(_CURRENT_TURN_TOKEN.get())
+    try:
+        yield
+    finally:
+        _CURRENT_TURN_TOKEN.reset(outer)
+
+
+def current_turn_token() -> Optional[str]:
+    """The token of the turn running on this thread (captured by code that appends from worker threads)."""
+    return _CURRENT_TURN_TOKEN.get()
+
+
+def tag_turn_row(message: Any, token: Optional[str] = None) -> Any:
+    """``message`` marked as produced by the running turn (``token`` or this thread's); a row keeps the first mark."""
+    if (token := token or _CURRENT_TURN_TOKEN.get()) and isinstance(message, MutableMapping):
+        message.setdefault(TURN_TOKEN, token)
+    return message
+
+
+def turn_row_index(messages: Any, turn_uid: Any) -> int:
+    """Index of the newest user row holding the turn whose user message has ``turn_uid`` (its own
+    ``message_uid`` or a merge witness in ``_absorbed_message_uids``), else -1. Identity only."""
+    if not (isinstance(turn_uid, str) and turn_uid and isinstance(messages, list)):
+        return -1
+    for i in range(len(messages) - 1, -1, -1):
+        msg = messages[i]
+        if isinstance(msg, dict) and msg.get("role") == "user" and (
+                msg.get(MESSAGE_UID) == turn_uid or turn_uid in uid_list(msg.get(ABSORBED_MESSAGE_UIDS))):
+            return i
+    return -1
+
+
+def tool_call_uid_map(value: Any, calls: list | tuple = ()) -> dict[str, Any]:
+    """Normalize a ``{tool call id: uid}`` map and mint a uid for each of *calls* it does not name yet."""
+    from agent.message_sanitization import coalesce_tool_call_id
+    existing = value if isinstance(value, dict) else {}
+    uids = {k: v for k, v in existing.items() if isinstance(k, str) and k and (
+        (isinstance(v, str) and v) or (isinstance(v, list) and v and all(isinstance(u, str) and u for u in v)))}
+    for call in calls:
+        if (call_id := coalesce_tool_call_id(call)) and call_id not in uids:
+            uids[call_id] = mint_uid()
+    return uids
+
+
+def _span_texts(message: Mapping[str, Any], content: Any) -> Optional[list[str]]:
+    spans, texts, pos = message.get(MERGED_TURN_SPANS), [], 0
+    if not (isinstance(content, str) and isinstance(spans, list) and spans):
+        return None
+    for i, span in enumerate(spans):
+        if not (isinstance(span, list) and len(span) == 2 and (span[0] is None or isinstance(span[0], str))
+                and type(span[1]) is int and span[1] >= 0) or (i and content[pos:pos + 2] != "\n\n"):
+            return None
+        pos += 2 if i else 0
+        texts.append(content[pos:pos + span[1]])
+        pos += span[1]
+    return texts if pos == len(content) else None
+
+
+def splice_turn_constituent(message: Mapping[str, Any], content: Any, replacement: Any,
+                            turn_uid: Any) -> Optional[tuple[str, list[list]]]:
+    """``(content, spans)`` with exactly the constituent ``turn_uid`` owns replaced by ``replacement``
+    (an empty one drops it), or ``None`` when the layout is unknown or does not name that turn once."""
+    texts = _span_texts(message, content)
+    if texts is None or not isinstance(replacement, str) or not (isinstance(turn_uid, str) and turn_uid):
+        return None
+    hits = [i for i, span in enumerate(message[MERGED_TURN_SPANS]) if span[0] == turn_uid]
+    if len(hits) != 1:
+        return None
+    texts[hits[0]] = replacement
+    kept = [(span[0], text) for span, text in zip(message[MERGED_TURN_SPANS], texts) if text]
+    return "\n\n".join(text for _, text in kept), [[uid, len(text)] for uid, text in kept]
+
+
+UNREAD_EXCERPT = "unread_excerpt"
+
+
+def mark_unread_excerpt(msg: MutableMapping[str, Any]) -> None:
+    _set_display_metadata_key(msg, UNREAD_EXCERPT, True)
+
+
+def is_unread_excerpt(msg: Mapping[str, Any]) -> bool:
+    metadata = msg.get("display_metadata")
+    return isinstance(metadata, Mapping) and metadata.get(UNREAD_EXCERPT) is True

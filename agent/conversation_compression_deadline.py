@@ -11,6 +11,7 @@ fence instead of adding the configured limit to the time they started waiting.
 from __future__ import annotations
 
 import contextlib
+import math
 from typing import TYPE_CHECKING, Optional
 
 if TYPE_CHECKING:
@@ -77,3 +78,23 @@ def compression_deadline_scope(fence: Optional[CompressionCommitFence]):
         return
     with aux_stream_deadline(lambda: fence.deadline_monotonic), prompt_reading_hook(fence.extend_deadline):
         yield
+
+
+def resolve_context_compression_hard_ceiling(compression_cfg: Optional[dict] = None) -> float:
+    """``compression.context_hard_ceiling_seconds``: an opt-in outer limit, counted from the moment
+    compaction is requested, that prompt reading cannot push back. ``0`` (default) = off."""
+    cfg = compression_cfg
+    if cfg is None:
+        cfg = {}
+        with contextlib.suppress(Exception):
+            from thor_cli.config import load_config
+            raw = load_config()
+            maybe = raw.get("compression", {}) if isinstance(raw, dict) else {}
+            cfg = maybe if isinstance(maybe, dict) else {}
+    raw_val = cfg.get("context_hard_ceiling_seconds") if isinstance(cfg, dict) else None
+    if isinstance(raw_val, bool):
+        return 0.0
+    with contextlib.suppress(TypeError, ValueError, OverflowError):
+        value = float(raw_val or 0)
+        return value if math.isfinite(value) and value > 0 else 0.0
+    return 0.0

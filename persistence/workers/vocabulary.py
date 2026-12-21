@@ -66,3 +66,6 @@ TRANSCRIPT_BATCH_MAX = 1000
 def row_annotations(messages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any]]:
     """The annotation of each written message dict: its :data:`ROW_ANNOTATION_KEYS` values, ``None`` where absent."""
     return [{key: message.get(key) for key in ROW_ANNOTATION_KEYS} for message in messages]
+
+PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY = "_proactive_prune_rearm_tokens"
+PROACTIVE_PRUNE_COLD_CREDIT_MODEL_CONFIG_KEY = "_proactive_prune_cold_credit"

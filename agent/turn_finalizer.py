@@ -665,9 +665,9 @@ def _settle_leftover_steer(agent, result) -> bool:
     dropped (a ticketed transfer unread, so its owner's withdraw still reclaims it). Read live,
     not from the loop's ``interrupted`` snapshot: a Stop during finalizer cleanup counts too. Returns whether
     the user's Stop was pending, read in the same step that clears it."""
-    from agent.interrupt_control import settle_turn_end_steer
+    from agent.turn_interrupt_exit import settle_turn_end
 
-    leftover, user_stop = settle_turn_end_steer(agent)
+    leftover, user_stop = settle_turn_end(agent)
     if leftover:
         result["pending_steer"] = leftover
         from agent.voice_turn_route import note_leftover_aside

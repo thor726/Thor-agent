@@ -845,6 +845,20 @@ def _is_summary_stub(content: str) -> bool:
     return (s := without_skill_safety_rule(content)).startswith("[") and " chars)" in s and len(s) < 400 or is_demoted_stub(s)
 
 
+def _is_demotable_text(content: Any, min_prune_chars: int) -> bool:
+    """A string tool body the prune may still shorten: not empty, not already a placeholder or stub."""
+    return (
+        isinstance(content, str) and len(content) > min_prune_chars and content != _PRUNED_TOOL_PLACEHOLDER
+        and not content.startswith(("[Duplicate tool output", "[screenshot removed")) and not _is_summary_stub(content)
+    )
+
+
+def _is_protected_skill_row(tool_name: str, tool_args: str, protected_skills: Optional[set[str]]) -> bool:
+    """A skill_view result whose skill (lower-cased) is in ``protected_skills``; None protects nothing."""
+    return bool(protected_skills) and tool_name == "skill_view" and isinstance(
+        skill := _json_dict(tool_args).get("name", ""), str) and bool(skill) and skill.lower() in protected_skills
+
+
 # Shared floor; the clarify summary cap must stay strictly BELOW it so a preserved
 # user answer is never re-summarized away on a later prune pass.
 _PRUNE_MIN_CHARS = 200

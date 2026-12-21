@@ -138,6 +138,7 @@ CANONICAL_BOT_CHAT_TITLE = "Bot Chat"
 
 #: The chat-id prefix of a locally created session.
 LOCAL_CHAT_PREFIX = "local-"
+PROVIDER_OUTAGE_PREFIX = "provider_outage:"
 
 #: State-meta key prefix of the once-per-root gate ``retag_worker_sessions`` records (prefix plus the normalized root).
 RETAG_GATE_PREFIX = "kanban_worker_source_retagged:"

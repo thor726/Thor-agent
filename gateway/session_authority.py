@@ -69,6 +69,10 @@ class LiveSession:
     # (a contended SQLite writer must not stall loop-side lock takers); readers holding that lock
     # still see the claim as started, so no snapshot shows a terminal row without its completion.
     settling: dict = field(default_factory=dict)
+    # admission id -> (terminal row, shown outcome) while a failed settlement commit is
+    # retained for recovery: receipt/pending readers answer from here until rows commit
+    # (gateway/session_settlement_recovery.py).
+    shown: dict = field(default_factory=dict)
     # ``(revision key, payload)`` of the last ``session.context_breakdown``: Desktop re-polls it on
     # every idle mount and reconnect, and a rebuild walks the whole stored transcript (#140667).
     context_breakdown: tuple | None = None
@@ -148,6 +152,11 @@ class SessionAuthority:
         self.waiters = {}
         self.events = {}
         self.native_waiters = set()
+        # Queued native admission id -> its admitting event's raw_message, in memory
+        # until the row ends: its turn and no-waiter reply bind it.
+        self.admission_raw = {}
+        self._queued_relay_arrivals = {}
+        self._raw_lock, self._raw_publishing, self._raw_taken = threading.Lock(), 0, set()
         self.pending_results = {}
         # Replies of recovered no-waiter turns, sent only once their terminal outcome commits.
         self.pending_deliveries = {}
@@ -637,6 +646,15 @@ class SessionAuthority:
             drop_capture_lease()
             release_unheld_media(self.db, fresh, retain_history=False)
             raise
+
+    def take_admission_raw(self, admission_id):
+        """Pop the row's ``admission_raw`` entry as the row ends here (run, failed claim, cancellation)."""
+        with self._raw_lock:
+            self._queued_relay_arrivals.pop(admission_id, None)
+            raw = self.admission_raw.pop(admission_id, None)
+            if raw is None and self._raw_publishing:
+                self._raw_taken.add(admission_id)
+            return raw
 
     def _current_owner(self, session_id):
         """``session_id`` unless the exhaustion auto-reset rotated it away after this admission

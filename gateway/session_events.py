@@ -24,6 +24,10 @@ class SessionEvents:
         self.sequence = 0
         self._public_id = None
         self.execution = {}
+        # The running turn's segments and, once it settles, the settled turn's
+        # (gateway/session_settlement_recovery.py moves one to the other).
+        self.turn_segments = None
+        self.settled_turn = None
         # Synchronous same-thread recipients (API run projections): unlike fanout peers they
         # cannot lose a frame to a detach that races the writer thread.
         self.observers = set()
