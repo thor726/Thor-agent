@@ -129,6 +129,7 @@ import * as cloudPrimary from './cloud-primary'
 import { stashGatewaySurvivor, survivorIsStale, takeGatewaySurvivor } from './gateway-hmr-survivor'
 import { createPrimaryReauthState } from './primary-reauth-notice'
 import { fetchPrimaryRouteConnection, syncMovedPrimaryConnection } from './primary-reconnect-route'
+import { createReconnectGate } from './reconnect-gate'
 import { redialMovedProfile } from './redial-moved-profile'
 import { useConnectionsRegistry } from './use-connections-registry'
 import { useDefaultProfilePreference } from './use-default-profile-preference'
@@ -136,7 +137,9 @@ import { useLauncherTransitions } from './use-launcher-transitions'
 import {
   createPrimaryRecoveryHandler,
   createWakeRecovery,
+  joinInFlightPrimaryReconnect,
   type ReconnectAttemptSource,
+  revalidateGatewayDescriptor,
   userWakeOpts,
   type WakeSignalSource
 } from './wake-recovery'
@@ -441,6 +444,7 @@ export function useGatewayBoot({
     // reconnect attempt); null while healthy. Drives the time-based
     // escalation below. Reset on a stable open or a manual/wake reconnect.
     let reconnectFailingSince: number | null = null
+    const reconnectGate = createReconnectGate()
 
     // After boot, a primary auth failure must not cover a healthy secondary.
     const primaryReauth = createPrimaryReauthState({
@@ -515,7 +519,8 @@ export function useGatewayBoot({
     // health: allow CC -- v1 sync sweep: ported upstream growth in this module; splitting it is follow-up work, not part of the sync
     const attemptReconnect = async (
       manual?: { profile: string; activationEpoch: number },
-      source: ReconnectAttemptSource = 'backoff'
+      source: ReconnectAttemptSource = 'backoff',
+      opts?: { forceRevalidate?: boolean }
     ) => {
       const attempt = wakeRecovery.beginReconnectAttempt(source)
 
@@ -528,6 +533,7 @@ export function useGatewayBoot({
       const dialedRow = cloudPrimary.cloudPrimaryRowId()
       const answeredRow = () => (wakeRecovery.isRouteCurrent(attempt) ? dialedRow : null)
       let refreshRevision: number | null = null
+      const refreshConfigIfStale = reconnectGate.beginDial()
 
       try {
         // Drop a stale REMOTE backend cache before re-dialing. After sleep/wake a
@@ -537,11 +543,17 @@ export function useGatewayBoot({
         // "Starting Thor…". The probe is a no-op for a healthy or local backend.
         // Bounded like the two awaits below: a wedged revalidation (#93454) is
         // the specific hang this loop must survive, not just a rejection.
-        await withTimeout(
-          desktop.revalidateConnection?.() ?? Promise.resolve(),
-          RECONNECT_ATTEMPT_TIMEOUT_MS,
-          'Timed out revalidating the gateway connection'
-        ).catch(() => undefined)
+        await reconnectGate.reprobe(opts?.forceRevalidate, () =>
+          withTimeout(
+            revalidateGatewayDescriptor(desktop.revalidateConnection, {
+              connectionId: primaryConnection?.connectionId ?? activeGatewayConnectionId(),
+              force: opts?.forceRevalidate,
+              primary: true
+            }),
+            RECONNECT_ATTEMPT_TIMEOUT_MS,
+            'Timed out revalidating the gateway connection'
+          ).catch(() => undefined)
+        )
 
         // Reconnect the socket's own route, not main's mutable foreground route.
         // Profile-less resolution remains intentional for boot/connection apply.
@@ -706,7 +718,9 @@ export function useGatewayBoot({
         const shouldPublish = () => !cancelled && primaryRouteRevision === refreshRevision
 
         await Promise.all([
-          callbacksRef.current.refreshThorConfig(false, shouldPublish).catch(() => undefined),
+          refreshConfigIfStale(RECONNECT_ATTEMPT_TIMEOUT_MS, () =>
+            callbacksRef.current.refreshThorConfig(false, shouldPublish)
+          ).catch(() => undefined),
           callbacksRef.current.refreshSessions().catch(() => undefined)
         ])
       }
@@ -1304,6 +1318,7 @@ export function useGatewayBoot({
           noteBackendDrop(ownCloseReason === 'timeout' ? 'timeout' : null)
         }
 
+        reconnectGate.noteLost(openedAt !== null && ownCloseReason === null ? gateway.lastSocketClose?.code : undefined)
         ownCloseReason = null
         openedAt = null
 
@@ -1324,6 +1339,7 @@ export function useGatewayBoot({
     const offEvent = gateway.onEvent(event => {
       // The composer reads the wire per owner connection; the primary's own route names it.
       if (event.type === 'gateway.ready') {
+        reconnectGate.noteReady((event.payload as { replay_epoch?: unknown } | undefined)?.replay_epoch)
         recordConnectionWire(primaryWireSource($primaryGatewayRoute.get(), $connection.get()), gateway.sessionWire)
       }
 
@@ -1418,6 +1434,24 @@ export function useGatewayBoot({
       // Explicit recovery targets the route the user is viewing, not every
       // warm profile. A responsive ping does not prove delivery is unstuck.
       if (!isActivePrimary()) {
+        if (options?.forceRevalidate) {
+          const epoch = gatewayActivationEpoch()
+          await withTimeout(
+            revalidateGatewayDescriptor(desktop.revalidateConnection, {
+              connectionId: activeGatewayConnectionId(),
+              force: true,
+              primary: false
+            }),
+            RECONNECT_ATTEMPT_TIMEOUT_MS,
+            'Timed out revalidating the gateway connection'
+          ).catch(() => undefined)
+
+          // The user switched machines while we waited: never close the newly selected socket.
+          if (cancelled || $gatewaySwitching.get() || gatewayActivationEpoch() !== epoch) {
+            return
+          }
+        }
+
         activeGateway()?.close()
 
         if (!(await ensureActiveGatewayOpen({ explicit: true }))) {
@@ -1431,25 +1465,33 @@ export function useGatewayBoot({
       // it keeps the unconditional re-dial as the escape hatch for a socket
       // the probe path cannot certify.
       if (options?.source !== 'restart-followthrough') {
+        const manualTarget = {
+          profile: normalizeProfileKey($activeGatewayProfile.get()),
+          activationEpoch: gatewayActivationEpoch()
+        }
+
         primaryReauth.clear()
+        clearReconnectTimer()
+        resetReconnectBackoff()
+
+        const next = await joinInFlightPrimaryReconnect(wakeRecovery, {
+          forceRevalidate: options?.forceRevalidate,
+          isCurrent: () =>
+            !cancelled &&
+            !$gatewaySwitching.get() &&
+            isActivePrimary() &&
+            gatewayActivationEpoch() === manualTarget.activationEpoch
+        })
+
+        if (next === 'done') {
+          return
+        }
+
         ownCloseReason = 'manual'
         gateway.close()
         clearReconnectTimer()
         resetReconnectBackoff()
-
-        if (wakeRecovery.isReconnecting()) {
-          wakeRecovery.noteWakeWhileReconnecting('manual')
-
-          return
-        }
-
-        await attemptReconnect(
-          {
-            profile: normalizeProfileKey($activeGatewayProfile.get()),
-            activationEpoch: gatewayActivationEpoch()
-          },
-          'manual'
-        )
+        await attemptReconnect(manualTarget, 'manual', { forceRevalidate: options?.forceRevalidate })
 
         return
       }
@@ -1477,7 +1519,9 @@ export function useGatewayBoot({
       resetReconnectBackoff()
 
       if (wakeRecovery.isReconnecting()) {
+        const activeDial = wakeRecovery.awaitActiveDial()
         wakeRecovery.noteWakeWhileReconnecting('manual')
+        await activeDial
 
         return
       }
@@ -1921,6 +1965,7 @@ export function useGatewayBoot({
       clearReconnectTimer()
       clearBootRetryTimer()
       wakeRecovery.dispose()
+      reconnectGate.dispose()
       clearInterval(pruneTimer)
       offWorking()
       offAttention()

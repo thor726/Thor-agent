@@ -19,7 +19,7 @@ import thor_yaml as yaml
 
 from agent import model_metadata_http
 from agent.model_metadata_cache import _write_context_cache, locked_context_cache
-from agent.context_default_record import mark_context_defaulted, records_context_defaults
+from agent.context_default_record import mark_context_defaulted, mark_context_unconfirmed, records_context_defaults
 from agent.model_metadata_llamacpp import llamacpp_context
 from agent.model_metadata_memo_bounds import MEMO_LOCK, bound_codex_caches, remember_endpoint_models as _remember_endpoint_models
 from agent.process_transport import is_local_server as _is_local_server
@@ -2070,6 +2070,7 @@ def _resolve_custom_endpoint_context_length(model: str, base_url: str, api_key: 
     # but its model name still matches DEFAULT_CONTEXT_LENGTHS.
     hit = _longest_key_match(DEFAULT_CONTEXT_LENGTHS, model.lower())
     if hit:
+        mark_context_unconfirmed()  # the endpoint's own /models decides; a name match is never saved as its window
         logger.info("Using hardcoded context length %s for model %r (custom endpoint, catalog match on %r)", f"{hit[1]:,}", model, hit[0])
         return hit[1]
     # Same silent-256K bug class as the step-9 fallback — warn here too.

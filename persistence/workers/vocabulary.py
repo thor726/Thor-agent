@@ -7,11 +7,13 @@ from typing import Any, Mapping, Sequence
 
 __all__ = [
     "CHILD_SEPARATOR",
+    "CONTEXT_ROUTE_MODEL_CONFIG_KEY",
     "HANDOFF_MESSAGE_FIELDS",
     "RECEIPT_PAYLOAD_MAX_BYTES",
     "ROW_ANNOTATION_KEYS",
     "SIDECAR_KEYS",
     "TRANSCRIPT_BATCH_MAX",
+    "USAGE_ANCHOR_MODEL_CONFIG_KEY",
     "WORKER_CONSTRUCTOR_CONFIG_KEYS",
     "WORKER_MESSAGE_FIELDS",
     "row_annotations",
@@ -42,6 +44,10 @@ HANDOFF_MESSAGE_FIELDS = WORKER_MESSAGE_FIELDS | {"_compressed_summary_has_user_
 
 #: The row state the owner stamps on each written message and returns to the worker, ``None`` meaning absent.
 ROW_ANNOTATION_KEYS = ("_row_id", "timestamp", "_db_row_snapshot", "_canonical_row", "message_uid", "_tool_call_uids", "_tool_call_uid")
+
+#: ``model_config`` sidecar keys naming the priced usage anchor and the route that priced it.
+USAGE_ANCHOR_MODEL_CONFIG_KEY = "_usage_anchor"
+CONTEXT_ROUTE_MODEL_CONFIG_KEY = "_context_route"
 
 #: The ``model_config`` keys a worker may patch (``patch_session_sidecars`` and a compaction's ``model_config_patch``).
 SIDECAR_KEYS = frozenset({"_usage_anchor", "_context_route", "_proactive_prune_rearm_tokens",

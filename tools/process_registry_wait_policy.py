@@ -71,19 +71,7 @@ def _count_unchanged(session) -> int:
     return count
 
 
-def _can_deliver_completion() -> bool:
-    """Whether a completion notice for this session can reach the agent that is waiting.
-
-    Finite turns (non-interactive ``thor chat -q`` / ``-z``, as ``delegate_task`` decides inline execution) end
-    the run when the turn ends, so a promised notice would never arrive."""
-    from agent.delegation_context import is_delegated_child_context
-    from gateway.session_context import async_delivery_supported, get_session_env
-    from gateway.session_finite import finite_turn_required
-    finite = finite_turn_required()
-    if finite is True or (finite is None and get_session_env("THOR_SINGLE_QUERY_SESSION") == "1"):
-        return False
-    if not async_delivery_supported() or is_delegated_child_context():
-        return False
+def _notifications_on() -> bool:
     # ``off`` drains the completion but never starts the agent turn (CLI, TUI and gateway alike). The
     # gateway also honours the THOR_BACKGROUND_NOTIFICATIONS override; either one saying off is off.
     from thor_cli.config import cfg_get
@@ -96,6 +84,37 @@ def _can_deliver_completion() -> bool:
         return True
     return not any(m is False or str(m or "").strip().lower() == "off" for m in modes)
 
+
+def finite_turn_delivers_completions() -> bool:
+    """Whether the running turn is a finite one (``thor chat -q`` / ``-z``) that delivers its owned
+    ``notify_on_complete`` completions itself before it ends (``agent.turn_finite_completions``).
+
+    The one rule for every path that arranges delivery: the spawn, a poll promoted to a notify, a
+    foreground command moved to the background, and the finite stop gate. When it holds, the stop
+    gate takes the completion while the turn runs and the gateway watcher is held until the turn ends
+    (``gateway.session_finite.hold_for_finite_turn``); it then writes only a completion the turn did
+    not take, so one exit is never delivered twice. A hosted scope (no consumer binds it), a
+    delegated child (its completion goes to the parent only on handoff) and ``off`` notifications are
+    excluded."""
+    from agent.delegation_context import is_delegated_child_context
+    from gateway.session_finite import is_finite_turn
+    from tools.environments.sandbox_scope import hosted_scope
+    return (is_finite_turn() and hosted_scope() is None and not is_delegated_child_context()
+            and _notifications_on())
+
+
+def _can_deliver_completion() -> bool:
+    """Whether a completion notice for this session can reach the agent that is waiting: a finite
+    turn that delivers its own (:func:`finite_turn_delivers_completions`), or a non-finite session that
+    routes one into a later turn."""
+    from agent.delegation_context import is_delegated_child_context
+    from gateway.session_context import async_delivery_supported
+    from gateway.session_finite import is_finite_turn
+    if finite_turn_delivers_completions():
+        return True
+    if is_finite_turn():
+        return False  # a finite turn its stop gate does not serve (hosted, child, off) has no later turn
+    return not is_delegated_child_context() and async_delivery_supported() and _notifications_on()
 
 def _caller_receives_completion(session) -> bool:
     """Whether the completion this process would publish is routed to the CALLER, judged by the

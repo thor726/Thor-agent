@@ -602,6 +602,7 @@ class ProcessSession:
     # Set by the _move_to_finished call that moved the session out of _running; only that call
     # publishes the completion, so a duplicate finisher must not release waiters early.
     _finish_claimed: bool = field(default=False, repr=False)
+    _completion_queued: bool = field(default=False, repr=False)
     # The last stop of ``systemd_unit`` failed, so its descendants may still be alive; bulk
     # cleanup retries the stop even after the session finished.
     _scope_stop_pending: bool = field(default=False, repr=False)
@@ -1604,28 +1605,46 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
                 session._completion_event.set()
         return was_running
 
+    def arm_completion_notice(self, session: ProcessSession) -> None:
+        """Arm exactly one notice even when the process finished before the caller could arm it."""
+        with self._lock:
+            if session.notify_on_complete:
+                return
+            session.notify_on_complete = True
+            exited_first = session._finish_claimed
+        if exited_first:
+            save_completed_result(session)
+            self._queue_completion(session)
+
+    def _queue_completion(self, session: ProcessSession) -> None:
+        with self._lock:
+            if session._completion_queued:
+                return
+            session._completion_queued = True
+        notification = {
+            "type": "completion",
+            "session_id": session.id,
+            "session_key": session.session_key,
+            "task_id": session.task_id,
+            "owner_task_id": session.owner_task_id,
+            **producer_fields(session.sandbox_key),
+            "command": session.command,
+            **({"handoff_note": session.handoff_note} if session.handoff_note else {}),
+            **self._exit_fields(session),
+            # A consumer that relays the output (a bot DM's reply) must know it is not whole.
+            **_completion_output(session),
+            # Stable producer identity across checkpoint recovery (unlike a
+            # consumer-observed completion timestamp).
+            "started_at": session.started_at,
+        }
+        _redact_process_result(notification)
+        self.completion_queue.put(notification)
+
     def _publish_finished(self, session: ProcessSession, was_running: bool) -> None:
         self._release_finished_handles(session)
         self._write_checkpoint()
         if was_running and session.notify_on_complete:
-            notification = {
-                "type": "completion",
-                "session_id": session.id,
-                "session_key": session.session_key,
-                "task_id": session.task_id,
-                "owner_task_id": session.owner_task_id,
-                **producer_fields(session.sandbox_key),
-                "command": session.command,
-                **({"handoff_note": session.handoff_note} if session.handoff_note else {}),
-                **self._exit_fields(session),
-                # A consumer that relays the output (a bot DM's reply) must know it is not whole.
-                **_completion_output(session),
-                # Stable producer identity across checkpoint recovery (unlike a
-                # consumer-observed completion timestamp).
-                "started_at": session.started_at,
-            }
-            _redact_process_result(notification)
-            self.completion_queue.put(notification)
+            self._queue_completion(session)
 
     @staticmethod
     def _exit_fields(session: ProcessSession) -> dict:
@@ -1702,6 +1721,7 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
 
     def wait_for_pending_completions(
         self, task_id: Optional[str] = None, *, timeout: float | None = None, poll_interval: float = 1.0,
+        return_when: str = "all",
     ) -> dict:
         """Bounded linger for ``notify_on_complete`` background processes at one-shot exit.
         A one-shot CLI run (``thor -q/-Q/-z``) exits when its turn ends; a background
@@ -1710,7 +1730,9 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
         ``notify_on_complete`` processes carry a completion contract — servers/daemons/
         watchers aren't the parent's to wait for. ``task_id=None`` waits on every tracked
         process; ``timeout=None`` reads ``terminal.oneshot_completion_wait_seconds`` (``<= 0``
-        disables). Each pass re-reconciles child state so an orphaned-pipe exit can't wedge
+        disables). ``return_when="first"`` wakes as soon as any pending process completes
+        (used mid-turn so one slow sibling never blocks delivery of a finished one).
+        Each pass re-reconciles child state so an orphaned-pipe exit can't wedge
         the linger. Returns ``{"waited", "completed", "timed_out"}`` id lists.
 
         Bot Mode handoff REPLIES are the visible casualty (#90879): a recipient invoked as ``thor -p <bot>
@@ -1745,36 +1767,40 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
         except Exception:
             _is_interrupted = lambda: False
         interrupted = False
-        for session in pending:
+        # "first" watches all pending sessions in one group (waking on ANY exit); "all" waits on each in turn.
+        groups = [pending] if return_when == "first" and len(pending) > 1 else [[s] for s in pending]
+        step = min(interval, 0.1) if return_when == "first" and len(pending) > 1 else interval
+        for group in groups:
             try:
-                while not session._completion_event.is_set():
+                while not any(s._completion_event.is_set() for s in group):
                     if interrupted or _is_interrupted():
                         interrupted = True
                         break
                     remaining = deadline - time.monotonic()
                     if remaining <= 0:
                         break
-                    # Reconcile first so orphaned-pipe and detached exits fire the event.
-                    with suppress(Exception):
-                        # Reconcile first: catches direct-child exits whose reader is blocked on a pipe held
-                        # open by a descendant (#17327) and detached/env sessions, so the event actually
-                        # fires.
-                        # Reconcile against real child state before reading session.exited. Guards against
-                        # orphaned-pipe reader hangs (issue #17327).
-                        # Reconcile against real child state — guards against orphaned- pipe reader hangs
-                        # where the reader is blocked but the direct child has already exited (issue
-                        # #17327).
-                        self._reconcile_local_exit(session)
-                        if self._refresh_detached_session(session) is None:
-                            break
-                    if session._completion_event.is_set():
+                    # Reconcile first: catches direct-child exits whose reader is blocked on a pipe held
+                    # open by a descendant (#17327) and detached/env sessions, so the event actually fires.
+                    gone = False
+                    for session in group:
+                        with suppress(Exception):
+                            self._reconcile_local_exit(session)
+                            if self._refresh_detached_session(session) is None and len(group) == 1:
+                                gone = True
+                    if gone or any(s._completion_event.is_set() for s in group):
                         break
-                    session._completion_event.wait(min(remaining, interval))
+                    group[0]._completion_event.wait(min(remaining, step))
             except KeyboardInterrupt:
                 # Stop waiting, but never let the interrupt skip the caller's durable
                 # teardown (session flush, end_session) that follows.
                 interrupted = True
-            result["completed" if session._completion_event.is_set() else "timed_out"].append(session.id)
+        result["completed"] = [s.id for s in pending if s._completion_event.is_set()]
+        remaining_ids = [s.id for s in pending if not s._completion_event.is_set()]
+        if return_when == "first" and result["completed"]:
+            if remaining_ids:
+                result["still_running"] = remaining_ids
+        else:
+            result["timed_out"] = remaining_ids
         if result["timed_out"]:
             logger.warning(
                 "One-shot exit linger timed out after %ss with %d background "

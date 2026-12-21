@@ -217,3 +217,17 @@ def end_voice_turn_route(agent: Any) -> None:
                        exc_info=True)
         agent._fallback_activated = True  # restore_primary_runtime takes it from here
     agent.reasoning_config = state["reasoning_config"]
+
+
+def spoken_mode(modes: Any) -> Optional[str]:
+    """The one mode every part of a joined steer was said in; None when any part was typed (or the parts
+    disagree): a joined text is spoken only if all of it was."""
+    found = set(modes)
+    return next(iter(found)) if len(found) == 1 and None not in found else None
+
+
+def note_leftover_aside(agent: Any, leftover: str, modes: Any) -> None:
+    """The turn ended before taking these steers; they come back joined as the next turn
+    (``turn_finalizer._settle_leftover_steer``). That turn is a voice aside only when every part was said."""
+    mode = spoken_mode(modes)
+    agent._voice_aside_followup = (leftover.strip(), mode) if mode else None
