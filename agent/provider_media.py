@@ -45,6 +45,8 @@ def cache_path(kind: str, prefix: str, extension: str) -> Path:
 def save_bytes(kind: str, raw: bytes, *, prefix: str, extension: str) -> Path:
     """Write raw bytes to the cache and return the absolute path."""
     path = cache_path(kind, prefix, extension)
+    from utils import ensure_storage_reserve
+    ensure_storage_reserve(path.parent, len(raw))
     path.write_bytes(raw)
     return path
 

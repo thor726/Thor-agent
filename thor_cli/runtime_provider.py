@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import copy
 import logging
+import sys
 import re
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -859,6 +860,7 @@ def _actual_url(provider: str, base_url: str) -> str:
 
 
 def _explicit_api_key_provider(provider, pconfig, requested_provider, model_cfg, api_key, base_url, target_model):
+    explicit_url = (base_url or "").strip().rstrip("/")
     if not base_url:
         if provider == "actual":
             base_url = (_config_base_url_for_provider(model_cfg, provider)
@@ -871,7 +873,31 @@ def _explicit_api_key_provider(provider, pconfig, requested_provider, model_cfg,
     base_url = _actual_url(provider, base_url)
     if not api_key:
         creds = resolve_api_key_provider_credentials(provider)
-        api_key = creds.get("api_key", "")
+        # An explicit endpoint on a foreign origin must not receive this provider's
+        # stored/env key. Authoritative origins: the provider endpoint, its env
+        # base URL, the credential's own recorded base, or the configured
+        # model.base_url for this provider (a deliberate mirror). Anything else
+        # needs an explicit key on that entry (api_key/key_env).
+        authoritative = [pconfig.inference_base_url, creds.get("base_url", ""),
+                         _config_base_url_for_provider(model_cfg, provider)]
+        if pconfig.base_url_env_var:
+            authoritative.append(get_secret_str(pconfig.base_url_env_var, ""))
+        if explicit_url and not any(u and same_base_url_origin(u, explicit_url) for u in authoritative):
+            logger.warning(
+                "%s: explicit base_url origin differs from the provider origin; the stored "
+                "provider credential was not sent to the override endpoint. Add api_key/key_env "
+                "to the override entry to authenticate there.", provider)
+            declared, owner_key = (False, "")
+            try:
+                from thor_cli.runtime_provider_custom import _owning_entry_credential
+                declared, owner_key = _owning_entry_credential(sys.modules[__name__], explicit_url)
+            except Exception:
+                pass
+            api_key = owner_key if declared else next(
+                (c for c in _host_gated_env_key_candidates(explicit_url, ollama=False)
+                 if has_usable_secret(c)), "")
+        else:
+            api_key = creds.get("api_key", "")
         if not base_url:
             base_url = _actual_url(provider, creds.get("base_url", "").rstrip("/"))
     api_mode = _api_key_provider_api_mode(provider, model_cfg, api_key, base_url, target_model or model_cfg.get("default", ""),

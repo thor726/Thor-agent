@@ -481,7 +481,7 @@ class TestSpillover:
 
     def test_spillover_write_failure_falls_back_to_inline(self, monkeypatch):
         import tools.tool_result_storage as trs
-        monkeypatch.setattr(trs, "_write_to_spillover", lambda *a, **k: None)
+        monkeypatch.setattr(trs, "_write_to_spillover_reason", lambda *a, **k: (None, "disk full (test)"))
         content = "w" * 60_000
         result = maybe_persist_tool_result(
             content=content,

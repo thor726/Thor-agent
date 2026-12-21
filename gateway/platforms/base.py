@@ -25,7 +25,7 @@ from gateway.platforms.base_media_flags import pad_inline_flags
 from gateway.platforms.base_kanban_media import _kanban_attachment_roots, _kanban_board_db_paths
 from gateway.runtime_footer import footer_onto_photo_caption, send_footer_unless_captioned
 from gateway.platforms.session_model import _SessionModelSettingsMixin
-from utils import normalize_proxy_url, unlink_files_older_than
+from utils import ensure_storage_reserve, normalize_proxy_url, unlink_files_older_than
 from agent.file_safety import is_project_env_basename
 from agent.i18n import t
 from agent.retry_utils import jittered_backoff
@@ -618,6 +618,7 @@ def _write_cache_file(cache_dir: Path, prefix: str, ext: str, data: bytes) -> st
     plain write rather than failing the media write.
     """
     filepath = cache_dir / f"{prefix}_{uuid.uuid4().hex[:12]}{ext}"
+    ensure_storage_reserve(cache_dir, len(data))
     try:
         fd = os.open(str(filepath), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     except OSError:
@@ -1405,6 +1406,7 @@ def cache_document_from_bytes(data: bytes, filename: str) -> str:
     # Final safety check: ensure path stays inside cache dir
     if not filepath.resolve().is_relative_to(cache_dir.resolve()):
         raise ValueError(f"Path traversal rejected: {filename!r}")
+    ensure_storage_reserve(cache_dir, len(data))
     try:  # owner-only like the other media caches; plain write where mode bits are advisory
         fd = os.open(str(filepath), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     except OSError:

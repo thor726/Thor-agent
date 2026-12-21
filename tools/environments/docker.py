@@ -33,6 +33,8 @@ from tools.environments.docker_egress import (
     _egress_reuse_fingerprint, check_docker_env_collisions, check_extra_args_collisions,
     check_forward_env_collisions, merge_egress_env,
 )
+from tools.environments.docker_guard import GUARD_VERSION as _DOCKER_GUARD_VERSION
+from tools.environments.docker_guard import validate_user_docker_args
 from tools.environments.docker_ownership import (
     hand_back_sandbox_files, reclaim_sandbox_files, strip_sandbox_privileges)
 from tools.environments.path_utils import sanitize_task_id_for_path
@@ -152,7 +154,8 @@ def _is_volatile_mount_spec(spec: str) -> bool:
         return False
 
 
-def _reuse_environment_fingerprint(*, image: str, mount_args: list[str], thor_home: str) -> str:
+def _reuse_environment_fingerprint(*, image: str, mount_args: list[str], thor_home: str,
+                                   extra_args: list[str] | None = None, env: dict | None = None) -> str:
     """Hash immutable configuration so reuse cannot silently attach to stale mounts.
 
     Hash requested values rather than exposing profile paths and volume sources in labels.
@@ -169,7 +172,10 @@ def _reuse_environment_fingerprint(*, image: str, mount_args: list[str], thor_ho
          if _is_volatile_mount_spec(spec) else spec)
         for spec in mount_args]
     payload = json.dumps(
-        {"image": image, "mount_args": canonical_mounts, "thor_home": normalized_home},
+        {"image": image, "mount_args": canonical_mounts, "thor_home": normalized_home,
+         "extra_args": list(extra_args or []),
+         "env_hash": hashlib.sha256(json.dumps(env or {}, sort_keys=True).encode()).hexdigest(),
+         "guard_version": _DOCKER_GUARD_VERSION},
         sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:24]
 
@@ -671,7 +677,8 @@ class DockerEnvironment(BaseEnvironment):
         shm_size: str = _DEFAULT_SHM_SIZE,
         shared_container_key: str = "",
         snap_compat: bool = False,
-        image_pinned: bool = False):
+        image_pinned: bool = False,
+        allow_unsafe_args: bool = False):
         if cwd == "~":
             cwd = "/root"
         super().__init__(cwd=cwd, timeout=timeout)
@@ -691,6 +698,15 @@ class DockerEnvironment(BaseEnvironment):
         # (host_dir, container_path) of the Thor-created sandbox bind mounts; owner handback targets.
         self._sandbox_mounts: list[tuple[str, str]] = []
         logger.info("DockerEnvironment volumes: %s", volumes)
+        # One guard point for every user surface, before any run arg is built.
+        # Internal mounts (credential/skills/sandbox/cwd) never pass through it.
+        if allow_unsafe_args:
+            logger.warning("terminal.docker_allow_unsafe_args is on: docker_volumes/"
+                           "docker_extra_args/docker_env pass verbatim and can break the sandbox")
+        else:
+            self._env, self._forward_env, extra_args = validate_user_docker_args(
+                volumes=volumes, extra_args=extra_args, env=self._env,
+                forward_env=self._forward_env, run_as_host_user=run_as_host_user)
         if volumes is not None and not isinstance(volumes, list):
             logger.warning("docker_volumes config is not a list: %r", volumes)
             volumes = []
@@ -759,7 +775,7 @@ class DockerEnvironment(BaseEnvironment):
         if not shared_container_key:
             self._labels[_ENVIRONMENT_LABEL_KEY] = _reuse_environment_fingerprint(
                 image=image, mount_args=[*writable_args, *volume_args],
-                thor_home=str(get_thor_home()))
+                thor_home=str(get_thor_home()), extra_args=validated_extra, env=self._env)
         # Saved for container recreation on "No such container" recovery.
         self._image = image
         self._image_pinned = image_pinned

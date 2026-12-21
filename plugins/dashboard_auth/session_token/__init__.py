@@ -14,16 +14,25 @@ through that seam, so one provisioned token authorizes both.
 
 It is deliberately NOT an interactive login: no login-page button, no cookies, no refresh.
 A browser visiting a token-gated dashboard sees a note pointing at the deployment's
-credential channel instead of a dead sign-in link. Disable with
+credential channel instead of a dead sign-in link. ``POST /auth/session-token-exchange`` trades the token once for a derived
+cookie session (the exchange itself is one-use; the standing bearer/header
+legs keep working for Desktop unless ``dashboard.session_token_auth.one_use:
+true`` burns the token everywhere after the exchange). Disable with
 ``dashboard.session_token_auth.enabled: false`` in config.yaml (the env var itself is the
 opt-in; it is a credential, so there is deliberately no new env var for the toggle).
 """
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
+import json
 import logging
 import os
+import secrets
+import threading
 import time
+from pathlib import Path
 from typing import Optional
 
 from thor_cli.dashboard_auth import (
@@ -87,7 +96,9 @@ def _settings() -> dict:
             "%s: the provisioned session token is short (%d chars); use a "
             "`secrets.token_urlsafe(32)`-shaped value for a deployment credential.",
             _TAG, len(token))
-    return {"token": token}
+    section = _load_session_token_auth_section()
+    one_use = str(section.get("one_use", False)).strip().lower() in ("1", "true", "yes", "on")
+    return {"token": token, "one_use": one_use}
 
 
 class SessionTokenProvider(NonInteractiveMixin, DashboardAuthProvider):
@@ -108,19 +119,117 @@ class SessionTokenProvider(NonInteractiveMixin, DashboardAuthProvider):
         "token directly (Authorization: Bearer, or ?token= on the /api/ws upgrade).")
     _NO_START_LOGIN = _NOT_INTERACTIVE
 
-    def __init__(self, *, token: str) -> None:
+    def __init__(self, *, token: str, one_use: bool = False, state_path: Path | None = None) -> None:
         if not token:
             raise ValueError("token must be non-empty")
         self._token = token
+        self._one_use = bool(one_use)
+        self._state_path = state_path
+        self._lock = threading.Lock()
 
-    # ---- session verification (the one capability) --------------------------
+    # ---- one-use bootstrap exchange + derived sessions -------------------
+    # The exchange burns the provisioned token for exchange purposes: the
+    # same token presented again is refused, across restarts (state file
+    # holds only its hash). The cookie session is a separate HMAC-derived
+    # credential, never the deployment token itself. With one_use enabled
+    # the standing bearer/header legs also stop working after the exchange;
+    # by default they keep working (Desktop multi-device/reconnect), which
+    # is a documented mitigation boundary, not a full burn.
+
+    def _path(self) -> Path:
+        if self._state_path is None:
+            from thor_constants import get_thor_home
+            self._state_path = get_thor_home() / "dashboard_auth" / "session-token-state.json"
+        return self._state_path
+
+    def _load_state(self) -> dict:
+        try:
+            data = json.loads(self._path().read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _save_state(self, state: dict) -> None:
+        from utils import atomic_write_text
+        path = self._path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic_write_text(path, json.dumps(state), mode=0o600)
+
+    def _token_hash(self) -> str:
+        return hashlib.sha256(self._token.encode("utf-8")).hexdigest()
+
+    def _mint(self, sid: str, kind: str, ttl: int) -> tuple[str, int]:
+        exp = int(time.time()) + ttl
+        payload = base64.urlsafe_b64encode(
+            json.dumps({"sid": sid, "exp": exp, "kind": kind, "jti": secrets.token_urlsafe(8)}, separators=(",", ":")).encode()
+        ).decode().rstrip("=")
+        sig = hmac.new(self._token.encode(), f"thor-dashboard-{kind}-v1.{payload}".encode(),
+                       hashlib.sha256).hexdigest()
+        return f"thor-session.{payload}.{sig}", exp
+
+    def _parse_derived(self, presented: str, kind: str) -> dict | None:
+        try:
+            prefix, payload, sig = (presented or "").split(".", 2)
+            if prefix != "thor-session":
+                return None
+            expected = hmac.new(self._token.encode(), f"thor-dashboard-{kind}-v1.{payload}".encode(),
+                                hashlib.sha256).hexdigest()
+            if not hmac.compare_digest(sig, expected):
+                return None
+            data = json.loads(base64.urlsafe_b64decode(payload + "=" * (-len(payload) % 4)))
+            if not isinstance(data, dict) or data.get("kind") != kind:
+                return None
+            if int(data.get("exp", 0)) <= int(time.time()):
+                return None
+            if str(data.get("sid", "")) in (self._load_state().get("revoked_sids") or []):
+                return None
+            return data
+        except (ValueError, TypeError):
+            return None
+
+    def _derived_session(self, sid: str) -> Session:
+        access, exp = self._mint(sid, "access", _SESSION_HORIZON_SECONDS)
+        refresh, _ = self._mint(sid, "refresh", 30 * 24 * 60 * 60)
+        return Session(user_id="deployment-token", email="", display_name="Deployment session token",
+                       org_id="", provider=self.name, expires_at=exp,
+                       access_token=access, refresh_token=refresh)
+
+    def consume_bootstrap(self, presented: str) -> Optional[Session]:
+        """Trade the provisioned token for a derived session, exactly once.
+
+        A wrong token burns nothing. The consumed hash persists (0600), so a
+        restart does not revive the exchange; rotating the token (new hash)
+        allows one exchange again.
+        """
+        if not self.matches_token(presented or ""):
+            return None
+        with self._lock:
+            state = self._load_state()
+            if state.get("consumed_hash") == self._token_hash():
+                return None
+            state["consumed_hash"] = self._token_hash()
+            try:
+                self._save_state(state)
+            except OSError:
+                logger.warning("%s: could not persist one-use exchange state; refusing exchange", _TAG)
+                return None
+        return self._derived_session(secrets.token_urlsafe(16))
+
+    # ---- session verification ---------------------------------------------
 
     def matches_token(self, token: str) -> bool:
         """Whether *token* is the credential this provider read at startup (constant time)."""
         return bool(token) and hmac.compare_digest(token.encode("utf-8"), self._token.encode("utf-8"))
 
     def verify_session(self, *, access_token: str) -> Optional[Session]:
+        derived = self._parse_derived(access_token or "", "access")
+        if derived is not None:
+            return Session(user_id="deployment-token", email="", display_name="Deployment session token",
+                           org_id="", provider=self.name, expires_at=int(derived["exp"]),
+                           access_token=access_token, refresh_token="")
         if not self.matches_token(access_token):
+            return None
+        if self._one_use and self._load_state().get("consumed_hash") == self._token_hash():
             return None
         return Session(
             user_id="deployment-token", email="", display_name="Deployment session token",
@@ -129,14 +238,25 @@ class SessionTokenProvider(NonInteractiveMixin, DashboardAuthProvider):
             access_token=access_token, refresh_token="")
 
     def refresh_session(self, *, refresh_token: str) -> Session:
-        # The credential never rotates server-side mid-process; there is nothing to
-        # refresh into. Any refresh attempt is a foreign cookie's — rejected.
-        raise RefreshExpiredError("the deployment session token has no refresh token")
+        derived = self._parse_derived(refresh_token or "", "refresh")
+        if derived is None:
+            raise RefreshExpiredError("the deployment session token has no refresh token")
+        return self._derived_session(str(derived["sid"]))
 
     def revoke_session(self, *, refresh_token: str) -> None:
-        # Stateless shared credential — revocation is rotation (redeploy the secret).
-        # Must not raise.
-        return None
+        derived = self._parse_derived(refresh_token or "", "refresh")
+        if derived is None:
+            return
+        with self._lock:
+            state = self._load_state()
+            revoked = list(state.get("revoked_sids") or [])
+            if str(derived["sid"]) not in revoked:
+                revoked.append(str(derived["sid"]))
+                state["revoked_sids"] = revoked[-256:]
+                try:
+                    self._save_state(state)
+                except OSError:
+                    logger.warning("%s: could not persist session revocation", _TAG)
 
 
 # ---- Plugin entry point ----

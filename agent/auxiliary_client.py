@@ -2240,6 +2240,14 @@ def _try_openrouter(explicit_api_key: Optional[str | Callable[[], str]] = None, 
     # A caller-supplied endpoint (fallback_providers entry, custom_providers entry) is
     # authoritative over both the pool row and the canonical host (#121359).
     override_url = (explicit_base_url or "").strip().rstrip("/")
+    if override_url and not explicit_api_key:
+        from utils import same_base_url_origin
+        if not same_base_url_origin(override_url, OPENROUTER_BASE_URL):
+            logger.warning(
+                "Auxiliary client: OpenRouter override endpoint origin differs from the "
+                "provider origin; the stored OpenRouter credential was not sent there. "
+                "Add api_key/key_env to the override entry to authenticate at that endpoint.")
+            return None, None
     pool_present, entry = _select_pool_entry("openrouter", or_model)
     if pool_present:
         or_key = explicit_api_key or _pool_runtime_api_key(entry)
@@ -4522,11 +4530,13 @@ def _named_custom_api_key(custom_entry: dict[str, Any], provider: str, custom_ba
     """Credential for a named custom provider: inline api_key → key_env → key_cmd → credential pool → placeholder.
     Aux resolves named custom providers here, not via _resolve_named_custom_runtime, so key_cmd must be
     honoured at the same precedence or every aux call 401s."""
-    custom_key: Any = (custom_entry.get("api_key") or "").strip()
+    from thor_cli.runtime_provider_custom import entry_credentials_allowed
+    entry_allowed = entry_credentials_allowed(custom_entry, custom_base)
+    custom_key: Any = (custom_entry.get("api_key") or "").strip() if entry_allowed else ""
     custom_key_env = (custom_entry.get("key_env") or custom_entry.get("api_key_env") or "").strip()
-    if not custom_key and custom_key_env:
+    if entry_allowed and not custom_key and custom_key_env:
         custom_key = _scoped_key_env(custom_key_env)
-    custom_key_cmd = str(custom_entry.get("key_cmd", "") or "").strip()
+    custom_key_cmd = str(custom_entry.get("key_cmd", "") or "").strip() if entry_allowed else ""
     if custom_key_cmd:
         from agent.command_token_source import build_command_token_provider
         custom_key = build_command_token_provider(custom_key_cmd, custom_entry.get("name") or provider) or custom_key
@@ -4958,7 +4968,9 @@ def _resolve_named_custom_branch(req: _ResolveRequest) -> Optional[_ResolveResul
         logger.warning("resolve_provider_client: named custom provider %r has no base_url", provider)
         return None, None
     from thor_cli.config import normalize_extra_headers
-    entry_headers = normalize_extra_headers(custom_entry.get("extra_headers"))
+    from thor_cli.runtime_provider_custom import entry_credentials_allowed
+    entry_headers = (normalize_extra_headers(custom_entry.get("extra_headers"))
+                     if entry_credentials_allowed(custom_entry, custom_base) else None)
     final_model = _normalize_resolved_model(
         req.model
         or custom_entry.get("model")

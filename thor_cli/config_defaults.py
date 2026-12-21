@@ -356,7 +356,10 @@ DEFAULT_CONFIG = {
         "docker_volumes": [],
         "docker_mount_cwd_to_workspace": False,  # mount host cwd at /workspace (weakens isolation)
         "docker_network": True,  # false = --network=none, no network access from commands
-        "docker_extra_args": [],        # Extra flags passed verbatim to docker run
+        "docker_extra_args": [],        # Extra flags for docker run (guarded; see docker_allow_unsafe_args)
+        # True restores verbatim docker_volumes/docker_extra_args/docker_env (privileged,
+        # host mounts, docker socket, PATH hijack all possible). Off = sandbox guard denies them.
+        "docker_allow_unsafe_args": False,
         # /dev/shm size for the Docker sandbox. Docker's 64 MB default silently breaks
         # Chromium/Playwright and PyTorch DataLoader workers; tmpfs is lazily allocated so the
         # higher ceiling is free until used. "" or "0" = omit the flag (Docker default).

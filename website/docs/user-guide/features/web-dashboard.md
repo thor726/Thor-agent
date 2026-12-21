@@ -1211,6 +1211,15 @@ dashboard:
     enabled: false
 ```
 
+A browser can trade the deployment token for a cookie session exactly once via
+`POST /auth/session-token-exchange` (token in the JSON body, never the URL);
+the second exchange with the same token is refused, even after a restart, and
+the cookie holds a derived session credential rather than the token itself.
+By default the standing bearer/header legs keep working afterwards (Desktop
+reconnect/multi-device). Set `dashboard.session_token_auth.one_use: true` to
+burn the token on every leg after the exchange — rotate the secret to
+provision a new one.
+
 Verify a token-gated deployment from any machine:
 
 ```bash

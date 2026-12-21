@@ -229,6 +229,9 @@ async def login_device(name, server_url, oauth_config):
     try:
         await storage.set_client_info(provider.context.client_info)
         storage.save_oauth_metadata(provider.context.oauth_metadata)
+        # Bind the grant to its issuer now, so a later discovery change cannot
+        # adopt/redirect this refresh token (legacy one-time adoption).
+        storage.bind_issuer(str(provider.context.oauth_metadata.issuer).rstrip("/"))
         await storage.set_tokens(tokens)
     except OSError:
         storage.restore(previous)

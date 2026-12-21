@@ -407,6 +407,42 @@ def _mode_for_write(path: Path, create_mode: int | None, preserve: bool = True) 
     return mode if mode is not None or path.exists() else create_mode
 
 
+STORAGE_RESERVE_BYTES = 256 * 1024 * 1024
+
+
+def ensure_storage_reserve(path: str | Path, needed_bytes: int,
+                           reserve_bytes: int | None = None) -> None:
+    """Refuse a large non-core write that would eat the storage reserve.
+
+    Core writes (config, sessions, logs) never call this — they are what the
+    reserve exists for. Free space counts root's reserved blocks when running
+    as root (``f_bfree``), matching cron store health. Unreadable space fails
+    closed for large writes. Raises ``OSError(ENOSPC)`` with a plain message.
+    The reserve scales down on small volumes (5% of total, floor 16 MiB) so
+    phone/Termux installs are not locked out of spillover entirely.
+    """
+    target = Path(path)
+    probe = target if target.exists() else target.parent
+    try:
+        usage = shutil.disk_usage(probe)
+        if hasattr(os, "geteuid") and os.geteuid() == 0:
+            stats = os.statvfs(probe)
+            free = stats.f_bfree * stats.f_frsize
+        else:
+            free = usage.free
+    except OSError as exc:
+        raise OSError(errno.ENOSPC,
+                      f"free space at {probe} could not be read; refusing large write") from exc
+    if reserve_bytes is None:
+        reserve_bytes = min(STORAGE_RESERVE_BYTES, max(16 * 1024 * 1024, usage.total // 20))
+    if free < needed_bytes + reserve_bytes:
+        raise OSError(
+            errno.ENOSPC,
+            f"not enough free space for a {needed_bytes:,}-byte write at {probe}: "
+            f"{free:,} bytes free, keeping a {reserve_bytes:,}-byte reserve for "
+            "config/session/log writes. Free up disk space and retry.")
+
+
 def atomic_write_text(path: str | Path, content: str, *, encoding: str = "utf-8", tmp_prefix: str = ".tmp_",
                       preserve_mode: bool = False, create_mode: int | None = None, mode: int | None = None,
                       fsync_dir: bool = False) -> None:

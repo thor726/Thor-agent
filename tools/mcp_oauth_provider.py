@@ -222,6 +222,7 @@ class ThorProviderMixin:
             self.context.client_info = OAuthClientInformationFull.model_validate(data)
 
     async def _exchange_token_authorization_code(self, *args: Any, **kwargs: Any):
+        enforce_client_secret_issuer(self.context)
         self._coerce_client_secret_post()
         return self._prepare_token_request(await super()._exchange_token_authorization_code(*args, **kwargs))
 
@@ -326,6 +327,21 @@ class ThorProviderMixin:
                     # refresh token would only burn a generation on a single-use
                     # provider. Skip the POST and let the flow restart.
                     raise _RefreshCompletedByPeer
+            # Issuer binding at the POST itself: metadata may have been replaced by
+            # a 401-branch discovery since _initialize enforced it. A stripped
+            # refresh token (or bound tokens with no discovered metadata, where
+            # the SDK would guess the token endpoint) fails closed into full
+            # re-authorization instead of POSTing the grant to a new issuer.
+            enforce_refresh_token_issuer(self.context)
+            tokens = self.context.current_tokens
+            if tokens is not None and getattr(tokens, "refresh_token", None):
+                storage = getattr(self.context, "storage", None)
+                if _metadata_issuer(self.context) is None and getattr(storage, "loaded_issuer", None):
+                    logger.warning("MCP OAuth: refresh token is issuer-bound but no authorization "
+                                   "server metadata is discovered; refusing to guess a token endpoint")
+                    raise _RefreshCompletedByPeer
+            elif tokens is not None and not getattr(tokens, "refresh_token", None):
+                raise _RefreshCompletedByPeer
             return self._prepare_token_request(await super()._refresh_token())
         except BaseException:
             # Never hold the fence when no POST will follow.
@@ -418,9 +434,22 @@ class ThorProviderMixin:
         enforce_refresh_token_issuer(self.context)
 
     async def _store_tokens(self, token_response) -> None:
+        prior = self.context.current_tokens
         self.context.current_tokens = token_response
         self.context.update_token_expiry(token_response)
-        bind_issuer_from_context(self.context)
+        # A non-rotating refresh carries the OLD refresh token forward; if the
+        # discovered issuer changed since that grant, stamping the new issuer
+        # would re-bind the old grant to it. Keep the recorded issuer then.
+        from tools.mcp_oauth import ThorTokenStorage
+        storage = getattr(self.context, "storage", None)
+        carried = (prior is not None and token_response.refresh_token
+                   and token_response.refresh_token == getattr(prior, "refresh_token", None))
+        stored = (getattr(storage, "loaded_issuer", None) or "").rstrip("/") or None
+        current = _metadata_issuer(self.context)
+        if carried and isinstance(storage, ThorTokenStorage) and stored and current and stored != current:
+            storage.bind_issuer(stored)
+        else:
+            bind_issuer_from_context(self.context)
         await self.context.storage.set_tokens(token_response)
 
     async def _handle_token_response(self, response):
@@ -570,6 +599,26 @@ def google_offline_access_params(context: Any) -> dict[str, str]:
     if issuer is None or urlsplit(issuer).netloc != "accounts.google.com":
         return {}
     return {"access_type": "offline"}
+
+
+def enforce_client_secret_issuer(context: Any) -> None:
+    """Refuse to send a pre-registered client secret to a different issuer.
+
+    Client info bound to an issuer (SEP-2352) must only authenticate at that
+    authorization server; a discovery change must not redirect the secret.
+    Unbound client info (first validated discovery) is stamped by the caller.
+    """
+    info = getattr(context, "client_info", None)
+    bound = (str(getattr(info, "issuer", "") or "").rstrip("/") or None) if info is not None else None
+    if not bound or not getattr(info, "client_secret", None):
+        return
+    current = _metadata_issuer(context)
+    auth_server = (str(getattr(context, "auth_server_url", "") or "").rstrip("/") or None)
+    if current is None or bound in (current, auth_server):
+        return
+    from mcp.client.auth.exceptions import OAuthFlowError
+    raise OAuthFlowError(
+        f"OAuth client secret is bound to issuer {bound}, refusing to send it to {current}")
 
 
 def bind_issuer_from_context(context: Any) -> None:

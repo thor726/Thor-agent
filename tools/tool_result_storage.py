@@ -194,23 +194,27 @@ def _is_host_side_env(env) -> bool:
     return env_uses_host_filesystem(env)
 
 
-def _write_to_spillover(content: str, filename: str):
-    """Write host-side to $THOR_HOME/cache/spillover; returns path str or None.
+def _write_to_spillover_reason(content: str, filename: str):
+    """``(path, "")`` or ``(None, plain reason)`` for the host spillover write.
 
-    The write is size-verified before the caller tells the model "Full output saved":
-    a partially-flushed file (quota, ENOSPC race) fails closed to the bounded inline
-    truncation instead of referencing an archive that silently lost bytes.
+    Prunes expired unreferenced archives first, then refuses when the write
+    would eat the storage reserve (config/session/log headroom), then writes
+    atomically (0600) so a failure never truncates an archive the transcript
+    still references and never leaves a partial file behind.
     """
     data = content.encode("utf-8", errors="replace")
     try:
         spill_dir = get_spillover_dir()
         spill_dir.mkdir(parents=True, exist_ok=True)
+        _prune_spillover_once()
+        from utils import atomic_write_bytes, ensure_storage_reserve
+        ensure_storage_reserve(spill_dir, len(data))
         path = spill_dir / filename
-        path.write_bytes(data)
+        atomic_write_bytes(path, data, mode=0o600)
         persisted_size = os.stat(path).st_size
     except OSError as exc:
         logger.warning("Spillover write failed for %s: %s", filename, exc)
-        return None
+        return None, str(exc)
     if persisted_size != len(data):
         logger.warning(
             "Spillover write for %s is not lossless (%d bytes on disk, "
@@ -221,9 +225,13 @@ def _write_to_spillover(content: str, filename: str):
             path.unlink()
         except OSError:
             pass
-        return None
-    _prune_spillover_once()
-    return str(path)
+        return None, "spillover archive write was not lossless"
+    return str(path), ""
+
+
+def _write_to_spillover(content: str, filename: str):
+    """Write host-side to $THOR_HOME/cache/spillover; returns path str or None."""
+    return _write_to_spillover_reason(content, filename)[0]
 
 
 def _sandbox_visible_spillover_path(host_path: str, env) -> str | None:
@@ -445,7 +453,7 @@ def maybe_persist_tool_result(content: str, tool_name: str, tool_use_id: str, en
     if (hosted_path := _persist_hosted(persisted_content, tool_use_id, env)) is not None:
         return _persisted(hosted_path) if hosted_path else _inline_truncated(preview, tool_name, content)
     # Always persist host-side first: cache/spillover is the single canonical home.
-    host_path = _write_to_spillover(persisted_content, filename)
+    host_path, spill_reason = _write_to_spillover_reason(persisted_content, filename)
     host_side = _is_host_side_env(env)
     if host_side and host_path is not None:
         return _persisted(host_path)
@@ -461,14 +469,15 @@ def maybe_persist_tool_result(content: str, tool_name: str, tool_use_id: str, en
                 return _persisted(remote_path)
         except Exception as exc:
             logger.warning("Sandbox write failed for %s: %s", tool_use_id, exc)
-    return _inline_truncated(preview, tool_name, content)
+    return _inline_truncated(preview, tool_name, content, reason=spill_reason)
 
 
-def _inline_truncated(preview: str, tool_name: str, content: str) -> str:
+def _inline_truncated(preview: str, tool_name: str, content: str, reason: str = "") -> str:
     logger.info("Inline-truncating large tool result: %s (%d chars, no sandbox write)",
                 tool_name, len(content))
-    return (f"{preview}\n\n[Truncated: tool response was {len(content):,} chars. "
-            "Full output could not be saved to sandbox.]")
+    why = f" Full output could not be saved: {reason}" if reason else \
+        " Full output could not be saved to sandbox."
+    return (f"{preview}\n\n[Truncated: tool response was {len(content):,} chars.{why}]")
 
 
 def _persist_hosted(content: str, tool_use_id: str, env) -> str | None:

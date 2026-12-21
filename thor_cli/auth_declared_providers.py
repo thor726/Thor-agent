@@ -125,5 +125,9 @@ def custom_catalog_probe_api_key(model_cfg: dict[str, Any], base_url: str, *, mi
     declared, entry_key = _owning_entry_credential(rp, base_url)
     if declared:
         return materialize_probe_api_key(entry_key) if minted else entry_key
-    candidates = [get_secret_str("CUSTOM_API_KEY", "").strip(), *rp._host_gated_env_key_candidates(base_url, ollama=True)]
+    from utils import same_base_url_origin
+    custom_base = get_secret_str("CUSTOM_BASE_URL", "").strip()
+    custom_key = (get_secret_str("CUSTOM_API_KEY", "").strip()
+                  if custom_base and same_base_url_origin(custom_base, base_url) else "")
+    candidates = [custom_key, *rp._host_gated_env_key_candidates(base_url, ollama=True)]
     return next((c for c in candidates if rp.has_usable_secret(c)), "")

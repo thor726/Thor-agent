@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import contextlib
 import contextvars
+import hashlib
+import locale
 import logging
 import os
 import shutil
@@ -465,6 +467,7 @@ def _run_job_script(
     if path is None:
         return False, err
     script_timeout = _get_script_timeout()
+    proc = None
     try:
         argv, env_overlay, err = _script_argv(path, interpreter)
         if argv is None:
@@ -502,37 +505,84 @@ def _run_job_script(
         # Use the job's workdir as the subprocess cwd when configured, otherwise default to the scripts-dir
         # parent (back-compat). NEVER mutate the Python process cwd — that would leak into concurrent
         # gateway sessions (#69396).
+        # Binary pipes + capped reader threads: communicate() would buffer a
+        # script's entire output in scheduler RAM (a chatty script + 1h timeout
+        # is an OOM). Each stream keeps head+tail up to the cap, drains and
+        # discards the rest (no SIGPIPE/block), and hashes the full stream so
+        # monitor change-detection still sees changes above the cap.
+        popen_kwargs.pop("errors", None)
+        popen_kwargs.pop("encoding", None)
         proc = subprocess.Popen(
-            argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+            argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
             cwd=workdir or str(path.parent), env=env, **popen_kwargs)
+        _CAP = 1024 * 1024
+
+        class _CappedReader(threading.Thread):
+            def __init__(self, stream):
+                super().__init__(daemon=True)
+                self.stream, self.head, self.tail = stream, bytearray(), bytearray()
+                self.total, self.digest, self.error = 0, hashlib.sha256(), None
+
+            def run(self):
+                try:
+                    while True:
+                        chunk = self.stream.read1(65536) if hasattr(self.stream, "read1") \
+                            else self.stream.read(65536)
+                        if not chunk:
+                            break
+                        self.total += len(chunk)
+                        self.digest.update(chunk)
+                        room = _CAP // 2 - len(self.head)
+                        if room > 0:
+                            self.head += chunk[:room]
+                            chunk = chunk[room:]
+                        if chunk:
+                            self.tail = (self.tail + chunk)[-(_CAP // 2):]
+                except Exception as exc:  # reader failure must fail the job closed
+                    self.error = exc
+
+            def text(self) -> str:
+                encoding = "utf-8" if sys.platform == "win32" else locale.getpreferredencoding(False)
+                body = bytes(self.head) + bytes(self.tail)
+                out = body.decode(encoding, errors="replace")
+                if self.total > _CAP:
+                    out += (f"\n[output truncated: {self.total:,} bytes total, "
+                            f"sha256 {self.digest.hexdigest()}]")
+                return out
+
+        readers = [_CappedReader(proc.stdout), _CappedReader(proc.stderr)]
+        for reader in readers:
+            reader.start()
+
+        def _join_readers(timeout: float = 5.0) -> None:
+            for reader in readers:
+                reader.join(timeout=timeout)
+
         deadline = time.monotonic() + script_timeout
         while True:
-            # Tree-kill on cancel AND timeout: killpg misses setsid grandchildren (watchdogs,
-            # backgrounded shell jobs); kill_process_tree snapshots descendants BEFORE signalling.
+            # Tree-kill on cancel AND timeout: killpg misses setsid grandchildren
+            # (watchdogs, backgrounded shell jobs); kill_process_tree snapshots
+            # descendants BEFORE signalling.
             if cancel_event is not None and cancel_event.is_set():
                 _terminate_cron_script_tree(proc)
-                _drain_script_pipes(proc)
+                _join_readers()
                 from cron.cancellation import cancel_reason
                 return False, f"Script cancelled: {cancel_reason(cancel_event)}"
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 _terminate_cron_script_tree(proc)
-                _drain_script_pipes(proc)
-                # Phase 4a (#85125): a script timeout must leave ZERO living descendants. killpg only
-                # reaches the script's own process group — a grandchild that called setsid (backgrounded
-                # shell jobs, watchdogs) escapes it and keeps running after the job reports failure (#71148
-                # / #59549). agent.deadline.kill_process_tree snapshots the descendant set via psutil BEFORE
-                # signalling, so own-session grandchildren are reached too — the unified deadline layer's
-                # tree-kill (#85147, d6a5cb9725).
+                _join_readers()
                 return False, f"Script timed out after {script_timeout}s: {path}"
-            try:
-                stdout_raw, stderr_raw = proc.communicate(timeout=min(0.1, remaining))
+            if proc.poll() is not None:
                 break
-            except subprocess.TimeoutExpired:
-                continue
-
-        stdout = (stdout_raw or "").strip()
-        stderr = (stderr_raw or "").strip()
+            time.sleep(min(0.05, remaining))
+        _join_readers()
+        if any(reader.error is not None for reader in readers):
+            if proc.poll() is None:
+                _terminate_cron_script_tree(proc)
+            return False, "Script execution failed: output reader failed"
+        stdout = readers[0].text().strip()
+        stderr = readers[1].text().strip()
 
         # Redact secrets before ANY return path.
         try:
@@ -552,6 +602,10 @@ def _run_job_script(
             return False, "\n".join(parts)
         return True, stdout
     except Exception as exc:
+        # Fail closed and contained: never leave a live script behind.
+        if proc is not None and proc.poll() is None:
+            with contextlib.suppress(Exception):
+                _terminate_cron_script_tree(proc)
         return False, f"Script execution failed: {exc}"
 
 

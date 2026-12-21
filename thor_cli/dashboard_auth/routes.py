@@ -8,6 +8,7 @@ allowlists the public ones.
   GET  /auth/native/authorize  RFC 8252 native-app (desktop) login start
   GET  /auth/callback          completes login, sets session cookies
   POST /auth/password-login    username/password login (JSON)
+  POST /auth/session-token-exchange  one-use deployment token -> cookie session
   POST /auth/logout            clears cookies, best-effort revoke
   POST /auth/native/token      loopback code -> bearer tokens
   POST /auth/native/refresh    desktop-held refresh token rotation
@@ -578,6 +579,34 @@ async def api_auth_me(request: Request):
     return {
         "user_id": sess.user_id, "email": sess.email, "display_name": sess.display_name,
         "org_id": sess.org_id, "provider": sess.provider, "expires_at": sess.expires_at}
+
+
+class _SessionTokenExchangeBody(BaseModel):
+    token: str = Field(max_length=4096)
+
+
+@router.post("/auth/session-token-exchange", name="auth_session_token_exchange")
+async def auth_session_token_exchange(request: Request, body: _SessionTokenExchangeBody):
+    """Trade the provisioned deployment token for a cookie session, once.
+
+    The token travels in the POST body (never the query, so it stays out of
+    URLs/logs), is throttled like password login, and the second exchange
+    with the same token is refused even across restarts. The cookie holds a
+    derived session credential, not the deployment token.
+    """
+    if _password_rate_limited(_client_ip(request)):
+        return JSONResponse({"detail": "Too many attempts"}, status_code=429, headers=_NO_STORE)
+    provider = next((p for p in list_session_providers() if p.name == "session-token"), None)
+    consume = getattr(provider, "consume_bootstrap", None)
+    session = consume(body.token) if callable(consume) else None
+    if session is None:
+        _audit(request, AuditEvent.LOGIN_FAILURE, provider="session-token", reason="exchange_refused")
+        return JSONResponse({"detail": "Invalid or already-used session token"},
+                            status_code=401, headers=_NO_STORE)
+    _audit(request, AuditEvent.LOGIN_SUCCESS, provider="session-token", user_id=session.user_id)
+    resp = JSONResponse({"ok": True}, headers=_NO_STORE)
+    _set_session(resp, request, session)
+    return resp
 
 
 @router.post("/api/auth/ws-ticket", name="auth_ws_ticket")

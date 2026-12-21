@@ -206,7 +206,9 @@ def test_contradictory_network_request_fails_closed(monkeypatch):
     every startup. Fail loudly, naming both keys."""
     import pytest
 
-    with pytest.raises(RuntimeError, match="docker_network"):
+    # The sandbox guard now refuses --network host before the contradictory
+    # docker_network check; either way it fails closed naming the key.
+    with pytest.raises(ValueError, match="docker_extra_args"):
         _reuse_guard_harness(monkeypatch, existing_mode="bridge", network=False, extra_args=["--network=host"])
 
 

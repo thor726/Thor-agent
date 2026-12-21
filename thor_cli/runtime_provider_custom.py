@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 from thor_cli.providers import custom_provider_aliases, custom_provider_slug
 from agent.custom_entry_pool import custom_entry_for_endpoint, entry_declares_credential, entry_scoped_pool
 from agent.secret_scope import get_secret_str
-from utils import base_url_hostname
+from utils import base_url_hostname, same_base_url_origin
 
 logger = logging.getLogger("thor_cli.runtime_provider")
 
@@ -621,7 +621,20 @@ def _custom_provider_request_overrides(custom_provider: dict[str, Any]) -> dict[
     return {"extra_body": dict(extra_body)}
 
 
-def _apply_custom_provider_extras(custom_provider: dict[str, Any], target_model: Optional[str], result: dict[str, Any]) -> None:
+def entry_credentials_allowed(entry: dict[str, Any], target_url: str) -> bool:
+    """Whether a named entry's own credential/headers may travel to *target_url*.
+
+    They were declared for the entry's ``base_url`` origin; an explicit override
+    to a different origin must not carry them (the caller supplies its own key,
+    or the entry that owns the target origin does). An entry with no URL of its
+    own declares its credential for whatever endpoint the caller pairs it with.
+    """
+    entry_url = _clean(_entry_url(entry))
+    return not entry_url or same_base_url_origin(entry_url, target_url)
+
+
+def _apply_custom_provider_extras(custom_provider: dict[str, Any], target_model: Optional[str], result: dict[str, Any],
+                                  *, include_headers: bool = True) -> None:
     """Copy model / capabilities / extra_headers / request_overrides onto a
     resolved custom runtime. An explicit ``target_model`` wins over the provider's configured
     default (auxiliary slots / background-review resolve a concrete model and must not fall back to
@@ -631,7 +644,7 @@ def _apply_custom_provider_extras(custom_provider: dict[str, Any], target_model:
         result["model"] = model_name
     _lift_model_capabilities(custom_provider, model_name, result)
 
-    if custom_provider.get("extra_headers"):
+    if include_headers and custom_provider.get("extra_headers"):
         result["extra_headers"] = dict(custom_provider["extra_headers"])
     request_overrides = _custom_provider_request_overrides(custom_provider)
     if request_overrides:
@@ -795,22 +808,38 @@ def _resolve_named_custom_runtime(*, requested_provider: str, explicit_api_key: 
         base_url, "custom", custom_provider.get("api_mode"),
         provider_name=custom_provider.get("provider_key") or custom_provider.get("name"),
     )
+    same_origin = entry_credentials_allowed(custom_provider, base_url)
     if pool_result:
         # The pool doesn't know the custom_providers fields — propagate them here too.
-        _apply_custom_provider_extras(custom_provider, target_model, pool_result)
+        # Headers are origin-bound like the credential: a foreign override gets neither.
+        _apply_custom_provider_extras(custom_provider, target_model, pool_result, include_headers=same_origin)
         return pool_result
     # An explicit --api-key wins as the one-off recovery escape hatch. ``key_cmd`` credentials are
     # minted per request (short-lived bearers would go stale mid-session); both wire clients accept a
     # callable api_key (the Entra ID contract). A declared credential that resolves to nothing gets no
     # implicit host-gated env key: on the entry's built-in's host that is another account's key.
-    api_key: Any = explicit_key if rp.has_usable_secret(explicit_key) else (
-        _entry_credential(rp, custom_provider, str(custom_provider.get("name", requested_provider) or "custom"))
-        or next((c for c in ([] if entry_declares_credential(custom_provider)
-                             else rp._host_gated_env_key_candidates(base_url, ollama=False)) if rp.has_usable_secret(c)), ""))
+    if same_origin:
+        api_key: Any = (explicit_key
+            or _entry_credential(rp, custom_provider, str(custom_provider.get("name", requested_provider) or "custom"))
+            or next((c for c in ([] if entry_declares_credential(custom_provider)
+                                 else rp._host_gated_env_key_candidates(base_url, ollama=False)) if rp.has_usable_secret(c)), ""))
+    else:
+        # Foreign-origin override: the entry credential/headers stay with the entry
+        # origin. Only an explicit caller key, the target origin's owning entry, or
+        # a host-gated env key for the target may serve this route.
+        logger.warning(
+            "custom provider %r: explicit base_url origin differs from the entry origin; "
+            "the entry credential was not sent to the override endpoint. Add api_key/key_env "
+            "to the override entry, or change the entry base_url, to authenticate there.",
+            custom_provider.get("name", requested_provider))
+        declared, owner_key = _owning_entry_credential(rp, base_url)
+        api_key = (explicit_key or (owner_key if declared else "")
+                   or next((c for c in ([] if declared else rp._host_gated_env_key_candidates(base_url, ollama=False))
+                            if rp.has_usable_secret(c)), ""))
     result = _custom_runtime(rp, base_url, api_key, custom_provider.get("api_mode"),
                              source=f"custom_provider:{custom_provider.get('name', requested_provider)}",
                              requested_provider=requested_provider)
-    _apply_custom_provider_extras(custom_provider, target_model, result)
+    _apply_custom_provider_extras(custom_provider, target_model, result, include_headers=same_origin)
     # OpenCode-family custom providers (opencode-go/zen names, or opencode.ai hosts) serve models
     # on different API surfaces — a static api_mode 503s for /v1/responses-only models. Re-derive
     # api_mode from the model and normalize /v1 like the built-in paths.

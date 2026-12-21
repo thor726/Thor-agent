@@ -98,6 +98,7 @@ class ThorMCPOAuthProvider(ThorProviderMixin, *_SDK_BASES):
             else:
                 from tools.mcp_oauth_provider import enforce_refresh_token_issuer
                 enforce_refresh_token_issuer(self.context)  # metadata (issuer) only just became known
+                await self._stamp_preregistered_client_issuer()
 
     async def _prefetch_oauth_metadata(self) -> None:
         """Fetch PRM + ASM from the well-known endpoints before the first request, via the SDK's own URL
@@ -126,6 +127,12 @@ class ThorMCPOAuthProvider(ThorProviderMixin, *_SDK_BASES):
                 resp = await _send(client, url, "PRM")
                 prm = await handle_protected_resource_response(resp) if resp is not None else None
                 if prm:
+                    try:
+                        await self._validate_resource_match(prm)
+                    except Exception as exc:
+                        logger.warning("MCP OAuth '%s': protected-resource metadata rejected: %s",
+                                       self._thor_server_name, exc)
+                        continue
                     self.context.protected_resource_metadata = prm
                     if prm.authorization_servers:
                         self.context.auth_server_url = str(prm.authorization_servers[0])
@@ -139,6 +146,17 @@ class ThorMCPOAuthProvider(ThorProviderMixin, *_SDK_BASES):
                 if not ok:
                     break
                 if asm:
+                    # Validate issuer before installing/persisting: unvalidated
+                    # metadata must never become the refresh destination, and a
+                    # legacy token must not adopt an unvalidated issuer.
+                    from tools.mcp_oauth_provider import metadata_issued_by_origin
+                    expected = (str(self.context.auth_server_url or "").rstrip("/") or None)
+                    issuer = str(getattr(asm, "issuer", "") or "").rstrip("/")
+                    if expected and issuer != expected and not metadata_issued_by_origin(asm, expected, resp):
+                        logger.warning("MCP OAuth '%s': authorization server metadata issuer "
+                                       "mismatch (%s != %s); not installing it",
+                                       self._thor_server_name, issuer, expected)
+                        continue
                     self.context.oauth_metadata = asm
                     storage = self._thor_storage()  # persist now so a later cold-load skips discovery
                     if storage is not None:
@@ -147,6 +165,26 @@ class ThorMCPOAuthProvider(ThorProviderMixin, *_SDK_BASES):
                                  self._thor_server_name, asm.token_endpoint)
                     break
 
+    async def _stamp_preregistered_client_issuer(self) -> None:
+        """Bind an unbound pre-registered client secret to the validated issuer.
+
+        Runs only after prefetch metadata passed issuer validation, so the
+        first binding is to a checked authorization server; later discovery
+        changes are refused by ``enforce_client_secret_issuer``.
+        """
+        info = getattr(self.context, "client_info", None)
+        meta = getattr(self.context, "oauth_metadata", None)
+        issuer = str(getattr(meta, "issuer", "") or "").rstrip("/")
+        if info is None or not issuer or getattr(info, "issuer", None) or not getattr(info, "client_secret", None):
+            return
+        try:
+            info.issuer = issuer
+            storage = self._thor_storage()
+            if storage is not None:
+                await storage.set_client_info(info)
+        except Exception as exc:
+            self._log_nonfatal("client issuer stamp", exc)
+
     def _persist_oauth_metadata_if_changed(self) -> None:
         """Save metadata the SDK discovered lazily (401 branch); no-op when absent/unchanged."""
         meta = self.context.oauth_metadata
@@ -154,7 +192,10 @@ class ThorMCPOAuthProvider(ThorProviderMixin, *_SDK_BASES):
         if meta is None or storage is None:
             return
         existing = storage.load_oauth_metadata()
-        if existing is None or str(existing.token_endpoint) != str(meta.token_endpoint):
+        def _key(m):
+            return tuple(str(getattr(m, f, "") or "").rstrip("/")
+                         for f in ("issuer", "token_endpoint", "authorization_endpoint"))
+        if existing is None or _key(existing) != _key(meta):
             storage.save_oauth_metadata(meta)
 
     async def _is_invalid_client_at_token_endpoint(self, response: Any) -> bool:
