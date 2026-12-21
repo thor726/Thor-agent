@@ -20,7 +20,7 @@ _TOUCH_EVERY_SLICES = 150  # ~30 s of slices between inactivity-monitor touches
 def is_interrupt_requested(agent: Any) -> bool:
     """Strict ``True`` check for the declared ``agent._interrupt_requested`` field, so a ``MagicMock``
     double's truthy auto-attribute never reads as interrupted."""
-    return agent._interrupt_requested is True
+    return getattr(agent, '_interrupt_requested', False) is True
 
 
 def abort_turn_on_interrupt(
@@ -103,10 +103,14 @@ def interruptible_backoff_sleep(
         time.sleep(_SLEEP_SLICE_S)
         _touch_counter += 1
         if _touch_counter % _TOUCH_EVERY_SLICES == 0:
-            agent._touch_activity(f"{activity_label}, {int(sleep_end - time.time())}s remaining")
+            touch = getattr(agent, "_touch_activity", None)
+            if callable(touch):
+                touch(f"{activity_label}, {int(sleep_end - time.time())}s remaining")
     # A long wait can outlive a short-lived credential (the free tier's JWT lives 15 minutes), and
     # the per-iteration pre-expiry adoption does not run between retries.
-    agent._adopt_thorhub_key_before_expiry()
+    adopt = getattr(agent, "_adopt_thorhub_key_before_expiry", None)
+    if callable(adopt):
+        adopt()
     return None
 
 

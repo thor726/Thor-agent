@@ -930,9 +930,9 @@ async function readActiveRoster(
     const epoch = beginAliasRouteIndex()
 
     try {
-      routes = await host.profileRoutes(activeConnectionId || undefined)
+      routes = await host.profileRoutes()
       checkOwner()
-      indexAliasRoutes(routes, epoch, activeConnectionId || undefined)
+      indexAliasRoutes(routes, epoch)
     } catch {
       /* keep the previous alias index */
     }
@@ -946,7 +946,7 @@ async function readActiveRoster(
   checkOwner()
 
   const activeBot = {
-    name: String(host.state.gatewayProfile?.get?.() || 'default').trim() || 'default'
+    name: String(host.state.profile?.get?.() || 'default').trim() || 'default'
   }
 
   // Ask the keyed connection by name rather than the ambient socket, which

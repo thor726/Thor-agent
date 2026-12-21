@@ -51,6 +51,17 @@ def take_ready(queue, timeout: float) -> list:
     re-offers a copy this poller is still routing. The caller MUST pass the result to ``release`` once routing
     returns."""
     from tools.async_delegation import completion_copy_id, mark_copy_held
+    if not hasattr(queue, "not_empty"):  # asyncio.Queue: single-loop drain, no cross-thread race
+        events = []
+        while True:
+            try:
+                events.append(queue.get_nowait())
+            except Exception:
+                break
+        _adjust((_owner(e) for e in events), +1)
+        for evt in events:
+            mark_copy_held(completion_copy_id(evt))
+        return events
     with queue.not_empty:
         if not queue._qsize() and timeout > 0:
             queue.not_empty.wait(timeout)

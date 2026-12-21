@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
@@ -63,7 +64,7 @@ def _pass_proved_nothing(agent: Any) -> bool:
     host timeout, so it did not show the history cannot shrink. Plugin ContextEngines may not
     declare the flag, hence getattr."""
     return (
-        getattr(agent.context_compressor, "_last_compress_aborted", False) is True
+        getattr(getattr(agent, "context_compressor", None), "_last_compress_aborted", False) is True
         or context_compression_timed_out(agent)
     )
 
@@ -193,7 +194,7 @@ class _Recovery(OverflowVerdict):
         return self.done("break") if stopped is None else self.done("return", stopped)
 
     def compress(
-        self, request_tokens: int, _retry: TurnRetryState, *, fail_on_timeout: bool = False,
+        self, request_tokens: int, _retry: TurnRetryState | None = None, *, fail_on_timeout: bool = False,
     ) -> Optional[OverflowVerdict]:
         """One compression pass with the summary-failure cooldown bypassed (the
         provider proved the request doesn't fit). Returns ``None`` when history was
@@ -242,7 +243,7 @@ class _Recovery(OverflowVerdict):
         return None
 
     def compress_scored_by_tokens(
-        self, request_tokens: int, _retry: TurnRetryState, *, fail_on_timeout: bool = False,
+        self, request_tokens: int, _retry: TurnRetryState | None = None, *, fail_on_timeout: bool = False,
     ) -> tuple[Optional[OverflowVerdict], bool, int]:
         """``compress`` scored in message count / tokens (context-overflow errors ARE
         token-budget errors). Same-message-count compression (tool-result pruning,
@@ -252,6 +253,7 @@ class _Recovery(OverflowVerdict):
 
         original_len = len(self.messages)
         original_tokens = estimate_messages_tokens_rough(self.messages)
+        _retry = _retry or TurnRetryState()
         deferred = self.compress(request_tokens, _retry, fail_on_timeout=fail_on_timeout)
         if deferred is not None:
             return deferred, False, original_tokens

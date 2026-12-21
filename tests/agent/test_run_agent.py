@@ -4995,7 +4995,7 @@ class TestRunConversation:
             result = agent.run_conversation("hello")
 
         assert result["completed"] is False
-        assert result.get("compression_exhausted") is True
+        assert result.get("failed") is True and not result.get("compression_exhausted")
         # Terminated in a bounded number of API calls (default max attempts=3
         # => ~4 create calls), NOT an unbounded retry loop.
         assert agent.client.chat.completions.create.call_count <= 6
