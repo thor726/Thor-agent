@@ -9,6 +9,7 @@ import { SegmentedControl } from '@/components/ui/segmented-control'
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/store/chat-text-scale'
+import { $composerAutopredict, setComposerAutopredict } from '@/store/composer-autopredict'
 import { recordIaAction } from '@/store/ia-metrics'
 import { $spentTipCount, $tipsEnabled, resetTips, setTipsEnabled } from '@/store/tips'
 import { $toursEnabled, setToursEnabled } from '@/store/tours'
@@ -44,6 +45,7 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
   const { defaultThemeName, themeName } = useTheme()
   const ownsArtwork = themeName === defaultThemeName
   const chatTextScale = useStore($chatTextScale)
+  const composerAutopredict = useStore($composerAutopredict)
   const tipsEnabled = useStore($tipsEnabled)
   const toursEnabled = useStore($toursEnabled)
   const spentTips = useStore($spentTipCount)
@@ -101,6 +103,13 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
                 opening Advanced or finding Window & layout. */}
             <InterfaceModeSettings includeShellToggle={false} />
             <RedesignedInterfaceToggle />
+            <ToggleRow
+              checked={composerAutopredict}
+              description={t.settings.appearance.composerAutopredictDesc}
+              id={settingElementId(ids.composerAutopredict)}
+              label={t.settings.appearance.composerAutopredictTitle}
+              onChange={setComposerAutopredict}
+            />
             <ListRow
               action={
                 <SegmentedControl

@@ -17,6 +17,7 @@ import time
 
 from agent.i18n import t
 from agent.interrupt_compat import request_hard_interrupt
+from thor_cli import prompt_suggestion
 from thor_cli.commands_completion import SlashCommandAutoSuggest, cli_slash_completer
 from pathlib import Path
 from prompt_toolkit.filters import Condition
@@ -802,6 +803,13 @@ class CLITuiMixin:
             _stash_hint = ""
         if _stash_hint:
             return _stash_hint
+        if prompt_suggestion.painted_suggestion(self):
+            from thor_cli.cli_render import _cells
+            from thor_cli.cli_status_bar_mixin import CLIStatusBarMixin
+            suggested = prompt_suggestion.placeholder(
+                self, CLIStatusBarMixin._get_tui_terminal_width() - _cells(self._get_tui_prompt_text()) - 1)
+            if suggested:
+                return suggested
         # Idle + empty composer: a task-oriented example chosen once per session
         # (self._composer_placeholder) so it stays stable while being read, not flickering.
         return getattr(self, "_composer_placeholder", "") or ""
@@ -1039,7 +1047,7 @@ class CLITuiMixin:
             buf.apply_completion(completion)
         elif buf.suggestion and buf.suggestion.text:
             buf.insert_text(buf.suggestion.text)
-        else:
+        elif not prompt_suggestion.accept(self, buf):
             buf.start_completion()
 
     def _tui_handle_double_escape(self, event):
@@ -1968,6 +1976,9 @@ class CLITuiMixin:
         )
         kb.add('escape', filter=_stash_panel_filter, eager=True)(self._tui_handle_stash_panel_close)
         kb.add('tab', eager=True)(self._tui_handle_tab)
+        # Right on the empty composer takes the painted next-prompt suggestion; otherwise it moves the caret.
+        kb.add('right', filter=Condition(lambda: prompt_suggestion.painted_suggestion(self) is not None))(
+            lambda event: prompt_suggestion.accept(self, event.current_buffer))
 
     def _tui_bind_overlay_navigation(self, kb) -> None:
         """Clarify / approval / slash-confirm / model picker / command palette navigation keys."""

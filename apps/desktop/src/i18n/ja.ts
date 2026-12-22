@@ -648,6 +648,8 @@ export const jaOverrides = {
       },
       backdropTitle: 'チャット背景',
       backdropDesc: '会話の背後に表示される淡い彫像の画像。',
+      composerAutopredictTitle: '入力欄の自動予測',
+      composerAutopredictDesc: '入力中に、過去のプロンプトからの続きと次のメッセージの候補をゴーストテキストで表示します。',
       userBubbleTitle: 'メッセージの吹き出し',
       userBubbleDesc: '自分のメッセージの透け具合。0 で不透明、100 で枠線だけが残ります。',
       textDirectionTitle: 'テキストの方向',
@@ -2514,6 +2516,7 @@ export const jaOverrides = {
     placeholderStarting: 'Thor を起動中...',
     placeholderReconnecting: 'Thor に再接続中…',
     placeholderFollowUp: 'フォローアップを送信',
+    useSuggestion: '提案を使う',
     browseAllSessions: 'すべてのセッションを表示…',
     newSessionPlaceholders: [
       '何を作りますか？',

@@ -140,6 +140,9 @@ class GatewayAgent:
         # Set by the CLI after construction: a ``session.control.update`` mid-turn (a tool moved the goal
         # or loop) marks its mirrored managers stale; the dock re-reads them off this thread.
         self.control_update_callback = None
+        # Set by the CLI: repaints the idle composer when this session's next-prompt suggestion arrives
+        # (after the turn's pump returned, so only the loop thread sees it in time).
+        self.prompt_suggestion_callback = None
         self.suppress_status_output = False
         self._print_fn = None
         # Inert private attributes main's CLI writes (CALLMAP §3.2).
@@ -212,6 +215,7 @@ class GatewayAgent:
         state = self._state()
         state.usage_listeners.append(self.apply_session_usage)
         state.request_listeners.append(self._on_request_withdrawn)
+        state.suggestion_listeners.append(self._on_prompt_suggestion)
         if state.usage:
             self.apply_session_usage(state.usage)
 
@@ -387,6 +391,8 @@ class GatewayAgent:
             left.usage_listeners.remove(self.apply_session_usage)
         with suppress(ValueError):
             left.request_listeners.remove(self._on_request_withdrawn)
+        with suppress(ValueError):
+            left.suggestion_listeners.remove(self._on_prompt_suggestion)
         store = self._session_db
         if store is not None and hasattr(store, "attach"):
             try:
@@ -403,6 +409,8 @@ class GatewayAgent:
             state.usage_listeners.append(self.apply_session_usage)
         if self._on_request_withdrawn not in state.request_listeners:
             state.request_listeners.append(self._on_request_withdrawn)
+        if self._on_prompt_suggestion not in state.suggestion_listeners:
+            state.suggestion_listeners.append(self._on_prompt_suggestion)
         self._apply_info(state.info)
         if state.usage:
             self.apply_session_usage(state.usage)
@@ -1182,6 +1190,10 @@ class GatewayAgent:
             self.connection.reply(frame["id"], answer)
         else:
             self.connection.reply(frame["id"], {"value": answer if isinstance(answer, str) else ""})
+
+    def _on_prompt_suggestion(self):
+        if self.prompt_suggestion_callback is not None:
+            self.prompt_suggestion_callback()
 
     def _on_request_withdrawn(self, payload):
         """``request.cancel`` (connection loop thread): the gateway settled or withdrew a request. When

@@ -16,6 +16,7 @@ import queue
 import threading
 import time
 
+from thor_cli import prompt_suggestion
 from thor_cli.gateway_client import (DEFAULT_RPC_TIMEOUT, DISCONNECTED, NOT_SENT, RESUME_KEY_MISMATCH,
                                        GatewayClientError, GatewayRPCError)
 
@@ -77,6 +78,10 @@ class SessionState:
         # Called (loop thread) with each ``request.cancel`` payload: the agent thread may be parked in a
         # modal answering that very request (another viewer settled it), so it cannot read the queue.
         self.request_listeners: list = []
+        # The next-prompt suggestion's track (``thor_cli.prompt_suggestion``), advanced here on the loop
+        # thread so it sees every turn frame whichever consumer reads it; listeners repaint the composer.
+        self.prompt_suggestion = prompt_suggestion.EMPTY_PROMPT_SUGGESTION
+        self.suggestion_listeners: list = []
         # A gateway-admitted notification turn the idle CLI queued a header for (gateway_tools_notify).
         self.admitted_turn: dict | None = None
         # The owner's pending admissions as last published (snapshot or ``session.info``), and the
@@ -115,6 +120,10 @@ class SessionState:
             self.pending_seq += 1  # a (re)attach replays no frames: the idle tick checks this viewer's /queue rows
         if self.info.get("title"):
             self.title = self.info["title"]
+        # Snapshot recovery replaces the stream without replaying missed turns; drop any older ghost.
+        if prompt_suggestion.reset(self):
+            for listener in list(self.suggestion_listeners):
+                listener()
 
     def runs_route(self, model, provider=""):
         """Whether the session runs ``model`` (and ``provider``, when both sides name one)."""
@@ -143,6 +152,10 @@ class SessionState:
                 listener(payload)
         elif kind == "session.replay_gap":
             self.gaps += 1
+        if kind in prompt_suggestion.FRAMES and prompt_suggestion.advance(self, kind, payload) \
+                and kind == "prompt.suggestion":
+            for listener in list(self.suggestion_listeners):
+                listener()
 
     def apply_usage(self, usage):
         """One session-cumulative usage dict (``session.usage`` payload or ``session.stats`` result)."""

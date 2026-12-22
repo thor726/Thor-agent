@@ -403,6 +403,8 @@ export const arSettings = {
       },
       backdropTitle: 'خلفية النافذة',
       backdropDesc: 'اختيار مقدار مزج خلفية سطح المكتب مع سطح Thor.',
+      composerAutopredictTitle: 'التنبؤ التلقائي في حقل الكتابة',
+      composerAutopredictDesc: 'إظهار إكمالات نصية شبحية من الطلبات السابقة واقتراحات الرسالة التالية أثناء الكتابة.',
       userBubbleTitle: 'فقاعة الرسالة',
       userBubbleDesc: 'مدى شفافية رسائلك. معتمة عند 0؛ يبقى الإطار فقط عند 100.',
       textDirectionTitle: 'اتجاه النص',

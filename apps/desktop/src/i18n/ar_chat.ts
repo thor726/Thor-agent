@@ -10,6 +10,7 @@ export const arChat = {
     placeholderStarting: 'جار بدء Thor...',
     placeholderReconnecting: 'جار إعادة الاتصال...',
     placeholderFollowUp: 'اكتب متابعة...',
+    useSuggestion: 'استخدام الاقتراح',
     browseAllSessions: 'تصفح كل الجلسات…',
     newSessionPlaceholders: ['اسأل Thor عن شيء...', 'اطلب من Thor تنفيذ مهمة...', 'ابدأ محادثة جديدة...'],
     followUpPlaceholders: ['اكتب متابعة...', 'أضف توجيها...', 'اسأل سؤالا آخر...'],

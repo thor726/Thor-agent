@@ -27,6 +27,8 @@ class SessionEvents:
         # The running turn's segments and, once it settles, the settled turn's
         # (gateway/session_settlement_recovery.py moves one to the other).
         self.turn_segments = None
+        # The last SETTLED turn's ``turn_segments`` (set by its settlement, voided by the next claim):
+        # what an idle session's next-prompt suggestion is anchored on (gateway/session_prompt_suggestion.py).
         self.settled_turn = None
         # Synchronous same-thread recipients (API run projections): unlike fanout peers they
         # cannot lose a frame to a detach that races the writer thread.

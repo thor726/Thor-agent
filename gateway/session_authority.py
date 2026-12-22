@@ -1209,8 +1209,15 @@ class SessionAuthority:
                     'admission_id': row['admission_id']}
                 self.executing[ref.session_id] = row['generation']
                 from gateway.session_automation import admission_display
-                live.event_stream.publish(ref.session_id, admission_display(row.get('payload') or {}),
-                                          event_type='message.start')
+                from tui_gateway.stream_segments import TurnSegments, stamp_reply_frame
+                segments = TurnSegments()
+                # The claim names the turn on the wire (its message.start turn_id is what a
+                # next-prompt suggestion anchors on) and voids the settled turn under this lock.
+                live.event_stream.turn_segments = (row['generation'], segments)
+                live.event_stream.settled_turn = None  # a suggestion for the previous turn is stale now
+                start_payload = stamp_reply_frame(
+                    segments, 'message.start', admission_display(row.get('payload') or {}))
+                live.event_stream.publish(ref.session_id, start_payload, event_type='message.start')
                 self._publish_pending(ref)
         return row
 
@@ -1377,8 +1384,8 @@ class SessionAuthority:
                 await settle_viewer_close(self, ref.session_id)  # a close that arrived mid-turn
                 if live.rescan:
                     continue
-                from gateway.session_retirement import retire_at_idle
-                retire_at_idle(self, ref, live)
+                from gateway.session_prompt_suggestion import retire_or_offer_at_idle
+                retire_or_offer_at_idle(self, ref, live)
                 return
             admission_id = row['admission_id']
             from gateway.run_plugin_injection import admission_turn_scope

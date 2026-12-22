@@ -8,6 +8,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { $chatTextScale, CHAT_TEXT_SCALE_PRESETS, setChatTextScale } from '@/store/chat-text-scale'
+import { $composerAutopredict, setComposerAutopredict } from '@/store/composer-autopredict'
 import { $shellChoice } from '@/store/shell-variant'
 import { ThemeProvider } from '@/themes/context'
 
@@ -18,10 +19,12 @@ const STORAGE_KEY = 'thor.desktop.chat-text-scale.v1'
 const CSS = readFileSync(resolve(process.cwd(), 'src/app/settings/appearance-overview.css'), 'utf8')
 const initialScale = $chatTextScale.get()
 const initialChoice = $shellChoice.get()
+const initialComposerAutopredict = $composerAutopredict.get()
 
 beforeEach(() => {
   $shellChoice.set(true)
   setChatTextScale(110)
+  setComposerAutopredict(true)
   Object.defineProperty(Element.prototype, 'scrollIntoView', { configurable: true, value: vi.fn() })
 })
 
@@ -29,6 +32,7 @@ afterEach(() => {
   cleanup()
   setChatTextScale(initialScale)
   $shellChoice.set(initialChoice)
+  setComposerAutopredict(initialComposerAutopredict)
 })
 
 function renderOverview() {
@@ -49,6 +53,29 @@ function renderOverview() {
 function segment(row: HTMLElement, value: number): HTMLElement {
   return within(row).getByRole('button', { name: `${value}%` })
 }
+
+
+describe('Appearance overview composer autopredict', () => {
+  it('renders the Switch on and persists turning it off', () => {
+    const { container } = renderOverview()
+    const row = container.ownerDocument.getElementById(settingElementId(SETTING_IDS.appearance.composerAutopredict))!
+    const toggle = within(row).getByRole('switch')
+
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect($composerAutopredict.get()).toBe(true)
+
+    fireEvent.click(toggle)
+
+    expect($composerAutopredict.get()).toBe(false)
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(localStorage.getItem('thor.desktop.composerAutopredict.v1')).toBe('false')
+
+    fireEvent.click(toggle)
+
+    expect($composerAutopredict.get()).toBe(true)
+    expect(localStorage.getItem('thor.desktop.composerAutopredict.v1')).toBe('true')
+  })
+})
 
 describe('Appearance overview text size', () => {
   it('renders every Classic preset and applies each through the shared store', () => {

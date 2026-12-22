@@ -64,6 +64,7 @@ const SHARED_KEYS: ReadonlySet<string> = new Set([
   // Shell, panes and behaviour.
   'thor.desktop.alwaysExternalLinks.v1',
   'thor.desktop.capabilities.catalogCardView',
+  'thor.desktop.composerAutopredict.v1',
   'thor.desktop.composerPopout.enabled',
   'thor.desktop.composerPopout.gesturesEnabled',
   'thor.desktop.files.showIgnored',

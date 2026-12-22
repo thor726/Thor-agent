@@ -1073,6 +1073,9 @@ export const en: Translations = {
       },
       backdropTitle: 'Chat Backdrop',
       backdropDesc: 'The faint statue image behind the conversation.',
+      composerAutopredictTitle: 'Composer autopredict',
+      composerAutopredictDesc:
+        'Show the suggested next message as ghost text in the empty composer. Tab fills it in as a draft; it is never sent for you.',
       userBubbleTitle: 'Message Bubble',
       userBubbleDesc: 'How see-through your own messages are. Solid at 0; only the outline remains at 100.',
       textDirectionTitle: 'Text direction',
@@ -3489,6 +3492,7 @@ export const en: Translations = {
     placeholderStarting: 'Starting Thor...',
     placeholderReconnecting: 'Reconnecting to Thor…',
     placeholderFollowUp: 'Send follow-up',
+    useSuggestion: 'Use suggestion',
     browseAllSessions: 'Browse all sessions…',
     newSessionPlaceholders: [
       'What are we building?',

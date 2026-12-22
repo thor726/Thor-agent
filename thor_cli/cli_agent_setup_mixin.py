@@ -741,6 +741,9 @@ class CLIAgentSetupMixin:
             import cli as _cli
             _cli._active_agent_ref = self.agent
             self.agent.control_update_callback = self._mark_automation_stale
+            # The suggestion lands while the prompt already shows: its placeholder repaints from the loop thread.
+            # Direct, like the cache repaint timer: -q and partial hosts have no app to repaint.
+            self.agent.prompt_suggestion_callback = lambda: (app := getattr(self, "_app", None)) and app.invalidate()
             # Seed the agent's once-per-lifecycle auto_load cache with the bytes the preload
             # thread rendered, so the shared prompt path never re-reads config or skill files.
             _auto_result = getattr(self, "_auto_load_skills_result", None)
