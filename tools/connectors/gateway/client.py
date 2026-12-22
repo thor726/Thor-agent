@@ -401,8 +401,8 @@ class ConnectorClient:
                 if may_have_run:
                     return {"data": None, "error": uncertain_outcome_error(code)}, False
                 raise parse_gateway_error(status, payload, headers)
-            if may_have_run and status >= 500:
-                return {"data": None, "error": uncertain_outcome_error(code)}, False
+            # A per-call failure entry is the gateway's settled answer for this call,
+            # even on 5xx: keep its code/message/family instead of settling unknown.
             return {"data": None, "error": _error_dict(failure, status=status, request_id=request_id)}, False
         if may_have_run:
             return {"data": None, "error": uncertain_outcome_error(last_code)}, False

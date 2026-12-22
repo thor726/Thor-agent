@@ -202,8 +202,8 @@ def test_a_200_whose_body_failed_is_a_warning_with_the_request_id(caplog):
             client_module._LEGACY_EXECUTE_ORIGINS.discard("https://gw.test")
         with pytest.raises(ToolGatewayError) as raised:
             client.schemas(["X"])
-        with pytest.raises(ToolGatewayError):
-            client.execute([plan])
+        # A 200 execute answer that does not parse settles unknown: the call may have run.
+        assert client.execute([plan])[0]["error"]["code"] == "OUTCOME_UNKNOWN"
     assert raised.value.request_id == "junk-id" and raised.value.code == "INVALID_RESPONSE"
     assert _outcomes(caplog) == [
         (logging.WARNING, "connector connectors.execute 200 CONNECTION_REQUIRED request_id=exec-id dispatch=call-3"),
