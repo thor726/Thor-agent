@@ -49,7 +49,7 @@ export interface CanonicalSession {
   /** Stored rows in the lineage (activity counter; includes model-only rows). */
   message_count?: number
   /** Display rows only — the count a painted transcript can be compared with. */
-  live_message_count?: number
+  live_message_count?: null | number
   preview?: string
   root_title?: string
   title?: string
