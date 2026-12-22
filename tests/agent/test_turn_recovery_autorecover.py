@@ -609,6 +609,7 @@ def _probe_tables(monkeypatch):
     # The module's own binding: in a fresh process thor_bootstrap swaps the process-wide
     # socket.create_connection for its racer when first_hop() runs, after a global stub would be set.
     monkeypatch.setattr(ar, "_PROBES", {})
+    monkeypatch.setattr(ar, "_RELEASES", {})
     monkeypatch.setattr(ar, "socket", SimpleNamespace(create_connection=_connect))
     yield ar, state
     state.up.set()  # a failed assertion must not leave probe or turn threads parked on these events
