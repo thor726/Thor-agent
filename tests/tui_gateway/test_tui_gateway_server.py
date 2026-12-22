@@ -21723,6 +21723,8 @@ def _join_turn_thread(sess, timeout=10.0):
     stops changing."""
     deadline = time.monotonic() + timeout
     while isinstance(run_thread := sess.get("_run_thread"), threading.Thread):
+        while run_thread.ident is None and time.monotonic() < deadline:
+            time.sleep(0.01)  # assigned before start(); join would raise
         run_thread.join(timeout=max(0.0, deadline - time.monotonic()))
         assert not run_thread.is_alive(), "prompt.submit turn thread did not finish"
         if sess.get("_run_thread") is run_thread:

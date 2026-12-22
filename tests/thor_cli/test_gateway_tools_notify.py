@@ -164,8 +164,11 @@ def test_stamp_claim_publishes_the_card_and_an_ordinary_claim_stays_empty():
     SessionAuthority._stamp_claim(authority, ref, live, {"generation": 9, "admission_id": "adm-9", "payload": automation})
     SessionAuthority._stamp_claim(authority, ref, live, {"generation": 10, "admission_id": "adm-10",
                                                          "payload": {"text": "typed"}})
-    assert published == [("message.start", {"display_kind": "process_complete", "display_text": DISPLAY,
-                                            "text": MODEL_TEXT}), ("message.start", {})]
+    assert [kind for kind, _ in published] == ["message.start", "message.start"]
+    assert published[0][1]["display_kind"] == "process_complete"
+    assert published[0][1]["display_text"] == DISPLAY
+    assert published[0][1]["text"] == MODEL_TEXT
+    assert published[0][1]["turn_id"] and published[1][1]["turn_id"]
 
 
 def test_claim_stamp_carries_the_automation_card_on_message_start():
