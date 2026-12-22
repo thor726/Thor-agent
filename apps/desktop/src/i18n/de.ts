@@ -4202,6 +4202,7 @@ export const deOverrides = {
       criterionLabel: 'Kriterium',
       pauseGoal: 'Ziel pausieren',
       resumeGoal: 'Ziel fortsetzen',
+      continueGoal: turns => `Für ${turns} weitere Runden fortsetzen`,
       resumeNow: 'Jetzt fortsetzen',
       clearGoal: 'Ziel löschen',
       clearGoalConfirmTitle: 'Ziel löschen?',

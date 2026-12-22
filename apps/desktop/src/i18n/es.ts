@@ -4193,6 +4193,7 @@ export const esOverrides = {
       criterionLabel: 'Criterio',
       pauseGoal: 'Pausar objetivo',
       resumeGoal: 'Reanudar objetivo',
+      continueGoal: (turns: number) => `Continuar ${turns} turnos más`,
       resumeNow: 'Reanudar ahora',
       clearGoal: 'Borrar objetivo',
       clearGoalConfirmTitle: '¿Borrar el objetivo?',

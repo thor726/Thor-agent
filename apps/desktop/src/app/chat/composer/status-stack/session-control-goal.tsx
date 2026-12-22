@@ -183,6 +183,8 @@ export const SessionControlGoalSection = memo(function SessionControlGoalSection
           ? `${stateLabel} · ${ctrl.goalTurn(goal.turns_used)}`
           : stateLabel
 
+  const resumeLabel = goalResumeLabel(goal, ctrl)
+
   const confirmClearGoal = () => {
     setConfirmState({
       title: ctrl.clearGoalConfirmTitle,
@@ -252,7 +254,7 @@ export const SessionControlGoalSection = memo(function SessionControlGoalSection
         {visibleState === 'paused' && (
           <Item disabled={isBusy} onSelect={() => void handleAction('goal.resume')}>
             <Codicon name="play" size="0.8rem" />
-            <span>{ctrl.resumeGoal}</span>
+            <span>{resumeLabel}</span>
           </Item>
         )}
         {visibleState === 'waiting' && (
@@ -292,39 +294,47 @@ export const SessionControlGoalSection = memo(function SessionControlGoalSection
           <div data-slot="session-control-goal">
             <StatusSection
               accessory={
-                <DropdownMenu onOpenChange={setMenuOpen} open={menuOpen}>
-                  <span className="inline-flex">
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        aria-haspopup="menu"
-                        aria-label={ctrl.goalActions}
-                        className="size-6 rounded-md text-muted-foreground/70 hover:text-foreground/90"
-                        disabled={isBusy}
-                        onClick={event => {
-                          // Radix opens pointer interactions from pointerdown. Keyboard,
-                          // assistive-tech, and programmatic clicks have no pointer sequence.
-                          if (event.detail === 0) {
-                            setMenuOpen(true)
-                          }
-                        }}
-                        onKeyDown={e => {
-                          if (e.key === 'F10' && e.shiftKey) {
-                            e.preventDefault()
-                            setMenuOpen(true)
-                          }
-                        }}
-                        size="icon-xs"
-                        type="button"
-                        variant="ghost"
-                      >
-                        <Codicon name="ellipsis" size="0.8rem" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                  </span>
-                  <DropdownMenuContent align="end" className="w-44">
-                    {renderMenuItems(false)}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                <span className="inline-flex items-center">
+                  <GoalContinueButton
+                    disabled={isBusy}
+                    goal={goal}
+                    label={resumeLabel}
+                    onContinue={() => void handleAction('goal.resume')}
+                  />
+                  <DropdownMenu onOpenChange={setMenuOpen} open={menuOpen}>
+                    <span className="inline-flex">
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          aria-haspopup="menu"
+                          aria-label={ctrl.goalActions}
+                          className="size-6 rounded-md text-muted-foreground/70 hover:text-foreground/90"
+                          disabled={isBusy}
+                          onClick={event => {
+                            // Radix opens pointer interactions from pointerdown. Keyboard,
+                            // assistive-tech, and programmatic clicks have no pointer sequence.
+                            if (event.detail === 0) {
+                              setMenuOpen(true)
+                            }
+                          }}
+                          onKeyDown={e => {
+                            if (e.key === 'F10' && e.shiftKey) {
+                              e.preventDefault()
+                              setMenuOpen(true)
+                            }
+                          }}
+                          size="icon-xs"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Codicon name="ellipsis" size="0.8rem" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                    </span>
+                    <DropdownMenuContent align="end" className="w-44">
+                      {renderMenuItems(false)}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </span>
               }
               icon={<Codicon className={iconClass} name="target" size="0.8rem" />}
               label={headerLabel}
@@ -642,3 +652,55 @@ export const SessionControlGoalSection = memo(function SessionControlGoalSection
     </>
   )
 })
+
+// `thor_cli/goals.py::BUDGET_PAUSE_PREFIX`: the goal used every turn of its round.
+const BUDGET_PAUSE_PREFIX = 'turn budget exhausted'
+
+/** Paused only because it ran out of turns: Resume starts a fresh round of `max_turns`, offered as Continue. */
+function goalBudgetSpent(goal: SessionControlGoal): boolean {
+  return goal.status === 'paused' && !goal.wait_barrier && Boolean(goal.paused_reason?.startsWith(BUDGET_PAUSE_PREFIX))
+}
+
+/** Out of turns, resuming starts a fresh round of the goal's budget, so it is named as that. */
+function goalResumeLabel(
+  goal: SessionControlGoal,
+  ctrl: { continueGoal: (turns: number) => string; resumeGoal: string }
+): string {
+  return goalBudgetSpent(goal) ? ctrl.continueGoal(goal.max_turns) : ctrl.resumeGoal
+}
+
+/** In the header, not the body: the card starts collapsed, and an out-of-turns goal otherwise
+ *  shows only "Goal paused · 50/50" with the way forward hidden in the actions menu. */
+function GoalContinueButton({
+  disabled,
+  goal,
+  label,
+  onContinue
+}: {
+  disabled: boolean
+  goal: SessionControlGoal
+  label: string
+  onContinue: () => void
+}) {
+  if (!goalBudgetSpent(goal)) {
+    return null
+  }
+
+  return (
+    <Tip label={label}>
+      <Button
+        aria-label={label}
+        className="h-6 gap-1 rounded-md px-1.5 text-[0.7rem] text-muted-foreground/80 hover:text-foreground/90"
+        data-slot="goal-continue"
+        disabled={disabled}
+        onClick={onContinue}
+        size="xs"
+        type="button"
+        variant="ghost"
+      >
+        <Codicon name="play" size="0.8rem" />
+        <span aria-hidden="true">+{goal.max_turns}</span>
+      </Button>
+    </Tip>
+  )
+}

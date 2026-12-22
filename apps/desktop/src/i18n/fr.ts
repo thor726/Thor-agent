@@ -4211,6 +4211,7 @@ export const frOverrides = {
       criterionLabel: 'Critère',
       pauseGoal: "Mettre l'objectif en pause",
       resumeGoal: "Reprendre l'objectif",
+      continueGoal: turns => `Continuer ${turns} tours de plus`,
       resumeNow: 'Reprendre maintenant',
       clearGoal: "Supprimer l'objectif",
       clearGoalConfirmTitle: "Supprimer l'objectif ?",

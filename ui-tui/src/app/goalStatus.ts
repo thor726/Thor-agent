@@ -24,6 +24,10 @@ export interface GoalLine {
   title: string
 }
 
+// Mirror `thor_cli/goals.py::GOAL_RESUME_HINT` / `BUDGET_PAUSE_PREFIX`.
+const GOAL_RESUME_HINT = '/goal resume to continue'
+const BUDGET_PAUSE_PREFIX = 'turn budget exhausted'
+
 const clock = (epochSeconds: number) =>
   new Date(epochSeconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
@@ -55,9 +59,16 @@ export function goalLine(goal: GoalSnapshot | null): GoalLine | null {
   }
 
   if (goal.status === 'paused') {
-    const reason = goal.paused_reason ? `${goal.paused_reason} · ` : ''
+    // Nothing else restarts this pause: the way out leads, ahead of a long (truncated) judge reason.
 
-    return { detail: `${reason}${turns}`, glyph: '⏸', label: 'goal paused', title: goal.title }
+    const pausedReason = goal.paused_reason ?? ''
+    const reason = pausedReason ? `${pausedReason} · ` : ''
+
+    const hint = pausedReason.startsWith(BUDGET_PAUSE_PREFIX)
+      ? `/goal continue for ${goal.max_turns} more turns`
+      : GOAL_RESUME_HINT
+
+    return { detail: `${hint} · ${reason}${turns}`, glyph: '⏸', label: 'goal paused', title: goal.title }
   }
 
   return { detail: turns, glyph: '⊙', label: 'goal', title: goal.title }

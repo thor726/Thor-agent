@@ -453,6 +453,9 @@ class GoalState:
     contract: GoalContract = field(default_factory=GoalContract)
     # /goal gate add <cmd>: ALL must pass before the judge may declare done.
     gates: list[GoalGate] = field(default_factory=list)
+    # Bumped by each fresh round (/goal resume|continue): a judge that read the previous round
+    # must not save over it, so a save identity keys on it with created_at + goal.
+    round: int = 0
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), ensure_ascii=False)
@@ -461,7 +464,7 @@ class GoalState:
     def from_json(cls, raw: str) -> GoalState:
         data = json.loads(raw)
         raw_subgoals = data.get("subgoals") or []
-        ints = {k: int(data.get(k) or 0) for k in ("turns_used", "consecutive_parse_failures", "consecutive_transport_failures", "waiting_on_delegations")}
+        ints = {k: int(data.get(k) or 0) for k in ("turns_used", "consecutive_parse_failures", "consecutive_transport_failures", "waiting_on_delegations", "round")}
         floats = {k: float(data.get(k) or 0.0) for k in ("created_at", "last_turn_at", "waiting_until", "waiting_since")}
         return cls(
             goal=data.get("goal", ""),
@@ -1082,6 +1085,12 @@ def _decision(status, should_continue: bool, prompt: Optional[str], verdict: str
             "verdict": verdict, "reason": reason, "message": message}
 
 
+# Paused goals stay paused until the user resumes them; every surface's paused row names this.
+GOAL_RESUME_HINT = "/goal resume to continue"
+# A budget pause's paused_reason starts with this; the desktop Continue button keys on it.
+BUDGET_PAUSE_PREFIX = "turn budget exhausted"
+
+
 _JUDGE_CONFIG_HINT = (
     "~/.thor/config.yaml:\n  auxiliary:\n    goal_judge:\n      provider: {provider}\n      model: {model}\n"
     "Then /goal resume to continue."
@@ -1140,8 +1149,12 @@ class GoalManager:
                 return f"⏳ Goal (parked {remaining}s — {wr}, {meta}): {s.goal}"
             return f"⊙ Goal (active, {meta}): {s.goal}"
         if s.status == "paused":
+            # Nothing else restarts this pause: name the way out ahead of the (often long,
+            # width-truncated) reason, or a judge pause reads as permanent.
             extra = f" — {s.paused_reason}" if s.paused_reason else ""
-            return f"⏸ Goal (paused, {meta}{extra}): {s.goal}"
+            hint = (f"/goal continue for {s.max_turns} more turns"
+                    if (s.paused_reason or "").startswith(BUDGET_PAUSE_PREFIX) else GOAL_RESUME_HINT)
+            return f"⏸ Goal (paused — {hint}, {meta}{extra}): {s.goal}"
         if s.status == "done":
             return f"✓ Goal done ({meta}): {s.goal}"
         return f"Goal ({s.status}, {meta}): {s.goal}"
@@ -1197,14 +1210,18 @@ class GoalManager:
         self._state.clear_wait()   # a wait barrier is meaningless once paused
         return self._save()
 
-    def resume(self, *, reset_budget: bool = True) -> Optional[GoalState]:
+    def resume(self, *, reset_budget: bool = True, max_turns: Optional[int] = None) -> Optional[GoalState]:
+        """Reactivate the goal. A reset starts a fresh round of ``max_turns`` (the goal's own budget by default)."""
         if not self._state:
             return None
+        if max_turns:
+            self._state.max_turns = int(max_turns)
         self._state.status = "active"
         self._state.paused_reason = None
         self._state.clear_wait()   # resuming starts fresh
         if reset_budget:
             self._state.turns_used = 0
+            self._state.round += 1
         return self._save()
 
     def clear(self) -> None:
@@ -1478,9 +1495,9 @@ class GoalManager:
 
     def _budget_pause(self, state: GoalState, verdict: str, reason: str, note: str = "") -> dict[str, Any]:
         return self._pause_decision(
-            f"turn budget exhausted ({state.turns_used}/{state.max_turns})", verdict, reason,
+            f"{BUDGET_PAUSE_PREFIX} ({state.turns_used}/{state.max_turns})", verdict, reason,
             f"⏸ Goal paused — {state.turns_used}/{state.max_turns} turns used{note}. "
-            "Use /goal resume to keep going, or /goal clear to stop.",
+            f"Use /goal continue for {state.max_turns} more turns (or /goal continue <N>), or /goal clear to stop.",
         )
 
     def evaluate_after_turn(

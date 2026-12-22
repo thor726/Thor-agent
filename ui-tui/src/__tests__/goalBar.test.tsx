@@ -43,9 +43,12 @@ it('shows a standing goal (active, parked, paused) and hides it once done or cle
     goalLine(goal({ wait_barrier: { reason: 'build running', target: 'proc_1', type: 'session' } }))
   ).toMatchObject({ detail: 'on session proc_1 · build running · 3/20 turns', glyph: '⏳', label: 'goal parked' })
   expect(goalLine(goal({ paused_reason: 'budget', status: 'paused' }))).toMatchObject({
-    detail: 'budget · 3/20 turns',
+    detail: '/goal resume to continue · budget · 3/20 turns',
     label: 'goal paused'
   })
+  expect(
+    goalLine(goal({ max_turns: 20, paused_reason: 'turn budget exhausted (20/20)', status: 'paused', turns_used: 20 }))
+  ).toMatchObject({ detail: '/goal continue for 20 more turns · turn budget exhausted (20/20) · 20/20 turns' })
   expect(
     goalLine(
       goal({

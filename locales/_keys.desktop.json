@@ -5744,6 +5744,7 @@
     "statusStack.control.removeCriterionConfirmBody",
     "statusStack.control.removeCriterionConfirmTitle",
     "statusStack.control.resumeGoal",
+    "statusStack.control.continueGoal",
     "statusStack.control.resumeHeartbeat",
     "statusStack.control.resumeLoop",
     "statusStack.control.resumeNow",
