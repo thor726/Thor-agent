@@ -10,7 +10,7 @@ async def settle_local_reply_for_runner(runner, result: dict, silent: bool) -> N
     from gateway.session_authorities import active_authority
     authority = active_authority(runner)
     if authority is not None:
-        await asyncio.to_thread(settle_local_reply, authority.persistence, result, silent)
+        await asyncio.to_thread(settle_local_reply, authority.db, result, silent)
         from gateway.session_results import execution_result
         captured = execution_result.get()
         if captured is not None and isinstance(captured.get('result'), dict):

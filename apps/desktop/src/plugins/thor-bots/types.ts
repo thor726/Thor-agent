@@ -46,6 +46,10 @@ export interface CanonicalSession {
   /** Compression-lineage tip — the live session a durable id currently maps to. */
   resolved_id?: string
   last_active?: number
+  /** Stored rows in the lineage (activity counter; includes model-only rows). */
+  message_count?: number
+  /** Display rows only — the count a painted transcript can be compared with. */
+  live_message_count?: number
   preview?: string
   root_title?: string
   title?: string
@@ -103,6 +107,9 @@ export interface RosterRow {
   connectionLabel?: string
   description?: string
   display_name?: string
+  /** `display_name` is the hosting machine's name, not a name anyone chose for
+   *  this bot: a remote row must not answer to it as an explicit name. */
+  display_name_from_machine?: boolean
   /** An offline twin of a selected bot, kept visible so the row doesn't vanish. */
   ghost?: boolean
   handle?: string
@@ -117,6 +124,13 @@ export interface RosterRow {
   installId?: string
   last_session?: SessionPreview | null
   remoteSource?: boolean
+  /** A remote owner's live turn state, sampled by `remote-roster.ts`:
+   *  `working`/`needs-input` while a turn runs, `unknown` when the owner
+   *  could not be read, absent when idle (or never sampled). */
+  remoteTurn?: 'needs-input' | 'unknown' | 'working'
+  /** Roster revision this row was observed at (`remote-roster.ts`); a row
+   *  older than a read's floor predates that read and must not re-arm it. */
+  rosterRevision?: number
   /** Kept from an earlier paint because its source did not answer this
    *  fetch: shown, but never evidence of what the backend holds now. */
   retained?: boolean

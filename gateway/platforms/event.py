@@ -138,6 +138,15 @@ class MessageEvent:
     # unknown). For adapters whose ``media_urls`` are random cache names (relay); the name is
     # display data only, never a path. Appended for positional compat.
     media_filenames: list[str] = field(default_factory=list)
+    # Realtime-voice consult flags (stamped by the turn persistence path, read by the
+    # adapter delivery path). Real fields, not ad-hoc attributes: a plugin
+    # ``pre_gateway_dispatch`` rewrite goes through ``dataclasses.replace`` and must
+    # carry them. Appended after ``media_filenames`` for positional compat.
+    voice_consult: bool = False
+    voice_text_mirror: bool = False  # consult reply also posts to the bound text channel
+    # The voice model spoke the reply itself: adapters neither read it aloud again
+    # nor post it unless mirrored.
+    voice_reply_consumed: bool = False
 
     # Process-local admission receipt, never routing metadata or execution acknowledgement.
     _gateway_accepted: bool = field(default=False, init=False, repr=False, compare=False)

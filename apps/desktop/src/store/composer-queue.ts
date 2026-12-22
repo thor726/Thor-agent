@@ -42,6 +42,11 @@ export interface RemoveQueuedPromptOptions {
 export interface QueuedPromptEntry {
   id: string
   serverStatus?: string
+  /** The owner's detached-worker hold on this admission, projected from the
+   *  pending snapshot (`pending-submissions.ts`): when it was first detected,
+   *  the check window's length, and this window's deadline for re-checking.
+   *  Expiry ends checks, not the hold. */
+  detachedHold?: { firstDetectedAt: number; duration: number; deadline: number }
   /** The queued-row verbs the owner serves for a server row (`steer`, `replace`); none from an
    *  owner that predates them. Projected from the pending snapshot, never set locally. */
   serverControls?: string[]

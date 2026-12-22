@@ -51,7 +51,13 @@ export const $botsPaneVisible = atom(false)
  *  that came back to the bot's already-open tabs (only openedSessionId set — no
  *  canonical chat was resolved). This transient view observation is never an
  *  identity preference. */
-export const $openBotChat = atom<{ key: string; openedRegistryId: string; openedSessionId?: string } | null>(null)
+export const $openBotChat = atom<{
+  key: string
+  /** Unread-poll key when it differs from the roster key (alias routes). */
+  unreadKey?: string
+  openedRegistryId: string
+  openedSessionId?: string
+} | null>(null)
 export { $pendingBotOpen } from './shared'
 /** A session owns the main workspace. The roster highlight and the Cronjobs
  *  lifecycle both key off this rather than reading host.state conditionally

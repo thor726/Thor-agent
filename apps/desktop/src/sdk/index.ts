@@ -258,6 +258,77 @@ export const DEFAULT_SESSION_HYDRATION_TIMEOUT_MS = 20_000
  *  and paint durable history. Bot Mode opts into one retry, so its effective
  *  ceiling is two bounded attempts rather than an unbounded wait. */
 export const BOT_CHAT_SESSION_HYDRATION_TIMEOUT_MS = 60_000
+
+/** The owner a Bot Chat reply wait is scoped to: one connection/profile and
+ *  the canonical chat's live tip (or durable id). */
+export interface BotChatReplyOwner {
+  connectionId?: string
+  profile: string
+  id: string
+}
+
+/**
+ * Wait until the focused Bot Chat's painted transcript covers `count`
+ * display rows — the reply the roster sampled is actually on screen, not
+ * merely stored. Fail-closed: focus lost, a different owner painting, or
+ * the timeout all resolve `false`, leaving the sample eligible for the
+ * next refresh instead of retiring it unseen.
+ */
+export function waitForBotChatReply(
+  owner: BotChatReplyOwner,
+  count: number,
+  focused: () => boolean,
+  timeoutMs: number
+): Promise<boolean> {
+  const painted = (): boolean => {
+    if (!focused()) {
+      return false
+    }
+
+    return Object.values($sessionStates.get()).some(state => {
+      if (!state || state.storedSessionId !== owner.id) {
+        return false
+      }
+
+      const scope = state.owner
+
+      if (scope && typeof scope === 'object') {
+        if (owner.connectionId && scope.connectionId && scope.connectionId !== owner.connectionId) {
+          return false
+        }
+
+        const profile = scope.targetProfile || scope.profile
+
+        if (profile && normalizeProfileKey(profile) !== normalizeProfileKey(owner.profile)) {
+          return false
+        }
+      } else if (typeof scope === 'string' && normalizeProfileKey(scope) !== normalizeProfileKey(owner.profile)) {
+        return false
+      }
+
+      return state.messages.filter(message => !message.hidden).length >= count
+    })
+  }
+
+  if (painted()) {
+    return Promise.resolve(true)
+  }
+
+  return new Promise(resolve => {
+    const deadline = Date.now() + Math.max(1, timeoutMs)
+
+    const timer = setInterval(() => {
+      if (painted()) {
+        clearInterval(timer)
+        resolve(true)
+      } else if (!focused() || Date.now() >= deadline) {
+        clearInterval(timer)
+        resolve(false)
+      }
+    }, 100)
+  })
+}
+
 /** Ceiling on the paint-first "Syncing…" badge. The profile gate it waits on is
  *  not guaranteed to ever fire (see beginHydrationBackgroundSync), so the badge
  *  needs a bound of its own or it outlives the wake it describes. */
@@ -604,6 +675,9 @@ export const host = {
     /** True while the Portal Overview side-panel tab is open and visible. */
     overviewOpen: readonlyAtom<boolean>($overviewPaneVisible),
     profile: readonlyAtom<string>($activeGatewayProfile),
+    /** The profile the live gateway is homed on — `profile`'s explicit name
+     *  for callers that must not confuse it with a focused chat's owner. */
+    gatewayProfile: readonlyAtom<string>($activeGatewayProfile),
     /** Window geometry ({ width, height, narrow }). */
     viewport: readonlyAtom<ViewportRect>($viewport)
   },
@@ -1901,7 +1975,7 @@ export { $botChatScopes, $botChatSessionIds, type SessionTileWorkspaceScope } fr
  *  the user opens the session, `forgetSessionUnread` drops it when the session
  *  is gone. Pass the owning profile — a hidden session has no row to read it
  *  from, and the persisted half is bucketed per profile. */
-export { ackStoredSessionId, forgetSessionUnread, markSessionUnreadFinished } from '@/store/session-unread'
+export { ackStoredSessionId, forgetSessionUnread, markSessionUnreadFinished, setBotChatUnreadOwners } from '@/store/session-unread'
 export { usePortalShell } from '@/store/shell-variant'
 /** `sidebarNav.prefs`: hide / re-order the sidebar's nav rows by CONTRIBUTING a
  *  preference (union of hides, `capabilities` never hidden; the first order

@@ -49,6 +49,7 @@ class TurnRetryState:
     # A route change resets the verdicts and starts a new visit, which re-arms them.
     invalid_encrypted_content_retry_visit: int | None = None
     native_compaction_reject_retry_visit: int | None = None
+    native_compaction_reject_retry_attempted: bool = False
     image_shrink_retry_attempted: bool = False
     audio_too_large_retry_attempted: bool = False
     payload_image_shrink_attempts: int = 0

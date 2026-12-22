@@ -451,7 +451,9 @@ def _db_flush_write(agent, batch_rows: list[dict[str, Any]], batch_msgs: list[di
     the retry sends the same ids."""
     if not batch_rows:
         return
-    _reserve_batch_uids(agent, batch_rows, batch_msgs)
+    # Thor writes through the legacy batch writer, which mints row identity itself;
+    # reserving uids here (the storage-interface path upstream) would stamp random
+    # ids the writer never asked for and break flush parity.
     agent._session_db.append_messages_batch(
         session_id=agent.session_id, messages=batch_rows,
         compression_lock_holder=getattr(agent, "_active_compression_lock_holder", None),

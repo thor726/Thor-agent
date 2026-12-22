@@ -231,3 +231,11 @@ def note_leftover_aside(agent: Any, leftover: str, modes: Any) -> None:
     (``turn_finalizer._settle_leftover_steer``). That turn is a voice aside only when every part was said."""
     mode = spoken_mode(modes)
     agent._voice_aside_followup = (leftover.strip(), mode) if mode else None
+
+
+def flag_spoken_redirect(agent: Any, row: dict[str, Any]) -> dict[str, Any]:
+    """The correction row of an applied redirect, flagged a voice aside when
+    every joined correction was said aloud."""
+    if spoken_mode(vars(agent).get("_redirect_last_drain_voices") or [None]):
+        row["display_metadata"] = {VOICE_ASIDE_DISPLAY_METADATA_KEY: True}
+    return row

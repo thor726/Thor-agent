@@ -216,6 +216,62 @@ class GatewayBusySessionMixin:
         adapter._pending_messages[session_key] = pending_event
         logger.info("Deferring queued follow-up for session %s until after its compression-exhausted reset", session_key)
 
+    def _take_steer_before_eviction(self, session_key: str, source: Any, event: Any = None) -> Optional[str]:
+        """Take the ticketless steer still buffered on the session's cached agent before a failed
+        turn's settlement evicts it (content-policy rewind, compression-exhausted reset), so it can
+        run as the next turn instead of being dropped with the agent. Ticketed transfers stay on the
+        agent for their owner's settlement (``_drain_leftover_steer``).
+
+        An authority-run row no adapter drain follows has no slot to queue into: the steer is
+        handed back visibly instead, as ``pending_steer`` on the admission's captured result, and
+        None is returned. With neither a drain nor a captured result the buffer is left alone.
+        """
+        from gateway.session_ingress import executing_admission
+        from gateway.session_results import execution_result
+        adapter = self._delivery_adapter_for(source) if source is not None else None  # ty: ignore[missing-attribute]  # GatewayRunner mixin
+        drains = isinstance(getattr(adapter, "_pending_messages", None), dict) and (
+            not executing_admission.get() or getattr(event, "_adapter_drains_after", False))
+        captured = execution_result.get() if executing_admission.get() else None
+        result = captured.get("result") if isinstance(captured, dict) else None
+        if not drains and not isinstance(result, dict):
+            return None
+        from gateway.run_agent_cache import _first_agent
+        lock = getattr(self, "_agent_cache_lock", None) or contextlib.nullcontext()
+        with lock:
+            agent = _first_agent((getattr(self, "_agent_cache", None) or {}).get(session_key))
+        drain = getattr(agent, "_drain_leftover_steer", None) or getattr(agent, "_drain_pending_steer", None)
+        text = drain() if callable(drain) else None
+        text = (text.strip() or None) if isinstance(text, str) else None
+        if text and not drains:
+            self._return_steer_on_receipt(session_key, text, newly_drained=True)
+            return None
+        return text
+
+    def _return_steer_on_receipt(self, session_key: str, text: str, *, newly_drained: bool = False) -> None:
+        """Hand *text* back as ``pending_steer`` on the executing admission's captured result (the
+        receipt its submitter reads), once. Copying the turn result's own ``pending_steer`` is
+        idempotent: text the receipt already carries is not added again. Text ``newly_drained`` from
+        the agent's buffer is a separate submission and is always added, even when it repeats a line.
+        """
+        from gateway.session_results import execution_result
+        captured = execution_result.get()
+        result = captured.get("result") if isinstance(captured, dict) else None
+        if not isinstance(result, dict):
+            return
+        prior = str(result.get("pending_steer") or "").strip()
+        if not newly_drained and f"\n{text}\n" in f"\n{prior}\n":
+            return
+        result["pending_steer"] = f"{prior}\n{text}" if prior else text
+        logger.info("Returned a /steer of session %s on its turn result", session_key)
+
+    def _queue_steer_after_eviction(self, session_key: str, source: SessionSource, steer: Optional[str]) -> None:
+        """Queue a steer ``_take_steer_before_eviction`` took as the session's next turn, at the FIFO
+        head, once the failed turn is settled (rewound or reset)."""
+        if steer:
+            adapter = self._delivery_adapter_for(source)  # ty: ignore[missing-attribute]  # GatewayRunner mixin
+            self._requeue_event_at_front(session_key, self._carry_over_event(session_key, source, steer), adapter)
+            logger.info("Queued a /steer left on the evicted agent of session %s as its next turn", session_key)
+
     def _merge_leftover_steer(
         self, result: Any, adapter: Any, source: SessionSource, session_key: Optional[str],
         pending_event: Optional[MessageEvent], pending: Optional[str],

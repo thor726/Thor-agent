@@ -46,6 +46,13 @@ const COMPARED_FIELDS = [
   'failedTurnRetry',
   'hidden',
   'branchGroupId',
+  // Paint-only resolved-error line, the quoted-reply header, and the flags
+  // that change how a bubble folds/reads (after a hidden prompt, a voice
+  // aside) all change what the transcript shows or how it groups.
+  'resolvedError',
+  'afterHiddenPrompt',
+  'replyTo',
+  'voiceAside',
   'interim',
   'interrupted',
   // Hides the stopped mark of a reply the next turn went on with.
@@ -61,7 +68,9 @@ const COMPARED_FIELDS = [
   'durationS'
 ] as const
 
-const IGNORED_FIELDS = ['attachmentRefs', 'parts', 'serverRowSpan', 'submissionId'] as const
+// submissionIds is submissionId's batch form: hydration sets both with the
+// compared rowId, so neither needs its own repaint trigger.
+const IGNORED_FIELDS = ['attachmentRefs', 'parts', 'serverRowSpan', 'submissionId', 'submissionIds'] as const
 
 // Compile-time check: every ChatMessagePart discriminant must be handled by
 // chatPartsEquivalent. If @assistant-ui adds a new part type, this fails tsc.
@@ -170,7 +179,7 @@ export function chatReactionsEquivalent(a: ChatMessage['reactions'], b: ChatMess
 // interim bubble restores the bar); `queuedTurnStarted` must reach the view's
 // copy because resume seeds session state from it; `continued` is set once, at
 // the continuation's start, so a resume waiting meanwhile must keep it.
-const FLAG_FIELDS = ['interim', 'queuedTurnStarted', 'continued'] as const
+const FLAG_FIELDS = ['interim', 'queuedTurnStarted', 'continued', 'afterHiddenPrompt', 'voiceAside'] as const
 
 const flagsDiffer = (a: ChatMessage, b: ChatMessage) =>
   a.pluginCard?.cardId !== b.pluginCard?.cardId ||
@@ -187,7 +196,16 @@ const displayDescriptorsDiffer = (a: ChatMessage, b: ChatMessage) =>
   (a.errorSurface?.retryable ?? null) !== (b.errorSurface?.retryable ?? null) ||
   // Safety-refused block: compare presence and notice.
   Boolean(a.contentRefused) !== Boolean(b.contentRefused) ||
-  (a.contentRefused?.notice ?? null) !== (b.contentRefused?.notice ?? null)
+  (a.contentRefused?.notice ?? null) !== (b.contentRefused?.notice ?? null) ||
+  // The muted resolved-error line and the quoted-reply header, same
+  // fresh-object-per-replay reason as the descriptors above.
+  (a.resolvedError?.error ?? null) !== (b.resolvedError?.error ?? null) ||
+  (a.resolvedError?.surface?.layer ?? null) !== (b.resolvedError?.surface?.layer ?? null) ||
+  (a.resolvedError?.surface?.code ?? null) !== (b.resolvedError?.surface?.code ?? null) ||
+  (a.replyTo?.messageId ?? null) !== (b.replyTo?.messageId ?? null) ||
+  (a.replyTo?.author ?? null) !== (b.replyTo?.author ?? null) ||
+  (a.replyTo?.excerpt ?? null) !== (b.replyTo?.excerpt ?? null) ||
+  (a.replyTo?.rowId ?? null) !== (b.replyTo?.rowId ?? null)
 
 export function chatMessagesEquivalent(a: ChatMessage, b: ChatMessage): boolean {
   if (

@@ -1,3 +1,5 @@
+import { atom } from 'nanostores'
+
 import { observeCanonicalAdmissions } from '@/api/canonical-protocol'
 import { Codecs, persistentAtom } from '@/lib/persisted'
 import { isMessagingSource } from '@/lib/session-source'
@@ -419,20 +421,73 @@ export function isMessagingCompletion(storedSessionId: string, profile?: string)
   return isMessagingSource(row ? row.source : polled)
 }
 
+export interface BotChatUnreadOwner {
+  connectionId: string
+  profile: string
+  alias: string
+  id: string
+  tip?: string
+  focused: boolean
+  onStart: () => void
+  consumePolledFinish: () => boolean
+  onRead: () => void
+  onRotate: (tip: string) => void
+}
+
+// Hidden bot chats have no session-list row to map a runtime tip back to its
+// durable root. This window's current roster is for unread identity only.
+export const $botChatUnreadOwners = atom<readonly BotChatUnreadOwner[]>([])
+
+export function setBotChatUnreadOwners(owners: readonly BotChatUnreadOwner[]) {
+  $botChatUnreadOwners.set(owners)
+}
+
+/** The registered Bot Chat owner for a stored id on one connection/profile,
+ *  when the roster has published one: its durable root is the marker id even
+ *  when the caller only knows the compression-lineage tip. */
+function botChatOwnerFor(storedSessionId: string, profileHint?: null | string, connectionId?: null | string) {
+  if (!connectionId) {
+    return undefined
+  }
+
+  const profile = normalizeProfileKey((profileHint ?? '').trim() || undefined)
+
+  return $botChatUnreadOwners
+    .get()
+    .find(
+      owner =>
+        owner.connectionId === connectionId &&
+        normalizeProfileKey(owner.profile) === profile &&
+        (owner.id === storedSessionId || owner.tip === storedSessionId)
+    )
+}
+
+/** A loaded row only decides a connection-scoped mark/ack when it lives on
+ *  that connection (or predates connection tagging): the same profile name
+ *  and session id on another machine is a different session. */
+const rowOnConnection = (row: SessionInfo, connectionId?: null | string): boolean =>
+  !connectionId || !row.connection_id || row.connection_id === connectionId
+
 /** UNREAD WRITER — the live busy→idle edge (session-states.ts) and any surface
  *  that learns out-of-band that a session produced something the user hasn't
  *  seen. Flags the transient atom (immediate paint) AND persists the marker so
  *  the dot survives a restart. The marker lands in the row's own profile; with
  *  no loaded row it lands in `profileHint`'s, falling back to the active
  *  gateway's — the only place a live edge can come from. */
-export function markSessionUnreadFinished(storedSessionId: string, profileHint?: null | string): void {
+export function markSessionUnreadFinished(
+  storedSessionId: string,
+  profileHint?: null | string,
+  connectionId?: null | string
+): void {
   const hint = (profileHint ?? '').trim() || undefined
-  const row = resolveOwnedRow(storedSessionId, hint)
+  const resolved = resolveOwnedRow(storedSessionId, hint)
+  const row = resolved && rowOnConnection(resolved, connectionId) ? resolved : undefined
+  const owner = row ? undefined : botChatOwnerFor(storedSessionId, hint, connectionId)
 
   writeUnread(
     storedSessionId,
     row ? profileKeyForRow(row) : unlistedProfile(hint),
-    row ? sessionPinId(row) : storedSessionId
+    row ? sessionPinId(row) : (owner?.id ?? storedSessionId)
   )
 }
 
@@ -472,13 +527,18 @@ function ackSessionRow(row: SessionInfo): void {
  *  untouched. Pass the hint whenever the caller knows the owner — a hidden
  *  session can be opened without the gateway ever moving onto its profile,
  *  which would otherwise ack a bucket that never held the marker. */
-export function ackStoredSessionId(storedSessionId: null | string, profileHint?: null | string): void {
+export function ackStoredSessionId(
+  storedSessionId: null | string,
+  profileHint?: null | string,
+  connectionId?: null | string
+): void {
   if (!storedSessionId) {
     return
   }
 
   const hint = (profileHint ?? '').trim() || undefined
-  const row = resolveOwnedRow(storedSessionId, hint)
+  const resolved = resolveOwnedRow(storedSessionId, hint)
+  const row = resolved && rowOnConnection(resolved, connectionId) ? resolved : undefined
 
   if (row) {
     ackSessionRow(row)
@@ -488,9 +548,11 @@ export function ackStoredSessionId(storedSessionId: null | string, profileHint?:
 
   const profile = unlistedOwnerProfile(storedSessionId, hint)
   const markers = $unreadFinishedMarkers.get()[profile]
+  // A tip ack retires its durable root's marker too (see botChatOwnerFor).
+  const rootId = botChatOwnerFor(storedSessionId, hint, connectionId)?.id
 
   if (markers) {
-    const next = markers.filter(id => id !== storedSessionId)
+    const next = markers.filter(id => id !== storedSessionId && id !== rootId)
 
     if (next.length !== markers.length) {
       setMarkerBucket(profile, next)
@@ -501,7 +563,9 @@ export function ackStoredSessionId(storedSessionId: null | string, profileHint?:
   // profile still holds a marker for it — opening a compressed Bot Chat clears
   // the live tip via markSessionRead, leaving its durable registry id stranded
   // in $unreadFinishedSessionIds otherwise.
-  const stillMarked = Object.values($unreadFinishedMarkers.get()).some(ids => ids.includes(storedSessionId))
+  const stillMarked = Object.values($unreadFinishedMarkers.get()).some(
+    ids => ids.includes(storedSessionId) || (rootId !== undefined && ids.includes(rootId))
+  )
 
   if (!stillMarked) {
     const current = $unreadFinishedSessionIds.get()

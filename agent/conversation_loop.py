@@ -689,7 +689,7 @@ def _print_billing_or_entitlement_guidance(
 
 def _bot_prompt_belongs_here(agent, prompt: str) -> bool:
     """A branch copies its parent's prompt, not its Bot Chat identity or permissions."""
-    from bots.roster_probe import has_bot_chat_epoch
+    from tools.bot_mode_probe import has_bot_chat_epoch
 
     if not has_bot_chat_epoch(prompt):
         return True

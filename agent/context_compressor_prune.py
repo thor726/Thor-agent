@@ -311,6 +311,7 @@ class ProactivePruneMixin:
         # Require a full trigger-sized regrowth before the next cache-breaking rewrite.
         runway = max(reclaimed, self.proactive_prune_tokens, self.proactive_prune_min_reclaim_tokens)
         next_rearm_tokens = after + runway
+        cold_credit = 0
         if session_db and session_id:
             _cc_ = _cc()
             from persistence.core.errors import HeldRowRewritten
@@ -339,7 +340,7 @@ class ProactivePruneMixin:
                 logger.info("Proactive tool-result prune skipped: another compaction already committed this session")
                 self._warn_reclamation_no_op("prune:stale_generation", current_tokens, before=before)
                 return messages, 0
-            except HeldRowRewrittenError:
+            except HeldRowRewritten:
                 # The full writer's in-transaction CAS fence tripped: a held row changed between the
                 # precheck and the commit. Same disposition as StaleHeldHistory — nothing was written.
                 logger.info("Proactive tool-result prune skipped: a held row was rewritten in place before the commit")

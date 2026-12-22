@@ -2915,6 +2915,7 @@ def _resolve_compress_call(
 def _run_summary_dispatch(
     agent: Any, messages: list, compress_fn: Callable[..., Any], compress_kwargs: dict[str, Any], *,
     commit_fence: Optional[CompressionCommitFence], attempt_generation: Any, hard_cancel_event: Any,
+    attempt: Any = None,
 ) -> list:
     """Run the compressor under the fence's progress hook, deadline and interrupt guard."""
     # Publish progress to the commit fence so hosts extend deadlines while tokens
@@ -2960,8 +2961,8 @@ def _run_summary_dispatch(
                 # no-op entry claims (lock sit-outs, gates, the cancelled-fence skip above) cannot supersede
                 # the candidate this run produces (#112482).
                 _mark_compressor_working_attempt(agent.context_compressor, attempt_generation)
-                from agent.turn_identity_projection import compress_keeping_turn
-                compressed = compress_keeping_turn(agent, compress_fn, messages, compress_kwargs).candidate
+                from agent.turn_identity_projection import compress_keeping_turn, record_selection
+                compressed = record_selection(attempt, compress_keeping_turn(agent, compress_fn, messages, compress_kwargs))
                 # Freeze a hard stop that arrived after the last provider attempt but before session state rotates.
                 if hard_cancel_event is not None and hard_cancel_event.is_set():
                     raise AuxiliaryExplicitCancellation()
@@ -3785,7 +3786,7 @@ def _run_summary_phase(
                 setattr(agent.context_compressor, _name, _value)
         compressed = _run_summary_dispatch(
             agent, messages, compress_fn, compress_kwargs, commit_fence=commit_fence,
-            attempt_generation=attempt.generation, hard_cancel_event=hard_cancel_event,
+            attempt_generation=attempt.generation, hard_cancel_event=hard_cancel_event, attempt=attempt,
         )
     except AuxiliaryExplicitCancellation:
         try:
@@ -3847,6 +3848,7 @@ class _Attempt:
     # when a stall fallback begins while this attempt is still unwinding.
     seed: dict[str, Any]
     durable_cooldown_authoritative: Optional[bool] = None
+    selected_in_place: bool = False  # this attempt's selected candidate is the engine's own in-place list
     durable_cooldown_state: Optional[dict[str, Any]] = None
 
     def restore_compressor(self, compressor: Any) -> None:
@@ -4171,7 +4173,8 @@ def compress_context(
         if commit.refused_prompt is not None:
             _restore_messages_snapshot(messages, messages_before_compression)
             return messages, commit.refused_prompt
-        compressed = commit.compressed
+        from agent.turn_identity_projection import publish_selected_candidate
+        compressed = publish_selected_candidate(messages, commit.compressed, attempt.selected_in_place)  # the one write
         split_status = commit.split_status
         _compressed_est = _finish_compaction_boundary(
             agent, compressed, new_system_prompt=new_system_prompt, old_session_id=commit.old_session_id,

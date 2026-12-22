@@ -427,6 +427,18 @@ class GatewayVoiceMixin:
             channel_prompt=channel_prompt, auto_skill=auto_skill)
         await adapter.handle_message(event)
 
+    def _voice_realtime_controller_for_event(self, event: MessageEvent):
+        """The live realtime-voice controller whose consult could own this turn, or None.
+
+        Thor ships no realtime-voice supervisor, so no controller ever owns a turn;
+        the seam stays so turn persistence can ask unconditionally.
+        """
+        return
+
+    def _voice_discord_text_mirror(self, controller=None, *, reload: bool = True) -> bool:
+        """Whether consult replies also post to the bound text channel (never, above)."""
+        return False
+
     def _should_send_voice_reply(
         self, event: MessageEvent, response: str, agent_messages: list, already_sent: bool = False
     ) -> bool:
