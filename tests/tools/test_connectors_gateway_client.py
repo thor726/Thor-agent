@@ -143,9 +143,9 @@ def test_retry_on_transport_failure_reuses_key_then_gives_up():
     transport = FakeTransport(
         ConnectionError("reset"), ConnectionError("reset again")
     )
-    with pytest.raises(ToolGatewayError) as exc_info:
-        make_client(transport).execute(planned(PLAN_CALLS[:1]))
-    assert exc_info.value.code == "TRANSPORT_ERROR"
+    # A reset may have carried the send: settle unknown, never invite a repeat.
+    results = make_client(transport).execute(planned(PLAN_CALLS[:1]))
+    assert results[0]["error"]["code"] == "OUTCOME_UNKNOWN"
     assert len(transport.requests) == 2
     assert (
         transport.requests[0]["headers"]["x-idempotency-key"]

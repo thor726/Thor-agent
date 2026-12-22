@@ -232,7 +232,7 @@ def strip_sandbox_privileges(docker_exe: str, container_id: str, info: Optional[
     target = _throwaway(container_id, info, [a for src, dst in mounts
                                              for a in ("--mount", f"type=bind,src={src},dst={dst}")])
     # Only the sandbox dirs are mounted, so PATH (reset to system dirs) finds the image's own tools.
-    walk = ["find", *walk_argv(mounts, [m["Destination"] for m in info.get("Mounts") or []], [])[1:]]
+    walk = ["find", *walk_argv(mounts, [], [])[1:]]  # only sandbox dirs are mounted; nested mounts are inside them
     argv = (["/bin/sh", "-c", _SAME_OWNER_CHOWN, "sh", *walk] if _may_set_file_caps(info)
             else [*walk, "-type", "f", "-perm", "/6000", "-exec", "chmod", "ug-s", "{}", "+"])
     try:

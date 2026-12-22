@@ -22,6 +22,7 @@ from tools.connectors.gateway.errors import (
     GatewayUnavailable,
     ToolGatewayError,
     parse_gateway_error,
+    uncertain_outcome_error,
 )
 
 from tools.connectors.gateway.merge import PlannedCall
@@ -59,6 +60,39 @@ class _Reply:
     status: int
     request_id: Optional[str]
     route: str
+
+
+class _TransportFailure(Exception):
+    """One attempt that never got an answer. ``proven_not_sent`` is True only when no
+    request byte can have reached the gateway (connect/DNS failure before sending)."""
+
+    def __init__(self, exc: BaseException, *, proven_not_sent: bool) -> None:
+        super().__init__(str(exc))
+        self.exc = exc
+        self.proven_not_sent = proven_not_sent
+
+
+def _proven_not_sent(exc: BaseException) -> bool:
+    seen: set[int] = set()
+    stack: list[BaseException] = [exc]
+    while stack:
+        cur = stack.pop()
+        if id(cur) in seen:
+            continue
+        seen.add(id(cur))
+        if isinstance(cur, requests.ConnectTimeout):
+            return True
+        if type(cur).__name__ in ("NewConnectionError", "NameResolutionError", "ConnectTimeoutError"):
+            return True
+        for nxt in (getattr(cur, "__cause__", None), getattr(cur, "__context__", None)):
+            if isinstance(nxt, BaseException):
+                stack.append(nxt)
+        for arg in getattr(cur, "args", ()):  # urllib3 wraps the reason in args
+            if isinstance(arg, BaseException):
+                stack.append(arg)
+            elif type(arg).__name__ in ("NewConnectionError", "NameResolutionError"):
+                return True
+    return False
 
 
 class Transport(Protocol):
@@ -283,14 +317,15 @@ class ConnectorClient:
 
         Each call is its own single-call request; a failure status with an error body is that call's
         error entry. A gateway that predates the single-call form gets the legacy array once and is
-        remembered for the process."""
+        remembered for the process — but never as a fresh-key fallback after a send that may
+        already have run: that call settles as OUTCOME_UNKNOWN instead of repeating its effect."""
         origin = self._endpoint_resolver()
         if origin and origin in _LEGACY_EXECUTE_ORIGINS:
             return self._execute_legacy(planned, return_to=return_to, op=op)
         results: list[dict[str, Any]] = []
         for index, plan in enumerate(planned):
-            result = self._execute_one(plan, return_to=return_to, op=op)
-            if result is None:
+            result, legacy = self._execute_one(plan, return_to=return_to, op=op)
+            if legacy:
                 if origin:
                     _LEGACY_EXECUTE_ORIGINS.add(origin)
                 logger.info("Connector gateway predates single-call execute; using the array form")
@@ -300,33 +335,62 @@ class ConnectorClient:
 
     def _execute_one(
         self, plan: PlannedCall, *, return_to: Optional[str], op: Optional[str],
-    ) -> Optional[dict[str, Any]]:
-        """``None`` when the gateway rejected the single-call form itself (an older gateway)."""
+    ) -> tuple[dict[str, Any], bool]:
+        """``(result, False)``, or ``({}, True)`` when the gateway rejected the single-call
+        form itself (an older gateway) before anything may have run."""
         body = wire.ConnectorExecuteSingleRequest(
             call=wire.ConnectorExecuteCall(connector=plan.connector, tool=plan.tool, arguments=plan.arguments),
             return_to=return_to, op=op,
         ).model_dump(by_alias=True, exclude_none=True)
         url = self._url(wire.CONNECTOR_EXECUTE_PATH)
         idempotency_key = str(uuid.uuid4())
+        may_have_run = False
+        last_code: Optional[str] = None
         for attempt in range(1 + _MAX_RETRIES):
-            response = self._send("POST", url, body, timeout=EXECUTE_TIMEOUT_SECONDS, idempotency_key=idempotency_key,
-                                  retry_transport=attempt < _MAX_RETRIES)
-            if response is None:
-                continue
+            try:
+                response = self._send("POST", url, body, timeout=EXECUTE_TIMEOUT_SECONDS,
+                                      idempotency_key=idempotency_key)
+            except _TransportFailure as failure:
+                if not failure.proven_not_sent:
+                    may_have_run = True
+                last_code = "TRANSPORT_ERROR"
+                if attempt < _MAX_RETRIES:
+                    continue
+                if may_have_run:
+                    return {"data": None, "error": uncertain_outcome_error(last_code)}, False
+                raise ToolGatewayError(
+                    f"transport failure: {failure.exc}", code="TRANSPORT_ERROR", retryable=True
+                ) from failure.exc
+            except ToolGatewayError:
+                # Preparing the attempt failed (e.g. token vanished): nothing was sent
+                # this time, but an earlier uncertain send still settles as unknown.
+                if may_have_run:
+                    return {"data": None, "error": uncertain_outcome_error(last_code)}, False
+                raise
             status = int(getattr(response, "status_code", 0))
             payload = _safe_json(response)
             request_id = response_request_id(response)
             if 200 <= status < 300:
                 reply = _Reply(payload, status, request_id, _EXECUTE_ROUTE)
-                parsed = self._checked(wire.ConnectorExecuteSingleResponse, reply, "connector execute result")
-                return _result_dict(parsed.result)
+                try:
+                    parsed = self._checked(wire.ConnectorExecuteSingleResponse, reply, "connector execute result")
+                except ToolGatewayError as exc:
+                    # The gateway answered 2xx but the answer is unreadable: the call ran.
+                    return {"data": None, "error": uncertain_outcome_error(exc.code)}, False
+                return _result_dict(parsed.result), False
             headers = getattr(response, "headers", None)
             failure = _call_failure(payload)
             code = failure.code if failure else parse_gateway_error(status, payload, headers).code
+            last_code = code
             log_connector_outcome(_EXECUTE_ROUTE, status, code=code,
                                   request_id=(failure.request_id if failure else None) or request_id, call=self._call)
             if status == 400 and _rejects_single_call_form(payload):
-                return None
+                if may_have_run:
+                    # Withhold the fresh-key legacy fallback: the earlier send may have run.
+                    return {"data": None, "error": uncertain_outcome_error(code)}, False
+                return {}, True
+            if status >= 500:
+                may_have_run = True
             wait = _retry_wait(status, headers) if attempt < _MAX_RETRIES else None
             if wait is not None:
                 logger.debug("Connector execute attempt %d got %d; retrying with same key", attempt + 1, status)
@@ -334,14 +398,23 @@ class ConnectorClient:
                     self._sleep(wait)
                 continue
             if failure is None:
+                if may_have_run:
+                    return {"data": None, "error": uncertain_outcome_error(code)}, False
                 raise parse_gateway_error(status, payload, headers)
-            return {"data": None, "error": _error_dict(failure, status=status, request_id=request_id)}
+            if may_have_run and status >= 500:
+                return {"data": None, "error": uncertain_outcome_error(code)}, False
+            return {"data": None, "error": _error_dict(failure, status=status, request_id=request_id)}, False
+        if may_have_run:
+            return {"data": None, "error": uncertain_outcome_error(last_code)}, False
         raise ToolGatewayError("connector execute retries exhausted", code="TRANSPORT_ERROR", retryable=True)
 
     def _execute_legacy(
         self, planned: Sequence[PlannedCall], *, return_to: Optional[str] = None, op: Optional[str] = None,
     ) -> list[dict[str, Any]]:
-        """The array form an older gateway accepts: a 200 envelope with per-call errors inside."""
+        """The array form an older gateway accepts: a 200 envelope with per-call errors inside.
+        A lost or unreadable final answer settles every call as OUTCOME_UNKNOWN (the batch
+        may have run), and a short results array leaves its missing slots unknown, never
+        "no result" that invites a repeat send."""
         body = wire.ConnectorExecuteRequest(
             tools=[
                 wire.ConnectorExecuteCall(
@@ -353,14 +426,22 @@ class ConnectorClient:
         ).model_dump(by_alias=True, exclude_none=True)
         # Keep the key dispatch-local so its retry reuses it without a shared store.
         idempotency_key = str(uuid.uuid4())
-        reply = self._post(
-            wire.CONNECTOR_EXECUTE_PATH,
-            body,
-            timeout=EXECUTE_TIMEOUT_SECONDS,
-            idempotency_key=idempotency_key,
-        )
-        parsed = self._checked(wire.ConnectorExecuteResponse, reply, "connector execute response")
-        return [_result_dict(result) for result in parsed.results]
+        try:
+            reply = self._post(
+                wire.CONNECTOR_EXECUTE_PATH,
+                body,
+                timeout=EXECUTE_TIMEOUT_SECONDS,
+                idempotency_key=idempotency_key,
+            )
+            parsed = self._checked(wire.ConnectorExecuteResponse, reply, "connector execute response")
+        except ToolGatewayError as exc:
+            if exc.code in ("TRANSPORT_ERROR", "INVALID_RESPONSE") or (exc.status or 0) >= 500:
+                return [{"data": None, "error": uncertain_outcome_error(exc.code)} for _ in planned]
+            raise
+        results = [_result_dict(result) for result in parsed.results]
+        while len(results) < len(planned):
+            results.append({"data": None, "error": uncertain_outcome_error()})
+        return results[:len(planned)]
 
     def _post(
         self,
@@ -386,19 +467,17 @@ class ConnectorClient:
 
     def _send(
         self, method: str, url: str, body: Optional[dict[str, Any]], *,
-        timeout: float, idempotency_key: Optional[str], retry_transport: bool,
+        timeout: float, idempotency_key: Optional[str],
     ) -> Any:
-        """One HTTP attempt. A transport failure returns ``None`` when the caller may retry, else raises."""
+        """One HTTP attempt. A transport failure raises ``_TransportFailure`` carrying
+        whether the request provably never left; header preparation failures raise
+        ``ToolGatewayError`` before anything is sent."""
         headers = self._attempt_headers(url, idempotency_key)
         try:
             return self._transport.request(method, url, headers=headers, json=body, timeout=timeout)
         except Exception as exc:
             log_connector_outcome(_route_key(url.split("/", 3)[-1]), None, code="TRANSPORT_ERROR", call=self._call)
-            if retry_transport:
-                return None
-            raise ToolGatewayError(
-                f"transport failure: {exc}", code="TRANSPORT_ERROR", retryable=True
-            ) from exc
+            raise _TransportFailure(exc, proven_not_sent=_proven_not_sent(exc)) from exc
 
     def _request(
         self,
@@ -415,10 +494,14 @@ class ConnectorClient:
         url = self._url(path)
         route = _route_key(path)
         for attempt in range(1 + retries):
-            response = self._send(method, url, body, timeout=timeout, idempotency_key=idempotency_key,
-                                  retry_transport=attempt < retries)
-            if response is None:
-                continue
+            try:
+                response = self._send(method, url, body, timeout=timeout, idempotency_key=idempotency_key)
+            except _TransportFailure as failure:
+                if attempt < retries:
+                    continue
+                raise ToolGatewayError(
+                    f"transport failure: {failure.exc}", code="TRANSPORT_ERROR", retryable=True
+                ) from failure.exc
             status = int(getattr(response, "status_code", 0))
             request_id = response_request_id(response)
             if 200 <= status < 300:

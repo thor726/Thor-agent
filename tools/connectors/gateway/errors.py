@@ -17,6 +17,7 @@ __all__ = [
     "ToolGatewayError",
     "parse_gateway_error",
     "render_connection_required",
+    "uncertain_outcome_error",
 ]
 
 
@@ -175,3 +176,21 @@ def _default_message(code: str, connector: Optional[str]) -> str:
     if code == "CONNECTION_EXPIRED":
         return f"{app} connection for this account has expired and must be reconnected."
     return f"{app} is not connected for this account."
+
+
+OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
+_UNCERTAIN_HINT = (
+    "Do not send this call again until you have checked whether its effect already happened; "
+    "sending it again could repeat the effect."
+)
+
+
+def uncertain_outcome_error(code: Optional[str] = None) -> dict[str, Any]:
+    """The model-facing entry for a send that may already have run: the gateway's own
+    message and hint are dropped (they may say "retry"), only a plain code is quoted."""
+    quoted = f" (gateway code: {code})" if code and code != OUTCOME_UNKNOWN else ""
+    return {
+        "code": OUTCOME_UNKNOWN,
+        "message": f"The outcome of this call is unknown: it may already have run{quoted}.",
+        "hint": _UNCERTAIN_HINT,
+    }

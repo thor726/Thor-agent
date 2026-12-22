@@ -548,7 +548,7 @@ def _installed_plugins_dir() -> Path | None:
         return None
 
 
-def _manifest_field(plugin_dir: Path, key: str) -> str | None:
+def _manifest_field(plugin_dir: Path, key: str, *, recover: bool = True) -> str | None:
     """Top-level ``key`` of ``plugin_dir``'s manifest, or None. Parsed with ruamel.yaml when available,
     falling back to a line scan so provider discovery never hard-depends on it."""
     for filename in ("plugin.yaml", "plugin.yml"):
@@ -556,8 +556,8 @@ def _manifest_field(plugin_dir: Path, key: str) -> str | None:
         if not manifest.is_file():
             continue
         try:
-            text = manifest.read_text(encoding="utf-8", errors="replace")
-        except OSError:
+            text = manifest.read_text(encoding="utf-8", errors="replace" if recover else "strict")
+        except (OSError, UnicodeDecodeError):
             return None
         from thor_yaml import YAMLError
         from utils import fast_safe_load
@@ -568,6 +568,8 @@ def _manifest_field(plugin_dir: Path, key: str) -> str | None:
         if isinstance(data, dict):
             value = data.get(key)
             return None if value is None else str(value).strip()
+        if not recover:
+            return None  # a manifest that does not parse declares nothing
         for line in text.splitlines():
             stripped = line.strip()
             if stripped.startswith("#") or ":" not in stripped:
@@ -582,7 +584,7 @@ def _manifest_field(plugin_dir: Path, key: str) -> str | None:
 def _declares_model_provider_kind(plugin_dir: Path) -> bool:
     """Whether the manifest declares ``kind: model-provider``: only that kind is imported from the flat
     install directory; every other plugin there belongs to ``PluginManager``."""
-    return _manifest_field(plugin_dir, "kind") == "model-provider"
+    return _manifest_field(plugin_dir, "kind", recover=False) == "model-provider"
 
 
 def _scan_home_layer(layer: _HomeLayer, key: str) -> None:

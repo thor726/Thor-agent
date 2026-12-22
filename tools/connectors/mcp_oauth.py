@@ -56,14 +56,15 @@ def probe_with_rollback(
         tools = _probe_single_server(
             server_name, cfg, connect_timeout=login_connect_timeout(cfg), details=details)
         if not _oauth_tokens_present(server_name):
-            details["initialized"] = False
             no_token = RuntimeError(
                 "The server responded, but no OAuth token was obtained — "
                 "this provider may require a manually-registered OAuth client.")
             no_token.failure_class = "auth_required"  # type: ignore[attr-defined]
             raise no_token
     except Exception as exc:
-        if not details.get("initialized"):
+        if not details.get("initialized") or not _oauth_tokens_present(server_name):
+            # No token landed: never save auth=oauth for this attempt, even when the
+            # probe got past initialize (static-header / credential-free servers).
             undo()
             raise
         tools, discovery_error = [], exception_message(exc)
@@ -323,6 +324,10 @@ def start(
         raise RuntimeError(f"'{server_name}' is not a configured MCP server")
     if not cfg.get("url"):
         raise RuntimeError(f"'{server_name}' is a stdio server: it takes env keys, not OAuth")
+    if cfg.get("headers") and cfg.get("auth") != "oauth":
+        raise RuntimeError(
+            f"'{server_name}' authenticates with static headers, not OAuth; "
+            "rotate its header value instead of authorizing")
     cfg["auth"] = "oauth"
     thor_home = str(get_thor_home().expanduser().resolve(strict=False))
     flow = DashboardOAuthFlow(

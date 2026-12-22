@@ -228,6 +228,33 @@ def reap_orphan_containers(
     return removed
 
 
+def remove_workspace_containers(workspace_key: str, *, docker_exe: str | None = None) -> int:
+    """Remove a workspace's persistent containers (its folder was recreated): stop writers
+    first while inspect still describes the binds, strip sandbox privileges, then plain
+    ``rm -v`` (no -f: a concurrently restarted container is left for its own teardown).
+    A failed stop keeps the container. Returns how many were removed."""
+    docker = docker_exe or find_docker() or "docker"
+    listing = _docker_query(
+        [docker, "ps", "-a", "--filter", "label=thor-agent=1",
+         "--filter", f"label={_WORKSPACE_LABEL_KEY}={workspace_key}", "--format", "{{.ID}}"],
+        timeout=15, fail="workspace container docker ps failed: %s",
+        nonzero="workspace container docker ps returned %d: %s")
+    removed = 0
+    for cid in (ln.strip() for ln in (listing.stdout if listing else "").splitlines() if ln.strip()):
+        stopped = _docker_query(
+            [docker, "stop", "-t", "0", cid], timeout=30,
+            fail="workspace container docker stop %s failed: %s", fail_args=(cid[:12],),
+            nonzero="workspace container docker stop %s returned %d: %s")
+        if stopped is None or stopped.returncode != 0:
+            continue
+        strip_sandbox_privileges(docker, cid)
+        result = _docker_query([docker, "rm", "-v", cid], timeout=30,
+                               fail="workspace container docker rm %s failed: %s", fail_args=(cid[:12],))
+        if result is not None and result.returncode == 0:
+            removed += 1
+    return removed
+
+
 def _is_idle_workspace_container(docker_exe: str, container_id: str) -> bool:
     """A persistent per-workspace container (task key ``<base>:ws:<digest>``, stamped with the
     ``thor-workspace=<digest>`` label at create time) that the idle reaper STOPPED on purpose

@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Mapping, Optional, Sequence
 
-from tools.connectors.gateway.errors import render_connection_required
+from tools.connectors.gateway.errors import render_connection_required, uncertain_outcome_error
 from tools.connectors.gateway.names import parse_connector_name
 from tools.connectors.turn import connection_surface
 
@@ -98,6 +98,10 @@ def render_remote_entry(planned: PlannedCall, remote: Mapping[str, Any]) -> dict
         return entry
 
     code = str(error.get("code") or "PROVIDER_ERROR")
+    if code == "OUTCOME_UNKNOWN":
+        # Never relay the gateway's message/hint here: they may invite a repeat send.
+        payload = uncertain_outcome_error(_opt_str(error.get("gateway_code")))
+        return _with_account({"index": planned.position, "name": planned.name, "error": payload}, account)
     message = str(error.get("message") or "The gateway reported an error.")
     if code in _CONNECTION_CODES:
         payload = render_connection_required(
