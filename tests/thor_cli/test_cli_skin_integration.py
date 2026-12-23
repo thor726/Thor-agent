@@ -104,6 +104,16 @@ class TestCompactBannerSkinIntegration:
         assert skin.get_color("banner_title") in banner
         assert skin.get_color("banner_dim") in banner
 
+    def test_default_compact_banner_names_thor_only(self):
+        set_active_skin("default")
+
+        with patch("cli.shutil.get_terminal_size", return_value=SimpleNamespace(columns=60)), \
+             patch.dict(_build_compact_banner.__globals__, {"format_banner_version_label": lambda: "Thor Agent v0.1.0 (test)"}):
+            banner = _build_compact_banner()
+
+        assert "Thor Agent" in banner
+        assert "NOUS" not in banner
+
 
 
 class TestAnsiRichTextHelper:

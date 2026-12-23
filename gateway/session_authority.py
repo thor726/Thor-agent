@@ -1350,10 +1350,14 @@ class SessionAuthority:
                 return None, 'settled_unknown'
             self._pause(ref, 'unknown_execution')
             raise
-        except Exception:
+        except Exception as exc:
             import logging
             logging.getLogger(__name__).exception('Admitted turn %s failed', row['admission_id'])
-            return 'The admitted turn failed.', 'failed'
+            # The reply is the only thing most surfaces show, so it carries the
+            # cause (redacted, bounded) instead of a bare generic failure.
+            from agent.redact import redact_sensitive_text
+            cause = redact_sensitive_text(f'{type(exc).__name__}: {exc}').strip()[:300]
+            return f'The admitted turn failed: {cause}', 'failed'
 
     async def _drain(self, ref):
         from gateway.session_managed_worker import ManagedExecutionUnknown

@@ -36,3 +36,24 @@ async def test_a_drain_cancelled_during_the_review_cancel_clears_the_executing_s
         finish_background_review_run(live.review, run)  # releases the canceller's bounded wait
     assert task.cancelled() and ran == [], (task, ran)
     assert ref.session_id not in owner.executing, owner.executing
+
+
+@pytest.mark.asyncio
+async def test_a_failed_turn_reply_carries_the_redacted_cause(monkeypatch):
+    """The generic failure hid why a phone chat died; the reply now names the cause."""
+    from gateway import session_finite
+    from gateway.session_authority import LiveSession, SessionAuthority
+    from gateway.session_contract import SessionRef
+
+    async def turn(authority, ref, row):
+        raise RuntimeError("provider rejected the request (key sk-fakefakefakefake)")
+    monkeypatch.setattr(session_finite, 'execute_finite_admission', turn)
+    ref = SessionRef('p', 'failed-cause')
+    live = LiveSession(SimpleNamespace(chat_id=ref.session_id), 'route')
+    owner = SimpleNamespace(executing={ref.session_id: 7})
+
+    response, outcome = await SessionAuthority._execute_claimed(owner, ref, live, {'admission_id': 'a'})
+
+    assert outcome == 'failed'
+    assert response.startswith('The admitted turn failed: RuntimeError: provider rejected')
+    assert 'sk-fakefakefakefake' not in response
