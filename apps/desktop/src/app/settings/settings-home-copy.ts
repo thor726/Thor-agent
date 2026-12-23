@@ -79,7 +79,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'Your Nous account, plan and billing',
+      billing: 'Your ThorHub account, plan and billing',
       usage: 'How much AI you have used, by model and by agent',
       sessions: 'Archiving old chats, and where new chats start',
       providers: 'Manage the accounts and API keys the active agent uses to access AI models.',
@@ -131,7 +131,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'Votre compte Nous, votre forfait et votre facturation',
+      billing: 'Votre compte ThorHub, votre forfait et votre facturation',
       usage: 'La quantité d’IA utilisée, par modèle et par agent',
       sessions: 'L’archivage des anciennes conversations et le point de départ des nouvelles',
       providers: 'Gérez les comptes et les clés API que l’agent actif utilise pour accéder aux modèles d’IA.',
@@ -182,7 +182,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'Dein Nous-Konto, Tarif und Abrechnung',
+      billing: 'Dein ThorHub-Konto, Tarif und Abrechnung',
       usage: 'Wie viel KI du genutzt hast, nach Modell und Agent',
       sessions: 'Alte Chats archivieren und wo neue Chats beginnen',
       providers:
@@ -235,7 +235,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'Tu cuenta Nous, tu plan y tu facturación',
+      billing: 'Tu cuenta ThorHub, tu plan y tu facturación',
       usage: 'Cuánta IA has usado, por modelo y por agente',
       sessions: 'Archivar chats antiguos y dónde empiezan los nuevos',
       providers: 'Gestiona las cuentas y claves API que el agente activo usa para acceder a los modelos de IA.',
@@ -286,7 +286,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'Nous アカウント、プラン、請求',
+      billing: 'ThorHub アカウント、プラン、請求',
       usage: 'モデル別・エージェント別の AI 使用量',
       sessions: '古いチャットのアーカイブと、新しいチャットの開始場所',
       providers: 'アクティブなエージェントが AI モデルへのアクセスに使うアカウントと API キーを管理します。',
@@ -335,7 +335,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: '你的 Nous 账户、套餐和账单',
+      billing: '你的 ThorHub 账户、套餐和账单',
       usage: '你已使用的 AI 用量，按模型和智能体划分',
       sessions: '归档旧对话，以及新对话的起始位置',
       providers: '管理当前智能体用于访问 AI 模型的账户和 API 密钥。',
@@ -384,7 +384,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: '你的 Nous 帳戶、方案和帳單',
+      billing: '你的 ThorHub 帳戶、方案和帳單',
       usage: '你已使用的 AI 用量，依模型和智慧體劃分',
       sessions: '封存舊對話，以及新對話的起始位置',
       providers: '管理目前智慧體用於存取 AI 模型的帳戶和 API 金鑰。',
@@ -436,7 +436,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'Ваш аккаунт Nous, тариф и оплата',
+      billing: 'Ваш аккаунт ThorHub, тариф и оплата',
       usage: 'Сколько ИИ вы использовали, по моделям и агентам',
       sessions: 'Архивирование старых чатов и место начала новых',
       providers: 'Управляйте аккаунтами и ключами API, которые активный агент использует для доступа к моделям ИИ.',
@@ -487,7 +487,7 @@ const COPY: Record<BundledLocale, SettingsHomeCopy> = {
       }
     },
     rows: {
-      billing: 'حساب Nous وخطتك وفوترتك',
+      billing: 'حساب ThorHub وخطتك وفوترتك',
       usage: 'مقدار الذكاء الاصطناعي الذي استخدمته، حسب النموذج والوكيل',
       sessions: 'أرشفة المحادثات القديمة وأين تبدأ المحادثات الجديدة',
       providers: 'إدارة الحسابات ومفاتيح API التي يستخدمها الوكيل النشط للوصول إلى نماذج الذكاء الاصطناعي.',

@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "hervat mees onlangse…"
 gatewayMsg.voice.noSpeechLimit: "stem: 3 keer geen spraak bespeur nie, deurlopende modus gestop"
 gatewayMsg.voice.stopPhrase: "stem: stopfrase — stemklets beëindig"
 gatewayMsg.wake.failed: "wekwoord: {0}"
-gatewayMsg.wake.otherProfile: "wekfrase vir profiel '{0}' — voer uit: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "wekfrase vir profiel '{0}' — voer uit: thor -p {0}"
 
 help.commands.clear: "begin 'n nuwe sessie"
 help.commands.copy: "kopieer die seleksie of die laaste assistentboodskap"

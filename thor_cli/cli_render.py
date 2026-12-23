@@ -932,7 +932,7 @@ def _build_compact_banner() -> str:
     dim_color = _color("banner_dim", "#B8860B")
 
     tiny_line = _skin.get_branding("agent_name", "Thor Agent") if _skin else "Thor Agent"
-    line1 = t("cli.render.banner_tagline", name=tiny_line)
+    line1 = "⚡ " + t("cli.render.banner_tagline", name=tiny_line)
 
     if os.environ.get("THOR_FAST_STARTUP_BANNER") == "1":
         from thor_cli import __release_date__ as _release_date

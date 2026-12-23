@@ -1,8 +1,9 @@
-"""First-run routing between the classic CLI guard, the TUI and the shared-metrics offer.
+"""First-run routing: one terminal, one guard.
 
-A blank install (no provider) must reach the TUI's own "Setup Required" screen under
-``thor --tui``; the classic "Run setup now? [Y/n]" guard only fronts the classic CLI, and the
-one-time shared-metrics offer waits until a provider exists (#128663).
+A blank install (no provider) meets the same "Run setup now? [Y/n]" guard
+however it was launched — ``thor``, ``thor --cli`` and the legacy
+``thor --tui`` all open the one Thor terminal — and the one-time
+shared-metrics offer waits until a provider exists (#128663).
 """
 
 from __future__ import annotations
@@ -66,8 +67,8 @@ def _no_tui_env(monkeypatch):
     monkeypatch.delenv("THOR_TUI", raising=False)
 
 
-def test_blank_install_tui_skips_classic_guard_and_offer(monkeypatch):
-    assert _run_chat(monkeypatch, ["chat", "--tui"], provider_configured=False) == ["tui"]
+def test_blank_install_legacy_tui_flag_gets_the_same_guard(monkeypatch):
+    assert _run_chat(monkeypatch, ["chat", "--tui"], provider_configured=False) == ["guard"]
 
 
 def test_blank_install_classic_cli_still_gets_the_guard(monkeypatch):

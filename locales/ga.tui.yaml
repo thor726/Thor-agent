@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "ag atosú an chinn is déanaí…"
 gatewayMsg.voice.noSpeechLimit: "guth: níor braitheadh caint 3 huaire, mód leanúnach stoptha"
 gatewayMsg.voice.stopPhrase: "guth: frása stoptha — comhrá gutha críochnaithe"
 gatewayMsg.wake.failed: "dúiseacht: {0}"
-gatewayMsg.wake.otherProfile: "frása dúisithe don phróifíl '{0}' — rith: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "frása dúisithe don phróifíl '{0}' — rith: thor -p {0}"
 
 help.commands.clear: "tosaigh seisiún nua"
 help.commands.copy: "cóipeáil an roghnú nó an teachtaireacht chúntóra is déanaí"

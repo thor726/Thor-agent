@@ -14,18 +14,18 @@ TUI 是 Thor 的现代前端——一个终端 UI（用户界面），与 [Class
 
 ```bash
 # 启动 TUI
-thor --tui
+thor
 
 # 恢复最近的 TUI 会话（若无则回退到最近的 classic 会话）
-thor --tui -c
-thor --tui --continue
+thor -c
+thor --continue
 
 # 通过 ID 或标题恢复指定会话
-thor --tui -r 20260409_000000_aa11bb
-thor --tui --resume "my t0p session"
+thor -r 20260409_000000_aa11bb
+thor --resume "my t0p session"
 
 # 直接运行源码——跳过预构建步骤（供 TUI 贡献者使用）
-thor --tui --dev
+thor --dev
 ```
 
 也可以通过环境变量启用：
@@ -76,7 +76,7 @@ TUI 启动 banner 将运行时信息分为四个可折叠区块，每个区块�
 
 ```bash
 export THOR_TUI_DIR=/path/to/prebuilt/ui-tui
-thor --tui
+thor
 ```
 
 该目录必须包含 `dist/entry.js`。
@@ -145,7 +145,7 @@ display:
 
 ## 自动恢复
 
-默认情况下，`thor --tui` 每次启动都会开启新会话。若要自动重新连接到最近的 TUI 会话（在终端或 SSH 连接意外断开时很有用），可选择启用：
+默认情况下，`thor` 每次启动都会开启新会话。若要自动重新连接到最近的 TUI 会话（在终端或 SSH 连接意外断开时很有用），可选择启用：
 
 ```bash
 export THOR_TUI_RESUME=1          # 最近的 TUI 会话

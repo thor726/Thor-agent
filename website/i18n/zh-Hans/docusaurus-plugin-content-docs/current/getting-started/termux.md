@@ -29,7 +29,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 
 ```bash
 thor setup
-thor --tui
+thor
 ```
 
 ### 手动备用方法

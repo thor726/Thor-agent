@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "جارٍ استئناف الأحدث…"
 gatewayMsg.voice.noSpeechLimit: "الصوت: لم يُكتشف كلام 3 مرات، توقّف الوضع المستمر"
 gatewayMsg.voice.stopPhrase: "الصوت: عبارة الإيقاف — انتهت المحادثة الصوتية"
 gatewayMsg.wake.failed: "التنبيه: {0}"
-gatewayMsg.wake.otherProfile: "عبارة التنبيه للملف التعريفي '{0}' — شغّل: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "عبارة التنبيه للملف التعريفي '{0}' — شغّل: thor -p {0}"
 
 help.commands.clear: "بدء جلسة جديدة"
 help.commands.copy: "نسخ التحديد أو آخر رسالة من المساعد"

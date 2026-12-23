@@ -89,7 +89,7 @@ def _tui_command(home: Optional[Path]) -> str:
     from thor_constants import profile_name_for_home
 
     name = profile_name_for_home(home)
-    return f"thor -p {name} --tui" if name and name != "default" else "thor --tui"
+    return f"thor -p {name}" if name and name != "default" else "thor"
 
 
 def format_drain_report(work: Optional[list], *, remaining_s: float, home: Optional[Path] = None) -> str:

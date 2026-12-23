@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "продовжуємо останній�
 gatewayMsg.voice.noSpeechLimit: "голос: мовлення не виявлено 3 рази, безперервний режим зупинено"
 gatewayMsg.voice.stopPhrase: "голос: стоп-фраза — голосовий чат завершено"
 gatewayMsg.wake.failed: "активація: {0}"
-gatewayMsg.wake.otherProfile: "слово активації для профілю '{0}' — виконайте: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "слово активації для профілю '{0}' — виконайте: thor -p {0}"
 
 help.commands.clear: "почати новий сеанс"
 help.commands.copy: "скопіювати виділене або останнє повідомлення асистента"

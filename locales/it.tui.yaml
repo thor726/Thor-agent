@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "riprendo la più recente…"
 gatewayMsg.voice.noSpeechLimit: "voce: nessun parlato rilevato per 3 volte, modalità continua fermata"
 gatewayMsg.voice.stopPhrase: "voce: frase di stop — chat vocale terminata"
 gatewayMsg.wake.failed: "wake: {0}"
-gatewayMsg.wake.otherProfile: "frase di attivazione del profilo '{0}' — esegui: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "frase di attivazione del profilo '{0}' — esegui: thor -p {0}"
 
 help.commands.clear: "avvia una nuova sessione"
 help.commands.copy: "copia la selezione o l'ultimo messaggio dell'assistente"

@@ -92,13 +92,11 @@ _EPILOGUE = """
 Examples:
     thor                        Start interactive chat
     thor chat -q "Hello"        Single query mode
-    thor --tui                  Launch the modern TUI (or set display.interface: tui)
-    thor --cli                  Force the classic REPL (overrides display.interface: tui)
     thor -c                     Resume the most recent session
     thor -c "my project"        Resume a session by name (latest in lineage)
     thor --resume <session_id>  Resume a specific session by ID
     thor --resume latest        Resume the most recent session (same as -c)
-    thor --tui --resume latest --in ./dir   Resume ./dir's latest session in the TUI
+    thor --resume latest --in ./dir   Resume ./dir's latest session
     thor setup                  Run setup wizard
     thor logout                 Clear stored authentication
     thor auth add <provider>    Add a pooled credential
@@ -161,15 +159,15 @@ def _add_top_level_flags(parser: argparse.ArgumentParser) -> None:
     add("--cpu-profile", metavar="PATH", default=None, help=(
         "Profile this process with cProfile and write PATH (pstats) plus PATH.txt (top functions) "
         "on exit. A relative PATH goes under the profile's logs/profiles/. Adds overhead for as "
-        "long as the process runs; under --tui it profiles the launcher, not the agent backend."))
+        "long as the process runs."))
     # --model / --provider are accepted at the top level so they can pair with -z without the
     # `chat` subcommand; if neither -z nor a subcommand consumes them, they fall through as None.
     inherited(parser, "-m", "--model", default=None, help=(
         "Model override for this invocation (e.g. anthropic/claude-sonnet-4.6). "
-        "Applies to -z/--oneshot and --tui. Also settable via THOR_INFERENCE_MODEL env var."))
+        "Applies to interactive chat and -z/--oneshot. Also settable via THOR_INFERENCE_MODEL env var."))
     inherited(parser, "--provider", default=None, help=(
         "Provider override for this invocation (e.g. openrouter, anthropic). "
-        "Applies to -z/--oneshot and --tui. The persistent provider lives in config.yaml "
+        "Applies to interactive chat and -z/--oneshot. The persistent provider lives in config.yaml "
         "under model.provider — use `thor setup` or edit the file to change it."))
     inherited(parser, "--reasoning", default=None, metavar="LEVEL", help=(
         "Reasoning effort for this invocation: none, minimal, low, medium, "
@@ -177,7 +175,7 @@ def _add_top_level_flags(parser: argparse.ArgumentParser) -> None:
         "config.yaml for this run only; the persistent level lives there "
         "(or per-model under agent.reasoning_overrides)."))
     add("-t", "--toolsets", default=None,
-        help="Comma-separated toolsets to enable for this invocation. Applies to -z/--oneshot and --tui.")
+        help="Comma-separated toolsets to enable for this invocation.")
     add("--resume", "-r", metavar="SESSION", default=None, help=(
         "Resume a previous session by ID or title, or pass 'latest' for "
         "the most recent session (workspace-scoped, like -c with no name)"))
@@ -211,14 +209,14 @@ def _add_top_level_flags(parser: argparse.ArgumentParser) -> None:
               help="Skip auto-injection of AGENTS.md, SOUL.md, .cursorrules, memory, and preloaded skills")
     inherited(parser, "--safe-mode", action="store_true", default=False,
               help="Troubleshooting mode: disable ALL customizations — user config, AGENTS.md/memory injection, plugins, and MCP servers (implies --ignore-user-config and --ignore-rules)")
-    inherited(parser, "--tui", action="store_true", default=False,
-              help="Launch the modern TUI instead of the classic REPL")
+    # Legacy surface flags: accepted so old commands keep working, hidden
+    # because Thor has one terminal interface — they open the same terminal.
+    inherited(parser, "--tui", action="store_true", default=False, help=argparse.SUPPRESS)
     inherited(parser, "--native", "--tui-native", dest="tui_native", action="store_true", default=False,
-              help="With --tui: use native terminal scrollback and disable mouse tracking")
+              help=argparse.SUPPRESS)
     inherited(parser, "--cli", action="store_true", default=False,
-              help="Force the classic prompt_toolkit REPL (overrides display.interface=tui)")
-    inherited(parser, "--dev", dest="tui_dev", action="store_true", default=False,
-              help="With --tui: run TypeScript sources via tsx (skip dist build)")
+              help="Start interactive chat in the Thor terminal")
+    inherited(parser, "--dev", dest="tui_dev", action="store_true", default=False, help=argparse.SUPPRESS)
 
 
 def _build_chat_parser(subparsers) -> argparse.ArgumentParser:
@@ -321,14 +319,12 @@ def _build_chat_parser(subparsers) -> argparse.ArgumentParser:
               help="Troubleshooting mode: disable ALL customizations — user config, AGENTS.md/memory injection, plugins, and MCP servers (implies --ignore-user-config and --ignore-rules). Use to isolate whether a problem comes from your setup or from Thor itself.")
     add("--source", default=None,
         help="Session source tag for filtering (default: cli). Use 'tool' for third-party integrations that should not appear in user session lists.")
-    inherited(chat_parser, "--tui", action="store_true", default=SUPPRESS,
-              help="Launch the modern TUI instead of the classic REPL")
+    inherited(chat_parser, "--tui", action="store_true", default=SUPPRESS, help=SUPPRESS)
     inherited(chat_parser, "--native", "--tui-native", dest="tui_native", action="store_true", default=SUPPRESS,
-              help="Use native terminal scrollback and disable mouse tracking")
+              help=SUPPRESS)
     inherited(chat_parser, "--cli", action="store_true", default=SUPPRESS,
-              help="Force the classic prompt_toolkit REPL (overrides display.interface=tui)")
-    inherited(chat_parser, "--dev", dest="tui_dev", action="store_true", default=SUPPRESS,
-              help="With --tui: run TypeScript sources via tsx (skip dist build)")
+              help="Start interactive chat in the Thor terminal")
+    inherited(chat_parser, "--dev", dest="tui_dev", action="store_true", default=SUPPRESS, help=SUPPRESS)
     return chat_parser
 
 

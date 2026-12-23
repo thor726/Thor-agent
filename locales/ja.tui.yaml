@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "直近のセッションを再開中…"
 gatewayMsg.voice.noSpeechLimit: "音声: 3 回連続で音声を検出できなかったため、連続モードを停止しました"
 gatewayMsg.voice.stopPhrase: "音声: 停止フレーズ — 音声チャットを終了しました"
 gatewayMsg.wake.failed: "ウェイク: {0}"
-gatewayMsg.wake.otherProfile: "プロファイル '{0}' のウェイクフレーズです — 実行: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "プロファイル '{0}' のウェイクフレーズです — 実行: thor -p {0}"
 
 help.commands.clear: "新しいセッションを開始"
 help.commands.copy: "選択範囲または最後のアシスタント応答をコピー"

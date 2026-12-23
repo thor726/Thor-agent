@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "正在恢復最近的工作階段…"
 gatewayMsg.voice.noSpeechLimit: "語音：連續 3 次未偵測到語音，連續模式已停止"
 gatewayMsg.voice.stopPhrase: "語音：偵測到停止語句 — 語音聊天已結束"
 gatewayMsg.wake.failed: "喚醒：{0}"
-gatewayMsg.wake.otherProfile: "喚醒語句屬於設定檔 '{0}' — 請執行：thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "喚醒語句屬於設定檔 '{0}' — 請執行：thor -p {0}"
 
 help.commands.clear: "開始新的工作階段"
 help.commands.copy: "複製選取內容或最後一則助理訊息"

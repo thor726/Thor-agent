@@ -576,7 +576,7 @@ export const deOverrides = {
       'Ihr Paket wurde privat hochgeladen. Teilen Sie den Link unten in Ihrem Support-Thread, damit das Team Ihre Logs sehen kann.',
     failedTitle: 'Hochladen fehlgeschlagen',
     failedHint:
-      'Sie können auch `thor debug share --nous` im Terminal ausführen oder `thor debug share --local`, um den Bericht ohne Hochladen auszugeben.',
+      'Sie können auch `thor debug share` im Terminal ausführen oder `thor debug share --local`, um den Bericht ohne Hochladen auszugeben.',
     handoffLead: 'Diskussion hier fortsetzen:',
     links: {
       github: 'GitHub Issues',
@@ -2002,7 +2002,7 @@ export const deOverrides = {
         title: 'Sie nutzen den kostenlosen Thor Labs-Tarif',
         message: 'Melden Sie sich mit einem Thor Labs-Konto an, um weitere Modelle und Tools freizuschalten.',
         caption:
-          'Läuft mit nous/welcome, Konnektoren inklusive. Nach der Anmeldung bleiben Ihre Konnektoren erhalten, und Sie erhalten die kontopflichtigen Tools sowie alle weiteren Modelle.',
+          'Läuft mit Thor, Konnektoren inklusive. Nach der Anmeldung bleiben Ihre Konnektoren erhalten, und Sie erhalten die kontopflichtigen Tools sowie alle weiteren Modelle.',
         name: 'Thor Labs · kostenloser Tarif',
         footnote:
           'Der kostenlose Tarif hat kein Guthaben und nichts zu bezahlen. Zahlung und Nutzung werden angezeigt, sobald Sie sich mit einem Thor Labs-Konto anmelden.',

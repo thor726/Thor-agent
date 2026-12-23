@@ -579,7 +579,7 @@ export const esOverrides = {
       'Tu paquete se subió de forma privada. Comparte el enlace de abajo en tu hilo de soporte para que el equipo pueda ver tus registros.',
     failedTitle: 'Error al subir',
     failedHint:
-      'También puedes ejecutar `thor debug share --nous` desde una terminal, o `thor debug share --local` para mostrar el informe sin subirlo.',
+      'También puedes ejecutar `thor debug share` desde una terminal, o `thor debug share --local` para mostrar el informe sin subirlo.',
     handoffLead: 'Continúa la conversación en:',
     links: {
       github: 'Issues de GitHub',
@@ -1997,7 +1997,7 @@ export const esOverrides = {
         title: 'Estás en el plan gratuito de Thor Labs',
         message: 'Inicia sesión con una cuenta de Thor Labs para desbloquear más modelos y herramientas.',
         caption:
-          'Funciona con nous/welcome, con conectores incluidos. Al iniciar sesión conservas tus conectores y se añaden las herramientas que requieren cuenta y todos los demás modelos.',
+          'Funciona con Thor, con conectores incluidos. Al iniciar sesión conservas tus conectores y se añaden las herramientas que requieren cuenta y todos los demás modelos.',
         name: 'Thor Labs · plan gratuito',
         footnote:
           'El plan gratuito no tiene saldo ni nada que pagar. El pago y el uso aparecen al iniciar sesión con una cuenta de Thor Labs.',

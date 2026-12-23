@@ -1375,7 +1375,7 @@ export const zhHantSettings = {
         signIn: '登入',
         title: '你正在使用 Thor Labs 免費服務',
         message: '登入 Thor Labs 帳戶以解鎖更多模型和工具。',
-        caption: '使用 nous/welcome，包含連接器。登入後會保留連接器，並增加需要帳戶的工具和其他所有模型。',
+        caption: '使用 Thor，包含連接器。登入後會保留連接器，並增加需要帳戶的工具和其他所有模型。',
         name: 'Thor Labs · 免費服務',
         footnote: '免費服務沒有餘額，無需付款。登入 Thor Labs 帳戶後才會顯示支付與用量。',
         plan: '免費服務',

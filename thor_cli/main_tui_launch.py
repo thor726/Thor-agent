@@ -46,7 +46,7 @@ def _print_tui_exit_summary(session_id: Optional[str], active_session_file: Opti
     if not target:
         return
     from thor_cli.chat_launch import print_exit_summary
-    print_exit_summary(target, command="thor --tui")
+    print_exit_summary(target, command="thor")
 
 
 def _tui_force_build() -> bool:
@@ -113,7 +113,7 @@ def _ensure_tui_workspace(tui_dir: Path) -> None:
         "Recovery:\n"
         "  1. From the Thor checkout, run `git restore -- ui-tui`\n"
         "  2. Run `pnpm install --frozen-lockfile`\n"
-        "  3. Retry `thor --tui`\n"
+        "  3. Retry `thor`\n"
         "If the checkout is still inconsistent, run `thor update --force`.",
         file=sys.stderr)
     sys.exit(1)
@@ -131,7 +131,7 @@ def _tui_node_bin(bin: str) -> str:
         print(
             f"Node.js is required for the TUI but `{bin}` was not found. Install it from "
             "https://nodejs.org (run `thor doctor` for the install hint for your OS), then "
-            "retry `thor --tui`. To keep working now, run `thor --cli`."
+            "retry `thor`."
         )
         sys.exit(1)
     return path
@@ -322,7 +322,7 @@ def _require_bypass_model(env: dict, model: Optional[str], resume_session_id: Op
     if bypass and not resume_session_id and not (model or env.get("THOR_MODEL", "").strip()):
         print("Error: --safe-mode / --ignore-user-config (or THOR_IGNORE_USER_CONFIG=1) read no profile "
               "default model: pass --model explicitly.\n"
-              "  Example: thor --tui --safe-mode --provider openrouter --model anthropic/claude-sonnet-4",
+              "  Example: thor --safe-mode --provider openrouter --model anthropic/claude-sonnet-4",
               file=sys.stderr)
         raise SystemExit(1)
 
@@ -573,27 +573,10 @@ def _sync_bundled_skills_quietly() -> None:
 
 
 def _resolve_use_tui(args) -> bool:
-    """Decide whether to launch the TUI: ``--cli`` → classic; ``--tui`` → TUI; no TTY → classic;
-    ``THOR_TUI=1`` → TUI; ``display.interface`` config; default classic.
+    """Thor has one terminal interface; every launch opens it.
 
-    The TTY gate is load-bearing: ambient preferences must never hijack a piped
-    ``thor chat -q`` (kanban workers, cron) — the Ink no-TTY bail-out exits 0 and
-    the worker dies with a protocol violation. Explicit ``--tui`` still bails out.
+    Legacy ``--tui``/``--native`` flags, ``THOR_TUI=1`` and
+    ``display.interface: tui`` are accepted for compatibility and resolve to
+    the same Thor terminal as a bare ``thor``.
     """
-    if getattr(args, "cli", False):
-        return False
-    if getattr(args, "tui", False) or getattr(args, "tui_native", False):
-        return True
-    try:
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
-            return False
-    except Exception:
-        return False
-    if os.environ.get("THOR_TUI") == "1":
-        return True
-    try:
-        from thor_cli.config import load_config
-        iface = (load_config().get("display", {}) or {}).get("interface", "cli")
-        return isinstance(iface, str) and iface.strip().lower() == "tui"
-    except Exception:
-        return False
+    return False

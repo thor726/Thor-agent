@@ -541,7 +541,7 @@ export const en: Translations = {
       'Your bundle was uploaded privately. Share the link below in your support thread so the team can see your logs.',
     failedTitle: 'Upload failed',
     failedHint:
-      'You can also run `thor debug share --nous` from a terminal, or `thor debug share --local` to print the report without uploading.',
+      'You can also run `thor debug share` from a terminal, or `thor debug share --local` to print the report without uploading.',
     handoffLead: 'Pick up the discussion in:',
     links: {
       github: 'GitHub Issues',
@@ -1626,7 +1626,7 @@ export const en: Translations = {
         title: "You're on the Thor Labs free tier",
         message: 'Sign in with a Thor Labs account to unlock more models and tools.',
         caption:
-          'Runs on nous/welcome with connectors included. Signing in keeps your connectors and adds the tools that need an account and every other model.',
+          'Runs on Thor with connectors included. Signing in keeps your connectors and adds the tools that need an account and every other model.',
         name: 'Thor Labs · free tier',
         footnote:
           'The free tier has no balance and nothing to pay. Payment and usage appear when you sign in with a Thor Labs account.',

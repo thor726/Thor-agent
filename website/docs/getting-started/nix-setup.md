@@ -68,14 +68,14 @@ nix run github:thor726/thor-agent#desktop
 # Or install persistently
 nix profile install github:thor726/thor-agent#desktop
 
-# run the tui
+# run Thor
 nix run github:thor726/thor-agent -- setup
-nix run github:thor726/thor-agent -- --tui
+nix run github:thor726/thor-agent
 
 # or install it in your profile
 nix profile install github:thor726/thor-agent
 thor setup
-thor --tui
+thor
 ```
 
 After `nix profile install`, `thor`, `thor-agent`, and `thor-acp` are on your PATH. From here, the workflow is identical to the [standard installation](./installation.md) — `thor setup` walks you through provider selection, `thor gateway install` sets up a launchd (macOS) or systemd user service, and config lives in `~/.thor/`.

@@ -576,7 +576,7 @@ export const frOverrides = {
       "Votre paquet a été téléversé de manière privée. Partagez le lien ci-dessous dans votre fil d'assistance afin que l'équipe puisse consulter vos journaux.",
     failedTitle: "Échec de l'envoi",
     failedHint:
-      'Vous pouvez également exécuter `thor debug share --nous` dans un terminal, ou `thor debug share --local` pour afficher le rapport sans le téléverser.',
+      'Vous pouvez également exécuter `thor debug share` dans un terminal, ou `thor debug share --local` pour afficher le rapport sans le téléverser.',
     handoffLead: 'Poursuivez la discussion sur :',
     links: {
       github: 'Issues GitHub',
@@ -2007,7 +2007,7 @@ export const frOverrides = {
         title: 'Vous utilisez l’offre gratuite Thor Labs',
         message: 'Connectez-vous avec un compte Thor Labs pour débloquer davantage de modèles et d’outils.',
         caption:
-          'Fonctionne avec nous/welcome, connecteurs inclus. La connexion conserve vos connecteurs et ajoute les outils qui nécessitent un compte ainsi que tous les autres modèles.',
+          'Fonctionne avec Thor, connecteurs inclus. La connexion conserve vos connecteurs et ajoute les outils qui nécessitent un compte ainsi que tous les autres modèles.',
         name: 'Thor Labs · offre gratuite',
         footnote:
           'L’offre gratuite n’a ni solde ni rien à payer. Le paiement et l’utilisation apparaissent une fois connecté avec un compte Thor Labs.',

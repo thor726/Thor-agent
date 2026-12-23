@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "최근 세션 재개 중…"
 gatewayMsg.voice.noSpeechLimit: "음성: 3번 연속 음성이 감지되지 않아 연속 모드를 중지했어요"
 gatewayMsg.voice.stopPhrase: "음성: 종료 문구 — 음성 채팅을 끝냈어요"
 gatewayMsg.wake.failed: "wake: {0}"
-gatewayMsg.wake.otherProfile: "'{0}' 프로필의 웨이크 문구예요 — 실행: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "'{0}' 프로필의 웨이크 문구예요 — 실행: thor -p {0}"
 
 help.commands.clear: "새 세션 시작"
 help.commands.copy: "선택 영역 또는 마지막 어시스턴트 메시지 복사"

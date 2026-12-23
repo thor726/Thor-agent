@@ -1,31 +1,9 @@
-"""Tests for the configurable default interface (cli vs tui).
+"""Thor has one terminal interface.
 
-`thor` launches the classic prompt_toolkit REPL by default, but users can
-flip ``display.interface: tui`` in config.yaml to make the modern Ink TUI the
-default for bare ``thor`` / ``thor chat``. Explicit flags always win:
-
-    --cli                forces the classic REPL (highest precedence)
-    --tui                forces the TUI
-    (no TTY)             forces the classic REPL — ambient prefs don't apply
-    THOR_TUI=1         the env default
-    display.interface    the configured default
-    (unset)              classic REPL
-
-The no-TTY gate exists because ambient TUI preferences must never hijack
-non-interactive invocations: kanban workers / cron / pipelines run
-``thor … chat -q`` on a pipe, and the TUI's no-TTY bail-out exits 0
-without doing the work (a kanban worker then dies with "protocol
-violation" on every attempt).
-
-These tests pin that precedence at every layer that makes the decision:
-
-  * ``_resolve_use_tui(args)``  — the canonical args-aware resolver used by
-    ``cmd_chat`` and the fast-TUI path.
-  * ``_wants_tui_early(argv)``  — the dependency-free early resolver used by
-    mouse-residue suppression and the fast paths, before argparse and
-    ``thor_cli.config`` are importable.
-  * the argument parser   — both ``--cli`` and ``--tui`` parse at the top
-    level and under the ``chat`` subcommand and are relaunch-inherited.
+The Thor Agent banner with the hammer is the only terminal surface, on every
+platform. Legacy ``--tui``/``--native`` flags, ``THOR_TUI=1`` and
+``display.interface: tui`` are accepted so old commands and configs keep
+working, but they open the same terminal as a bare ``thor``.
 """
 
 from __future__ import annotations
@@ -39,8 +17,6 @@ from thor_cli import main as m
 
 @pytest.fixture(autouse=True)
 def _reset_early_cache(monkeypatch):
-    # The early resolver memoizes the config read; clear it so each test sees
-    # a fresh value, and make sure no stray THOR_TUI leaks in.
     monkeypatch.setattr(m, "_EARLY_INTERFACE_CACHE", None)
     monkeypatch.delenv("THOR_TUI", raising=False)
     yield
@@ -50,109 +26,32 @@ def _reset_early_cache(monkeypatch):
 def _args(**kw):
     kw.setdefault("cli", False)
     kw.setdefault("tui", False)
+    kw.setdefault("tui_native", False)
     return SimpleNamespace(**kw)
 
 
-def _fake_tty(monkeypatch, interactive: bool):
-    """Pin stdin/stdout TTY-ness — pytest's capture is never a real TTY."""
-    import sys as _sys
+class TestSingleTerminal:
+    @pytest.mark.parametrize("kw", [{}, {"cli": True}, {"tui": True}, {"tui_native": True}])
+    def test_every_flag_resolves_to_the_one_terminal(self, kw):
+        assert m._resolve_use_tui(_args(**kw)) is False
 
-    monkeypatch.setattr(_sys.stdin, "isatty", lambda: interactive, raising=False)
-    monkeypatch.setattr(_sys.stdout, "isatty", lambda: interactive, raising=False)
-
-
-def _patch_config(monkeypatch, interface):
-    import thor_cli.config as cfg
-
-    monkeypatch.setattr(
-        cfg, "load_config", lambda: {"display": {"interface": interface}}
-    )
-
-
-# ---------------------------------------------------------------------------
-# _resolve_use_tui — args-aware resolver
-# ---------------------------------------------------------------------------
-class TestResolveUseTui:
-    def test_cli_flag_beats_config_tui(self, monkeypatch):
-        _patch_config(monkeypatch, "tui")
-        assert m._resolve_use_tui(_args(cli=True)) is False
-
-
-    def test_load_config_failure_falls_back_to_cli(self, monkeypatch):
-        import thor_cli.config as cfg
-
-        def boom():
-            raise RuntimeError("config unreadable")
-
-        monkeypatch.setattr(cfg, "load_config", boom)
-        _fake_tty(monkeypatch, True)
+    def test_env_and_config_do_not_open_a_second_terminal(self, monkeypatch, tmp_path):
+        monkeypatch.setenv("THOR_TUI", "1")
+        (tmp_path / "config.yaml").write_text("display:\n  interface: tui\n")
+        monkeypatch.setenv("THOR_HOME", str(tmp_path))
         assert m._resolve_use_tui(_args()) is False
-
-    # ── the no-TTY gate: ambient prefs never hijack non-interactive runs ────
-
-
-# ---------------------------------------------------------------------------
-# _wants_tui_early — dependency-free early resolver
-# ---------------------------------------------------------------------------
-class TestWantsTuiEarly:
-    @pytest.fixture
-    def home_with_interface(self, tmp_path, monkeypatch):
-        def _make(interface):
-            (tmp_path / "config.yaml").write_text(
-                f"display:\n  interface: {interface}\n"
-            )
-            monkeypatch.setenv("THOR_HOME", str(tmp_path))
-            monkeypatch.setattr(m, "_EARLY_INTERFACE_CACHE", None)
-
-        return _make
-
-
-    def test_config_cli_bare_argv(self, home_with_interface):
-        home_with_interface("cli")
+        assert m._wants_tui_early(["--tui"]) is False
         assert m._wants_tui_early([]) is False
+        assert m._is_tui_chat_launch(_args(command="chat", tui=True)) is False
 
-    def test_missing_config_defaults_to_cli(self, tmp_path, monkeypatch):
-        # THOR_HOME points at an empty dir — no config.yaml.
-        monkeypatch.setenv("THOR_HOME", str(tmp_path))
-        monkeypatch.setattr(m, "_EARLY_INTERFACE_CACHE", None)
-        assert m._wants_tui_early([]) is False
+    def test_compact_banner_names_thor_agent_with_the_bolt(self):
+        from thor_cli.cli_render import _build_compact_banner
 
-    def test_unreadable_config_defaults_to_cli(self, tmp_path, monkeypatch):
-        # Garbage YAML must not crash the hot path; falls back to cli.
-        (tmp_path / "config.yaml").write_text("this: : : not valid yaml\n")
-        monkeypatch.setenv("THOR_HOME", str(tmp_path))
-        monkeypatch.setattr(m, "_EARLY_INTERFACE_CACHE", None)
-        assert m._wants_tui_early([]) is False
-
-    # REGRESSION (#116902): mouse-residue suppression reads the interface
-    # before `_apply_profile_override()` sets THOR_HOME, so a cache that
-    # ignored the home answered every later caller with the DEFAULT home's
-    # interface — `thor -p <name>` booted the wrong one.
-    def test_reread_after_the_profile_rehomes_the_process(self, tmp_path, monkeypatch):
-        default_home = tmp_path / "default"
-        profile_home = tmp_path / "profiles" / "coder"
-        for home, interface in ((default_home, "cli"), (profile_home, "tui")):
-            home.mkdir(parents=True)
-            (home / "config.yaml").write_text(
-                f"display:\n  interface: {interface}\n"
-            )
-
-        # The import-time read, on the home the process starts in.
-        _fake_tty(monkeypatch, True)
-        monkeypatch.setenv("THOR_HOME", str(default_home))
-        m._suppress_mouse_residue_early()
-        assert m._config_default_interface_early() == "cli"
-
-        # What `-p coder` does, after that read already happened.
-        monkeypatch.setenv("THOR_HOME", str(profile_home))
-        assert m._config_default_interface_early() == "tui"
-        assert m._wants_tui_early([]) is True
+        banner = _build_compact_banner()
+        assert "⚡" in banner and "Thor Agent" in banner
+        assert "NOUS" not in banner and "☤" not in banner
 
 
-
-# ---------------------------------------------------------------------------
-# argument parser — flags exist at both levels and are relaunch-inherited
-# ---------------------------------------------------------------------------
 class TestParserFlags:
     def _parser(self):
         from thor_cli._parser import build_top_level_parser
@@ -160,35 +59,21 @@ class TestParserFlags:
         parser, _subparsers, _chat = build_top_level_parser()
         return parser
 
-    def test_top_level_cli_flag(self):
-        args = self._parser().parse_args(["--cli"])
-        assert args.cli is True and args.tui is False
-
-
-    def test_chat_subcommand_tui_flag(self):
-        args = self._parser().parse_args(["chat", "--tui"])
-        assert args.tui is True
-
-    def test_native_flag_at_both_parser_levels(self):
+    def test_legacy_flags_still_parse_at_both_levels(self):
         parser = self._parser()
+        assert parser.parse_args(["--cli"]).cli is True
+        assert parser.parse_args(["chat", "--tui"]).tui is True
         assert parser.parse_args(["--native"]).tui_native is True
         assert parser.parse_args(["chat", "--tui-native"]).tui_native is True
 
-    def test_cli_and_tui_are_relaunch_inherited(self):
+    def test_help_offers_one_terminal_only(self):
+        help_text = self._parser().format_help()
+        assert "--tui" not in help_text
+        assert "modern TUI" not in help_text
+        assert "display.interface" not in help_text
+
+    def test_legacy_flags_are_relaunch_inherited(self):
         from thor_cli.relaunch import _INHERITED_FLAGS_TABLE
 
         inherited = {flag for flag, _takes_value in _INHERITED_FLAGS_TABLE}
-        assert "--cli" in inherited
-        assert "--tui" in inherited
-
-    def test_native_flag_is_relaunch_inherited(self):
-        from thor_cli.relaunch import _INHERITED_FLAGS_TABLE
-
-        inherited = {flag for flag, _takes_value in _INHERITED_FLAGS_TABLE}
-        assert "--native" in inherited
-        assert "--tui-native" in inherited
-
-
-# ---------------------------------------------------------------------------
-# config default — shipped default preserves classic behavior
-# ---------------------------------------------------------------------------
+        assert {"--cli", "--tui", "--native", "--tui-native"} <= inherited

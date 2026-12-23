@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "正在恢复最近会话…"
 gatewayMsg.voice.noSpeechLimit: "语音：连续 3 次未检测到语音，连续模式已停止"
 gatewayMsg.voice.stopPhrase: "语音：检测到停止短语 — 语音聊天已结束"
 gatewayMsg.wake.failed: "唤醒：{0}"
-gatewayMsg.wake.otherProfile: "唤醒短语属于配置档 '{0}' — 请运行：thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "唤醒短语属于配置档 '{0}' — 请运行：thor -p {0}"
 
 help.commands.clear: "开始新会话"
 help.commands.copy: "复制选中内容或最近一条助手消息"

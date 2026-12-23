@@ -169,14 +169,13 @@ The right value goes to the right file automatically.
 ## 3. Run Your First Chat
 
 ```bash
-thor            # classic CLI
-thor --tui      # modern TUI (recommended)
+thor            # start chatting
 ```
 
 You'll see a welcome banner with your model, available tools, and skills. Use a prompt that's specific and easy to verify:
 
-:::tip Pick your interface
-Thor ships with two terminal interfaces: the classic `prompt_toolkit` CLI and a newer [TUI](../user-guide/tui.md) with modal overlays, mouse selection, and non-blocking input. Both share the same sessions, slash commands, and config — try each with `thor` vs `thor --tui`.
+:::tip One terminal
+Thor has one terminal interface — the Thor Agent banner with the hammer, the same on Linux, macOS, Windows, and Termux. Just run `thor`.
 :::
 
 ```

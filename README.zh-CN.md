@@ -37,7 +37,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 
 支持 Linux、macOS、WSL2 和 Android（Termux）。PC 和 Termux 用的是同一条命令，安装程序会自动处理平台特定的配置。
 
-> **Android / Termux：** 在 Termux（aarch64）里运行上面同一条命令即可——它会自动配置带签名的 APT 软件源并安装 Thor，默认 `stable` 渠道，无需手动添加公钥。安装完成后单独运行 `thor setup`（这不是安装的一部分），然后运行 `thor --tui`。详情见 [Termux 指南](https://docs.thoragent.web.id/docs/getting-started/termux)。
+> **Android / Termux：** 在 Termux（aarch64）里运行上面同一条命令即可——它会自动配置带签名的 APT 软件源并安装 Thor，默认 `stable` 渠道，无需手动添加公钥。安装完成后单独运行 `thor setup`（这不是安装的一部分），然后运行 `thor`。详情见 [Termux 指南](https://docs.thoragent.web.id/docs/getting-started/termux)。
 >
 > **Windows：** 在 PowerShell 中运行：
 > ```powershell
@@ -50,7 +50,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 ```bash
 source ~/.bashrc    # 重新加载 shell（或: source ~/.zshrc）
 thor setup        # 安装后单独运行：选择服务商和模型
-thor              # 开始对话！（Termux 中用 thor --tui）
+thor              # 开始对话！（Termux 中用 thor）
 ```
 
 ---

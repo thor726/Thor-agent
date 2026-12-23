@@ -103,8 +103,8 @@ class TestTuiExitSummaryResumeHint:
         ):
             _print_tui_exit_summary("20260524_000001_abc123")
         out = capsys.readouterr().out
-        assert "thor --tui --resume 20260524_000001_abc123 -p dev" in out
-        assert 'thor --tui -c "My TUI Session" -p dev' in out
+        assert "thor --resume 20260524_000001_abc123 -p dev" in out
+        assert 'thor -c "My TUI Session" -p dev' in out
 
     def test_tui_hints_no_profile_flag_on_default(self, capsys):
         with patch("persistence.sqlite.state.session_db.SessionDB", _tui_session_db), patch(
@@ -112,5 +112,5 @@ class TestTuiExitSummaryResumeHint:
         ):
             _print_tui_exit_summary("20260524_000001_abc123")
         out = capsys.readouterr().out
-        assert "thor --tui --resume 20260524_000001_abc123" in out
+        assert "thor --resume 20260524_000001_abc123" in out
         assert " -p " not in out

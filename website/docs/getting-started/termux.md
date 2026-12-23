@@ -43,12 +43,12 @@ installs the package for you:
 curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
 ```
 
-Then configure a provider and start the TUI. Setup is a separate step
+Then configure a provider and start Thor. Setup is a separate step
 after install:
 
 ```bash
 thor setup
-thor --tui
+thor
 ```
 
 ### Manual fallback

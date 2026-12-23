@@ -271,7 +271,7 @@ export const jaOverrides = {
       'バンドルは非公開でアップロードされました。サポートスレッドで以下のリンクを共有すると、チームがログを確認できます。',
     failedTitle: 'アップロードに失敗しました',
     failedHint:
-      'ターミナルから `thor debug share --nous` を実行するか、`thor debug share --local` でアップロードせずにレポートを表示することもできます。',
+      'ターミナルから `thor debug share` を実行するか、`thor debug share --local` でアップロードせずにレポートを表示することもできます。',
     handoffLead: '続きは次の場所で:',
     links: {
       github: 'GitHub Issues',

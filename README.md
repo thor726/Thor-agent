@@ -59,7 +59,7 @@ for Windows archive in Thor's tool store. It does not replace your system Git.
 See [installation methods](https://docs.thoragent.web.id/docs/getting-started/installation)
 for the separate MSIX/App Installer package and its update ownership.
 
-> **Android / Termux:** Use the same one command above in Termux (aarch64) — it sets up the signed APT repository and installs Thor for you, `stable` channel by default. Afterwards run `thor setup`, then `thor --tui`. Details and the manual fallback are in the [Termux guide](https://docs.thoragent.web.id/docs/getting-started/termux).
+> **Android / Termux:** Use the same one command above in Termux (aarch64) — it sets up the signed APT repository and installs Thor for you, `stable` channel by default. Afterwards run `thor setup`, then `thor`. Details and the manual fallback are in the [Termux guide](https://docs.thoragent.web.id/docs/getting-started/termux).
 >
 > **Windows:** Native Windows is fully supported — the PowerShell one-liner above installs everything. If you'd rather use WSL2, the Linux command works there too. Native Windows install lives under `%LOCALAPPDATA%\thor`; WSL2 installs under `~/.thor` as on Linux.
 
@@ -68,7 +68,7 @@ After installation:
 ```bash
 source ~/.bashrc    # reload shell (or: source ~/.zshrc)
 thor setup        # separate step after install: pick your provider and model
-thor              # start chatting! (in Termux: thor --tui)
+thor              # start chatting!
 ```
 
 ### Troubleshooting

@@ -494,7 +494,7 @@ install_termux() {
     pkg update -y </dev/null || fail "pkg update failed" other
     log "Installing thor-agent"
     pkg install -y thor-agent </dev/null || fail "pkg install thor-agent failed" other
-    log_success "Thor installed. Next: thor setup, then thor --tui"
+    log_success "Thor installed. Next: thor setup, then thor"
 }
 
 check_platform() {

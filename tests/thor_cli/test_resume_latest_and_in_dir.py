@@ -1,7 +1,7 @@
 """Tests for `--resume latest` and `--in DIR` launch sugar.
 
-`thor --tui --resume latest --in ./dir` (and the classic-CLI equivalents)
-resolve "latest" through the same workspace-scoped MRU lookup as `-c`, with
+`thor --resume latest --in ./dir` (the legacy `--tui` flag opens the same
+terminal) resolves "latest" through the same workspace-scoped MRU lookup as `-c`, with
 `--in` re-homing the process before any session resolution happens.
 """
 
@@ -44,15 +44,26 @@ def main_mod(monkeypatch):
 
 @pytest.fixture
 def launched(main_mod, monkeypatch):
-    """Capture the _launch_tui call instead of exec'ing Node."""
+    """Capture the one terminal's launch (cli.main) instead of running it."""
+    import sys
+    import types
+
     captured = {}
 
-    def fake_launch(resume_session_id=None, **kwargs):
-        captured["resume"] = resume_session_id
+    def fake_main(**kwargs):
         captured.update(kwargs)
         raise SystemExit(0)
 
-    monkeypatch.setattr(main_mod, "_launch_tui", fake_launch)
+    fake_cli = types.ModuleType("cli")
+    fake_cli.main = fake_main
+    monkeypatch.setitem(sys.modules, "cli", fake_cli)
+    monkeypatch.setattr(
+        main_mod, "_launch_tui", lambda *_a, **_k: pytest.fail("second terminal launched"))
+    monkeypatch.setattr(main_mod, "_start_chat_background_prefetch", lambda: None)
+    monkeypatch.setattr(main_mod, "_confirm_startup_expensive_model_override", lambda _a: None)
+    import thor_cli.observability.shared_metrics_consent as consent
+
+    monkeypatch.setattr(consent, "offer_consent_before_chat", lambda _a: None)
     return captured
 
 
@@ -112,7 +123,7 @@ def test_resume_latest_resolves_to_mru_session(main_mod, launched, monkeypatch):
     assert launched["resume"] == "20260807_120000_abc123"
 
 
-def test_resume_latest_tui_falls_back_to_cli_source(main_mod, launched, monkeypatch):
+def test_resume_latest_reads_the_one_terminal_source(main_mod, launched, monkeypatch):
     calls = []
 
     def fake_resolve(source="cli"):
@@ -125,7 +136,7 @@ def test_resume_latest_tui_falls_back_to_cli_source(main_mod, launched, monkeypa
     with pytest.raises(SystemExit) as exc:
         main_mod.cmd_chat(_args(resume="latest"))
     assert exc.value.code == 0
-    assert calls == ["tui", "cli"]
+    assert calls == ["cli"]
     assert launched["resume"] == "cli_session_1"
 
 
@@ -145,7 +156,7 @@ def test_resume_latest_no_sessions_exits_with_error(main_mod, monkeypatch, capsy
         main_mod.cmd_chat(_args(resume="latest"))
     assert exc.value.code == 1
     out = capsys.readouterr().out
-    assert "No previous TUI session found" in out
+    assert "No previous CLI session found" in out
 
 
 def test_resume_real_id_untouched_by_latest_keyword(main_mod, launched, monkeypatch):

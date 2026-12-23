@@ -823,14 +823,12 @@ DEFAULT_CONFIG = {
         # continues, Shift+Enter reported distinctly. False restores the c-j submit fallback for
         # POSIX PTYs whose plain Enter arrives as LF.
         "cli_multiline_shortcuts": True,
-        # `thor`/`thor chat` launches "cli" (prompt_toolkit REPL) | "tui" (Ink); --cli, --tui, THOR_TUI=1 win.
+        # One terminal interface. Legacy display.interface / --tui / THOR_TUI values are accepted and open the same terminal.
         # cli_layout = the REPL's look: "modern" (glyph rows, status under the composer) | "classic" (boxed panels).
         "interface": "cli", "cli_layout": "modern",
-        # Native TUI uses the terminal's primary buffer and scrollback instead of the custom
-        # alternate-screen viewport. Flags win: `--native` / `--tui-native` and `--cli`.
+        # Legacy key, kept so old configs load; the one terminal ignores it.
         "tui_native": False,
-        # `thor --tui` auto-resumes the most recent human-facing session (like `thor -c`).
-        # THOR_TUI_RESUME=<id> always wins.
+        # Legacy key, kept so old configs load; resume with `thor -c`.
         "tui_auto_resume_recent": False,
         # Desktop reopens the last chat/page on cold start (also in Settings → Appearance).
         "resume_last_session": True,

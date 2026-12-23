@@ -54,7 +54,7 @@ ripgrep, FFmpeg y las dependencias de Python. Si falta Git, descarga el archivo
 verificado de Git for Windows en el almacén de Thor, sin reemplazar el Git
 del sistema. MSIX/App Installer es una distribución separada.
 
-> **Android / Termux:** Usa el mismo comando único de arriba en Termux (aarch64): configura el repositorio APT firmado e instala Thor automáticamente, canal `stable` por defecto, sin añadir ninguna clave a mano. Después ejecuta `thor setup` (paso separado, no forma parte de la instalación) y luego `thor --tui`. Detalles en la [guía de Termux](https://docs.thoragent.web.id/docs/getting-started/termux).
+> **Android / Termux:** Usa el mismo comando único de arriba en Termux (aarch64): configura el repositorio APT firmado e instala Thor automáticamente, canal `stable` por defecto, sin añadir ninguna clave a mano. Después ejecuta `thor setup` (paso separado, no forma parte de la instalación) y luego `thor`. Detalles en la [guía de Termux](https://docs.thoragent.web.id/docs/getting-started/termux).
 >
 > **Windows:** Windows nativo es totalmente compatible — el comando de PowerShell de arriba instala todo. Si prefieres usar WSL2, el comando de Linux también funciona allí. La instalación nativa de Windows se encuentra en `%LOCALAPPDATA%\thor`; WSL2 instala en `~/.thor` como en Linux.
 
@@ -63,7 +63,7 @@ Después de la instalación:
 ```bash
 source ~/.bashrc    # recargar shell (o: source ~/.zshrc)
 thor setup        # paso separado tras instalar: elige proveedor y modelo
-thor              # ¡empieza a chatear! (en Termux: thor --tui)
+thor              # ¡empieza a chatear!
 ```
 
 ---

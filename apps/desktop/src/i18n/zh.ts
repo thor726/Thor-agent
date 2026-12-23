@@ -362,7 +362,7 @@ export const zhOverrides = {
     doneDescription: '调试包已私密上传。在您的支持会话中分享以下链接，团队即可查看您的日志。',
     failedTitle: '上传失败',
     failedHint:
-      '您也可以在终端运行 `thor debug share --nous`，或运行 `thor debug share --local` 在不上传的情况下查看报告。',
+      '您也可以在终端运行 `thor debug share`，或运行 `thor debug share --local` 在不上传的情况下查看报告。',
     handoffLead: '在以下位置继续讨论:',
     links: {
       github: 'GitHub Issues',
@@ -1689,7 +1689,7 @@ export const zhOverrides = {
         signIn: '登录',
         title: '你正在使用 Thor Labs 免费服务',
         message: '登录 Thor Labs 账户以解锁更多模型和工具。',
-        caption: '使用 nous/welcome，包含连接器。登录后会保留连接器，并增加需要账户的工具和其他所有模型。',
+        caption: '使用 Thor，包含连接器。登录后会保留连接器，并增加需要账户的工具和其他所有模型。',
         name: 'Thor Labs · 免费服务',
         footnote: '免费服务没有余额，无需支付。登录 Thor Labs 账户后才会显示支付与用量。',
         plan: '免费服务',

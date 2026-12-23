@@ -377,7 +377,7 @@ gatewayMsg.status.resumingMostRecent: "letzte Sitzung wird fortgesetzt…"
 gatewayMsg.voice.noSpeechLimit: "Sprache: 3-mal keine Sprache erkannt, Dauermodus beendet"
 gatewayMsg.voice.stopPhrase: "Sprache: Stopp-Phrase — Sprachchat beendet"
 gatewayMsg.wake.failed: "Aktivierung: {0}"
-gatewayMsg.wake.otherProfile: "Aktivierungsphrase für Profil '{0}' — ausführen: thor -p {0} --tui"
+gatewayMsg.wake.otherProfile: "Aktivierungsphrase für Profil '{0}' — ausführen: thor -p {0}"
 
 help.commands.clear: "neue Sitzung starten"
 help.commands.copy: "Auswahl oder letzte Assistenten-Nachricht kopieren"

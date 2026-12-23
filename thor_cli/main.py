@@ -194,27 +194,14 @@ def _config_default_interface_early() -> str:
 
 
 def _wants_tui_early(argv: list[str] | None = None) -> bool:
-    """Earliest TUI decision, usable before argparse/config imports.
+    """Thor has one terminal interface: the Thor Agent banner with the hammer.
 
-    Precedence: ``--cli`` wins, then ``--tui``/``THOR_TUI=1``, then a
-    real-TTY gate, then ``display.interface``. The TTY gate is load-bearing
-    for headless spawners (kanban workers, cron, pipes running ``chat -q``):
-    a ``display.interface: tui`` default used to boot the TUI here, whose
-    no-TTY bail-out exits 0 without doing the task. An explicit ``--tui``
-    still reaches that informative bail-out.
+    The old second terminal surface is retired. ``--tui``/``--native``/
+    ``--tui-native``, ``THOR_TUI=1`` and ``display.interface: tui`` are still
+    accepted so old commands and configs keep working, but they all open the
+    same terminal as a bare ``thor`` — there is no second interface to pick.
     """
-    if argv is None:
-        argv = sys.argv[1:]
-    if "--cli" in argv:
-        return False
-    if os.environ.get("THOR_TUI") == "1" or any(flag in argv for flag in ("--tui", "--native", "--tui-native")):
-        return True
-    try:
-        if not (sys.stdin.isatty() and sys.stdout.isatty()):
-            return False
-    except Exception:
-        return False
-    return _config_default_interface_early() == "tui"
+    return False
 
 
 # Mouse-tracking residue suppression — runs BEFORE every other import on the
@@ -2660,21 +2647,10 @@ _AGENT_SUBCOMMANDS = {"cron": ("cron_command", {"run", "tick"}), "gateway": ("ga
 
 
 def _is_tui_chat_launch(args) -> bool:
-    if _bypass_chat_launch(args):
-        return False
-    if getattr(args, "tui", False) or os.environ.get("THOR_TUI") == "1":
-        return True
-    # The chat path decides TUI-vs-classic via _resolve_use_tui (--cli/--tui
-    # flags, TTY gate, THOR_TUI env, display.interface config). Bare
-    # `thor`/`thor chat` with a TUI display config was previously missed
-    # here, so the wrapper pre-warmed its own MCP discovery while the TUI
-    # gateway (spawned moments later) ran a second one — an idle stdio MCP
-    # server copy held dead for the whole session. Only chat commands can
-    # launch the TUI; other commands (gateway, acp, cron) keep
-    # their own discovery behavior untouched.
-    if getattr(args, "command", None) not in {None, "chat"}:
-        return False
-    return _resolve_use_tui(args)
+    # One terminal interface: no chat launch opens a second surface, whatever
+    # legacy flag/env/config it carries. Kept as a named seam for callers that
+    # branch on it (MCP startup ownership is decided by _chat_runs_at_gateway).
+    return False
 
 
 def _agent_subcommand_selected(args) -> bool:

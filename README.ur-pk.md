@@ -62,7 +62,7 @@ iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/insta
 کا تصدیق شدہ آرکائیو تھور کے ٹول اسٹور میں نصب کرتا ہے۔ سسٹم کا Git تبدیل نہیں
 ہوتا۔ MSIX/App Installer ایک الگ پیکیج ہے۔
 
-> **اینڈرائیڈ / ٹرمکس (Android / Termux):** Termux (aarch64) میں اوپر والی ایک ہی کمانڈ استعمال کریں — یہ دستخط شدہ APT ریپوزٹری خود ترتیب دے کر Thor انسٹال کر دیتی ہے، بطور ڈیفالٹ `stable` چینل، کوئی عوامی کلید ہاتھ سے شامل کرنے کی ضرورت نہیں۔ انسٹال کے بعد الگ قدم کے طور پر `thor setup` چلائیں (یہ انسٹال کا حصہ نہیں)، پھر `thor --tui`۔ تفصیلات [Termux گائیڈ](https://docs.thoragent.web.id/docs/getting-started/termux) میں ہیں۔
+> **اینڈرائیڈ / ٹرمکس (Android / Termux):** Termux (aarch64) میں اوپر والی ایک ہی کمانڈ استعمال کریں — یہ دستخط شدہ APT ریپوزٹری خود ترتیب دے کر Thor انسٹال کر دیتی ہے، بطور ڈیفالٹ `stable` چینل، کوئی عوامی کلید ہاتھ سے شامل کرنے کی ضرورت نہیں۔ انسٹال کے بعد الگ قدم کے طور پر `thor setup` چلائیں (یہ انسٹال کا حصہ نہیں)، پھر `thor`۔ تفصیلات [Termux گائیڈ](https://docs.thoragent.web.id/docs/getting-started/termux) میں ہیں۔
 >
 > **ونڈوز (Windows):** مقامی سورس انسٹال کے لیے اوپر دیا گیا PowerShell کمانڈ استعمال کریں۔ WSL2 میں لینکس کمانڈ استعمال ہوتا ہے۔ مقامی ڈیٹا `%LOCALAPPDATA%\thor` میں اور WSL2 کا ڈیٹا `~/.thor` میں ہوتا ہے۔ ڈیش بورڈ چیٹ مقامی Windows پر pywinpty/ConPTY استعمال کرتا ہے؛ پلیٹ فارم کی حدود [Windows گائیڈ](https://docs.thoragent.web.id/docs/user-guide/windows-native) میں درج ہیں۔
 
@@ -73,7 +73,7 @@ iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/insta
 ```bash
 source ~/.bashrc    # شیل کو ری لوڈ کریں (یا: source ~/.zshrc)
 thor setup        # انسٹال کے بعد الگ قدم: اپنا پرووائیڈر اور ماڈل منتخب کریں
-thor              # بات چیت شروع کریں! (Termux میں: thor --tui)
+thor              # بات چیت شروع کریں!
 ```
 
 </div>
