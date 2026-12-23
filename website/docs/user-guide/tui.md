@@ -27,5 +27,8 @@ Old commands still work: `thor --tui`, `THOR_TUI=1`, and
 `display.interface: tui` in config are accepted for compatibility and open
 this same terminal.
 
+The status indicator style is `display.tui_status_indicator` in config
+(legacy key name, same terminal).
+
 See the [CLI Interface](cli.md) guide for commands, keybindings, and
 personalities, and `thor desktop` for the desktop app.
