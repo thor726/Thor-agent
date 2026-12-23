@@ -36,11 +36,28 @@ def link_extension(extension: Path, library: Path) -> bool:
     ).strip()
     if not soname:
         raise RuntimeError(f"libpython has no SONAME: {library}")
-    foreign = [name for name in needed if name.startswith("libpython") and name != soname]
+    # Some wheels link the unversioned libpython3.so (or libpythonX.Y.so
+    # without the ABI suffix). That names the same interpreter family, not a
+    # different one: point it at the exact SONAME instead of failing.
+    generic = {"libpython3.so"}
+    if soname.startswith("libpython") and soname.endswith(".so.1.0"):
+        generic.add(soname[: -len(".so.1.0")] + ".so")
+    foreign = [
+        name for name in needed
+        if name.startswith("libpython") and name != soname and name not in generic
+    ]
     if foreign:
         raise RuntimeError(f"{extension.name} links a different interpreter: {foreign}")
-    if soname in needed:
-        return False
+    replaced = False
+    for name in needed:
+        if name in generic and name != soname:
+            subprocess.run(
+                ["patchelf", "--replace-needed", name, soname, str(extension)],
+                check=True,
+            )
+            replaced = True
+    if replaced or soname in needed:
+        return replaced
     subprocess.run(["patchelf", "--add-needed", soname, str(extension)], check=True)
     return True
 

@@ -62,3 +62,42 @@ def test_wheel_rewrite_regenerates_record_for_changed_member(tmp_path):
     with zipfile.ZipFile(retagged) as archive:
         assert archive.read("fakedep/_native.so") == b"repaired native bytes"
         assert b"Tag: py3-none-android_24_arm64_v8a\n" in archive.read("fakedep-1.2.3.dist-info/WHEEL")
+
+
+def _fake_linker(monkeypatch, needed):
+    calls = []
+
+    def fake_check_output(cmd, text=True):
+        if "--dyn-syms" in cmd:
+            return "     1: 0000000000000000     0 FUNC    GLOBAL DEFAULT  UND Py_Initialize\n"
+        if "--print-needed" in cmd:
+            return "\n".join(needed) + "\n"
+        if "--print-soname" in cmd:
+            return "libpython3.14.so.1.0\n"
+        raise AssertionError(cmd)
+
+    monkeypatch.setattr(python_linkage.shutil, "which", lambda name: "/usr/bin/readelf")
+    monkeypatch.setattr(python_linkage.subprocess, "check_output", fake_check_output)
+    monkeypatch.setattr(
+        python_linkage.subprocess, "run",
+        lambda cmd, check: calls.append(cmd),
+    )
+    return calls
+
+
+def test_unversioned_libpython_needed_is_replaced_with_soname(monkeypatch, tmp_path):
+    calls = _fake_linker(monkeypatch, ["libpython3.so", "libc.so"])
+    extension = tmp_path / "extension.so"
+    assert python_linkage.link_extension(extension, tmp_path / "libpython3.14.so")
+    assert calls == [[
+        "patchelf", "--replace-needed", "libpython3.so",
+        "libpython3.14.so.1.0", str(extension),
+    ]]
+
+
+def test_foreign_versioned_libpython_still_rejected(monkeypatch, tmp_path):
+    _fake_linker(monkeypatch, ["libpython3.13.so.1.0"])
+    with pytest.raises(RuntimeError, match="different interpreter"):
+        python_linkage.link_extension(
+            tmp_path / "extension.so", tmp_path / "libpython3.14.so",
+        )
