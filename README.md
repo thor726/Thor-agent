@@ -17,7 +17,7 @@
 
 **The self-improving AI agent by [Thor Labs](https://github.com/thor726).** It's the only agent with a built-in learning loop — it creates skills from experience, improves them during use, nudges itself to persist knowledge, searches its own past conversations, and builds a deepening model of who you are across sessions. Run it on a $5 VPS, a GPU cluster, or serverless infrastructure that costs nearly nothing when idle. It's not tied to your laptop — talk to it from Telegram while it works on a cloud VM.
 
-Use any model you want — [ThorHub](https://llm.thormarket.site), OpenRouter, OpenAI, your own endpoint, and [many others](https://docs.thoragent.web.id/docs/integrations/providers). Switch with `thor model` — no code changes, no lock-in.
+Use any model and any provider you want — including your own custom provider or endpoint. [ThorHub](https://llm.thormarket.site) is just one built-in option alongside OpenRouter, OpenAI, and [many others](https://docs.thoragent.web.id/docs/integrations/providers); nothing is forced. Switch with `thor model` — no code changes, no lock-in.
 
 <table>
 <tr><td><b>A real terminal interface</b></td><td>Full TUI with multiline editing, slash-command autocomplete, conversation history, interrupt-and-redirect, and streaming tool output.</td></tr>
@@ -33,13 +33,13 @@ Use any model you want — [ThorHub](https://llm.thormarket.site), OpenRouter, O
 
 ## Quick Install
 
-### Linux, macOS, WSL2
+### Linux, macOS, WSL2, Android (Termux)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
 ```
 
-> That one-liner installs the latest version — including the ThorHub billing integration, where `/topup` shows your ThorHub balance.
+> That one command is the whole install — the same one on a PC and in Termux on Android. In Termux it installs the signed APT package automatically (public key included, nothing to add by hand). `thor setup` is a separate step you run after installing, not part of the install.
 >
 > Already installed? Update to the latest version with `thor update`.
 
@@ -59,7 +59,7 @@ for Windows archive in Thor's tool store. It does not replace your system Git.
 See [installation methods](https://docs.thoragent.web.id/docs/getting-started/installation)
 for the separate MSIX/App Installer package and its update ownership.
 
-> **Android / Termux:** A signed APT repository is available for aarch64 devices, with a `stable` channel (tagged releases) and a prerelease `canary` channel. The package includes Python, Node.js, and the TUI. Use the [Termux guide](https://docs.thoragent.web.id/docs/getting-started/termux), not the desktop/server installer script.
+> **Android / Termux:** Use the same one command above in Termux (aarch64) — it sets up the signed APT repository and installs Thor for you, `stable` channel by default. Afterwards run `thor setup`, then `thor --tui`. Details and the manual fallback are in the [Termux guide](https://docs.thoragent.web.id/docs/getting-started/termux).
 >
 > **Windows:** Native Windows is fully supported — the PowerShell one-liner above installs everything. If you'd rather use WSL2, the Linux command works there too. Native Windows install lives under `%LOCALAPPDATA%\thor`; WSL2 installs under `~/.thor` as on Linux.
 
@@ -67,7 +67,8 @@ After installation:
 
 ```bash
 source ~/.bashrc    # reload shell (or: source ~/.zshrc)
-thor              # start chatting!
+thor setup        # separate step after install: pick your provider and model
+thor              # start chatting! (in Termux: thor --tui)
 ```
 
 ### Troubleshooting
@@ -111,7 +112,7 @@ For more context, see the upstream Astral reports: [astral-sh/uv#13553](https://
 
 ```bash
 thor              # Interactive CLI — start a conversation
-thor desktop      # Desktop app (Windows, Linux, macOS Apple Silicon)
+thor desktop      # Desktop app, black-and-gold Thor Forge theme by default (Windows, Linux, macOS Apple Silicon)
 thor model        # Choose your LLM provider and model
 thor tools        # Configure which tools are enabled
 thor config set   # Set individual config values
@@ -138,7 +139,7 @@ ThorHub is a paid token store, not a free tier — and it only covers model toke
 
 ## Thor Mobile (Android)
 
-**[Thor Mobile](https://github.com/thor726/Thor-agent-Mobile)** is the Android companion app: pair it with Thor on your computer (gateway address + session token) to chat remotely, switch model/provider, and browse sessions, or run it standalone with any provider you choose — ThorHub included. Download the APK from the [mobile releases](https://github.com/thor726/Thor-agent-Mobile/releases).
+**[Thor Mobile](https://github.com/thor726/Thor-agent-Mobile)** is the Android companion app, and it is **still in development** — expect rough edges and changes. Preview builds can pair with Thor on your computer (gateway address + session token) to chat remotely, switch model/provider, and browse sessions, or run standalone with any provider you choose, custom providers and ThorHub included. Push notifications are not finished yet (the push relay is not deployed), so do not rely on them. Preview APKs are on the [mobile releases](https://github.com/thor726/Thor-agent-Mobile/releases) page.
 
 ---
 
@@ -225,7 +226,7 @@ What gets imported from OpenClaw:
 
 If Thor Agent is useful to you, a ⭐ star on this repo helps other self-hosters find it.
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — Linux desktop-control MCP server for Thor and other MCP hosts, with AT-SPI accessibility trees, Wayland/X11 input, screenshots, and compositor window targeting.
-- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android companion app for Thor Agent.
+- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android companion app for Thor Agent (in development; push notifications not finished yet).
 
 ---
 

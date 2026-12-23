@@ -7,17 +7,17 @@
 # تھور ایجنٹ ⚡ (Thor Agent)
 
 <p align="center">
-  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-A3E635?style=for-the-badge" alt="Documentation"></a>
-  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
-  <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-lightgrey?style=for-the-badge" alt="English"></a>
-  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-red?style=for-the-badge" alt="中文"></a>
-  <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-orange?style=for-the-badge" alt="Español"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-FFD700?style=for-the-badge&labelColor=000000" alt="Documentation"></a>
+  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-FFD700?style=for-the-badge&labelColor=000000" alt="License: MIT"></a>
+  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-FFD700?style=for-the-badge&labelColor=000000" alt="Built by Thor Labs"></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-FFD700?style=for-the-badge&labelColor=000000" alt="English"></a>
+  <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/Lang-中文-FFD700?style=for-the-badge&labelColor=000000" alt="中文"></a>
+  <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-FFD700?style=for-the-badge&labelColor=000000" alt="Español"></a>
 </p>
 
 **[Thor Labs](https://github.com/thor726) کا تیار کردہ خود کو بہتر بنانے والا اے آئی (AI) ایجنٹ۔** یہ واحد ایجنٹ ہے جس میں سیکھنے کا عمل (learning loop) پہلے سے موجود ہے — یہ اپنے تجربات سے نئی مہارتیں (skills) بناتا ہے، استعمال کے دوران ان کو بہتر کرتا ہے، معلومات کو محفوظ رکھنے کے لیے خود کو یاد دہانی کرواتا ہے، اپنی پرانی بات چیت کو تلاش کر سکتا ہے، اور مختلف سیشنز کے دوران آپ کے بارے میں ایک گہری سمجھ پیدا کرتا ہے۔ اسے $5 والے VPS پر چلائیں، GPU کلسٹر پر، یا سرور لیس (serverless) انفراسٹرکچر پر جس کی قیمت استعمال نہ ہونے پر تقریباً صفر ہے۔ یہ آپ کے لیپ ٹاپ تک محدود نہیں ہے — آپ ٹیلی گرام (Telegram) سے اس کے ساتھ بات چیت کر سکتے ہیں جبکہ یہ کلاؤڈ VM پر کام کر رہا ہو۔
 
-آپ اپنی مرضی کا کوئی بھی ماڈل استعمال کر سکتے ہیں — [ThorHub](https://llm.thormarket.site)، [OpenRouter](https://openrouter.ai) (200 سے زائد ماڈلز)، [NovitaAI](https://novita.ai) (ماڈل API، ایجنٹ سینڈ باکس، اور GPU کلاؤڈ کے لیے اے آئی مقامی کلاؤڈ)، [NVIDIA NIM](https://build.nvidia.com) (Nemotron)، [Xiaomi MiMo](https://platform.xiaomimimo.com)، [z.ai/GLM](https://z.ai)، [Kimi/Moonshot](https://platform.moonshot.ai)، [MiniMax](https://www.minimax.io)، [Hugging Face](https://huggingface.co)، OpenAI، یا اپنا حسب ضرورت اینڈ پوائنٹ (endpoint) استعمال کریں۔ ماڈل تبدیل کرنے کے لیے صرف `thor model` استعمال کریں — کسی کوڈ کو تبدیل کرنے کی ضرورت نہیں، کوئی پابندی نہیں۔
+آپ اپنی مرضی کا کوئی بھی ماڈل استعمال کر سکتے ہیں — [ThorHub](https://llm.thormarket.site)، [OpenRouter](https://openrouter.ai) (200 سے زائد ماڈلز)، [NovitaAI](https://novita.ai) (ماڈل API، ایجنٹ سینڈ باکس، اور GPU کلاؤڈ کے لیے اے آئی مقامی کلاؤڈ)، [NVIDIA NIM](https://build.nvidia.com) (Nemotron)، [Xiaomi MiMo](https://platform.xiaomimimo.com)، [z.ai/GLM](https://z.ai)، [Kimi/Moonshot](https://platform.moonshot.ai)، [MiniMax](https://www.minimax.io)، [Hugging Face](https://huggingface.co)، OpenAI، یا اپنا حسب ضرورت پرووائیڈر یا اینڈ پوائنٹ (endpoint) استعمال کریں۔ ThorHub صرف ایک بلٹ اِن آپشن ہے، لازمی نہیں۔ ماڈل تبدیل کرنے کے لیے صرف `thor model` استعمال کریں — کسی کوڈ کو تبدیل کرنے کی ضرورت نہیں، کوئی پابندی نہیں۔
 
 <table>
 <tr><td><b>حقیقی ٹرمینل انٹرفیس</b></td><td>مکمل TUI جس میں ملٹی لائن ایڈیٹنگ، سلیش-کمانڈ آٹو کمپلیٹ، بات چیت کی ہسٹری، انٹرپٹ اور ری ڈائریکٹ، اور سٹریمنگ ٹول آؤٹ پٹ شامل ہے۔</td></tr>
@@ -33,7 +33,7 @@
 
 ## فوری انسٹالیشن (Quick Install)
 
-### لینکس (Linux)، میک او ایس (macOS)، ڈبلیو ایس ایل ٹو (WSL2)
+### لینکس (Linux)، میک او ایس (macOS)، ڈبلیو ایس ایل ٹو (WSL2)، اینڈرائیڈ (Termux)
 
 <div dir="ltr">
 
@@ -62,7 +62,7 @@ iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/insta
 کا تصدیق شدہ آرکائیو تھور کے ٹول اسٹور میں نصب کرتا ہے۔ سسٹم کا Git تبدیل نہیں
 ہوتا۔ MSIX/App Installer ایک الگ پیکیج ہے۔
 
-> **اینڈرائیڈ / ٹرمکس (Android / Termux):** aarch64 آلات کے لیے آزمائشی APT پیکیج دستیاب ہے۔ اس میں Python، Node.js اور TUI شامل ہیں۔ ڈیسک ٹاپ اور سرور کے انسٹالیشن اسکرپٹ کے بجائے [Termux گائیڈ](https://docs.thoragent.web.id/docs/getting-started/termux) استعمال کریں۔
+> **اینڈرائیڈ / ٹرمکس (Android / Termux):** Termux (aarch64) میں اوپر والی ایک ہی کمانڈ استعمال کریں — یہ دستخط شدہ APT ریپوزٹری خود ترتیب دے کر Thor انسٹال کر دیتی ہے، بطور ڈیفالٹ `stable` چینل، کوئی عوامی کلید ہاتھ سے شامل کرنے کی ضرورت نہیں۔ انسٹال کے بعد الگ قدم کے طور پر `thor setup` چلائیں (یہ انسٹال کا حصہ نہیں)، پھر `thor --tui`۔ تفصیلات [Termux گائیڈ](https://docs.thoragent.web.id/docs/getting-started/termux) میں ہیں۔
 >
 > **ونڈوز (Windows):** مقامی سورس انسٹال کے لیے اوپر دیا گیا PowerShell کمانڈ استعمال کریں۔ WSL2 میں لینکس کمانڈ استعمال ہوتا ہے۔ مقامی ڈیٹا `%LOCALAPPDATA%\thor` میں اور WSL2 کا ڈیٹا `~/.thor` میں ہوتا ہے۔ ڈیش بورڈ چیٹ مقامی Windows پر pywinpty/ConPTY استعمال کرتا ہے؛ پلیٹ فارم کی حدود [Windows گائیڈ](https://docs.thoragent.web.id/docs/user-guide/windows-native) میں درج ہیں۔
 
@@ -72,7 +72,8 @@ iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/insta
 
 ```bash
 source ~/.bashrc    # شیل کو ری لوڈ کریں (یا: source ~/.zshrc)
-thor              # بات چیت شروع کریں!
+thor setup        # انسٹال کے بعد الگ قدم: اپنا پرووائیڈر اور ماڈل منتخب کریں
+thor              # بات چیت شروع کریں! (Termux میں: thor --tui)
 ```
 
 </div>
@@ -85,6 +86,7 @@ thor              # بات چیت شروع کریں!
 
 ```bash
 thor              # انٹرایکٹو CLI — بات چیت شروع کریں
+thor desktop      # ڈیسک ٹاپ ایپ، بطور ڈیفالٹ سیاہ اور سنہری Thor Forge تھیم
 thor model        # اپنا LLM پرووائیڈر اور ماڈل منتخب کریں
 thor tools        # کنفیگر کریں کہ کون سے ٹولز ایکٹو ہیں
 thor config set   # انفرادی کنفگ (config) ویلیوز سیٹ کریں
@@ -206,7 +208,7 @@ thor claw migrate --overwrite  # موجودہ متصادم فائلوں کو ا�
 - 📚 [سکلز ہب (Skills Hub)](https://agentskills.io)
 - 🐛 [مسائل (Issues)](https://github.com/thor726/Thor-agent/issues)
 - 🔌 [computer-use-linux](https://github.com/avifenesh/computer-use-linux) — تھور اور دیگر MCP ہوسٹس کے لیے لینکس (Linux) ڈیسک ٹاپ کنٹرول MCP سرور، جس میں AT-SPI ایکسیسیبلٹی ٹریز، Wayland/X11 ان پٹ، سکرین شاٹس، اور کمپوزیٹر ونڈو ٹارگیٹنگ شامل ہے۔
-- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — اینڈرائیڈ ساتھی ایپ: اپنے کمپیوٹر پر Thor کے ساتھ پیئر کریں یا اپنی مرضی کے پرووائیڈر کے ساتھ استعمال کریں، ThorHub سمیت۔
+- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — اینڈرائیڈ ساتھی ایپ، ابھی ترقی کے مرحلے میں ہے (پش اطلاعات ابھی مکمل نہیں): اپنے کمپیوٹر پر Thor کے ساتھ پیئر کریں یا اپنی مرضی کے پرووائیڈر کے ساتھ استعمال کریں، کسٹم پرووائیڈر اور ThorHub سمیت۔
 
 ---
 

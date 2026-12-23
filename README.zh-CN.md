@@ -5,17 +5,17 @@
 # Thor Agent ⚡
 
 <p align="center">
-  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-A3E635?style=for-the-badge" alt="Documentation"></a>
-  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License: MIT"></a>
-  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-blueviolet?style=for-the-badge" alt="Built by Thor Labs"></a>
-  <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-lightgrey?style=for-the-badge" alt="English"></a>
-  <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-green?style=for-the-badge" alt="اردو"></a>
-  <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-orange?style=for-the-badge" alt="Español"></a>
+  <a href="https://docs.thoragent.web.id/docs/"><img src="https://img.shields.io/badge/Docs-ThorHub-FFD700?style=for-the-badge&labelColor=000000" alt="Documentation"></a>
+  <a href="https://github.com/thor726/Thor-agent/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-FFD700?style=for-the-badge&labelColor=000000" alt="License: MIT"></a>
+  <a href="https://github.com/thor726"><img src="https://img.shields.io/badge/Built%20by-Thor%20Labs-FFD700?style=for-the-badge&labelColor=000000" alt="Built by Thor Labs"></a>
+  <a href="README.md"><img src="https://img.shields.io/badge/Lang-English-FFD700?style=for-the-badge&labelColor=000000" alt="English"></a>
+  <a href="README.ur-pk.md"><img src="https://img.shields.io/badge/Lang-اردو-FFD700?style=for-the-badge&labelColor=000000" alt="اردو"></a>
+  <a href="README.es.md"><img src="https://img.shields.io/badge/Lang-Español-FFD700?style=for-the-badge&labelColor=000000" alt="Español"></a>
 </p>
 
 **由 [Thor Labs](https://github.com/thor726) 构建的自进化 AI 代理。** 它是唯一内置学习闭环的智能代理——从经验中创建技能，在使用中改进技能，主动持久化知识，搜索过往对话，并在跨会话中逐步构建对你的深度理解。可以在 $5 的 VPS 上运行，也可以在 GPU 集群上运行，或者使用几乎零成本的 Serverless 基础设施。它不绑定你的笔记本——你可以在 Telegram 上与它对话，而它在云端 VM 上工作。
 
-支持任意模型——[ThorHub](https://llm.thormarket.site)、[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或自定义端点。使用 `thor model` 即可切换——无需改代码，无锁定。
+支持任意模型——[ThorHub](https://llm.thormarket.site)、[OpenRouter](https://openrouter.ai)（200+ 模型）、[NVIDIA NIM](https://build.nvidia.com)（Nemotron）、[小米 MiMo](https://platform.xiaomimimo.com)、[z.ai/GLM](https://z.ai)、[Kimi/Moonshot](https://platform.moonshot.ai)、[MiniMax](https://www.minimax.io)、[Hugging Face](https://huggingface.co)、OpenAI，或你自己的自定义服务商/端点。ThorHub 只是内置选项之一，不强制使用。使用 `thor model` 即可切换——无需改代码，无锁定。
 
 <table>
 <tr><td><b>真正的终端界面</b></td><td>完整的 TUI，支持多行编辑、斜杠命令自动补全、对话历史、中断重定向和流式工具输出。</td></tr>
@@ -35,9 +35,9 @@
 curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
 ```
 
-支持 Linux、macOS 和 WSL2。安装程序会自动处理平台特定的配置。
+支持 Linux、macOS、WSL2 和 Android（Termux）。PC 和 Termux 用的是同一条命令，安装程序会自动处理平台特定的配置。
 
-> **Android / Termux：** aarch64 设备可使用预发布的 APT 软件包，其中包含 Python、Node.js 和 TUI。请按照 [Termux 指南](https://docs.thoragent.web.id/docs/getting-started/termux)安装，不要使用桌面和服务器的安装脚本。
+> **Android / Termux：** 在 Termux（aarch64）里运行上面同一条命令即可——它会自动配置带签名的 APT 软件源并安装 Thor，默认 `stable` 渠道，无需手动添加公钥。安装完成后单独运行 `thor setup`（这不是安装的一部分），然后运行 `thor --tui`。详情见 [Termux 指南](https://docs.thoragent.web.id/docs/getting-started/termux)。
 >
 > **Windows：** 在 PowerShell 中运行：
 > ```powershell
@@ -49,7 +49,8 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 
 ```bash
 source ~/.bashrc    # 重新加载 shell（或: source ~/.zshrc）
-thor              # 开始对话！
+thor setup        # 安装后单独运行：选择服务商和模型
+thor              # 开始对话！（Termux 中用 thor --tui）
 ```
 
 ---
@@ -58,6 +59,7 @@ thor              # 开始对话！
 
 ```bash
 thor              # 交互式 CLI — 开始对话
+thor desktop      # 桌面应用，默认黑金 Thor Forge 主题
 thor model        # 选择 LLM 提供商和模型
 thor tools        # 配置启用的工具
 thor config set   # 设置单个配置项
@@ -168,7 +170,7 @@ PM 引导、Python 3.14 测试环境和规范验证命令见
 - 📚 [技能中心](https://agentskills.io)
 - 🐛 [问题反馈](https://github.com/thor726/Thor-agent/issues)
 - 💡 [讨论区](https://github.com/thor726/Thor-agent/discussions)
-- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android 配套应用：与电脑上的 Thor 配对，或使用任意服务商（包括 ThorHub）独立运行。
+- 📱 [Thor Mobile](https://github.com/thor726/Thor-agent-Mobile) — Android 配套应用，仍在开发中（推送通知尚未完成）：与电脑上的 Thor 配对，或使用任意服务商（包括自定义服务商和 ThorHub）独立运行。
 
 ---
 
