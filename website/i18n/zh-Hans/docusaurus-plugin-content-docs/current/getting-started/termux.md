@@ -13,9 +13,28 @@ Thor 的 Termux 软件包适用于 aarch64（arm64-v8a）设备，目前处于�
 
 请使用标准 Termux 应用和前缀 `/data/data/com.termux/files/usr`。
 其他架构或更改应用包名的 Termux 版本不受支持。
-桌面和服务器的 `install.sh` 不是此平台的安装路径。
+不要在此平台使用 glibc Linux 压缩包。
 
 ## 安装
+
+与 PC 相同的一条命令即可安装。在 Termux 上它会自动下载签名公钥、
+校验指纹、添加签名仓库并安装软件包（默认 `stable` 渠道；
+预发布渠道加 `--channel main`）：
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
+```
+
+然后配置 provider 并启动 TUI。配置是安装之后的独立步骤：
+
+```bash
+thor setup
+thor --tui
+```
+
+### 手动备用方法
+
+如果脚本无法运行，可以手动执行相同的步骤：
 
 1. 安装仓库配置工具：
 
@@ -28,7 +47,7 @@ Thor 的 Termux 软件包适用于 aarch64（arm64-v8a）设备，目前处于�
    ```bash
    mkdir -p "$PREFIX/etc/apt/keyrings"
    curl -fsSL \
-     https://github.com/thor726/Thor-agent/releases/download/apt-canary/key.asc \
+     https://github.com/thor726/Thor-agent/releases/download/apt-stable/key.asc \
      -o "$PREFIX/etc/apt/keyrings/thor-agent.asc"
    ```
 
@@ -46,21 +65,19 @@ Thor 的 Termux 软件包适用于 aarch64（arm64-v8a）设备，目前处于�
 
    如果不一致，请停止。不要禁用签名验证。
 
-4. 添加 canary 仓库：
+4. 添加 stable 仓库：
 
    ```bash
    printf '%s\n' \
-     "deb [signed-by=$PREFIX/etc/apt/keyrings/thor-agent.asc] https://github.com/thor726/Thor-agent/releases/download/apt-canary/ ./" \
+     "deb [signed-by=$PREFIX/etc/apt/keyrings/thor-agent.asc] https://github.com/thor726/Thor-agent/releases/download/apt-stable/ ./" \
      > "$PREFIX/etc/apt/sources.list.d/thor-agent.list"
    ```
 
-5. 安装并配置：
+5. 安装：
 
    ```bash
    pkg update
    pkg install thor-agent
-   thor setup
-   thor --tui
    ```
 
 ## 数据、更新和卸载

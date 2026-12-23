@@ -449,12 +449,60 @@ ensure_uv() {
     log_success "uv ready ($("$UV_CMD" --version 2>/dev/null))"
 }
 
+is_termux() {
+    [ -n "${TERMUX_VERSION:-}" ] || case "${PREFIX:-}" in *com.termux/files/usr*) true ;; *) false ;; esac
+}
+
+install_termux() {
+    # The signed APT package is the only supported shape on Termux; this
+    # branch just does the key/source steps the manual page used to ask for,
+    # so the phone gets the same one command as a PC. Setup stays separate.
+    local channel="apt-stable"
+    [ "$CHANNEL" != main ] || channel="apt-canary"
+    if [ "$BRANCH" != main ] || [ -n "$INSTALL_COMMIT" ]; then
+        fail "--branch/--commit are not supported on Termux; use --channel stable|main" unsupported_platform
+    fi
+    local prefix="${PREFIX:-/data/data/com.termux/files/usr}"
+    command -v pkg >/dev/null 2>&1 || fail "pkg not found; run this inside Termux" unsupported_platform
+    if ! command -v curl >/dev/null 2>&1 || ! command -v gpg >/dev/null 2>&1; then
+        log "Installing curl and gnupg"
+        pkg install -y curl gnupg </dev/null || fail "could not install curl/gnupg" other
+    fi
+    local base="https://github.com/thor726/Thor-agent/releases/download/$channel"
+    local keyring_dir="$prefix/etc/apt/keyrings"
+    local sources_dir="$prefix/etc/apt/sources.list.d"
+    mkdir -p "$keyring_dir" "$sources_dir" || fail "could not create apt directories" other
+    local tmp_key
+    tmp_key="$(mktemp)" || fail "could not create a temporary file" other
+    log "Downloading the Thor signing key"
+    if ! curl -fsSL "$base/key.asc" -o "$tmp_key"; then
+        rm -f "$tmp_key"
+        fail "could not download the Thor signing key from $base/key.asc" other
+    fi
+    local fingerprint
+    fingerprint="$(gpg --batch --show-keys --with-colons "$tmp_key" 2>/dev/null | awk -F: '$1 == "fpr" { print $10; exit }')"
+    if [ "$fingerprint" != "44969DB159D830565B70A3131C5E92BA0B3E5A40" ]; then
+        rm -f "$tmp_key"
+        fail "Thor signing key fingerprint mismatch; refusing to trust it" other
+    fi
+    # Key first, then the source that names it: a rerun repairs a source
+    # file left behind without its key (the NO_PUBKEY state).
+    mv "$tmp_key" "$keyring_dir/thor-agent.asc" || fail "could not install the Thor signing key" other
+    printf 'deb [signed-by=%s] %s/ ./\n' "$keyring_dir/thor-agent.asc" "$base" \
+        > "$sources_dir/thor-agent.list" || fail "could not write the Thor apt source" other
+    log "Updating package lists"
+    pkg update -y </dev/null || fail "pkg update failed" other
+    log "Installing thor-agent"
+    pkg install -y thor-agent </dev/null || fail "pkg install thor-agent failed" other
+    log_success "Thor installed. Next: thor setup, then thor --tui"
+}
+
 check_platform() {
     # Termux is Linux by uname, but this installer builds a glibc source
     # install the phone cannot run (no Android wheels in the lock). The
     # signed APT package is the only supported shape there.
-    if [ -n "${TERMUX_VERSION:-}" ] || case "${PREFIX:-}" in *com.termux/files/usr*) true ;; *) false ;; esac; then
-        fail "Termux is installed from its APT repository, not install.sh: pkg install thor-agent (setup: https://raw.githubusercontent.com/thor726/Thor-agent/main/website/docs/getting-started/termux)" unsupported_platform
+    if is_termux; then
+        fail "Termux stages are not supported; install with one command: curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash" unsupported_platform
     fi
     case "$(uname -s 2>/dev/null)" in
         Linux*) : ;;
@@ -1301,6 +1349,13 @@ if [ "${BASH_SOURCE[0]:-$0}" = "$0" ]; then
     if [ "$WANT_MANIFEST" = true ]; then
         emit_manifest
         exit 0
+    fi
+
+    # Termux: the signed APT package owns the install, so no ladder and no
+    # receipt; --stage still falls through to check_platform's refusal.
+    if [ -z "$STAGE" ] && is_termux; then
+        install_termux
+        exit $?
     fi
 
     if [ -n "$STAGE" ] && [ "$JSON" = true ]; then

@@ -15,9 +15,9 @@ under `https://github.com/thor726/Thor-agent/releases/download/apt-<channel>/`:
 | `stable` | Tagged `vMAJOR.MINOR.PATCH` releases that passed the stable release gate |
 | `canary` | Prerelease builds from canary tags; versions carry `~canary.<timestamp>` |
 
-The steps below use `stable`. To follow prereleases, replace `apt-stable`
-with `apt-canary` in steps 2 and 4. Both channels are signed with the
-same key.
+The install command below uses `stable`. To follow prereleases, run it
+with `--channel main` instead; that selects `apt-canary`. Both channels
+are signed with the same key.
 
 The package includes Python, Node.js, npm, uv, ripgrep, ffmpeg, and their runtime libraries.
 The first `thor dashboard` downloads pnpm and installs the web UI's JavaScript dependencies.
@@ -33,7 +33,27 @@ Use the standard [Termux](https://termux.dev/) application.
 The package requires its standard prefix, `/data/data/com.termux/files/usr`.
 Other architectures and renamed Termux application packages are not supported.
 The wheels target Android API 24 (`android_24_arm64_v8a`).
-Do not use the desktop/server `install.sh` or a glibc Linux archive on this target.
+Do not use a glibc Linux archive on this target.
+
+Install with the same one command as a PC. On Termux it downloads the
+signing key, verifies its fingerprint, adds the signed repository, and
+installs the package for you:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
+```
+
+Then configure a provider and start the TUI. Setup is a separate step
+after install:
+
+```bash
+thor setup
+thor --tui
+```
+
+### Manual fallback
+
+If the script cannot run, the same steps by hand:
 
 1. Install the tools for repository setup:
 
@@ -77,13 +97,6 @@ Do not use the desktop/server `install.sh` or a glibc Linux archive on this targ
    ```bash
    pkg update
    pkg install thor-agent
-   ```
-
-6. Configure a provider, then start the TUI:
-
-   ```bash
-   thor setup
-   thor --tui
    ```
 
 The `thor`, `thor-agent`, and `thor-acp` commands use the packaged runtimes.
