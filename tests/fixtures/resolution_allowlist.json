@@ -353,6 +353,18 @@
     "kind": "bare_which"
   },
   {
+    "path": "thor_cli/uninstall.py",
+    "symbol": "_termux_package_installed",
+    "kind": "bare_which",
+    "reason": "dpkg-query is a Termux system tool, not a Thor-managed runtime; PATH inside Termux is the correct place to resolve it"
+  },
+  {
+    "path": "thor_cli/uninstall.py",
+    "symbol": "run_termux_uninstall",
+    "kind": "bare_which",
+    "reason": "pkg is the Termux system package manager that owns the thor-agent package; PATH inside Termux is the correct place to resolve it"
+  },
+  {
     "path": "thor_cli/update_abort_recovery.py",
     "symbol": "_run_fresh_recovery_process",
     "kind": "bare_which"
