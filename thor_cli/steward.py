@@ -99,7 +99,7 @@ _STEWARD_UNINSTALL_MESSAGES = {
         "✗ This Thor was installed by a Termux APT package.\n"
         "\n"
         "The package manager owns the code tree — uninstall it with:\n"
-        "  pkg uninstall thor-agent\n"
+        "  thor uninstall\n"
         "\n" +
         _STEWARD_DELETE_DATA_PREAMBLE +
         _STEWARD_DELETE_DATA_CLI

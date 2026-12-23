@@ -167,10 +167,15 @@ or skill gated only to `linux` is not automatically available on Android.
 ## Uninstall
 
 ```bash
-pkg uninstall thor-agent
+thor uninstall
 ```
 
-APT removes the package and its command symlinks. It preserves your configuration, sessions, skills, and memories.
+Same as on a PC: choose **Keep data** to remove only the package (your
+configuration, sessions, skills, and memories stay for a later reinstall),
+or **Full uninstall** to also remove your Thor home, the apt source, and
+the signing key. Non-interactive: `thor uninstall --yes` (keep data) or
+`thor uninstall --full --yes` (everything). Preview with
+`thor uninstall --dry-run`.
 
 ## Troubleshooting
 

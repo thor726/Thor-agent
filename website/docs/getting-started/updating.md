@@ -647,9 +647,12 @@ removes data. `--data` removes user data without deleting package-owned code.
 These modes are destructive; make a backup first.
 
 For MSIX/Store, use Windows Settings → Apps → Installed apps. For macOS,
-quit Thor and move its app bundle to Trash. Docker, Nix, and Termux use the
-same manager that installed them. Their package files are not removed by the
-source uninstaller. Data deletion is separate from package removal.
+quit Thor and move its app bundle to Trash. Docker and Nix use the same
+manager that installed them; their package files are not removed by the
+source uninstaller, and data deletion is separate from package removal.
+On Termux, `thor uninstall` works the same as on a PC — it removes the
+APT package for you, and `--full` also removes your data, the apt source,
+and the signing key.
 
 :::tip Moving to a new machine rather than leaving?
 Run `thor backup` before you remove the installation. The full archive includes

@@ -95,13 +95,17 @@ pkg upgrade thor-agent
 `thor update` 拒绝修改 APT 所有的代码，改由包管理器更新。
 Canary 版本带有 `~canary.TIMESTAMP`，排序低于对应的正式版本。
 
-卸载应用软件包：
+卸载：
 
 ```bash
-pkg uninstall thor-agent
+thor uninstall
 ```
 
-APT 移除软件包和命令链接，但保留用户配置、会话、技能和记忆。
+与 PC 上相同：选择 **Keep data** 只移除软件包（配置、会话、技能和记忆
+保留，以便日后重装），或选择 **Full uninstall** 同时移除 Thor 主目录、
+apt 软件源和签名密钥。非交互方式：`thor uninstall --yes`（保留数据）或
+`thor uninstall --full --yes`（全部移除）。可用
+`thor uninstall --dry-run` 预览。
 
 ## Gateway 和限制
 

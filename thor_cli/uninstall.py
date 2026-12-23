@@ -97,6 +97,175 @@ def _refuse_if_steward_owned() -> None:
     raise SystemExit(1)
 
 
+def _is_termux_apt_install() -> bool:
+    """True when the Termux APT package owns this install.
+
+    The build stamp (``apt-termux``) is the authority; a bare Termux
+    environment is the fallback, because the signed APT package is the
+    only supported shape on the phone — a source checkout there is not
+    ours to rmtree either.
+    """
+    from thor_cli.steward import STEWARD_APT_TERMUX, sealed_steward
+
+    if sealed_steward(get_project_root()) == STEWARD_APT_TERMUX:
+        return True
+    from thor_constants import is_termux
+
+    return is_termux()
+
+
+def _termux_prefix() -> Path:
+    return Path(os.environ.get("PREFIX") or "/data/data/com.termux/files/usr")
+
+
+def _termux_apt_paths() -> tuple[Path, Path]:
+    """The apt source + signing key install.sh wrote for the Thor channel."""
+    prefix = _termux_prefix()
+    return (
+        prefix / "etc/apt/sources.list.d/thor-agent.list",
+        prefix / "etc/apt/keyrings/thor-agent.asc",
+    )
+
+
+def _termux_package_installed() -> bool:
+    """Whether dpkg knows thor-agent as installed (True when unknowable).
+
+    ``pkg uninstall`` of a package that was never installed exits 0, so
+    without this check a full uninstall could delete the user's data and
+    then claim success while removing no code at all.
+    """
+    dpkg_query = shutil.which("dpkg-query")
+    if dpkg_query is None:
+        return True
+    try:
+        result = subprocess.run(
+            [dpkg_query, "-W", "-f=${Status}", "thor-agent"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            timeout=30, check=False)
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    return "install ok installed" in (result.stdout or "")
+
+
+def run_termux_uninstall(args) -> None:
+    """``thor uninstall`` on Termux: same menu as desktop, pkg does the code.
+
+    Keep data removes only the ``thor-agent`` package. Full uninstall also
+    removes the Thor home (configs, keys, sessions), the apt source, and
+    the signing key — everything install.sh + setup put on the phone.
+    Python-side cleanup runs first and ``pkg uninstall`` last, because the
+    running code lives inside the package being removed.
+    """
+    thor_home = get_thor_home()
+    source_path, key_path = _termux_apt_paths()
+    full_flag = bool(getattr(args, "full", False))
+
+    print()
+    _print_box("│            ⚡ Thor Agent Uninstaller                  │", Colors.MAGENTA)
+    print()
+    print(color("Current Installation:", Colors.CYAN, Colors.BOLD))
+    print("  Package: thor-agent (Termux APT)")
+    print(f"  Config:  {thor_home / 'config.yaml'}")
+    print(f"  Secrets: {thor_home / '.env'}")
+    print(f"  Data:    {thor_home / 'cron/'}, {thor_home / 'sessions/'}, {thor_home / 'logs/'}")
+    print()
+
+    if bool(getattr(args, "dry_run", False)):
+        print(color("Dry run: no files or packages will be changed.", Colors.CYAN, Colors.BOLD))
+        print()
+        print(color("Would remove:", Colors.YELLOW, Colors.BOLD))
+        print("  • Package: thor-agent (pkg uninstall -y thor-agent)")
+        if full_flag:
+            print(f"  • Thor config/data: {thor_home}")
+            print(f"  • Apt source: {source_path}")
+            print(f"  • Signing key: {key_path}")
+        else:
+            print(f"  • Keep Thor config/data: {thor_home}")
+            print("  • Keep the apt source and signing key for reinstall")
+        print()
+        return
+
+    pkg = shutil.which("pkg")
+    if pkg is None:
+        log_warn("pkg not found; run this inside Termux. Nothing was removed.")
+        raise SystemExit(1)
+    if not _termux_package_installed():
+        log_warn("The thor-agent package is not installed. Nothing was removed.")
+        raise SystemExit(1)
+
+    if bool(getattr(args, "yes", False)):
+        full_uninstall = full_flag
+    else:
+        print(color("Uninstall Options:", Colors.YELLOW, Colors.BOLD))
+        print()
+        print("  1) " + color("Keep data", Colors.GREEN) + " - Remove the package only, keep configs/sessions/logs")
+        print("     (Recommended - you can reinstall later with your settings intact)")
+        print()
+        print("  2) " + color("Full uninstall", Colors.RED) + " - Remove everything including all data")
+        print("     (Warning: This deletes all configs, sessions, and logs permanently)")
+        print()
+        print("  3) " + color("Cancel", Colors.CYAN) + " - Don't uninstall")
+        print()
+        choice = _prompt(color("Select option [1/2/3]: ", Colors.BOLD))
+        if choice is None:
+            return
+        if choice in {"3", "c", "cancel", "q", "quit", "n", "no"}:
+            _cancelled()
+            return
+        full_uninstall = choice == "2"
+        print()
+        if full_uninstall:
+            print(color("⚠️  WARNING: This will permanently delete ALL Thor data!", Colors.RED, Colors.BOLD))
+            print(color("   Including: configs, API keys, sessions, scheduled jobs, logs,", Colors.RED))
+            print(color("   plus the Thor apt source and signing key.", Colors.RED))
+        else:
+            print("This will remove the Thor package but keep your configuration and data.")
+        print()
+        if not _confirm_yes("to confirm"):
+            return
+
+    print()
+    print(color("Uninstalling...", Colors.CYAN, Colors.BOLD))
+    print()
+    log_info("Checking for running gateway...")
+    if not uninstall_gateway_service():
+        log_info("No gateway processes found")
+
+    if full_uninstall:
+        log_info("Removing configuration and data...")
+        _rmtree_step(thor_home)
+        for path in (source_path, key_path):
+            try:
+                if path.exists():
+                    path.unlink()
+                    log_success(f"Removed {path}")
+            except Exception as e:
+                log_warn(f"Could not remove {path}: {e}")
+    else:
+        log_info(f"Keeping configuration and data in {thor_home}")
+
+    log_info("Removing the thor-agent package...")
+    result = subprocess.run([pkg, "uninstall", "-y", "thor-agent"], check=False)
+    if result.returncode != 0:
+        log_warn("pkg uninstall thor-agent failed; the package is still installed.")
+        log_warn("Run it manually to see the error: pkg uninstall thor-agent")
+        raise SystemExit(result.returncode or 1)
+    log_success("Removed package thor-agent")
+
+    print()
+    _print_box("│              ✓ Uninstall Complete!                      │", Colors.GREEN)
+    print()
+    if not full_uninstall:
+        print(color("Your configuration and data have been preserved:", Colors.CYAN))
+        print(f"  {thor_home}/")
+        print()
+        print("To reinstall later with your existing settings:")
+        print(color("  curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash", Colors.DIM))
+        print()
+    print("Thank you for using Thor Agent! ⚡")
+    print()
+
+
 def find_shell_configs() -> list:
     """Find shell configuration files that might have PATH entries."""
     home = Path.home()
@@ -694,6 +863,11 @@ def run_gui_uninstall(args):
     userData dir — nothing under ``$THOR_HOME`` config/sessions/.env, and
     never the Python agent or its venv.
     """
+    if _is_termux_apt_install():
+        print("There is no desktop Chat GUI on Termux.")
+        print("Use 'thor uninstall' to remove the Thor package.")
+        return
+
     from thor_cli.gui_uninstall import (
         agent_is_installed,
         desktop_install_record,
@@ -708,7 +882,7 @@ def run_gui_uninstall(args):
     skip_confirm = bool(getattr(args, "yes", False))
 
     print()
-    _print_box("│         ☤ Thor Chat GUI Uninstaller                  │", Colors.MAGENTA)
+    _print_box("│         ⚡ Thor Chat GUI Uninstaller                  │", Colors.MAGENTA)
     print()
 
     if not summary["gui_installed"]:
@@ -761,7 +935,13 @@ def run_uninstall(args):
     Options:
     - Full uninstall: removes code + ~/.thor/ (configs, data, logs)
     - Keep data: removes code but keeps ~/.thor/ for future reinstall
+
+    On Termux the APT package owns the code, so the same menu drives
+    ``pkg uninstall`` instead of refusing (see run_termux_uninstall).
     """
+    if _is_termux_apt_install():
+        run_termux_uninstall(args)
+        return
     _refuse_if_steward_owned()
 
     project_root = get_project_root()
@@ -787,7 +967,7 @@ def run_uninstall(args):
         return
 
     print()
-    _print_box("│            ☤ Thor Agent Uninstaller                  │", Colors.MAGENTA)
+    _print_box("│            ⚡ Thor Agent Uninstaller                  │", Colors.MAGENTA)
     print()
 
     # Show what will be affected
@@ -1139,7 +1319,7 @@ def _perform_uninstall(
     for line, col in _RELOAD_HINT[windows]:
         print(color(line, col) if col else line)
     print()
-    print("Thank you for using Thor Agent! ☤")
+    print("Thank you for using Thor Agent! ⚡")
     print()
 
 
