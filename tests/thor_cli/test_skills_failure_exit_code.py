@@ -21,7 +21,7 @@ def _scan_gate_env(monkeypatch, tmp_path, *, verdict="dangerous", installed=None
 
     bundle = type("Bundle", (), {
         "name": "risky-skill", "files": {"SKILL.md": "---\nname: risky-skill\n---\n"},
-        "source": "skills-sh", "identifier": "org/repo/risky-skill", "trust_level": "community",
+        "source": "lobehub", "identifier": "org/repo/risky-skill", "trust_level": "community",
         "metadata": {},
     })()
     q_path = tmp_path / "skills" / ".hub" / "quarantine" / "risky-skill"
@@ -32,7 +32,7 @@ def _scan_gate_env(monkeypatch, tmp_path, *, verdict="dangerous", installed=None
     monkeypatch.setattr(hub, "append_audit_log", lambda *a, **k: audit.append(a))
     monkeypatch.setattr(hub, "HubLockFile", lambda: type(
         "Lock", (), {"get_installed": lambda self, n: installed})())
-    monkeypatch.setattr(cli_hub, "_sources", lambda: [type("Source", (), {"source_id": lambda self: "skills-sh"})()])
+    monkeypatch.setattr(cli_hub, "_sources", lambda: [type("Source", (), {"source_id": lambda self: "lobehub"})()])
     monkeypatch.setattr(cli_hub, "_resolve_source_meta_and_bundle",
                         lambda identifier, sources: (None, bundle, sources[0]))
     monkeypatch.setattr(cli_hub, "_record_skill_install", lambda *a, **k: None)
@@ -105,7 +105,7 @@ def test_update_enforces_the_scan_verdict_it_prints(monkeypatch, tmp_path, capsy
     installs, audit = _scan_gate_env(monkeypatch, tmp_path, verdict=verdict,
                                      installed={"install_path": "risky-skill"})
     monkeypatch.setattr(hub_install, "check_for_skill_updates", lambda **_kw: [{
-        "name": "risky-skill", "identifier": "org/repo/risky-skill", "source": "skills-sh",
+        "name": "risky-skill", "identifier": "org/repo/risky-skill", "source": "lobehub",
         "status": "update_available"}])
 
     assert cli_hub.do_update() is False
@@ -120,7 +120,7 @@ def test_update_still_replaces_an_installed_skill_the_scan_allows(monkeypatch, t
     installs, _audit = _scan_gate_env(monkeypatch, tmp_path, verdict="safe",
                                       installed={"install_path": "risky-skill"})
     monkeypatch.setattr(hub_install, "check_for_skill_updates", lambda **_kw: [{
-        "name": "risky-skill", "identifier": "org/repo/risky-skill", "source": "skills-sh",
+        "name": "risky-skill", "identifier": "org/repo/risky-skill", "source": "lobehub",
         "status": "update_available"}])
 
     assert cli_hub.do_update() is None

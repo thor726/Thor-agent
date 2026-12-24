@@ -42,7 +42,7 @@ OUTPUT_PATH = os.path.join(REPO_ROOT, "website", "static", "api", "skills-index.
 INDEX_VERSION = 1
 # Per-repo cap on contents/<candidate>/SKILL.md probes when the recursive tree is truncated.
 MAX_TRUNCATED_TREE_PROBES = 10
-POLICY = json.loads((Path(__file__).parent / "ci/skills-index-policy.json").read_text(encoding="utf-8"))
+POLICY = json.loads((Path(__file__).parent / "ci/skills-index-policy.json").read_text(encoding="utf-8-sig"))
 
 
 def _meta_to_dict(meta: SkillMeta) -> dict:

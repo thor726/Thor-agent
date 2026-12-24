@@ -270,12 +270,14 @@ def refuse_resolved(identifier: str, meta: Any = None, bundle: Any = None) -> No
     names, and the source and content of the download."""
     refuse_install(identifier)
     if meta:
-        named = {**(meta.extra or {}), **({"repo_url": meta.repo} if meta.repo else {})}
-        refuse_install(meta.identifier, meta.source, named)
+        named = {**(getattr(meta, "extra", None) or {}),
+                 **({"repo_url": meta.repo} if getattr(meta, "repo", None) else {})}
+        refuse_install(meta.identifier, getattr(meta, "source", ""), named)
     if bundle:
         from tools.skills_hub_install import bundle_content_hash  # health: allow PLC0415 -- import cycle
 
-        refuse_install(bundle.identifier, bundle.source, bundle.metadata, bundle_content_hash(bundle))
+        refuse_install(bundle.identifier, getattr(bundle, "source", ""),
+                       getattr(bundle, "metadata", None), bundle_content_hash(bundle))
 
 
 # ── Installed skills ─────────────────────────────────────────────────────────
