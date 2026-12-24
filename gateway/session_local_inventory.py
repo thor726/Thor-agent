@@ -110,7 +110,7 @@ def _cli_skills():
     catalog cache entry it would poison is restored, so other surfaces keep their own view."""
     from tools import skills_tool
     from tools.kanban_toolset_context import scoped_kanban_toolset_selection
-    key = ("filtered", False)
+    key = ("filtered", False, False)  # _skill_catalog cache key: filtered, hidden, hidden-revoked
     saved = skills_tool._SKILLS_CACHE.pop(key, None)
     try:
         with scoped_kanban_toolset_selection(["kanban"]):
