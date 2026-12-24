@@ -385,7 +385,7 @@ async def get_skills(profile: Optional[str] = None):
         with _profile_scope(profile):
             config = load_config()
             disabled = get_disabled_skills(config)
-            skills = find_all_skills(skip_disabled=True)
+            skills = find_all_skills(skip_disabled=True, include_hidden_revoked=True)
             usage = load_usage()
             # Set-based provenance (same classification as skill_usage.provenance,
             # without a per-skill manifest read): hub > bundled > external > agent.
@@ -424,7 +424,7 @@ def _locked_index() -> tuple[set, dict]:
         return set(), {}
     from tools.skills_tool import _skill_catalog
     return locked, {e["load_name"]: e["path"].parent.name
-                    for e in _skill_catalog(skip_disabled=True) if e.get("load_name")}
+                    for e in _skill_catalog(skip_disabled=True, include_hidden_revoked=True) if e.get("load_name")}
 
 
 @router.put("/api/skills/lock")
@@ -457,7 +457,8 @@ async def toggle_skill(body: SkillToggle, profile: Optional[str] = None):
 
     def _run():
         with config_write_scope(body.profile or profile):
-            named = [s.get("revoked", "") for s in find_all_skills(skip_disabled=True) if s["name"] == body.name]
+            named = [s.get("revoked", "") for s in find_all_skills(skip_disabled=True, include_hidden_revoked=True)
+                     if s["name"] == body.name]
             if body.enabled and named and all(named):  # not when a skill that is not revoked shares the name
                 raise HTTPException(status_code=409, detail=named[0])
             config = load_config()

@@ -1241,6 +1241,8 @@ export interface SkillInfo {
   provenance?: 'agent' | 'bundled' | 'external' | 'hub'
   /** User lock: the AGENT may not change this skill (the user still can). Absent on older backends. */
   locked?: boolean
+  /** Set when the installed skill is on the revocation list and cannot load. */
+  revoked?: string
 }
 
 /** One entry of the built-in optional-skills catalog (optional-skills/ in the

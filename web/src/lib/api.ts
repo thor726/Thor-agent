@@ -2320,6 +2320,8 @@ export interface SkillInfo {
   description: string;
   category: string;
   enabled: boolean;
+  /** Set when the installed skill is on the revocation list and cannot load. */
+  revoked?: string;
 }
 
 export interface SkillContent {

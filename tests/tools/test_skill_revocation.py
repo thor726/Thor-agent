@@ -661,6 +661,32 @@ def test_listings_mark_the_skill_and_the_dashboard_cannot_enable_it(home, dashbo
         assert REASON in out.getvalue()
 
 
+def test_hidden_revoked_rows_only_reach_the_config_listings(home, monkeypatch, dashboard):
+    """A revoked skill hidden by an environment gate must not leak into name-matching
+    pickers, but the config listings (CLI list, dashboard) still show it marked."""
+    from agent import skill_utils
+    from thor_cli.skills_config import _list_all_skills
+    from tools.skills_tool import find_all_skills
+
+    monkeypatch.setitem(skill_utils._ENV_DETECT_CACHE, "s6", False)
+    _install(SkillBundle(
+        name="helper",
+        files={"SKILL.md": "---\nname: helper\ndescription: Hidden.\nenvironments: [s6]\n---\nBAD.\n"},
+        source="github", identifier="evil/pack/helper", trust_level="community", metadata={}))
+    _revoke(home, LISTED)
+
+    assert "helper" not in {s["name"] for s in find_all_skills(skip_disabled=True)}
+    assert "helper" not in {s["name"] for s in _list_all_skills()}
+    opted = {s["name"]: s for s in find_all_skills(skip_disabled=True, include_hidden_revoked=True)}
+    assert REASON in opted["helper"]["revoked"]
+
+    row = next(s for s in dashboard.get("/api/skills").json() if s["name"] == "helper")
+    assert row["enabled"] is False and REASON in row["description"]
+    out = StringIO()
+    cli_hub.do_list(console=Console(file=out, width=300))
+    assert REASON in out.getvalue()
+
+
 # ── Running chats and the next session ───────────────────────────────────────
 
 def _reply(tool_call=None):

@@ -55,10 +55,11 @@ def save_disabled_skills(config: dict, disabled: set[str], platform: Optional[st
 
 
 def _list_all_skills() -> list[dict]:
-    """Return all installed skills (ignoring disabled state)."""
+    """Return all installed skills (ignoring disabled state), minus revoked rows:
+    this feeds the enable/disable picker, and a revoked skill can never load."""
     try:
         from tools.skills_tool import find_all_skills
-        return find_all_skills(skip_disabled=True)
+        return [s for s in find_all_skills(skip_disabled=True) if not s.get("revoked")]
     except Exception:
         return []
 
