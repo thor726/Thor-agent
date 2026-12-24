@@ -57,9 +57,7 @@ export function FeaturedProviderRow({
             </span>
           )}
         </div>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          {t.onboarding.featuredPitch}
-        </p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">{t.onboarding.featuredPitch}</p>
       </div>
       <ChevronRight className="size-4 shrink-0 text-primary transition group-hover:translate-x-0.5" />
     </button>
@@ -146,9 +144,7 @@ export function ProviderRow({
       <div className="min-w-0">
         <div className="flex items-center gap-2">
           <span className="text-[length:var(--conversation-text-font-size)] font-semibold">
-            {!loggedIn && provider.sign_in_label
-                ? provider.sign_in_label
-                : providerTitle(provider)}
+            {!loggedIn && provider.sign_in_label ? provider.sign_in_label : providerTitle(provider)}
           </span>
           {loggedIn ? <ConnectedTag /> : null}
         </div>

@@ -120,7 +120,6 @@ describe('machine UI preferences sync', () => {
     expect(store.writes).toHaveLength(1)
   })
 
-
   it('shares the composer autopredict switch with every open window', async () => {
     const store = memoryStore(null)
 

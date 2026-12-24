@@ -37,9 +37,7 @@ let botMode = false
 vi.mock('@/hooks/use-media-query', () => ({ matchesQuery: () => false, useMediaQuery: () => narrow }))
 vi.mock('../chat/sidebar/use-fleet-roster', () => ({ useFleetRoster: () => {} }))
 vi.mock('../chat/sidebar/simplified-bot-chat-row', () => ({ useBotModeLoaded: () => botMode }))
-vi.mock('@/plugins/thor-bots/i18n', async original =>
-  (await import('@/test/bots-screen-mocks')).botsI18nMock(original)
-)
+vi.mock('@/plugins/thor-bots/i18n', async original => (await import('@/test/bots-screen-mocks')).botsI18nMock(original))
 const roster: { agents: SimplifiedAgent[]; owner: string | null } = { agents: [], owner: 'alpha' }
 
 const twoAgents: SimplifiedAgent[] = [

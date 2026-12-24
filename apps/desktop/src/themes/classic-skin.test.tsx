@@ -82,19 +82,22 @@ describe('Classic Thor is an explicit Desktop pick, never inferred from stock co
   it.each([
     ['display.skin: default', stockDefaultSkin],
     ['display.skin unset', null]
-  ])('a stock user (%s) with no Desktop pick paints Thor Forge on boot, connect and relaunch', async (_label, local) => {
-    let run = await launch(local)
-    expect(run.bootPaint).toBe('portal')
-    run.connect()
-    run.connect() // reconnect re-seed
-    expect(run.api.theme?.themeName).toBe('portal')
-    expect(paintedSkin()).toBe('portal')
+  ])(
+    'a stock user (%s) with no Desktop pick paints Thor Forge on boot, connect and relaunch',
+    async (_label, local) => {
+      let run = await launch(local)
+      expect(run.bootPaint).toBe('portal')
+      run.connect()
+      run.connect() // reconnect re-seed
+      expect(run.api.theme?.themeName).toBe('portal')
+      expect(paintedSkin()).toBe('portal')
 
-    run = await launch(local)
-    expect(run.bootPaint).toBe('portal')
-    run.connect()
-    expect(paintedSkin()).toBe('portal')
-  })
+      run = await launch(local)
+      expect(run.bootPaint).toBe('portal')
+      run.connect()
+      expect(paintedSkin()).toBe('portal')
+    }
+  )
 
   it('a Classic pick paints gold/navy (dark mode) and survives connect, reconnect and relaunch; a later Midnight Blue pick sticks', async () => {
     let run = await launch(stockDefaultSkin)

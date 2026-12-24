@@ -69,10 +69,7 @@ it("parks only a Cloud primary's cold start; a real failure keeps its reason and
 // against the machine the window is on now.
 it("a stale route's failure is never recorded against the current machine", () => {
   cloudPrimary()
-  notePrimaryDialOutcome(
-    new Error('This Thor Cloud machine is stopped. Start it in Thor Cloud, then try again.'),
-    null
-  )
+  notePrimaryDialOutcome(new Error('This Thor Cloud machine is stopped. Start it in Thor Cloud, then try again.'), null)
   expect($cloudDialFailures.get()['night-owl']).toBeUndefined()
 })
 

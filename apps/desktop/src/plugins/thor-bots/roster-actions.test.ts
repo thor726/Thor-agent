@@ -118,6 +118,7 @@ describe('the first poll only seeds watermarks', () => {
 describe('new activity after the seed', () => {
   it('seeds late gateway history, then tracks its canonical chat independently of newer side chats', async () => {
     const { trackInboundActivity } = await loadActions()
+
     const remote = (lastActive: number): RosterRow => ({
       name: 'research',
       connectionId: 'studio',
@@ -141,15 +142,18 @@ describe('new activity after the seed', () => {
 
   it('detects a whole remote turn between polls without replaying stale snapshots', async () => {
     const { trackInboundActivity } = await loadActions()
+
     const remote = (message_count: number): RosterRow => ({
       name: 'research',
       connectionId: 'studio',
       remoteSource: true,
       canonical_session: { id: 'root', resolved_id: 'tip', last_active: 100, message_count }
     })
+
     for (const count of [2, 4, 2, 4]) {
       trackInboundActivity([remote(count)])
     }
+
     expect(markUnreadMock.mock.calls).toEqual([['root', 'research', 'studio']])
   })
 
@@ -180,12 +184,14 @@ describe('new activity after the seed', () => {
 
   it.each([100, 300])('seeds history without live status before activating a gateway (side: %i)', async side => {
     const { trackInboundActivity } = await loadActions()
+
     const bot = {
       ...chatting('research', 200),
       connectionId: 'studio',
       sourceScoped: true,
       last_session: { id: 'side', last_active: side }
     }
+
     trackInboundActivity([{ ...bot, remoteSource: true, remoteTurn: 'unknown' }])
     trackInboundActivity([bot])
     expect(markUnreadMock).not.toHaveBeenCalled()
@@ -193,25 +199,32 @@ describe('new activity after the seed', () => {
     expect(markUnreadMock.mock.calls).toEqual([['side', 'research']])
   })
 
-  it.each(['background', 'focused', 'prompt', 'both'])('keeps a pending reply across gateway activation (%s)', async via => {
-    const { trackInboundActivity } = await loadActions()
-    trackInboundActivity([bot(2, true)])
-    trackInboundActivity([{ ...bot(3, true), remoteTurn: 'working' }])
-    if (via === 'focused') {
-      hostMock.setFocused('chat', { connectionId: 'studio', profile: 'research' })
-    } else if (via === 'prompt') {
-      trackInboundActivity([bot(3, false)])
-      expect(markUnreadMock).not.toHaveBeenCalled()
+  it.each(['background', 'focused', 'prompt', 'both'])(
+    'keeps a pending reply across gateway activation (%s)',
+    async via => {
+      const { trackInboundActivity } = await loadActions()
+      trackInboundActivity([bot(2, true)])
+      trackInboundActivity([{ ...bot(3, true), remoteTurn: 'working' }])
+
+      if (via === 'focused') {
+        hostMock.setFocused('chat', { connectionId: 'studio', profile: 'research' })
+      } else if (via === 'prompt') {
+        trackInboundActivity([bot(3, false)])
+        expect(markUnreadMock).not.toHaveBeenCalled()
+      }
+
+      trackInboundActivity([bot(4, false, via === 'both' ? 300 : 200)])
+      hostMock.setFocused('')
+      trackInboundActivity([bot(4, true)])
+      const expected = via === 'focused' ? [] : [['chat', 'research', 'studio']]
+
+      if (via === 'both') {
+        expected.unshift(['side', 'research'])
+      }
+
+      expect(markUnreadMock.mock.calls).toEqual(expected)
     }
-    trackInboundActivity([bot(4, false, via === 'both' ? 300 : 200)])
-    hostMock.setFocused('')
-    trackInboundActivity([bot(4, true)])
-    const expected = via === 'focused' ? [] : [['chat', 'research', 'studio']]
-    if (via === 'both') {
-      expected.unshift(['side', 'research'])
-    }
-    expect(markUnreadMock.mock.calls).toEqual(expected)
-  })
+  )
 
   it('uses the observed turn edge on peers without a message count', async () => {
     const { trackInboundActivity } = await loadActions()

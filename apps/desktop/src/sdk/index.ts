@@ -1975,7 +1975,12 @@ export { $botChatScopes, $botChatSessionIds, type SessionTileWorkspaceScope } fr
  *  the user opens the session, `forgetSessionUnread` drops it when the session
  *  is gone. Pass the owning profile — a hidden session has no row to read it
  *  from, and the persisted half is bucketed per profile. */
-export { ackStoredSessionId, forgetSessionUnread, markSessionUnreadFinished, setBotChatUnreadOwners } from '@/store/session-unread'
+export {
+  ackStoredSessionId,
+  forgetSessionUnread,
+  markSessionUnreadFinished,
+  setBotChatUnreadOwners
+} from '@/store/session-unread'
 export { usePortalShell } from '@/store/shell-variant'
 /** `sidebarNav.prefs`: hide / re-order the sidebar's nav rows by CONTRIBUTING a
  *  preference (union of hides, `capabilities` never hidden; the first order

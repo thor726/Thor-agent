@@ -262,7 +262,8 @@ function applyRowPinned(pinId: string, pinned: boolean, profile?: null | string,
 
 /** PATCH the flag, guarding reads against pages that predate the write. */
 function writePin(id: string, pinned: boolean, profile?: null | string, connectionId?: null | string): Promise<void> {
-  const ownerConnectionId = connectionId?.trim() || $connection.get()?.connectionId?.trim() || ambientOwnerConnectionId() || null
+  const ownerConnectionId =
+    connectionId?.trim() || $connection.get()?.connectionId?.trim() || ambientOwnerConnectionId() || null
   const resolvedProfile = normalizeProfileKey(profile || $activeGatewayProfile.get())
   $sessionPinWriteIntent.set({
     id,
@@ -275,9 +276,7 @@ function writePin(id: string, pinned: boolean, profile?: null | string, connecti
 
   const scopeConnectionId = connectionId?.trim() || $connection.get()?.connectionId?.trim() || ''
 
-  const scope = scopeConnectionId
-    ? { connectionId: scopeConnectionId, profile: resolvedProfile }
-    : profile
+  const scope = scopeConnectionId ? { connectionId: scopeConnectionId, profile: resolvedProfile } : profile
 
   return setSessionPinnedRemote(id, pinned, scope).then(
     () => {

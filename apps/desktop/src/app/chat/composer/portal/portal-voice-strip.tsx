@@ -138,11 +138,7 @@ export function PortalVoiceStrip({ connectionId, conversation, disabled, profile
   const agent = useAgentName(profile, connectionId)
   const speaking = conversation.status === 'speaking'
 
-  const label = conversation.muted
-    ? c.thorMuted(agent)
-    : speaking
-      ? c.thorTalking(agent)
-      : c.thorListening(agent)
+  const label = conversation.muted ? c.thorMuted(agent) : speaking ? c.thorTalking(agent) : c.thorListening(agent)
 
   return (
     <div
@@ -157,7 +153,12 @@ export function PortalVoiceStrip({ connectionId, conversation, disabled, profile
       <span className="portal-voice-status" data-slot="portal-voice-status">
         {label}
       </span>
-      <Tip delayDuration={PORTAL_TIP_DELAY} hoverable label={conversation.muted ? c.unmuteMic : c.muteMic} placement="control">
+      <Tip
+        delayDuration={PORTAL_TIP_DELAY}
+        hoverable
+        label={conversation.muted ? c.unmuteMic : c.muteMic}
+        placement="control"
+      >
         <Button
           aria-label={conversation.muted ? c.unmuteMic : c.muteMic}
           aria-pressed={conversation.muted}

@@ -25,7 +25,7 @@ export const esRedesign: RedesignOverlay = {
       disconnectBody:
         'Esto desconecta la cuenta para todos los agentes que usan la misma cuenta de Thor Labs, no solo para este agente. Puedes volver a conectarla cuando quieras.',
       rulesSignIn: 'Inicia sesión para cambiar lo que el agente puede hacer aquí.',
-      appSwitch: (name: string) => `El agente puede usar ${name}`,
+      appSwitch: (name: string) => `El agente puede usar ${name}`
     },
     accounts: {
       removeBody:
@@ -96,13 +96,13 @@ export const esRedesign: RedesignOverlay = {
         '/import instala un agente en la máquina conectada, que no es este equipo. Ejecuta `thor profile import <archive>` en esa máquina.',
       historyThor: 'Agente',
       checkpointsDisabled:
-        'Los puntos de control no están activados para este chat (configura checkpoints.enabled en config.yaml).',
+        'Los puntos de control no están activados para este chat (configura checkpoints.enabled en config.yaml).'
     },
     sessionCommands: {
       busy: (command: string) =>
         `chat ocupado — el agente sigue respondiendo. Detén primero la respuesta actual (botón Detener o Ctrl+C en una terminal) y luego ejecuta /${command}.`,
       busyCompressing: (command: string) =>
-        `chat ocupado — se está ejecutando un /compress; ejecuta /${command} cuando termine.`,
+        `chat ocupado — se está ejecutando un /compress; ejecuta /${command} cuando termine.`
     }
   },
   sendDiagnostics: {
@@ -427,7 +427,7 @@ export const esRedesign: RedesignOverlay = {
     changesApplyNewSessions: 'Los cambios se aplican a los chats nuevos.',
     appliesToNewSessions: name => `${name} se aplica a los chats nuevos.`,
     bulkUpdated: count =>
-      `${count === 1 ? 'Se actualizó' : 'Se actualizaron'} ${count} ${count === 1 ? 'elemento' : 'elementos'} para los chats nuevos.`,
+      `${count === 1 ? 'Se actualizó' : 'Se actualizaron'} ${count} ${count === 1 ? 'elemento' : 'elementos'} para los chats nuevos.`
   },
   gatewayGroupOpen: {
     lookupFailed: 'No se pudo encontrar este grupo en la máquina. Inténtalo de nuevo.'
@@ -542,8 +542,7 @@ export const esRedesign: RedesignOverlay = {
         'Esto instalará Thor localmente y luego abrirá un chat nuevo en este equipo. No se instala nada hasta que confirmes.'
     },
     remoteOverride: {
-      description:
-        'Los chats de este agente se ejecutarán en el Thor remoto que indiques, en lugar de en este equipo.',
+      description: 'Los chats de este agente se ejecutarán en el Thor remoto que indiques, en lugar de en este equipo.',
       collisionWarning: (label: string) =>
         `Ya existe una máquina llamada “${label}” en Configuración. Esta conexión del agente es independiente y no la cambiará.`,
       confirmTitle: '¿Conectar este agente a una máquina remota?',
@@ -555,8 +554,7 @@ export const esRedesign: RedesignOverlay = {
         `Los chats nuevos de ${profile} se ejecutarán en ${host}. Ese equipo ejecutará comandos y leerá archivos allí, no en este. Conéctate solo a una máquina de confianza.`
     },
     defaultProfile: 'Agente predeterminado',
-    defaultDescription:
-      'Se usa al abrir Thor y para los chats nuevos. Los chats existentes se quedan con sus agentes.',
+    defaultDescription: 'Se usa al abrir Thor y para los chats nuevos. Los chats existentes se quedan con sus agentes.',
     failedSetDefault: 'No se pudo establecer el agente predeterminado',
     noProfiles: 'Aún no hay agentes.',
     selectPrompt: 'Selecciona un agente para ver sus detalles.',
@@ -733,8 +731,7 @@ export const esRedesign: RedesignOverlay = {
     }
   },
   install: {
-    setupChoiceDesc:
-      'Conecta esta app con una máquina que ya ejecute Thor o instala Thor localmente en este equipo.',
+    setupChoiceDesc: 'Conecta esta app con una máquina que ya ejecute Thor o instala Thor localmente en este equipo.',
     remoteSetupDesc:
       'Introduce la URL de tu máquina. Thor Desktop detectará si necesita un token o iniciar sesión en el navegador.',
     remoteUrlTitle: 'URL de la máquina',
@@ -757,8 +754,7 @@ export const esRedesign: RedesignOverlay = {
       switchToMachine: 'Cambiar a esta máquina',
       restartBody: 'Las respuestas en curso en esta máquina se detendrán. Vuelve en unos segundos y se reconecta sola.'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: 'Máquina',
       gatewayReady: 'lista',
@@ -894,7 +890,7 @@ export const esRedesign: RedesignOverlay = {
     cwdStagedMessage: 'Reinicia el backend de escritorio para aplicar cambios de cwd a este chat activo.',
     sessionExported: 'Chat exportado',
     sessionExportFailed: 'No se pudo exportar el chat',
-    yoloSystem: active => `YOLO ${active ? 'activado' : 'desactivado'} para este chat`,
+    yoloSystem: active => `YOLO ${active ? 'activado' : 'desactivado'} para este chat`
   },
   tips: {
     items: {

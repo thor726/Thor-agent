@@ -972,6 +972,7 @@ export function TextInput({
 
     if (ownEcho || value === vRef.current) {
       syncLiveValue(liveValueTarget, vRef.current)
+
       return
     }
 

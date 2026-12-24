@@ -11,11 +11,7 @@ it('renders parent steps as links and the current page as plain text, separated 
 
   const { container } = render(
     <PageBreadcrumb
-      items={[
-        { label: 'Agents', onClick: openAgents },
-        { label: 'Thor', onClick: openAgent },
-        { label: 'Providers' }
-      ]}
+      items={[{ label: 'Agents', onClick: openAgents }, { label: 'Thor', onClick: openAgent }, { label: 'Providers' }]}
       label="Agents"
     />
   )

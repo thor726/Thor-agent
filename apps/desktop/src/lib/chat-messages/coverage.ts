@@ -69,15 +69,25 @@ export function sameToolCall(stored: ChatMessagePart, local: ChatMessagePart): b
 export function mergeProgress(saved: ChatMessage, live: ChatMessage): ChatMessage {
   const parts = [...saved.parts]
   let cursor = 0
+
   for (const part of live.parts) {
     if (part.type === 'tool-call') {
       const index = part.toolCallId
         ? parts.findIndex(p => sameToolCall(p, part))
-        : parts.findIndex((p, i) => i >= cursor && p.type === 'tool-call' && !p.toolCallId && p.toolName === part.toolName)
+        : parts.findIndex(
+            (p, i) => i >= cursor && p.type === 'tool-call' && !p.toolCallId && p.toolName === part.toolName
+          )
+
       const stub = parts[index]
+
       if (stub?.type === 'tool-call') {
         const completed = stub.result !== undefined && part.result === undefined ? stub : part
-        parts[index] = { ...stub, ...part, ...completed, args: Object.keys(part.args ?? {}).length ? part.args : stub.args }
+        parts[index] = {
+          ...stub,
+          ...part,
+          ...completed,
+          args: Object.keys(part.args ?? {}).length ? part.args : stub.args
+        }
         cursor = index + 1
       } else {
         cursor = parts.push(part)
@@ -86,25 +96,37 @@ export function mergeProgress(saved: ChatMessage, live: ChatMessage): ChatMessag
       cursor = mergeReasoning(parts, cursor, part)
     }
   }
+
   return { ...saved, parts }
 }
 
-function mergeReasoning(parts: ChatMessagePart[], cursor: number, part: Extract<ChatMessagePart, { type: 'reasoning' }>) {
+function mergeReasoning(
+  parts: ChatMessagePart[],
+  cursor: number,
+  part: Extract<ChatMessagePart, { type: 'reasoning' }>
+) {
   const incoming = normalizedText(part.text)
   let insert = cursor
+
   for (let i = cursor; i < parts.length && parts[i].type !== 'tool-call'; i++) {
     const existing = parts[i]
+
     if (existing.type !== 'reasoning') {
       continue
     }
+
     insert = i + 1
     const current = normalizedText(existing.text)
+
     if (existing.parentId === part.parentId && (current.startsWith(incoming) || incoming.startsWith(current))) {
       parts[i] = current.length >= incoming.length ? existing : part
+
       return insert
     }
   }
+
   parts.splice(insert, 0, part)
+
   return insert + 1
 }
 
@@ -112,13 +134,19 @@ function storedTailCoversPart(storedTail: ChatMessagePart[], part: ChatMessagePa
   if (part.type === 'text') {
     const text = normalizedText(part.text)
 
-    return Boolean(text) && storedTail.some(candidate => candidate.type === 'text' && normalizedText(candidate.text).startsWith(text))
+    return (
+      Boolean(text) &&
+      storedTail.some(candidate => candidate.type === 'text' && normalizedText(candidate.text).startsWith(text))
+    )
   }
 
   if (part.type === 'reasoning') {
     const text = normalizedText(part.text)
 
-    return Boolean(text) && storedTail.some(candidate => candidate.type === 'reasoning' && normalizedText(candidate.text) === text)
+    return (
+      Boolean(text) &&
+      storedTail.some(candidate => candidate.type === 'reasoning' && normalizedText(candidate.text) === text)
+    )
   }
 
   return false

@@ -55,4 +55,3 @@ export function sessionOwnerOpenable(storedSessionId: string, owner?: SessionPro
     normalizeProfileKey(route.profile) === normalizeProfileKey(owner.profile)
   )
 }
-

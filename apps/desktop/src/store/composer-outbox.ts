@@ -67,6 +67,7 @@ function write(key: string, entry: OutboxEntry | undefined): void {
   if (!entry) {
     deferredDrafts.delete(key)
   }
+
   submissionJournal.write(key, entry ? JSON.stringify(entry) : null)
 }
 
@@ -163,7 +164,10 @@ function orphanKeys(scope?: string): string[] {
 
     // A denied read is not evidence that an interrupted draft expired.
     const raw = submissionJournal.read(key)
-    if (raw === null) { continue }
+
+    if (raw === null) {
+      continue
+    }
     const entry = read(key, raw)
 
     if (!entry) {
@@ -275,6 +279,7 @@ export async function restoreInterruptedSend(
     }
 
     const deferred = deferredDrafts.get(key)
+
     if (read(key) && handlers.offer(entry.retry, deferred?.attachments ?? [], deferred?.replyTo)) {
       write(key, undefined)
       withdrawOnceListed(entry, handlers.withdraw)

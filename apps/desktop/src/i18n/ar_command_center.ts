@@ -205,7 +205,7 @@ export const arCommandCenter = {
       installedDetail: 'أدخل بيانات الاعتماد لربطها.',
       installFailed: (name: string) => `تعذّر تثبيت ${name}`,
       lazyOff: 'التثبيت التلقائي للإضافات متوقف (security.allow_lazy_installs)، لذا لا يثبّتها Thor من هنا.',
-      runCommand: 'ثبّتها من الطرفية:',
+      runCommand: 'ثبّتها من الطرفية:'
     },
     search: 'بحث',
     statusFilter: {
@@ -239,7 +239,8 @@ export const arCommandCenter = {
     relayLink: {
       title: 'Team Gateway',
       badge: 'لا حاجة لرمز بوت',
-      intro: (platform: string) => `يصل ${platform} إلى هذا الوكيل عبر بوت Thor المشترك. اربط حسابك في ${platform} ثم راسل البوت للتحدث مع وكيلك.`,
+      intro: (platform: string) =>
+        `يصل ${platform} إلى هذا الوكيل عبر بوت Thor المشترك. اربط حسابك في ${platform} ثم راسل البوت للتحدث مع وكيلك.`,
       link: (platform: string) => `ربط ${platform}`,
       linkAnother: (platform: string) => `ربط حساب ${platform} آخر`,
       linkedAccounts: 'الحسابات المرتبطة',
@@ -259,10 +260,12 @@ export const arCommandCenter = {
       refused: (platform: string) => `رفض ${platform} الربط. احصل على رمز جديد وحاول مرة أخرى.`,
       qrAlt: (platform: string) => `رمز QR لبوت ${platform} المشترك`,
       managed: 'تتم إدارته عبر Team Gateway',
-      managedNote: (platform: string) => `يتولى Team Gateway المراسلة في هذا المثيل، لذا يوقف البوابة الاتصال المباشر بـ ${platform} عند كل تشغيل. لتشغيله بجانب المرحّل، اضبط GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true في بيئة البوابة (الاتصال المباشر يمنع المثيل من التقلص إلى الصفر وقد يسلّم الرسائل مرتين).`,
+      managedNote: (platform: string) =>
+        `يتولى Team Gateway المراسلة في هذا المثيل، لذا يوقف البوابة الاتصال المباشر بـ ${platform} عند كل تشغيل. لتشغيله بجانب المرحّل، اضبط GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true في بيئة البوابة (الاتصال المباشر يمنع المثيل من التقلص إلى الصفر وقد يسلّم الرسائل مرتين).`,
       managedIntro: 'تُربط حسابات هذا الوكيل من ThorHub.',
       openPortal: 'اربط الحسابات في ThorHub',
-      noNewAccount: (platform: string) => `لم يعد الرمز نشطًا ولم يظهر حساب جديد. إذا لم يكن حسابك في ${platform} مدرجًا، فاحصل على رمز جديد وحاول مرة أخرى.`
+      noNewAccount: (platform: string) =>
+        `لم يعد الرمز نشطًا ولم يظهر حساب جديد. إذا لم يكن حسابك في ${platform} مدرجًا، فاحصل على رمز جديد وحاول مرة أخرى.`
     },
     telegramQr: {
       title: 'اختر طريقة ربط بوت Telegram',

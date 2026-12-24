@@ -51,7 +51,12 @@ vi.mock('@thor/plugin-sdk', async () => {
     usePluginI18n: () => translateBots
   }
 })
-vi.mock('./avatar', () => ({ avatarColor: () => '#888', botAppearance: () => ({}), BotBadge: () => null, BotFace: () => null }))
+vi.mock('./avatar', () => ({
+  avatarColor: () => '#888',
+  botAppearance: () => ({}),
+  BotBadge: () => null,
+  BotFace: () => null
+}))
 vi.mock('./group-chat-parts', () => ({
   GroupClarifyCard: () => null,
   GroupImageControls: () => null,

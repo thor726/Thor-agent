@@ -29,18 +29,8 @@ import { $overviewContributions } from '@/store/overview-contributions'
 import { closeOverviewPane, openOverviewPane, OVERVIEW_PANE_ID } from '@/store/overview-pane'
 import { $portalAgentAvatars } from '@/store/portal-agent-avatar'
 import { $profiles } from '@/store/profile'
-import {
-  clearApprovalRequest,
-  clearSecretRequest,
-  clearSudoRequest,
-  setApprovalRequest
-} from '@/store/prompts'
-import {
-  $gatewayState,
-  setActiveSessionId,
-  setSelectedStoredSessionId,
-  setSessions
-} from '@/store/session'
+import { clearApprovalRequest, clearSecretRequest, clearSudoRequest, setApprovalRequest } from '@/store/prompts'
+import { $gatewayState, setActiveSessionId, setSelectedStoredSessionId, setSessions } from '@/store/session'
 import { $lastApprovalContentPane } from '@/store/session-focus'
 import { $shellChoice } from '@/store/shell-variant'
 import { registerToolPanelPane, unregisterToolPanelPane } from '@/store/tool-panel-panes'
@@ -80,9 +70,7 @@ vi.mock('@/app/chat/sidebar/simplified-bot-chat-row', async original => ({
   ...(await original<object>()),
   useBotModeLoaded: () => screenPlugin.loaded
 }))
-vi.mock('@/plugins/thor-bots/i18n', async original =>
-  (await import('@/test/bots-screen-mocks')).botsI18nMock(original)
-)
+vi.mock('@/plugins/thor-bots/i18n', async original => (await import('@/test/bots-screen-mocks')).botsI18nMock(original))
 vi.mock('@/plugins/thor-bots/screen-portal', async original =>
   (await import('@/test/bots-screen-mocks')).screenPortalMock(original, screenPlugin)
 )
@@ -644,9 +632,13 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
 
     expect(container.querySelector('.portal-overview-status-dot')?.getAttribute('data-status')).toBe('working')
     expect(container.querySelector('.portal-overview-status-word')?.textContent).toBe('MA working')
-    expect(container.querySelector('[data-member-id="ma"] .portal-overview-row-meta')?.getAttribute('data-status-tone')).toBe('working')
+    expect(
+      container.querySelector('[data-member-id="ma"] .portal-overview-row-meta')?.getAttribute('data-status-tone')
+    ).toBe('working')
     expect(container.querySelector('[data-member-id="ma"] .portal-overview-row-meta')?.textContent).toBe('Working')
-    expect(container.querySelector('[data-member-id="mini"] .portal-overview-row-meta')?.getAttribute('data-status-tone')).toBe('offline')
+    expect(
+      container.querySelector('[data-member-id="mini"] .portal-overview-row-meta')?.getAttribute('data-status-tone')
+    ).toBe('offline')
     expect(container.querySelector('[data-member-id="mini"] .portal-overview-row-meta')?.textContent).toBe('Offline')
 
     // Once MA finishes, offline peer surfaces in the hero status line.
@@ -763,13 +755,23 @@ describe('OverviewPane in group chat mode (Figma 3175:11109)', () => {
     const groupA = makeGroup({
       key: 'canonical:local:default:room-a',
       paneId: 'plugin-workspace:thor-bots:group:room-a',
-      room: { members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')], name: 'Room A', revision: 1, room_id: 'room-a' }
+      room: {
+        members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')],
+        name: 'Room A',
+        revision: 1,
+        room_id: 'room-a'
+      }
     })
 
     const groupB = makeGroup({
       key: 'canonical:local:default:room-b',
       paneId: 'plugin-workspace:thor-bots:group:room-b',
-      room: { members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')], name: 'Room B', revision: 1, room_id: 'room-b' }
+      room: {
+        members: [makeMember('ma', 'MA'), makeMember('ada', 'Ada')],
+        name: 'Room B',
+        revision: 1,
+        room_id: 'room-b'
+      }
     })
 
     publishGroupOverview(groupA)

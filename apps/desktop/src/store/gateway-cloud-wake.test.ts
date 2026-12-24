@@ -180,8 +180,7 @@ it('a refusal at the ticket mint, after a cached descriptor, is the one sign-in 
   const { listenForCloudSignIn } = await import('@/lib/cloud-signin')
   const stop = listenForCloudSignIn(() => undefined)
 
-  const desktop = (window as unknown as { thorDesktop: { getGatewayWsUrlFor: ReturnType<typeof vi.fn> } })
-    .thorDesktop
+  const desktop = (window as unknown as { thorDesktop: { getGatewayWsUrlFor: ReturnType<typeof vi.fn> } }).thorDesktop
 
   desktop.getGatewayWsUrlFor.mockImplementation(async () =>
     unwrapCloudSignInIpc(cloudSignInIpcSentinel({ connectionId: 'owl', detail: 'x', reason: 'insufficient_scope' }))

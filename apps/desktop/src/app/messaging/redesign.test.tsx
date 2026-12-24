@@ -146,9 +146,7 @@ afterEach(() => {
 describe('Messaging redesign list', () => {
   it('renders Set up, Not set up and Available to install, hiding empty sections', async () => {
     getMessagingPlatforms.mockResolvedValue({
-      available: [
-        { ...createCatalog('feishu', 'Feishu'), badge: 'verified' as const }
-      ],
+      available: [{ ...createCatalog('feishu', 'Feishu'), badge: 'verified' as const }],
       platforms: [
         platform({ configured: true, enabled: true, id: 'telegram', name: 'Telegram', state: 'connected' }),
         platform({ id: 'matrix', name: 'Matrix' })
@@ -402,9 +400,7 @@ describe('Messaging redesign platform sheet', () => {
     await act(async () => {
       fireEvent.click(toggle)
     })
-    await waitFor(() =>
-      expect(updateMessagingPlatform).toHaveBeenCalledWith('telegram', { enabled: false }, 'default')
-    )
+    await waitFor(() => expect(updateMessagingPlatform).toHaveBeenCalledWith('telegram', { enabled: false }, 'default'))
 
     expect(screen.getByText('No changes to save')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Save changes' }).hasAttribute('disabled')).toBe(true)
@@ -442,9 +438,7 @@ describe('Messaging redesign platform sheet', () => {
   it('shows the restart banner inside the open sheet after a save the gateway could not apply', async () => {
     getMessagingPlatforms.mockResolvedValue({
       available: [],
-      platforms: [
-        platform({ configured: true, enabled: true, id: 'telegram', name: 'Telegram', state: 'connected' })
-      ]
+      platforms: [platform({ configured: true, enabled: true, id: 'telegram', name: 'Telegram', state: 'connected' })]
     })
 
     await renderMessaging('/connections?tab=messaging&platform=telegram')
@@ -455,9 +449,7 @@ describe('Messaging redesign platform sheet', () => {
       fireEvent.click(within(sheet).getByRole('switch', { name: 'Disable Telegram' }))
     })
 
-    await waitFor(() =>
-      expect(updateMessagingPlatform).toHaveBeenCalledWith('telegram', { enabled: false }, 'default')
-    )
+    await waitFor(() => expect(updateMessagingPlatform).toHaveBeenCalledWith('telegram', { enabled: false }, 'default'))
 
     expect(await within(sheet).findByText(/Saved\. Restart/)).toBeTruthy()
 
@@ -515,9 +507,7 @@ describe('Messaging redesign flows', () => {
       fireEvent.click(save)
     })
 
-    await waitFor(() =>
-      expect(applyTelegramOnboarding).toHaveBeenCalledWith('pair-1', ['8792111505'], 'default')
-    )
+    await waitFor(() => expect(applyTelegramOnboarding).toHaveBeenCalledWith('pair-1', ['8792111505'], 'default'))
     await waitFor(() => expect(watchGatewayRestartOutcome).toHaveBeenCalled())
   })
 

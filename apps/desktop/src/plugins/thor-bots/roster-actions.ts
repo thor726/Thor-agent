@@ -69,9 +69,11 @@ function ackBotCanonicalIds(bot: RosterRow, ids: readonly (null | string | undef
   for (const id of ids) {
     if (id && !seen.has(id)) {
       seen.add(id)
+
       if (connection) {
         ackStoredSessionId(id, profile, connection)
       }
+
       if (!bot.remoteSource) {
         ackStoredSessionId(id, profile)
       }
@@ -132,6 +134,7 @@ const liveTurns = new Map<string, { root: string; revision: number; polled: bool
 // older working poll cannot re-arm a turn we just watched finish.
 function predatesRead(bot: RosterRow) {
   const floor = Math.max(connectionRevision, readRevision.get(botUnreadKey(bot)) ?? 0)
+
   return bot.rosterRevision != null && bot.rosterRevision < floor
 }
 
@@ -142,16 +145,19 @@ async function observeLiveRead(bot: RosterRow, chat: CanonicalSession) {
   const flight: { poll?: RosterRow } = {}
   reading.set(key, flight)
   const observed = await readThrough(bot)
+
   if (reading.get(key) !== flight) {
     return
   }
 
   reading.delete(key)
+
   if (rosterWatermarks.get(key) !== before) {
     return
   }
 
   const tip = chat.resolved_id || chat.id
+
   if (tip && revision > (readRevision.get(key) ?? 0) && !liveTurns.has(key)) {
     // The socket already confirmed this finish. If the snapshot timed out,
     // remember the read until idle, not a guessed new message count. Any
@@ -165,6 +171,7 @@ async function observeLiveRead(bot: RosterRow, chat: CanonicalSession) {
       observeCanonical(key, observed.chat)
     }
   }
+
   if (flight.poll) {
     trackInboundActivity([flight.poll])
   }
@@ -176,12 +183,15 @@ export function bindRosterReads() {
   // Live events can precede the first hydrated roster after creation. Keep
   // the confirmed identity across missing metadata, never for navigation.
   const known = new Map<string, CanonicalSession>()
+
   const acknowledge = () => {
     const owners = []
+
     for (const bot of $lastRoster.get()) {
       const key = botUnreadKey(bot)
       const chat = known.get(key)
       const connectionId = botUnreadConnection(bot)
+
       if (!chat?.id || !connectionId) {
         continue
       }
@@ -190,23 +200,28 @@ export function bindRosterReads() {
       const focused = isActivitySessionFocused(bot, chat)
       const onRead = () => void observeLiveRead(bot, chat)
       const root = chat.id
+
       const onStart = () => {
         if (rosterWatermarks.get(key)?.pending?.read) {
           observePending(key, undefined)
         }
+
         liveTurns.set(key, { root, revision: advanceRosterRevision(), polled: false })
       }
+
       const consumePolledFinish = () => {
         const turn = liveTurns.get(key)
         liveTurns.delete(key)
 
         return turn?.root === root && turn.polled
       }
+
       const onRotate = (tip: string) => {
         readRevision.set(key, advanceRosterRevision())
         known.set(key, { id: chat.id, resolved_id: tip })
         acknowledge()
       }
+
       owners.push({
         connectionId,
         profile,
@@ -219,18 +234,23 @@ export function bindRosterReads() {
         onRead,
         onRotate
       })
+
       if (focused) {
         ackStoredSessionId(chat.id, profile, connectionId)
       }
     }
+
     setBotChatUnreadOwners(owners)
   }
+
   // Switching query keys can replay a cached draft. It may paint while the
   // new request runs, but it can't erase a newer chat identity or read.
   const stopConnection = host.state.connectionId.listen(() => {
     connectionRevision = advanceRosterRevision()
   })
+
   const stopOwner = host.state.focusedSessionOwner?.listen?.(acknowledge)
+
   const stopRoster = $lastRoster.subscribe(rows => {
     for (const bot of rows) {
       if (unavailableSource(bot) || predatesRead(bot)) {
@@ -238,6 +258,7 @@ export function bindRosterReads() {
       }
 
       const key = botUnreadKey(bot)
+
       if (bot.canonical_session === null) {
         known.delete(key)
         liveTurns.delete(key)
@@ -246,8 +267,10 @@ export function bindRosterReads() {
         known.set(key, { id, resolved_id })
       }
     }
+
     acknowledge()
   })
+
   const stopOpen = $openBotChat.listen(open => {
     if (open?.openedRegistryId) {
       const key = open.unreadKey ?? open.key
@@ -303,12 +326,14 @@ function isActivityOnScreen(
 // jump, e.g. tool rows. Without counts we only have the next idle edge.
 function reconcilesRead(previous: RosterWatermark | undefined, tip: string, count?: number) {
   const pending = previous?.pending
+
   if (!pending?.read || pending.tip !== tip) {
     return false
   }
 
   const prior = previous?.canonical
   const baseline = prior === null ? 0 : prior?.count
+
   if (count == null || baseline == null || (prior && prior.tip !== tip)) {
     return true
   }
@@ -333,6 +358,7 @@ function observeCanonical(key: string, chat: CanonicalSession | null | undefined
 
   const count = chat?.message_count
   const priorCount = before?.tip === tip ? before.count : undefined
+
   if (priorCount != null && count != null) {
     rosterWatermarks.set(key, { lastActive, canonical: { tip, at, count: Math.max(priorCount, count) } })
 
@@ -356,6 +382,7 @@ function observePending(key: string, pending: RosterWatermark['pending'], lastAc
 
 function recordPolledFinish(bot: RosterRow) {
   const turn = liveTurns.get(botUnreadKey(bot))
+
   if (
     turn &&
     turn.root === bot.canonical_session?.id &&
@@ -377,6 +404,7 @@ function advancedActivity(bot: RosterRow, key: string) {
   const chat = bot.canonical_session
   const tip = chat?.resolved_id || chat?.id
   const lastActive = Math.max(sideAt, chat?.last_active || 0)
+
   if (bot.remoteSource && (chat === undefined || bot.remoteTurn === 'unknown')) {
     if (lastActive) {
       observePending(key, prev?.pending, lastActive)
@@ -411,9 +439,11 @@ function countAdvanced(before: RosterWatermark | undefined, tip: string, count?:
 // deliverable on leaving until the focused transcript covers this sample.
 function deferFocusedRefresh(bot: RosterRow, chat: CanonicalSession, before?: RosterWatermark) {
   const tip = chat.resolved_id || chat.id
+
   if (!before || !bot.route || !tip || !countAdvanced(before, tip, chat.message_count)) {
     return false
   }
+
   if (reconcilesRead(before, tip, chat.message_count) || !isActivitySessionFocused(bot, chat)) {
     return false
   }
@@ -432,11 +462,13 @@ function deferFocusedRefresh(bot: RosterRow, chat: CanonicalSession, before?: Ro
 function waitForPaint(bot: RosterRow, chat: CanonicalSession, focused: () => boolean) {
   const id = chat.resolved_id || chat.id
   const count = chat.live_message_count ?? chat.message_count
+
   if (!id || !count) {
     return false
   }
 
   const owner = { connectionId: botUnreadConnection(bot), profile: botUnreadProfile(bot), id }
+
   return waitForBotChatReply(owner, count, focused, DEFAULT_SESSION_HYDRATION_TIMEOUT_MS)
 }
 
@@ -444,6 +476,7 @@ async function refreshObservedChat(bot: RosterRow, chat: CanonicalSession, befor
   const key = botUnreadKey(bot)
   const tip = chat.resolved_id || chat.id
   const count = chat.message_count
+
   if (!tip || !count || (before.refreshing?.tip === tip && before.refreshing.count === count)) {
     return
   }
@@ -451,6 +484,7 @@ async function refreshObservedChat(bot: RosterRow, chat: CanonicalSession, befor
   const turn = liveTurns.get(key)
   const generation = getBotOpenGeneration()
   const refresh = refreshOpenBotChat(bot)
+
   if (!refresh) {
     return
   }
@@ -463,11 +497,13 @@ async function refreshObservedChat(bot: RosterRow, chat: CanonicalSession, befor
   // A newer count, read or working edge supersedes this attempt. On a
   // timeout leave the same count eligible for the next regular refresh.
   const current = rosterWatermarks.get(key)
+
   if (current?.refreshing !== sample) {
     return
   }
 
   current.refreshing = undefined
+
   if (
     opened &&
     opened.openedId === tip &&
@@ -486,6 +522,7 @@ async function refreshObservedChat(bot: RosterRow, chat: CanonicalSession, befor
 // the owner, off the paint path. A read, live finish or newer poll wins.
 async function confirmActiveTurn(bot: RosterRow, key: string, chat: CanonicalSession, tip: string) {
   const turn = liveTurns.get(key)
+
   if (!bot.route || unavailableSource(bot) || (turn && (bot.rosterRevision ?? Infinity) < turn.revision)) {
     return
   }
@@ -493,11 +530,13 @@ async function confirmActiveTurn(bot: RosterRow, key: string, chat: CanonicalSes
   const before = rosterWatermarks.get(key)!
   confirming.set(key, before)
   const { canonical_session: latest, remoteTurn } = await readPolledChat(bot, bot.route, chat, true)
+
   if (confirming.get(key) !== before) {
     return
   }
 
   confirming.delete(key)
+
   if (rosterWatermarks.get(key) !== before || liveTurns.get(key) !== turn || reading.has(key) || predatesRead(bot)) {
     return
   }
@@ -520,6 +559,7 @@ async function confirmActiveTurn(bot: RosterRow, key: string, chat: CanonicalSes
 function deferCanonicalTurn(bot: RosterRow, key: string, lastActive: number, prev: RosterWatermark | undefined) {
   const chat = bot.canonical_session
   const tip = chat?.resolved_id || chat?.id
+
   if (!chat || !tip) {
     return false
   }
@@ -531,6 +571,7 @@ function deferCanonicalTurn(bot: RosterRow, key: string, lastActive: number, pre
   const turn = liveTurns.get(key)
   const live = turn && turn.root === chat.id && !turn.polled
   const prompt = prev?.pending?.tip === tip ? prev.pending : undefined
+
   if (!live && !prompt && !countAdvanced(prev, tip, chat.message_count)) {
     return false
   }
@@ -551,19 +592,23 @@ function finishedActivity(bot: RosterRow, key: string, lastActive: number, prev:
   const activity = bot.remoteSource ? chat : botActivitySession(bot)
   const visibleAdvance = !bot.remoteSource && prev && (activity?.last_active || 0) > prev.lastActive
   const pending = prev?.pending
+
   if (deferCanonicalTurn(bot, key, lastActive, prev)) {
     return visibleAdvance && activity !== chat ? activity : null
   }
 
   const canonicalAdvanced = observeCanonical(key, chat, lastActive)
+
   if (canonicalAdvanced && (bot.remoteSource || pending)) {
     recordPolledFinish(bot)
+
     if (visibleAdvance && activity && activity !== chat) {
       notifyActivity(bot, key, activity)
     }
 
     return chat
   }
+
   if (!visibleAdvance || (pending?.read && activity === chat && pending.tip === activitySessionId(activity))) {
     lastToastedPreview.set(key, (activity?.preview || '').trim())
 
@@ -581,12 +626,15 @@ export function trackInboundActivity(roster: RosterRow[]) {
     if (predatesRead(bot)) {
       continue
     }
+
     const key = botUnreadKey(bot)
     // A retained or unreachable row supersedes the check, not the watermark.
     confirming.delete(key)
     const flight = reading.get(key)
+
     if (flight) {
       flight.poll = bot
+
       continue
     }
 
@@ -600,6 +648,7 @@ export function trackInboundActivity(roster: RosterRow[]) {
 
 function notifyActivity(bot: RosterRow, key: string, activity: NonNullable<ReturnType<typeof botActivitySession>>) {
   const canonical = activity === bot.canonical_session
+
   if (isActivityOnScreen(bot, activity, canonical)) {
     if (canonical) {
       void refreshOpenBotChat(bot)
@@ -611,8 +660,10 @@ function notifyActivity(bot: RosterRow, key: string, activity: NonNullable<Retur
   // Compression rotates Bot Chat's tip. Use the root for its dot, but never
   // attribute an advance in a visible side session to that hidden chat.
   const id = activitySessionId(activity)
+
   if (id) {
     const connection = canonical && botUnreadConnection(bot)
+
     if (connection) {
       markSessionUnreadFinished(activity.id || id, botUnreadProfile(bot), connection)
     } else {
@@ -623,11 +674,13 @@ function notifyActivity(bot: RosterRow, key: string, activity: NonNullable<Retur
   // Hidden bots accumulate silently. Deduplicate toasts, not unread marks.
   const preview = (activity.preview || '').trim()
   const meta = botRosterMeta(bot, $botMeta.get())
+
   if (meta?.hidden || lastToastedPreview.get(key) === preview) {
     return
   }
 
   lastToastedPreview.set(key, preview)
+
   if ($activityToasts.get()) {
     const label = displayName(bot, meta)
     const inbound = /^Message from/i.test(preview)
@@ -646,6 +699,7 @@ async function frontedReplyVisible(bot: RosterRow, chat: CanonicalSession, openi
   const before = rosterWatermarks.get(key)
   const focused = () => openingStillCurrent() && isActivitySessionFocused(bot, chat)
   const painted = await waitForPaint(bot, chat, focused)
+
   return painted && focused() && rosterWatermarks.get(key) === before
 }
 
@@ -656,6 +710,7 @@ async function openAndObserve(bot: RosterRow, generation: number, intent: BotCha
   const key = botUnreadKey(bot)
   const turn = liveTurns.get(key)
   const observed = await readThrough(bot, Boolean(turn && !turn.polled))
+
   if (!openingStillCurrent()) {
     return null
   }
@@ -664,6 +719,7 @@ async function openAndObserve(bot: RosterRow, generation: number, intent: BotCha
     bot,
     intent === 'fronted' ? { background: true, openingStillCurrent } : { intent, openingStillCurrent }
   )
+
   if (
     opened &&
     openingStillCurrent() &&
@@ -677,11 +733,14 @@ async function openAndObserve(bot: RosterRow, generation: number, intent: BotCha
     } else {
       if (intent === 'fronted' && observed.chat.message_count) {
         const visible = await frontedReplyVisible(bot, observed.chat, openingStillCurrent)
+
         if (!visible || liveTurns.get(key) !== turn) {
           return opened
         }
       }
+
       observeCanonical(key, observed.chat)
+
       if (turn && turn === liveTurns.get(key) && turn.root === opened.registryId) {
         turn.polled = true
       }
@@ -716,9 +775,11 @@ function refreshOpenBotChat(bot: RosterRow, { allowWhileBusy = false }: { allowW
   // Only a user open can read through a newer snapshot. An automatic
   // refresh may be a no-op if another tab takes focus during the request.
   const generation = getBotOpenGeneration()
+
   const refresh = allowWhileBusy
     ? openAndObserve(bot, generation, 'fronted')
     : openBotCanonicalChat(bot, { background: true, openingStillCurrent: () => generation === getBotOpenGeneration() })
+
   return refresh.catch(() => null)
 }
 

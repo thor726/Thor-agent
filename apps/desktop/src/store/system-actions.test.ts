@@ -151,9 +151,7 @@ describe('runGatewayRestart during the restart window (#123111)', () => {
 
     const req = Object.assign(
       vi.fn(async (_method: string, params?: Record<string, unknown>) =>
-        params?.action === 'toggle'
-          ? { ok: true, restart_required: true, plugin: demoRow }
-          : { plugins: [demoRow] }
+        params?.action === 'toggle' ? { ok: true, restart_required: true, plugin: demoRow } : { plugins: [demoRow] }
       ),
       { ownerKey: undefined }
     )

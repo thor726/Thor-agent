@@ -440,7 +440,8 @@ export const en: Translations = {
     },
     configIssues: {
       title: 'Problems in config.yaml',
-      message: count => `Thor found ${count} problem${count === 1 ? '' : 's'} in config.yaml. Those settings may be ignored until they are fixed.`
+      message: count =>
+        `Thor found ${count} problem${count === 1 ? '' : 's'} in config.yaml. Those settings may be ignored until they are fixed.`
     },
     errors: {
       elevenLabsNeedsKey: 'Voice input needs an ElevenLabs key. Add one in Settings → Keys.',
@@ -943,8 +944,7 @@ export const en: Translations = {
         'This Thor version can’t edit saved items yet. Update Thor, or delete this item and add it again.',
       otpField: 'Authenticator key',
       otpPlaceholder: 'Base32 secret or otpauth:// link',
-      otpHint:
-        'The "setup key" the site shows when you enable 2FA. With it saved, Thor generates the codes itself.',
+      otpHint: 'The "setup key" the site shows when you enable 2FA. With it saved, Thor generates the codes itself.',
       twoFactorBadge: '2FA auto',
       deleteTitle: 'Delete this item?',
       deleteDescription: label => `"${label}" will be removed. This cannot be undone.`,
@@ -1283,8 +1283,7 @@ export const en: Translations = {
         'Allow Thor in System Settings → Privacy & Security → Input Monitoring, then retry. This gesture does not record keystrokes or capture your screen.',
       unavailable:
         'The HUD gesture helper could not start or stopped unexpectedly. Retry, or restart Thor. The existing HUD shortcut still works inside Thor.',
-      missingHelper:
-        'This Thor installation is missing the HUD gesture helper. Update or reinstall Thor, then retry.',
+      missingHelper: 'This Thor installation is missing the HUD gesture helper. Update or reinstall Thor, then retry.',
       unsupportedSession:
         'This desktop session does not support global modifier taps. Linux requires X11; Wayland is not supported.'
     },
@@ -1344,8 +1343,7 @@ export const en: Translations = {
     // v2 multi-connection registry: Settings → Gateways.
     connections: {
       title: 'Registered gateways',
-      intro:
-        'Manage this device and every Thor gateway it can reach through remote, SSH, or Cloud connections.',
+      intro: 'Manage this device and every Thor gateway it can reach through remote, SSH, or Cloud connections.',
       stagedNote:
         'Every gateway stays connected. Profiles, chats, messaging, and cron jobs stay with their gateway, and Sessions can show all of them at once.',
       launchModeTitle: 'At startup, return to Sessions on the last-used gateway',
@@ -1373,8 +1371,7 @@ export const en: Translations = {
       updateAllDone: 'Updates dispatched',
       updateAllFailed: 'Update fan-out failed',
       updateAllConfirmTitle: 'Update Thor everywhere?',
-      updateAllConfirmDesc:
-        'Thor updates and restarts on each of these. Turns running on them stop until it is back.',
+      updateAllConfirmDesc: 'Thor updates and restarts on each of these. Turns running on them stop until it is back.',
       updateSkippedCloud: 'Managed by Thor Cloud',
       updateSkippedTargetChanged: 'Not updated: it now points at a different address than the one you confirmed',
       kindLocal: 'Local',
@@ -1551,7 +1548,7 @@ export const en: Translations = {
       empty: 'Nothing configured in this category yet.',
       customTitle: 'Custom Keys',
       customHint:
-        'Environment variables in .env that Thor doesn\'t define itself. Use them for skills, scripts, MCP servers or your own tools.',
+        "Environment variables in .env that Thor doesn't define itself. Use them for skills, scripts, MCP servers or your own tools.",
       addCustomKey: 'Add a custom key',
       customKeyName: 'Variable name',
       customKeyNamePlaceholder: 'e.g. MY_SERVICE_API_KEY',
@@ -1939,12 +1936,13 @@ export const en: Translations = {
       removedMessage: provider => `${provider} was removed.`,
       revokeFailedTitle: 'Local credentials removed — remote revocation failed',
       revokeFailedMessage: provider => `Local sign-in for ${provider} was removed, but remote revocation failed.`,
-      revokeFailedMessageWithUrl: (provider, url) => `Local sign-in for ${provider} was removed, but remote revocation failed. Revoke access at ${url}.`,
+      revokeFailedMessageWithUrl: (provider, url) =>
+        `Local sign-in for ${provider} was removed, but remote revocation failed. Revoke access at ${url}.`,
       manageConnections: 'Manage connected apps',
       signOutLocal: 'Sign out on this device',
       disconnectAccount: 'Disconnect account',
       signOutConfirm: 'Other devices signed in to this account stay connected.',
-      disconnectConfirm: 'This revokes Thor\' access with the provider and removes credentials on this device.',
+      disconnectConfirm: "This revokes Thor' access with the provider and removes credentials on this device.",
       failedRemove: provider => `Could not remove ${provider}`,
       noProviderKeys: 'No provider API keys available.',
       searchKeys: 'Search providers…',
@@ -2574,7 +2572,8 @@ export const en: Translations = {
       backup: 'Create backup',
       backupDesc: 'Zip config, memories, skills, and sessions',
       debugShare: 'Debug share',
-      debugShareDesc: 'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
+      debugShareDesc:
+        'Upload a summary (versions, config keys, error counts; no log text), get a shareable link (auto-deletes in 6h)',
       debugShareConfirm: 'Upload debug report to a public paste?',
       debugShareConfirmDesc:
         'Uploads a summary to a public paste service: Thor, Python and OS versions, connected platform and toolset names, config key names (no values) and warning/error counts. It contains no log lines or message text. Pastes auto-delete after 6 hours; if paste.rs is unreachable, the dpaste.com fallback keeps them public for 1 day and they cannot be deleted early.',
@@ -2628,15 +2627,17 @@ export const en: Translations = {
       sectionTitle: 'Available to install',
       badges: { official: 'Official', verified: 'Verified' },
       notInstalled: 'Not installed',
-      intro: (name: string) => `${name} is a plugin from the Thor catalog. Install turns it on, then you can enter its credentials here.`,
+      intro: (name: string) =>
+        `${name} is a plugin from the Thor catalog. Install turns it on, then you can enter its credentials here.`,
       disclosure: 'Disclosure:',
       install: 'Install',
       installing: 'Installing…',
       installed: (name: string) => `${name} installed`,
       installedDetail: 'Enter its credentials to connect it.',
       installFailed: (name: string) => `Could not install ${name}`,
-      lazyOff: 'Automatic plugin installs are off (security.allow_lazy_installs), so Thor does not install it from here.',
-      runCommand: 'Install it from a terminal:',
+      lazyOff:
+        'Automatic plugin installs are off (security.allow_lazy_installs), so Thor does not install it from here.',
+      runCommand: 'Install it from a terminal:'
     },
     search: 'Search messaging...',
     statusFilter: {
@@ -2749,7 +2750,8 @@ export const en: Translations = {
       refused: (platform: string) => `${platform} refused the link. Get a new code and try again.`,
       qrAlt: (platform: string) => `QR code for the shared ${platform} bot`,
       managed: 'Managed by Team Gateway',
-      managedNote: (platform: string) => `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
+      managedNote: (platform: string) =>
+        `Team Gateway carries messaging on this deployment, so the gateway turns the direct ${platform} connection off at every start. To run it alongside the relay, set GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in the gateway's environment (a direct connection keeps the instance from scaling to zero and can deliver messages twice).`,
       managedIntro: "This agent's accounts are linked from Thor Market.",
       openPortal: 'Link accounts in Thor Market',
       noNewAccount: (platform: string) =>
@@ -2919,7 +2921,8 @@ export const en: Translations = {
     fieldDeliver: 'Deliver to',
     fieldDeliverOnly: 'Deliver payload only',
     fieldSignature: 'Signature',
-    fieldSignatureHint: 'The only signature scheme this route accepts. GitHub, GitLab and Linear deliveries need their own pin.',
+    fieldSignatureHint:
+      'The only signature scheme this route accepts. GitHub, GitLab and Linear deliveries need their own pin.',
     signatureOptions: {
       generic: 'Generic (timestamped)',
       github: 'GitHub',
@@ -3620,7 +3623,8 @@ export const en: Translations = {
       '/usage': 'Show token usage and rate limits; `reset` redeems a banked Codex limit reset',
       '/platform': 'Pause, resume, or list a failing gateway platform',
       '/version': 'Show Thor Agent version',
-      '/debug': 'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
+      '/debug':
+        'Debug report (versions, config keys, error counts; no log text): shows the privacy notice; /debug upload shares links',
       '/model': 'Switch the model for this session'
     },
     hotkeyDescs: {
@@ -3990,8 +3994,7 @@ export const en: Translations = {
     errorTitle: 'Update didn’t finish',
     errorBody: 'No worries — nothing was lost. You can try again now.',
     blockerTitle: 'Close local previews to update Thor?',
-    blockerBody:
-      'Thor needs to stop these local previews before updating. This will not modify or delete your files.',
+    blockerBody: 'Thor needs to stop these local previews before updating. This will not modify or delete your files.',
     foreignBlockerTitle: 'Close other processes to update Thor',
     foreignBlockerBody:
       'Thor can’t safely close these processes automatically. Close the app, terminal, or service that owns each one, then try the update again.',
@@ -4095,8 +4098,7 @@ export const en: Translations = {
     installTo: 'Will install to',
     retryAfterRun: 'I’ve run it -- retry',
     setupChoiceTitle: 'Set up Thor Desktop',
-    setupChoiceDesc:
-      'Connect this app to a Thor gateway you already run, or install Thor locally on this computer.',
+    setupChoiceDesc: 'Connect this app to a Thor gateway you already run, or install Thor locally on this computer.',
     setupChoiceDescLocal: 'Install Thor on this computer, or connect to a Thor gateway you already run.',
     connectExistingTitle: 'Connect to existing Thor',
     connectExistingShort: 'Connect existing',
@@ -4219,12 +4221,13 @@ export const en: Translations = {
         `Lots of people are getting started right now, so Thor will try again in ${wait}. Signing in is free and skips the wait.`,
       unreachable:
         "Thor couldn't reach the Thor Labs service. Check your internet connection, then tap Try again. Or connect another provider for now.",
-      serverError: 'The Thor Labs service had a hiccup. Tap Try again in a moment, or connect another provider for now.',
+      serverError:
+        'The Thor Labs service had a hiccup. Tap Try again in a moment, or connect another provider for now.',
       powRequired:
         "The Thor Labs server asked for a proof of work, but that isn't implemented in your Agent yet. Sign in or create a free Thor Labs account to continue.",
-      locked: "This session can't continue without signing in. Sign in or create a free Thor Labs account to keep going.",
-      generic:
-        "Thor couldn't set up free access without signing in. Signing in is free, or connect another provider.",
+      locked:
+        "This session can't continue without signing in. Sign in or create a free Thor Labs account to keep going.",
+      generic: "Thor couldn't set up free access without signing in. Signing in is free, or connect another provider.",
       signInBelow: 'Signing in is free. Pick Thor Labs below.',
       tryAgain: 'Try again',
       retrying: 'Trying again…'
@@ -4536,8 +4539,8 @@ export const en: Translations = {
     terminalCloseAll: 'Close all',
     terminalNewOn: 'New terminal on…',
     terminalGatewayRemoved: 'Removed gateway',
-    terminalGatewayRemovedBody: 'The gateway this terminal ran on was removed, so it can\'t reopen. Close this tab.',
-    terminalGatewayNoShellBody: 'This gateway has no shell access, so this terminal can\'t reopen. Close this tab.',
+    terminalGatewayRemovedBody: "The gateway this terminal ran on was removed, so it can't reopen. Close this tab.",
+    terminalGatewayNoShellBody: "This gateway has no shell access, so this terminal can't reopen. Close this tab.",
     terminalDisconnectedBody: 'Terminal disconnected. Press Enter to start a new shell; scrollback is preserved.',
     terminalDropUploadFailed: name => `Could not upload ${name}`,
     terminalDropTooLargeTitle: 'Too large to upload',
@@ -5164,8 +5167,7 @@ export const en: Translations = {
     toolsKeys: 'Keys that let your agents use outside tools, like web search or voice.',
     mainModel: 'The model new chats start with, and how hard it thinks.',
     behavior: 'How your agents talk to you and what they show in a chat.',
-    projectsDiscovery:
-      'Where your agents work on this computer, and which folders Thor checks for projects.'
+    projectsDiscovery: 'Where your agents work on this computer, and which folders Thor checks for projects.'
   },
 
   errors: {

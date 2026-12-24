@@ -126,10 +126,7 @@ export function CatalogFilterBar(props: CatalogFilterBarProps) {
     : props.facets.categories.length
 
   const activeCount =
-    categoryCount +
-    props.facets.sources.length +
-    props.facets.tags.length +
-    Number(props.facets.updatesOnly)
+    categoryCount + props.facets.sources.length + props.facets.tags.length + Number(props.facets.updatesOnly)
 
   return (
     <div className="catalog-filter-bar" data-catalog-filters>

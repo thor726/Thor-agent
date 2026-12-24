@@ -86,8 +86,7 @@ function recorded(requests: RecordedRequest[], url: URL, init?: RequestInit): bo
   return background
 }
 
-const relayedBackground = (path: string, background: boolean) =>
-  background && path.startsWith('/thor/api/relay/mini/')
+const relayedBackground = (path: string, background: boolean) => background && path.startsWith('/thor/api/relay/mini/')
 
 /**
  * The serving gateway at /thor, whose machine saved Mini; answers by path and records every
@@ -674,9 +673,9 @@ describe('a Webapp on a machine with saved gateway connections', () => {
 
     // The store's redial after this gateway restarted (wake: false): refused without minting the
     // socket's relay ticket, so the relay never mints the machine's ws-ticket that would wake it.
-    await expect(desktop.getGatewayWsUrlFor!({ connectionId: 'mini', profile: 'default', wake: false })).rejects.toThrow(
-      CloudMachineAsleepError
-    )
+    await expect(
+      desktop.getGatewayWsUrlFor!({ connectionId: 'mini', profile: 'default', wake: false })
+    ).rejects.toThrow(CloudMachineAsleepError)
     expect(relayTickets()).toBe(0)
     // The user's open (wake: true) dials it.
     await expect(
@@ -1244,9 +1243,7 @@ describe('saved SSH machines in the Webapp', () => {
     // Partial per-profile secondary scan errors are tagged with the failing gateway's
     // `connection_id` so carry-forward preserves only that gateway's failed profile while
     // healthy sibling profiles on the same gateway remain covered.
-    expect(sidebar.recents.errors).toEqual([
-      { connection_id: 'mini', error: 'database is locked', profile: 'agent-a' }
-    ])
+    expect(sidebar.recents.errors).toEqual([{ connection_id: 'mini', error: 'database is locked', profile: 'agent-a' }])
     expect(sidebar.recents.profiles_failed).toBeUndefined()
     expect(sidebar.errors).toEqual([])
   })
@@ -1861,7 +1858,11 @@ describe('saved SSH machines in the Webapp', () => {
         cron: { sessions: [] },
         errors: [],
         messaging: { sessions: [], total: 0 },
-        recents: { profile_totals: { default: 1 }, sessions: [{ id, last_active: lastActive, profile: 'default' }], total: 1 }
+        recents: {
+          profile_totals: { default: 1 },
+          sessions: [{ id, last_active: lastActive, profile: 'default' }],
+          total: 1
+        }
       })
 
     window.history.replaceState(null, '', '/thor/?win=secondary&connectionId=mini&profile=default')

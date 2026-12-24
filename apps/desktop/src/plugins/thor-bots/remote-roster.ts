@@ -61,8 +61,13 @@ function readyRemote(row: RosterRow) {
 
 // Reuse the inventory socket. A host-scoped gateway can answer for a sibling
 // by profile; a legacy peer may lack the method or know only its own sessions.
-async function readTurn(route: ProfileRoute, profile: string, chat: CanonicalSession): Promise<RosterRow['remoteTurn']> {
+async function readTurn(
+  route: ProfileRoute,
+  profile: string,
+  chat: CanonicalSession
+): Promise<RosterRow['remoteTurn']> {
   const live = await readRemote<LiveSessions>(route, 'session.active_list', { profile })
+
   if (!Array.isArray(live?.sessions)) {
     return 'unknown'
   }
@@ -70,7 +75,8 @@ async function readTurn(route: ProfileRoute, profile: string, chat: CanonicalSes
   // active_list reports the logical owner across resets. Older peers can
   // report its current segment instead. Both ids come from profiles.list's
   // receipt-backed lookup; only the segment owns the transcript count.
-  const find = (id?: string) => id ? live.sessions?.find(session => (session?.session_key || session?.id) === id) : undefined
+  const find = (id?: string) =>
+    id ? live.sessions?.find(session => (session?.session_key || session?.id) === id) : undefined
   const owner = find(chat.id)
   const entry = !owner || owner.status === 'idle' ? find(chat.resolved_id) : owner
 
@@ -118,13 +124,16 @@ export async function readThrough(bot: RosterRow, checkLiveTurn = false) {
   }
 
   const snapshot = await readRemote<RemoteRosterSnapshot>(bot.route, 'profiles.list', {})
+
   // A transport failure tells us nothing about a live read. A successful
   // snapshot that no longer identifies this chat must invalidate it.
   if (!snapshot) {
     return undefined
   }
+
   const chat = ownerProfile(bot, snapshot)?.canonical_session
   const tip = chat?.resolved_id || chat?.id
+
   if (!chat || !tip) {
     return null
   }
@@ -151,12 +160,14 @@ export async function readPolledChat(row: RosterRow, route: ProfileRoute, chat: 
   const tip = chat.resolved_id || chat.id
   const profile = botUnreadProfile(row)
   const turn = tip ? await readTurn(route, profile, chat) : 'unknown'
+
   if (!tip || turn || !reconcile || chat.message_count == null) {
     return { canonical_session: chat, remoteTurn: turn }
   }
 
   const snapshot = await readRemote<RemoteRosterSnapshot>(route, 'profiles.list', {})
   const latest = ownerProfile(row, snapshot)?.canonical_session
+
   if (
     !latest ||
     (latest.resolved_id || latest.id) !== tip ||
@@ -185,6 +196,7 @@ export async function hydrateRemoteRoster(rows: RosterRow[], checkOwner: () => v
   }
 
   const revision = rosterRevision
+
   const snapshots = new Map(
     [...routes].map(([id, route]) => [id, readRemote<RemoteRosterSnapshot>(route, 'profiles.list', {})])
   )
@@ -209,11 +221,13 @@ export async function hydrateRemoteRoster(rows: RosterRow[], checkOwner: () => v
       const { canonical_session, last_session, worker_session } = remote
 
       const prior = rosterWatermarks.get(botUnreadKey(row))
+
       const changed =
         prior &&
         (prior.pending ||
           prior.canonical?.tip !== (canonical_session?.resolved_id || canonical_session?.id) ||
           prior.canonical?.count !== canonical_session?.message_count)
+
       const observed = canonical_session
         ? await readPolledChat(row, route, canonical_session, Boolean(changed))
         : { canonical_session, remoteTurn: undefined }

@@ -1001,7 +1001,13 @@ export function useMainApp(gw: GatewayClient) {
       openBacktrack: () => slashRef.current('/rewind', undefined, false),
       sys
     },
-    composer: { actions: composerActions, liveInputRef, refs: composerRefs, state: composerState, suggestion: promptSuggestion },
+    composer: {
+      actions: composerActions,
+      liveInputRef,
+      refs: composerRefs,
+      state: composerState,
+      suggestion: promptSuggestion
+    },
     gateway,
     terminal: { hasSelection, scrollRef, scrollWithSelection, selection, stdout },
     voice: {
