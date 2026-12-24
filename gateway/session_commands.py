@@ -242,16 +242,20 @@ def _skill_directive(name, arg, route):
     from agent.i18n import t
     from agent.skill_commands import (
         build_skill_invocation_message, build_stacked_skill_invocation_message, describe_skill_invocation,
-        get_interactive_skill_commands, resolve_slash_key, split_stacked_skill_commands,
+        get_interactive_skill_commands, resolve_slash_key, revoked_command_notice, split_stacked_skill_commands,
     )
     skills = get_interactive_skill_commands()
     key = resolve_slash_key(name, skills)
     if key is None:
+        if notice := revoked_command_notice(name):
+            return {'type': 'exec', 'output': notice}
         raise RuntimeStoreError('unsupported_command')
     extra, instruction = split_stacked_skill_commands(arg, interactive=True)
     stacked = build_stacked_skill_invocation_message([key, *extra], instruction, task_id=route) if extra else None
     message = stacked[0] if stacked else build_skill_invocation_message(key, arg, task_id=route)
     if not message:
+        if notice := revoked_command_notice(name):
+            return {'type': 'exec', 'output': notice}
         raise RuntimeStoreError('command_unavailable')
     missing = stacked[2] if stacked else []
     return {'type': 'skill', 'name': ', '.join(stacked[1]) if stacked else skills[key]['name'], 'message': message,

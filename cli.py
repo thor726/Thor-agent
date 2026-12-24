@@ -738,6 +738,7 @@ def _session_skill_commands(cli) -> dict:
 
 
 build_skill_invocation_message = _lazy_shim("agent.skill_commands", "build_skill_invocation_message")
+revoked_command_notice = _lazy_shim("agent.skill_commands", "revoked_command_notice")
 build_preloaded_skills_prompt = _lazy_shim("agent.skill_commands", "build_preloaded_skills_prompt")
 
 
@@ -1345,7 +1346,9 @@ class ThorCLI(CLIBacktrackMixin, CLIInitMixin, CLITuiRuntimeMixin, CLIProcessNot
         if msg:
             self._queue_loaded_skills(msg, _t("cli.skills.loading_skill", name=skill_info['name']), None)
         else:
-            ChatConsole().print(f"[bold red]{_t('cli.skills.skill_load_failed', command=base_cmd)}[/]")
+            from rich.markup import escape
+            reason = revoked_command_notice(base_cmd) or _t('cli.skills.skill_load_failed', command=base_cmd)
+            ChatConsole().print(f"[bold red]{escape(reason)}[/]")
 
     def _expand_slash_prefix(self, cmd_original: str, cmd_lower: str, skill_commands, skill_bundles) -> bool:
         """Unique-prefix expansion against built-in COMMANDS + skill commands/bundles (agrees with tab-completion)."""
@@ -1353,6 +1356,8 @@ class ThorCLI(CLIBacktrackMixin, CLIInitMixin, CLITuiRuntimeMixin, CLIProcessNot
         typed_base = cmd_lower.split()[0]
         all_known = set(COMMANDS) | set(skill_commands) | set(skill_bundles)
         matches = [c for c in all_known if c.startswith(typed_base)]
+        if typed_base not in all_known and revoked_command_notice(typed_base):
+            matches = []  # the notice below, not a longer command that starts the same way
         if len(matches) > 1:
             if typed_base in matches:
                 matches = [typed_base]

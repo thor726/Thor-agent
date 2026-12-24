@@ -13,6 +13,7 @@ from thor_constants import display_thor_home
 from agent.prompt_cache_boundary import register_stable_prefix
 from agent.skill_preprocessing import load_skills_config as _load_skills_config, preprocess_skill_content
 from agent.skill_utils import AMBIGUOUS_SKILL_PREFIX
+from tools.skill_revocation import REVOKED_SKILL_PREFIX, installed_notices
 
 logger = logging.getLogger(__name__)
 
@@ -332,7 +333,10 @@ def _load_skill_payload(skill_identifier: str, task_id: str | None = None) -> tu
 
 def ambiguous_skill_label(identifier: str, payload: dict) -> Optional[str]:
     """``Ambiguous skill name X: use one of <paths>`` when a failed skill_view *payload* is a same-tier
-    name collision, else None — so preload/cron say why instead of "Unknown"/"not found"."""
+    name collision, the refusal when it is a revoked skill, else None — so preload/cron say why instead of
+    "Unknown"/"not found"."""
+    if isinstance(payload, dict) and payload.get("revoked"):
+        return payload["error"]
     load_names = payload.get("load_names") if isinstance(payload, dict) else None
     return f"{AMBIGUOUS_SKILL_PREFIX}{identifier}: use one of {', '.join(load_names)}" if load_names else None
 
@@ -348,12 +352,36 @@ def _missing_skill_label(identifier: str) -> str:
     return ambiguous_skill_label(identifier, payload) or identifier
 
 
+def revoked_command_notices() -> dict[str, str]:
+    """``{"/command": why it will not load}`` for every installed skill that was revoked, under its folder's
+    name and its declared one, unless a skill that is not revoked declares that name."""
+    from tools.skills_tool import _declared_skill_name, _skill_catalog, _skills_dir
+    revoked = installed_notices(_skills_dir().parent)
+    if not revoked:
+        return {}
+    live = {slugify_skill_name(str(row["name"]))
+            for row in _skill_catalog(skip_disabled=True, include_hidden=True) if not row["revoked"]}
+    notices: dict[str, str] = {}
+    for path, notice in revoked.items():
+        for name in (path.name, _declared_skill_name(path / "SKILL.md")):
+            if (slug := slugify_skill_name(str(name or ""))) and slug not in live:
+                notices.setdefault(f"/{slug}", notice)
+    return notices
+
+
+def revoked_command_notice(command: str) -> str:
+    """Why ``/command`` has no skill behind it when it names an installed skill that was revoked, else ``""``.
+    The whole name must match (``_`` as ``-``): a partial one still completes to another command."""
+    typed = command.lstrip("/").split(" ", 1)[0].lower().replace("_", "-")
+    return revoked_command_notices().get(f"/{typed}", "")
+
+
 def format_missing_skills(missing: list[str]) -> str:
     """One error line for unresolved preload identifiers: ambiguous ones keep their own wording,
     the rest are reported as ``Unknown skill(s): ...``."""
-    ambiguous = [m for m in missing if m.startswith(AMBIGUOUS_SKILL_PREFIX)]
-    unknown = [m for m in missing if m not in ambiguous]
-    return "; ".join(ambiguous + ([f"Unknown skill(s): {', '.join(unknown)}"] if unknown else []))
+    explained = [m for m in missing if m.startswith((AMBIGUOUS_SKILL_PREFIX, REVOKED_SKILL_PREFIX))]
+    unknown = [m for m in missing if m not in explained]
+    return "; ".join(explained + ([f"Unknown skill(s): {', '.join(unknown)}"] if unknown else []))
 
 
 def _inject_skill_config(loaded_skill: dict[str, Any], parts: list[str]) -> None:

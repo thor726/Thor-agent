@@ -23,6 +23,7 @@ import re
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from collections.abc import Callable
 from typing import Any, Dict, List, Optional
 
 import thor_yaml as yaml
@@ -50,7 +51,7 @@ _MAX_LIVE_BYTES = 16 * 1024 * 1024
 # The docs host 301s the document to GitHub Pages. A redirect anywhere else (or to plain http) is
 # refused: the document names the repo + sha every catalog install clones, so its integrity rests on
 # HTTPS to hosts Thor Labs publishes to, and an open redirect must not extend that trust to a third host.
-_LIVE_CATALOG_HOSTS = frozenset({"raw.githubusercontent.com"})
+_LIVE_CATALOG_HOSTS = frozenset({"raw.githubusercontent.com", "docs.thoragent.web.id"})
 _MAX_LIVE_REDIRECTS = 5
 
 _SHA_RE = re.compile(r"^[0-9a-f]{40}$")
@@ -442,11 +443,36 @@ def _stale_live_cache(cache: Path) -> Optional[dict[str, Any]]:
 
 
 def _download_live_catalog(httpx: Any) -> bytes:
-    """Body of :data:`LIVE_CATALOG_URL`, following redirects only onto :data:`_LIVE_CATALOG_HOSTS`
-    over HTTPS and refusing a decoded body past :data:`_MAX_LIVE_BYTES` (see :func:`_read_capped`)."""
-    url = LIVE_CATALOG_URL
+    return download_published_json(httpx, (LIVE_CATALOG_URL,), lambda body: None, _REQUEST_TIMEOUT * 6)
+
+
+def download_published_json(httpx: Any, urls: tuple[str, ...], check: Callable[[bytes], None],
+                            budget_seconds: float) -> bytes:
+    """Body of the first of *urls* that answers with a document *check* accepts, following redirects only
+    onto :data:`_LIVE_CATALOG_HOSTS` over HTTPS and refusing a decoded body past :data:`_MAX_LIVE_BYTES`
+    (see :func:`_read_capped`). The whole download, every URL and redirect included, has
+    *budget_seconds*: httpx's timeout bounds each read, so a body trickling in under
+    it would otherwise hold the caller for minutes."""
+    deadline = time.monotonic() + budget_seconds
+    failure: Exception = ValueError("live catalog: no URL configured")
+    for url in urls:
+        try:
+            body = _download_from(httpx, url, deadline, budget_seconds)
+            check(body)
+            return body
+        except Exception as exc:  # a mirror answering badly must not stop the next URL being tried
+            logger.debug("Published JSON: %s failed: %s", url, exc)
+            failure = exc
+    raise failure
+
+
+def _download_from(httpx: Any, url: str, deadline: float, budget_seconds: float) -> bytes:
     for _hop in range(_MAX_LIVE_REDIRECTS + 1):
-        with httpx.stream("GET", url, headers={"Accept-Encoding": "gzip"}, timeout=_REQUEST_TIMEOUT,
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:  # no further URL or redirect once the time is used up
+            raise TimeoutError(f"live catalog download exceeded {budget_seconds:g}s")
+        timeout = min(_REQUEST_TIMEOUT, remaining)
+        with httpx.stream("GET", url, headers={"Accept-Encoding": "gzip"}, timeout=timeout,
                           follow_redirects=False) as resp:
             if resp.next_request is not None:
                 target = resp.next_request.url
@@ -455,11 +481,11 @@ def _download_live_catalog(httpx: Any) -> bytes:
                 url = str(target)
                 continue
             resp.raise_for_status()
-            return _read_capped(resp)
+            return _read_capped(resp, deadline, budget_seconds)
     raise ValueError("live catalog: too many redirects")
 
 
-def _read_capped(resp: Any) -> bytes:
+def _read_capped(resp: Any, deadline: float = 0.0, budget_seconds: float = 0.0) -> bytes:
     """Read the body while holding at most :data:`_MAX_LIVE_BYTES` (+1) decoded bytes in memory.
 
     httpx's own decoder (``iter_bytes``) inflates each wire chunk whole and chains stacked
@@ -474,6 +500,9 @@ def _read_capped(resp: Any) -> bytes:
     inflate = zlib.decompressobj(16 + zlib.MAX_WBITS) if encoding == "gzip" else None
     body = bytearray()
     raw_len = 0
+    late = f"live catalog download exceeded {budget_seconds:g}s"
+    if time.monotonic() > deadline:
+        raise TimeoutError(late)
     for chunk in resp.iter_raw():
         raw_len += len(chunk)
         if inflate is None:
@@ -483,6 +512,10 @@ def _read_capped(resp: Any) -> bytes:
             chunk = inflate.unconsumed_tail
         if len(body) > _MAX_LIVE_BYTES or raw_len > _MAX_LIVE_BYTES:
             raise ValueError("live catalog payload too large")
+        if deadline and time.monotonic() > deadline:
+            raise TimeoutError(f"live catalog download exceeded {budget_seconds:g}s")
+    if deadline and time.monotonic() > deadline:  # the end of the body arrived late
+        raise TimeoutError(f"live catalog download exceeded {budget_seconds:g}s")
     if inflate is not None and not inflate.eof:
         raise ValueError("live catalog: truncated gzip body")
     return bytes(body)

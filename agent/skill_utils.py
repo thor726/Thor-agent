@@ -893,13 +893,26 @@ def is_skill_description_truncated_for_prompt(frontmatter: dict[str, Any], limit
     return len(_normalize_skill_description(frontmatter)) > max_len
 
 
+def prune_enclosing_link_dirs(root: str, dirs: list[str], base: Path) -> list[str]:
+    """*dirs* without links back to an enclosing directory, which would walk the tree forever."""
+    enclosing = {os.path.realpath(str(base)),
+                 os.path.realpath(os.path.dirname(os.path.abspath(str(base))))}
+    rel = os.path.relpath(root, str(base))
+    if rel != ".":
+        parts = rel.split(os.sep)
+        enclosing.update(os.path.realpath(os.path.join(str(base), *parts[:i + 1]))
+                         for i in range(len(parts)))
+    return [d for d in dirs if os.path.realpath(os.path.join(root, d)) not in enclosing]
+
+
 def iter_skill_index_files(skills_dir: Path, filename: str):
     """Walk skills_dir yielding sorted paths matching *filename*; prunes
     EXCLUDED_SKILL_DIRS and support dirs of skill roots."""
     matches: list[str] = []
     for root, dirs, files in os.walk(str(skills_dir), followlinks=True):
         has_skill_md = "SKILL.md" in files
-        dirs[:] = [d for d in dirs if d not in EXCLUDED_SKILL_DIRS and not (has_skill_md and d in SKILL_SUPPORT_DIRS)]
+        dirs[:] = prune_enclosing_link_dirs(root, [d for d in dirs if d not in EXCLUDED_SKILL_DIRS
+                   and not (has_skill_md and d in SKILL_SUPPORT_DIRS)], skills_dir)
         if filename in files:
             matches.append(os.path.join(root, filename))
     yield from map(Path, sorted(matches))

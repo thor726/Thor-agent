@@ -21,7 +21,7 @@ See also:
 
 Each installable card on the public [Skills Hub](/skills) has an **Install in Thor**
 button. It opens Thor Desktop with a URL-encoded, source-qualified skill target:
-`official/...` for optional skills, `clawhub/...` for ClawHub, and an explicit
+`official/...` for optional skills and an explicit
 repository path for bundled skills rather than an ambiguous bare name. The card's
 CLI command uses the same target:
 
@@ -712,9 +712,9 @@ all refuse to change it, in every kind of session; your own edits still work. Se
 
 ## Skills Hub
 
-Browse, search, install, and manage skills from online registries, `skills.sh`, direct well-known skill endpoints, and official optional skills.
+Browse, search, install, and manage skills from online registries, direct well-known skill endpoints, and official optional skills. Thor no longer searches or installs from skills.sh or ClawHub: neither registry vets what it lists. Copies already installed stay on disk and are no longer updated.
 
-Unfiltered searches (CLI, TUI, and the dashboard) are answered from a cached centralized index that covers the external registries. That index is rebuilt periodically, so when it has no match for your query Thor also asks `skills.sh`, ClawHub, LobeHub and well-known endpoints directly — a skill published minutes ago still shows up. That extra pass gets at most 8 seconds of the search budget, so a slow registry cannot turn a miss into a long wait. Custom GitHub taps are not part of that fallback (search them with `--source github`, or via the index once it catches up), and provider filters such as `--source nvidia` do not trigger it (those registries carry no provider data).
+Unfiltered searches (CLI, TUI, and the dashboard) are answered from a cached centralized index that covers the external registries. That index is rebuilt periodically, so when it has no match for your query Thor also asks LobeHub and well-known endpoints directly — a skill published minutes ago still shows up. That extra pass gets at most 8 seconds of the search budget, so a slow registry cannot turn a miss into a long wait. Custom GitHub taps are not part of that fallback (search them with `--source github`, or via the index once it catches up), and provider filters such as `--source nvidia` do not trigger it (those registries carry no provider data).
 
 ### Common commands
 
@@ -722,12 +722,10 @@ Unfiltered searches (CLI, TUI, and the dashboard) are answered from a cached cen
 thor skills browse                              # Browse all hub skills (official first)
 thor skills browse --source official            # Browse only official optional skills
 thor skills search kubernetes                   # Search all sources
-thor skills search react --source skills-sh     # Search the skills.sh directory
 thor skills search https://mintlify.com/docs --source well-known
 thor skills inspect openai/skills/k8s           # Preview before installing
 thor skills install openai/skills/k8s           # Install with security scan
 thor skills install official/security/1password
-thor skills install skills-sh/vercel-labs/json-render/json-render-react --force
 thor skills install well-known:https://mintlify.com/docs/.well-known/skills/mintlify
 thor skills install https://sharethis.chat/SKILL.md              # Direct URL (+ referenced support files)
 thor skills install https://example.com/SKILL.md --name my-skill # Override name when frontmatter has none
@@ -743,16 +741,19 @@ thor skills snapshot export setup.json          # Export skill config
 thor skills tap add myorg/skills-repo           # Add a custom GitHub source
 ```
 
+### Revoked skills
+
+A reviewed list of skills found to be malicious is refused at install, update, and load, matched by source repository or content hash, never by name. `--force` and `--yes` do not override it. A revoked skill already installed stays on disk but no longer loads; a new session says why, what to do, and how to remove it. The list ships with Thor and refreshes online, so a new entry reaches installed clients without an update.
+
 ### Supported hub sources
 
 | Source | Example | Notes |
 |--------|---------|-------|
 | `official` | `official/security/1password` | Optional skills shipped with Thor. |
-| `skills-sh` | `skills-sh/vercel-labs/agent-skills/vercel-react-best-practices` | Searchable via `thor skills search <query> --source skills-sh`. Thor resolves alias-style skills when the skills.sh slug differs from the repo folder. |
 | `well-known` | `well-known:https://mintlify.com/docs/.well-known/skills/mintlify` | Skills served directly from `/.well-known/skills/index.json` on a website. Search using the site or docs URL. |
 | `url` | `https://sharethis.chat/SKILL.md` | Direct HTTP(S) URL to `SKILL.md` plus explicitly referenced support files. Name resolution: frontmatter → URL slug → interactive prompt → `--name` flag. |
 | `github` | `openai/skills/k8s` | Direct GitHub repo/path installs and custom taps. |
-| `clawhub`, `lobehub`, `browse-sh` | Source-specific identifiers | Community or marketplace integrations. |
+| `lobehub`, `browse-sh` | Source-specific identifiers | Community or marketplace integrations. |
 
 ### Integrated hubs and registries
 
@@ -771,22 +772,7 @@ thor skills browse --source official
 thor skills install official/security/1password
 ```
 
-#### 2. skills.sh (`skills-sh`)
-
-This is Vercel's public skills directory. Thor can search it directly, inspect skill detail pages, resolve alias-style slugs, and install from the underlying source repo.
-
-- Directory: [skills.sh](https://skills.sh/)
-- CLI/tooling repo: [vercel-labs/skills](https://github.com/vercel-labs/skills)
-- Official Vercel skills repo: [vercel-labs/agent-skills](https://github.com/vercel-labs/agent-skills)
-- Example:
-
-```bash
-thor skills search react --source skills-sh
-thor skills inspect skills-sh/vercel-labs/json-render/json-render-react
-thor skills install skills-sh/vercel-labs/json-render/json-render-react --force
-```
-
-#### 3. Well-known skill endpoints (`well-known`)
+#### 2. Well-known skill endpoints (`well-known`)
 
 This is URL-based discovery from sites that publish `/.well-known/skills/index.json`. It is not a single centralized hub — it is a web discovery convention.
 
@@ -800,7 +786,7 @@ thor skills inspect well-known:https://mintlify.com/docs/.well-known/skills/mint
 thor skills install well-known:https://mintlify.com/docs/.well-known/skills/mintlify
 ```
 
-#### 4. Direct GitHub skills (`github`)
+#### 3. Direct GitHub skills (`github`)
 
 Thor can install directly from GitHub repositories and GitHub-based taps. This is useful when you already know the repo/path or want to add your own custom source repo.
 
@@ -839,14 +825,7 @@ categorization, no Thor-side changes required.
 }
 ```
 
-#### 5. ClawHub (`clawhub`)
-
-A third-party skills marketplace integrated as a community source.
-
-- Site: [clawhub.ai](https://clawhub.ai/)
-- Thor source id: `clawhub`
-
-#### 6. LobeHub (`lobehub`)
+#### 4. LobeHub (`lobehub`)
 
 Thor can search and convert agent entries from LobeHub's public catalog into installable Thor skills.
 
@@ -855,7 +834,7 @@ Thor can search and convert agent entries from LobeHub's public catalog into ins
 - Backing repo: [lobehub/lobe-chat-agents](https://github.com/lobehub/lobe-chat-agents)
 - Thor source id: `lobehub`
 
-#### 7. browse.sh (`browse-sh`)
+#### 5. browse.sh (`browse-sh`)
 
 Thor integrates with [browse.sh](https://browse.sh), Browserbase's catalog of 200+ site-specific browser-automation SKILL.md files (Airbnb, Amazon, arXiv, 12306.cn, Etsy, Xero, and many more). Each skill describes how to drive one website end-to-end and is suitable for use with Thor' browser tools and any browser-automation skills you already have installed.
 
@@ -872,7 +851,7 @@ thor skills install browse-sh/airbnb.com/search-listings-ddgioa
 
 Identifiers use the form `browse-sh/<hostname>/<task-id>` and match the slug exposed by the browse.sh catalog. Content is resolved through the per-skill detail endpoint (`/api/skills/<slug>` → `skillMdUrl`), not through the catalog's GitHub `sourceUrl`.
 
-#### 8. Direct URL (`url`)
+#### 6. Direct URL (`url`)
 
 Install `SKILL.md` directly from any HTTP(S) URL — useful when an author hosts a skill on their own site (no hub listing, no GitHub path to type). Thor also fetches explicitly referenced files under `references/`, `templates/`, `scripts/`, `assets/`, and `examples/`, then scans and installs the complete bundle.
 
@@ -907,7 +886,6 @@ All hub-installed skills go through a **security scanner** that checks for data 
 
 `thor skills inspect ...` now also surfaces upstream metadata when available:
 - repo URL
-- skills.sh detail page URL
 - install command
 - weekly installs
 - upstream security audit statuses
@@ -916,7 +894,7 @@ All hub-installed skills go through a **security scanner** that checks for data 
 Use `--force` when you have reviewed a third-party skill and want to override a non-dangerous policy block:
 
 ```bash
-thor skills install skills-sh/anthropics/skills/pdf --force
+thor skills install anthropics/skills/pdf --force
 ```
 
 Important behavior:

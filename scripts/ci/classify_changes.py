@@ -112,7 +112,8 @@ _DOCKER_META = ("docker/", ".hadolint.yaml", "Dockerfile", ".dockerignore") # do
 _DOCKER_LINT = "scripts/ci/lint_docker.sh"
 _NIX_PATHS = ("nix/",) # nix files
 _NIX_FILES = {"flake.nix", "flake.lock"} # base nix files
-_SITE = ("website/", "skills/", "optional-skills/")  # docs site + skill pages
+# The revoked skills list is published as a docs feed, so its change runs the site lane.
+_SITE = ("website/", "skills/", "optional-skills/", "thor_cli/data/revoked-skills.json")  # docs site + skill pages
 # CI configuration outside .github/: workflows run their commands as just recipes
 # through this wrapper, so a change here can break any lane, as a workflow edit can.
 _CI_CONFIG_FILES = {"justfile", "scripts/thor-python"}

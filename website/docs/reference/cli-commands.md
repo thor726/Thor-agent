@@ -1469,12 +1469,9 @@ Common examples:
 ```bash
 thor skills browse
 thor skills browse --source official
-thor skills search react --source skills-sh
 thor skills search https://mintlify.com/docs --source well-known
 thor skills inspect official/security/1password
-thor skills inspect skills-sh/vercel-labs/json-render/json-render-react
 thor skills install official/mcp/fastmcp
-thor skills install skills-sh/anthropics/skills/pdf --force
 thor skills install https://sharethis.chat/SKILL.md                     # Direct URL (+ referenced support files)
 thor skills install https://example.com/SKILL.md --name my-skill        # Override name when frontmatter has none
 thor skills check
@@ -1490,7 +1487,7 @@ thor skills opt-in --sync            # undo: remove marker and re-seed now
 Notes:
 - `--force` can override non-dangerous policy blocks for third-party/community skills.
 - `--force` does not override a `dangerous` scan verdict.
-- `--source skills-sh` searches the public `skills.sh` directory.
+- Thor no longer searches or installs from skills.sh or ClawHub.
 - `--source well-known` lets you point Thor at a site exposing `/.well-known/skills/index.json`.
 - `--source browse-sh` searches [browse.sh](https://browse.sh)'s catalog of 200+ site-specific browser-automation skills. Identifiers look like `browse-sh/airbnb.com/search-listings-ddgioa`.
 - Passing an `http(s)://…/*.md` URL installs `SKILL.md` plus explicitly referenced files under `references/`, `templates/`, `scripts/`, `assets/`, and `examples/`. When frontmatter has no `name:` and the URL slug isn't a valid identifier, an interactive terminal prompts for a name; non-interactive surfaces (`/skills install` inside the TUI, gateway platforms) require `--name <x>` instead.

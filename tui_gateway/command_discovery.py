@@ -203,6 +203,13 @@ def _catalog_skills(cat: _Catalog, skills: dict[str, dict], module_loader) -> st
     return "; ".join(filter(None, map(collision_note, names)))
 
 
+def _revoked_skill_notices(live: set[str], module_loader) -> dict[str, str]:
+    """``{"/command": reason}`` for revoked installed skills whose command nothing *live*, nor a bundle, owns."""
+    taken = live | set(module_loader("agent.skill_bundles").get_skill_bundles())
+    notices = module_loader("agent.skill_commands").revoked_command_notices()
+    return {name: notice for name, notice in notices.items() if name not in taken}
+
+
 def command_catalog(load_cfg=None, module_loader=import_module, scope=None) -> dict:
     """Registry-backed slash metadata, categorized, no aliases. Discovery failures land in ``warning``
     (skills' message wins, then quick commands', then plugins'); only with no failure does it carry
@@ -220,6 +227,7 @@ def command_catalog(load_cfg=None, module_loader=import_module, scope=None) -> d
     cat = _Catalog()
     _catalog_registry(cat, module_loader)
     warning = plugin_error = ""
+    revoked: dict[str, str] = {}
     skills: dict[str, dict] = {}
     # Each loader is a degrade boundary: user config, third-party plugin registration and skill
     # files can raise anything, and one failing source must never blank the whole palette.
@@ -238,6 +246,7 @@ def command_catalog(load_cfg=None, module_loader=import_module, scope=None) -> d
         try:
             collision_note = _catalog_skills(cat, skills, module_loader)  # always runs: skills must list even when a loader failed
             warning = warning or collision_note
+            revoked = _revoked_skill_notices({*cat.canon, *skills}, module_loader)
         except Exception as e:
             logger.debug("skill discovery failed", exc_info=True)
             warning = f"skill discovery unavailable: {e}"
@@ -248,7 +257,8 @@ def command_catalog(load_cfg=None, module_loader=import_module, scope=None) -> d
         "categories": [{"name": c, "pairs": rows} for c, rows in cat.cat_map.items()],
         "skills": skills, "skill_count": len(skills), "warning": warning, "plugin_discovery_error": plugin_error,
         "plugin_commands": cat.plugin_commands,
-        "retired": module_loader("thor_cli.commands").retired_command_notices()}
+        # A revoked skill's command answers its reason the same way, so it never widens into another command.
+        "retired": {**revoked, **module_loader("thor_cli.commands").retired_command_notices()}}
 
 
 def slash_completions(text: str = "", scope=None) -> dict:
