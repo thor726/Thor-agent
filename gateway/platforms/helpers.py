@@ -504,7 +504,9 @@ def _read_or_create_log_hash_salt(home: Path) -> bytes:
                 os.link(temporary, path)
             except FileExistsError:
                 data = path.read_bytes()
-            except OSError:  # no hard links (Android SELinux, exFAT): exclusive create, first wins
+            except (OSError, AttributeError):
+                # No hard links: Android SELinux/exFAT refuse, and Termux Python
+                # has no os.link at all. Exclusive create, first wins.
                 data = _create_log_hash_salt_exclusive(path, data)
         finally:
             temporary.unlink(missing_ok=True)
@@ -533,7 +535,7 @@ def _log_hash_salt() -> bytes:
     if (cached := _LOG_HASH_SALTS.get(key)) is None:
         try:
             cached = _read_or_create_log_hash_salt(home)
-        except (OSError, ValueError):
+        except (OSError, ValueError, AttributeError):
             # Must never raise into a log call; a process-random salt still correlates within this
             # run. Cached so an unwritable home doesn't retry file I/O on every log line.
             cached = _PROCESS_LOG_HASH_SALT

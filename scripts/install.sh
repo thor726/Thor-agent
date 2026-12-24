@@ -492,9 +492,29 @@ install_termux() {
         > "$sources_dir/thor-agent.list" || fail "could not write the Thor apt source" other
     log "Updating package lists"
     pkg update -y </dev/null || fail "pkg update failed" other
-    log "Installing thor-agent"
-    pkg install -y thor-agent </dev/null || fail "pkg install thor-agent failed" other
-    log_success "Thor installed. Next: thor setup, then thor"
+    # The channel's exact version, read from its own index: a canary
+    # (0.24.0~canary...-1) sorts OLDER than stable (0.24.0-1) to apt, so a
+    # plain install after switching channels silently keeps the old package
+    # while claiming success. Pin the target and allow the downgrade.
+    local target_version
+    target_version="$(curl -fsSL "$base/Packages" | awk '/^Package: thor-agent$/{found=1} found && /^Version: /{print $2; exit}')"
+    [ -n "$target_version" ] || fail "could not read the thor-agent version from $base/Packages" other
+    log "Installing thor-agent $target_version"
+    if command -v apt-get >/dev/null 2>&1; then
+        apt-get install -y --allow-downgrades "thor-agent=$target_version" </dev/null \
+            || fail "installing thor-agent $target_version failed" other
+    else
+        pkg install -y --allow-downgrades "thor-agent=$target_version" </dev/null \
+            || fail "installing thor-agent $target_version failed" other
+    fi
+    local installed_version=""
+    if command -v dpkg-query >/dev/null 2>&1; then
+        installed_version="$(dpkg-query -W -f='${Version}' thor-agent 2>/dev/null || true)"
+    fi
+    if [ "$installed_version" != "$target_version" ]; then
+        fail "thor-agent $target_version was not installed (installed: ${installed_version:-none}); not claiming success" other
+    fi
+    log_success "Thor installed ($target_version). Next: thor setup, then thor"
 }
 
 check_platform() {

@@ -15,19 +15,30 @@ INSTALL_SH = Path(__file__).resolve().parent.parent.parent.parent / "scripts" / 
 FINGERPRINT = "44969DB159D830565B70A3131C5E92BA0B3E5A40"
 
 
-def _fake_tools(tmp_path, fingerprint=FINGERPRINT):
+def _fake_tools(tmp_path, fingerprint=FINGERPRINT, version="0.24.0-1", installed=None):
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     log = tmp_path / "calls.log"
+    state = tmp_path / "installed-version"
+    state.write_text(installed if installed is not None else version)
     (bin_dir / "pkg").write_text(f'#!/bin/sh\necho "pkg $*" >> {log}\n')
+    (bin_dir / "apt-get").write_text(
+        f'#!/bin/sh\necho "apt-get $*" >> {log}\n'
+        f'for arg in "$@"; do case "$arg" in thor-agent=*) echo "${{arg#thor-agent=}}" > {state};; esac; done\n'
+    )
+    (bin_dir / "dpkg-query").write_text(
+        f'#!/bin/sh\necho "dpkg-query $*" >> {log}\ncat {state}\n'
+    )
     (bin_dir / "curl").write_text(
         f'#!/bin/sh\necho "curl $*" >> {log}\n'
+        'for arg in "$@"; do case "$arg" in */Packages) '
+        f'printf "Package: thor-agent\\nVersion: {version}\\n"; exit 0;; esac; done\n'
         'while [ $# -gt 0 ]; do [ "$1" = -o ] && { echo fake-key > "$2"; }; shift; done\n'
     )
     (bin_dir / "gpg").write_text(
         f'#!/bin/sh\necho "gpg $*" >> {log}\necho "fpr:::::::::{fingerprint}:"\n'
     )
-    for tool in ("pkg", "curl", "gpg"):
+    for tool in ("pkg", "apt-get", "dpkg-query", "curl", "gpg"):
         (bin_dir / tool).chmod(0o755)
     return bin_dir, log
 
@@ -59,7 +70,7 @@ def test_termux_one_command_installs_from_signed_apt(tmp_path):
     calls = log.read_text()
     assert "curl -fsSL https://github.com/thor726/Thor-agent/releases/download/apt-stable/key.asc" in calls
     assert "pkg update -y" in calls
-    assert "pkg install -y thor-agent" in calls
+    assert "apt-get install -y --allow-downgrades thor-agent=0.24.0-1" in calls
     key = prefix / "etc/apt/keyrings/thor-agent.asc"
     source = prefix / "etc/apt/sources.list.d/thor-agent.list"
     assert key.read_text() == "fake-key\n"
@@ -99,7 +110,7 @@ def test_termux_fingerprint_mismatch_refuses(tmp_path):
     result = _run(env)
     assert result.returncode != 0
     assert "fingerprint mismatch" in result.stderr
-    assert "pkg install -y thor-agent" not in log.read_text()
+    assert "apt-get install" not in log.read_text()
     assert not (prefix / "etc/apt/sources.list.d/thor-agent.list").exists()
 
 
@@ -122,3 +133,31 @@ def test_plain_linux_host_passes_platform_check(tmp_path):
     result = subprocess.run(["bash", INSTALL_SH.as_posix(), "--stage", "prerequisites"],
                             env=env, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 0, result.stderr
+
+
+def test_termux_channel_switch_pins_exact_version_with_allow_downgrades(tmp_path):
+    # A canary sorts older than stable to apt, so switching channels must pin
+    # the exact target version and allow the downgrade, or the old package
+    # silently stays while the script claims success.
+    canary = "0.24.0~canary.20261224T142021Z-1"
+    bin_dir, log = _fake_tools(tmp_path, version=canary, installed="0.24.0-1")
+    env, _prefix = _termux_env(tmp_path, bin_dir)
+    result = _run(env, "--channel", "main")
+    assert result.returncode == 0, result.stderr
+    calls = log.read_text()
+    assert f"apt-get install -y --allow-downgrades thor-agent={canary}" in calls
+    assert canary in result.stdout
+
+
+def test_termux_install_fails_when_version_does_not_change(tmp_path):
+    # apt reporting success without landing the target version is a failure,
+    # never a claimed success.
+    bin_dir, _log = _fake_tools(tmp_path, version="0.25.0-1", installed="0.24.0-1")
+    # apt-get that does nothing: the installed version stays behind.
+    (bin_dir / "apt-get").write_text("#!/bin/sh\nexit 0\n")
+    (bin_dir / "apt-get").chmod(0o755)
+    env, _prefix = _termux_env(tmp_path, bin_dir)
+    result = _run(env)
+    assert result.returncode != 0
+    assert "was not installed" in result.stderr
+    assert "Thor installed" not in result.stdout

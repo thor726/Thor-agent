@@ -73,6 +73,18 @@ def test_hash_for_log_salt_persists_without_hard_links(tmp_path, monkeypatch):
     assert not list(home.glob(".log_hash_salt.*"))  # no temp file left behind
 
 
+def test_hash_for_log_salt_persists_without_os_link_attribute(tmp_path, monkeypatch):
+    # Termux Python has no os.link at all: AttributeError, not OSError. Every
+    # chat died on the inbound log line before this was handled.
+    home = _fresh_home(tmp_path, monkeypatch, "nolinkattr")
+    monkeypatch.delattr(os, "link")
+    digest = hash_for_log("+155****2222")
+    assert len((home / "log_hash_salt").read_bytes()) == 32
+    monkeypatch.setattr(helpers, "_LOG_HASH_SALTS", {})  # a new process on the same install
+    assert hash_for_log("+155****2222") == digest
+    assert not list(home.glob(".log_hash_salt.*"))
+
+
 def test_hash_for_log_salt_failure_is_not_retried_per_call(tmp_path, monkeypatch):
     _fresh_home(tmp_path, monkeypatch, "broken")
     attempts = []

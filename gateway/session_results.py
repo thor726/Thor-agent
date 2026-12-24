@@ -57,6 +57,13 @@ def prepare_result(row, response, outcome, result=None):
     if result is None:
         result = {'result': {'final_response': response or '', 'messages': []}, 'usage': {}}
     value = result['result']
+    if outcome == 'failed' and response and not value.get('final_response'):
+        # The captured result may carry only the generic failure text while the
+        # drain response names the redacted cause; the receipt a CLI reads must
+        # keep the cause, not the generic line.
+        if value.get('error') in (None, '', 'The admitted turn failed.'):
+            value = {**value, 'error': response}
+            result = {**result, 'result': value}
     if value.get('interrupted'):
         outcome = 'interrupted'
     elif value.get('failed') or value.get('error'):

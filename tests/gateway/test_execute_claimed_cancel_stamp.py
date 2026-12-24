@@ -57,3 +57,19 @@ async def test_a_failed_turn_reply_carries_the_redacted_cause(monkeypatch):
     assert outcome == 'failed'
     assert response.startswith('The admitted turn failed: RuntimeError: provider rejected')
     assert 'sk-fakefakefakefake' not in response
+
+
+def test_prepare_result_keeps_the_cause_over_a_generic_captured_error():
+    """The CLI receipt reads the stored result error; a generic captured error
+    must not swallow the cause the drain response carries."""
+    from gateway.session_results import prepare_result
+
+    row = {'admission_id': 'a2', 'request_id': 'r2', 'payload': {'text': 'hi'}}
+    captured = {'result': {'final_response': '', 'messages': [], 'failed': True,
+                           'completed': False, 'error': 'The admitted turn failed.'},
+                'usage': {}}
+    outcome, stored = prepare_result(
+        row, 'The admitted turn failed: AttributeError: module os has no attribute link',
+        'failed', captured)
+    assert outcome == 'failed'
+    assert 'AttributeError' in stored['result']['error']
