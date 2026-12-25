@@ -200,7 +200,7 @@ def _run_children_parallel(batch: _Batch, results: list, *, honor_parent_interru
         from tools.delegate_tool_prefix_gate import PrefixCacheGate
         gate = PrefixCacheGate.for_children(batch.children, _get_prefix_stagger_seconds())
         run = batch.run_child if gate is None else partial(_run_gated, batch, gate, honor_parent_interrupt)
-        if batch.wave_gate is not None:
+        if getattr(batch, 'wave_gate', None) is not None:
             run = partial(_run_waved, batch, run, honor_parent_interrupt)
         futures = {executor.submit(contextvars.copy_context().run, run, i, t, child): i for i, t, child in batch.children}
         pending = set(futures)
@@ -562,7 +562,7 @@ def _run_batch(batch: _Batch, background: bool) -> str:
     """Tool result JSON: a dispatch handle (background) or the joined combined results."""
     from tools.delegate_tool import session_joins_delegation
     from tools.delegate_tool_waves import WaveGate
-    if batch.wave_gate is None:
+    if getattr(batch, 'wave_gate', None) is None:
         batch.wave_gate = WaveGate.for_call(len(batch.children), batch.max_children)
     # Every unit of this call shares task_list, so its last joined unit emits the call's one row.
     begin_delegation_run(
