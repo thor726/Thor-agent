@@ -71,12 +71,20 @@ def _ensure_release(runner, repo: str, channel: str) -> None:
     ])
 
 
-def _asset_names(runner, repo: str, channel: str) -> list[str]:
+def _asset_digests(runner, repo: str, channel: str) -> dict[str, str]:
+    """Existing asset name -> sha256 hex (empty when the digest is unknown)."""
     result = _run(runner, [
         "gh", "release", "view", release_tag(channel), "--repo", repo,
-        "--json", "assets", "--jq", ".assets[].name",
+        "--json", "assets", "--jq",
+        '.assets[] | [.name, (.digest // "")] | @tsv',
     ])
-    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+    digests = {}
+    for line in result.stdout.splitlines():
+        if not line.strip():
+            continue
+        name, _, digest = line.partition("\t")
+        digests[name.strip()] = digest.strip().removeprefix("sha256:")
+    return digests
 
 
 def _verify_readback(opener, base: str, files: list[Path]) -> None:
@@ -131,8 +139,13 @@ def publish_flat_apt(
             raise ValueError("signed flat APT repo without key.asc")
 
     _ensure_release(runner, repo, channel)
-    previous = _asset_names(runner, repo, channel)
+    previous = _asset_digests(runner, repo, channel)
     for path in debs + ([] if deb_only else indexes):
+        # A rerun whose bytes already sit on the channel uploads nothing:
+        # the live APT repo is never clobbered just to say the same thing.
+        asset = path.name.replace("~", ".")
+        if previous.get(asset) == hashlib.sha256(path.read_bytes()).hexdigest():
+            continue
         _run(runner, ["gh", "release", "upload", tag, str(path),
                       "--clobber", "--repo", repo])
     base = public_base(repo, channel)

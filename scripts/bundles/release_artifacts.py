@@ -455,7 +455,24 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
     # The merged feed points at the attempt archive; the version stays plain.
     finalize(tag=manifest["tag"], dir=root, archive=manifest["archive"], verify_bytes=False)
     def publish_pointer(key, file):
+        from scripts.releases import pages
+
         put(tag=manifest["tag"], key=key, file=file, key_is_full=True)
+        # A Pages put only stages in the worktree; the public read-back
+        # below can only pass after the push lands and the deploy catches
+        # up (the macOS feed finalize staged above rides the same push).
+        worktree = pages.repo_dir_from_env()
+        if worktree is not None:
+            pages.publish_worktree(worktree, f"stable channel pointer {key}",
+                                   push=True)
+            try:
+                pages.wait_public_bytes(
+                    f"{public_base.rstrip('/')}/{key}",
+                    lambda body: hashlib.sha256(body).hexdigest()
+                    == sha256_file(file))
+            except ValueError as exc:
+                raise ValueError(f"Channel read-back differs: {key}") from exc
+            return
         digest = hashlib.sha256()
         with urllib.request.urlopen(f"{public_base.rstrip('/')}/{key}", timeout=60) as response:
             while chunk := response.read(1024 * 1024):
@@ -465,6 +482,14 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
 
     if appinstaller is not None:
         publish_pointer("releases/win32/stable/stable.appinstaller", appinstaller)
+    else:
+        # No Windows pointer to push the staged macOS feed with it.
+        from scripts.releases import pages
+
+        worktree = pages.repo_dir_from_env()
+        if worktree is not None:
+            pages.publish_worktree(worktree, "stable macOS channel feed",
+                                   push=True)
     if termux:
         # Package first, indexes last, stale .deb deleted after read-back:
         # publish_flat_apt owns that order on the apt-stable release.

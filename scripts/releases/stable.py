@@ -977,7 +977,7 @@ SMOKE_CALLS = {
 }
 CANDIDATE_HANDOFFS = ("win32-x64", "win32-arm64", "darwin-arm64",
                       "termux", "windows-universal")
-CANDIDATE_INCLUDES = ("metadata-*.json",)
+CANDIDATE_INCLUDES = ("metadata-*.json", "*-mac.yml")
 
 
 def candidate_manifest(env: dict) -> None:
@@ -1039,6 +1039,22 @@ def candidate_manifest(env: dict) -> None:
         assemble(root, tag, commit, base, out, smoke_results=smoke,
                  release_epoch=claim["claim_epoch"], archive=archive, lanes=lanes,
                  starved_targets={"macos/arm64"} if darwin_starved else frozenset())
+        # The publication pass reads the native handoffs from the public
+        # Pages archive, but the build jobs stage them only in the GitHub
+        # archive release. Publish the small files (receipts, metadata,
+        # feed legs) beside the candidate manifest so no release needs a
+        # manual copy (v0.25.0 needed one before its sequencer could run).
+        from scripts.releases import pages
+        from scripts.releases.handoff import receipt_name
+
+        if pages.repo_dir_from_env() is not None:
+            small = [root / receipt_name(name) for name in handoffs]
+            small += sorted(root.glob("metadata-*.json"))
+            small += sorted(root.glob("*-mac.yml"))
+            for file in small:
+                if file.is_file():
+                    pages.put(tag=archive, key=file.name, file=str(file),
+                              immutable=True)
         _publish_staged(f"stable stage candidate manifest for {archive}")
         digest = hashlib.sha256(out.read_bytes()).hexdigest()
     emit({"manifest-url": f"{base}/releases/tag/{archive}/release-candidates.json",

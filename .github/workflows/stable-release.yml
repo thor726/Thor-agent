@@ -655,6 +655,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REQUESTED_VERSION: ''
+          # The sequencer also derives this per admitted claim; preset it
+          # here where the claim is already known.
+          THOR_ARCHIVE_RELEASE: archive-${{ needs.admit.outputs.claim-tag }}
           THOR_PAGES_PUBLIC_URL: ${{ vars.THOR_PAGES_PUBLIC_URL || 'https://thor726.github.io/thor-agent-releases' }}
           # The pass commits this release's Store draft (scripts/releases/store.py).
           MS_STORE_TENANT_ID: ${{ secrets.MS_STORE_TENANT_ID }}

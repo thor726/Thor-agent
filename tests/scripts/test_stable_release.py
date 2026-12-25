@@ -1602,6 +1602,15 @@ def test_candidate_manifest_needs_every_call_and_stages_the_archive_manifest(
     assert emitted["manifest-url"] == \
         f"{https_origin.base}/releases/tag/{ATTEMPT}/release-candidates.json"
     assert emitted["manifest-sha256"] == hashlib.sha256(stored).hexdigest()
+    # The publication pass reads handoffs from the public archive: the
+    # receipts, metadata and feed leg land beside the candidate manifest
+    # here, never by a manual copy after the release.
+    for name in ("handoff-darwin-arm64.json", "handoff-win32-x64.json",
+                 "handoff-win32-arm64.json", "handoff-windows-universal.json",
+                 "handoff-termux.json", "metadata-macos-arm64.json",
+                 "metadata-windows-x64.json", "metadata-windows-arm64.json",
+                 "metadata-termux-aarch64.json"):
+        assert f"releases/tag/{ATTEMPT}/{name}" in https_origin.store, name
 
     # A candidate call that did not succeed (a failed smoke behind it) leaves
     # no accepted manifest in the archive.

@@ -66,6 +66,8 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Reconcile stable drafts and protected heads
         # The macOS feed merge parses YAML (thor_yaml -> ruamel); the node toolchain has none.
+        # No THOR_ARCHIVE_RELEASE here: the sequencer discovers its claim,
+        # and publish_release derives archive-<claim-tag> from it.
         run: python -m scripts.ci.python_packages ruamel.yaml==0.18.17 -- -m scripts.releases.sequencer
         env:
           GH_TOKEN: ${{ github.token }}

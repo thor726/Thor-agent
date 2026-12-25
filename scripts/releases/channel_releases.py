@@ -339,6 +339,12 @@ def verify_canary_outputs(request: dict, manifest: dict, reader) -> None:
 
 def publish_release(policy: str, env: dict, root: Path) -> dict:
     tag, commit = admit_transaction(policy, env)
+    # The archive release is named after the admitted tag (attempt ref for
+    # stable, payload tag for canary), the same name the build jobs staged
+    # under. The publication pass discovers its claim, so no workflow can
+    # preset THOR_ARCHIVE_RELEASE for it; derive it here instead of
+    # depending on the caller (v0.25.0 sequencer died in materialize).
+    os.environ["THOR_ARCHIVE_RELEASE"] = f"archive-{tag}"
     # Stable's tag is the attempt ref: native receipts, product identity and the
     # channel record bind the plain payload tag, while the archive is attempt-scoped.
     parsed = parse_attempt_ref(tag)

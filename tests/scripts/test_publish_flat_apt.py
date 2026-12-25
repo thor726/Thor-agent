@@ -14,8 +14,9 @@ import publish_flat_apt
 
 
 class FakeGh:
-    def __init__(self, assets=(), release_exists=True):
+    def __init__(self, assets=(), release_exists=True, digests=None):
         self.assets = list(assets)
+        self.digests = digests or {}
         self.release_exists = release_exists
         self.calls = []
 
@@ -29,7 +30,9 @@ class FakeGh:
             self.release_exists = True
             return subprocess.CompletedProcess(cmd, 0, "", "")
         if "--json" in cmd:
-            return subprocess.CompletedProcess(cmd, 0, "\n".join(self.assets), "")
+            lines = [f"{name}\tsha256:{self.digests[name]}" if name in self.digests
+                     else name for name in self.assets]
+            return subprocess.CompletedProcess(cmd, 0, "\n".join(lines), "")
         if "release upload" in joined:
             name = Path(cmd[4]).name
             if name not in self.assets:
@@ -94,6 +97,20 @@ def test_deb_only_uploads_no_indexes_and_deletes_nothing(tmp_path):
         opener=_opener_for(apt))
     assert [Path(c[4]).name for c in gh.calls if "upload" in c] == [
         "thor-agent_1.2.3_aarch64.deb"]
+    assert not any("delete-asset" in c for c in gh.calls)
+
+
+def test_identical_assets_are_not_reuploaded(tmp_path):
+    import hashlib
+
+    apt = _flat(tmp_path)
+    digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+               for p in apt.iterdir()}
+    gh = FakeGh(assets=sorted(digests), digests=digests)
+    publish_flat_apt.publish_flat_apt(
+        apt, "stable", repo="thor726/Thor-agent", runner=gh,
+        opener=_opener_for(apt))
+    assert not any("upload" in c for c in gh.calls)
     assert not any("delete-asset" in c for c in gh.calls)
 
 
