@@ -180,6 +180,7 @@ def _generate_pyproject(plugin_dirs: list[Path] | Mapping[Path, Path], root: Pat
         # to every member, renamed virtual ones included.
         uv_policy.setdefault("sources", {})[document["project"]["name"]] = {"workspace": True}
         _solve_only_for(uv_policy, target)
+        _drop_foreign_platform_requirements(document, target)
         text = tomli_w.dumps(document)
     else:
         # A member-less generation syncs frozen against core's own lock.
@@ -254,6 +255,70 @@ def _solve_only_for(uv_policy: dict, target: Mapping[str, str]) -> None:
     host = f"sys_platform == {target['sys_platform']!r} and platform_machine == {target['platform_machine']!r}"
     uv_policy["environments"] = [f"({entry}) and {host}" for entry in uv_policy.get("environments") or []] or [host]
 
+
+def _marker_applies(marker: str, target: Mapping[str, str]) -> bool:
+    from packaging.markers import InvalidMarker, Marker
+
+    try:
+        return Marker(marker).evaluate(target)
+    except InvalidMarker:
+        return True
+
+
+def _drop_foreign_platform_requirements(document: dict, target: Mapping[str, str]) -> None:
+    """Drop core requirements whose marker excludes the installing interpreter.
+
+    A generation solves only its host, yet uv still fetches and builds metadata
+    for git-sourced requirements of other platforms (the Android psutil fork on
+    Windows), which can stall a first plugin install for tens of minutes. The
+    committed core lock keeps every platform; only the generated root narrows.
+    """
+    project = document.get("project", {})
+
+    def keep(requirement: str) -> bool:
+        marker = requirement.partition(";")[2].strip()
+        return not marker or _marker_applies(marker, target)
+
+    if isinstance(project.get("dependencies"), list):
+        project["dependencies"] = [r for r in project["dependencies"] if keep(r)]
+    for extra, requirements in (project.get("optional-dependencies") or {}).items():
+        if isinstance(requirements, list):
+            project["optional-dependencies"][extra] = [r for r in requirements if keep(r)]
+
+
+def _pruned_seed_lock(seed: bytes, target: Mapping[str, str]) -> bytes:
+    """Seed lock without packages only foreign platforms select.
+
+    Companion to ``_drop_foreign_platform_requirements``: a seeded git package
+    for another platform makes uv clone and build its metadata on re-resolve
+    even though the host fork never installs it.
+    """
+    import tomllib
+
+    import tomli_w
+
+    try:
+        document = tomllib.loads(seed.decode("utf-8-sig"))
+    except Exception:
+        return seed
+    packages = document.get("package")
+    if not isinstance(packages, list):
+        return seed
+    kept = []
+    for package in packages:
+        markers = package.get("resolution-markers") or []
+        if markers and not any(_marker_applies(marker, target) for marker in markers):
+            continue
+        dependencies = package.get("dependencies")
+        if isinstance(dependencies, list):
+            package["dependencies"] = [
+                dep for dep in dependencies
+                if not dep.get("marker") or _marker_applies(dep["marker"], target)]
+        kept.append(package)
+    if len(kept) == len(packages):
+        return seed
+    document["package"] = kept
+    return tomli_w.dumps(document).encode()
 
 def _is_member_candidate(plugin_dir: Path) -> bool:
     return read_python_declaration(plugin_dir).installs_packages
@@ -876,7 +941,8 @@ def lock_and_sync(
     if replay is None:
         _generate_pyproject(plugin_dirs, root, source=source, python=environment.python, extras=extras)
         if seed_lock is not None:
-            (root / "uv.lock").write_bytes(seed_lock.read_bytes())
+            (root / "uv.lock").write_bytes(
+                _pruned_seed_lock(seed_lock.read_bytes(), _target_environment(environment.python)))
     else:
         if not (replay / "pyproject.toml").is_file() or not (replay / "uv.lock").is_file():
             raise InstallError("venv", f"recorded workspace is missing: {replay}")

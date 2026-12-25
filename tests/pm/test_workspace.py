@@ -436,3 +436,26 @@ def test_selected_plugin_extra_naming_core_installs_the_workspace_core(layout):
     installed = {p.name.split("-")[0] for p in site_packages(environment.destination).glob("*.dist-info")}
     assert {"member_dep", "other_dep"} <= installed
 
+
+def test_seed_lock_prunes_foreign_platform_packages():
+    """A git package only another platform selects must not reach uv on this host:
+    re-resolving it clones and builds metadata for a fork that never installs."""
+    import tomllib
+
+    from packaging.markers import default_environment
+
+    q = chr(39)
+    seed = (
+        'version = 1\nrevision = 5\nrequires-python = ">=3.11"\n'
+        '[[package]]\nname = "root"\nversion = "0.1.0"\nsource = { editable = "." }\n'
+        f'dependencies = [{{ name = "foreign", marker = "sys_platform == {q}android{q}" }},'
+        ' { name = "local" }]\n'
+        '[[package]]\nname = "foreign"\nversion = "1.0"\n'
+        'source = { git = "https://example.invalid/foreign.git?rev=abc#abc" }\n'
+        f'resolution-markers = ["sys_platform == {q}android{q}"]\n'
+        '[[package]]\nname = "local"\nversion = "1.0"\n'
+        'source = { registry = "https://pypi.org/simple" }\n'
+    ).encode()
+    pruned = tomllib.loads(ws._pruned_seed_lock(seed, default_environment()).decode())
+    assert [package["name"] for package in pruned["package"]] == ["root", "local"]
+    assert pruned["package"][0]["dependencies"] == [{"name": "local"}]
