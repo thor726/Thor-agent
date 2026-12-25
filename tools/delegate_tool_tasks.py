@@ -65,7 +65,7 @@ def _validate_batch_tasks(task_list: list[dict[str, Any]]) -> Optional[str]:
     return None
 
 def _normalize_task_list(
-    goal, context, tasks, output_schema, top_role: str, max_children: int
+    goal, context, tasks, output_schema, top_role: str, max_children: int, max_tasks: Optional[int] = None
 ) -> tuple[Optional[list[dict[str, Any]]], Optional[str]]:
     """``(task_list, None)`` from ``tasks=[...]`` or the legacy single ``goal``, else ``(None, error)``."""
     recovered_tasks, tasks_error = _recover_tasks_from_json_string(tasks)
@@ -78,11 +78,13 @@ def _normalize_task_list(
         tasks = None
 
     if tasks and isinstance(tasks, list):
-        if len(tasks) > max_children:
+        limit = max_children if max_tasks is None else max(max_children, max_tasks)
+        if len(tasks) > limit:
             return None, (
-                f"Too many tasks: {len(tasks)} provided, but max_concurrent_children is {max_children}. "
-                f"Either reduce the task count, split into multiple delegate_task calls, or increase "
-                f"delegation.max_concurrent_children in config.yaml."
+                f"Too many tasks: {len(tasks)} provided, but one call may list at most {limit} "
+                f"(delegation.max_tasks_per_call; {max_children} run at once via "
+                f"delegation.max_concurrent_children). Either reduce the task count, split into "
+                f"multiple delegate_task calls, or increase delegation.max_tasks_per_call in config.yaml."
             )
         task_list = tasks
     elif goal and isinstance(goal, str) and goal.strip():

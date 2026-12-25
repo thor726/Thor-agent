@@ -648,7 +648,9 @@ def delegate_task(
             max_iterations, default_max_iter,
         )
     max_children = _get_max_concurrent_children()
-    task_list, err = _normalize_task_list(goal, context, tasks, output_schema, top_role, max_children)
+    from tools.delegate_tool_config import _get_max_tasks_per_call
+    task_list, err = _normalize_task_list(
+        goal, context, tasks, output_schema, top_role, max_children, _get_max_tasks_per_call(max_children))
     if not err:
         task_schemas, err = _coerce_task_schemas(task_list, output_schema)
     if not err:
@@ -788,11 +790,17 @@ def _build_tasks_param_description() -> str:
     """Compose the 'tasks' parameter description with current concurrency limit."""
     try:
         max_children = _get_max_concurrent_children()
+        from tools.delegate_tool_config import _get_max_tasks_per_call
+        max_tasks = _get_max_tasks_per_call(max_children)
     except Exception:
-        max_children = _DEFAULT_MAX_CONCURRENT_CHILDREN
+        max_children = max_tasks = _DEFAULT_MAX_CONCURRENT_CHILDREN
+    queued = (
+        f" One call may list up to {max_tasks} tasks; the rest queue and start as slots free."
+        if max_tasks > max_children else ""
+    )
     return (
-        f"One entry per subagent; several run in parallel, up to {max_children} for this user (set via "
-        "delegation.max_concurrent_children). Required when spawning."
+        f"One entry per subagent; several run in parallel, up to {max_children} at once for this user "
+        f"(set via delegation.max_concurrent_children).{queued} Required when spawning."
     )
 
 def _build_dynamic_schema_overrides() -> dict:

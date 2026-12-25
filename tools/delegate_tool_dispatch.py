@@ -58,6 +58,9 @@ class _Batch:
     # The delegation.auto_resume scheduler's continue: refused instead of run inline when it cannot detach (its
     # caller is not a turn, so a joined result would never reach the parent).
     detached_only: bool = False
+    # Rolling-window slot gate shared by every unit of this call (None unless the call lists more
+    # children than max_children); dataclass replace() copies the same gate into split units.
+    wave_gate: Any = None
 
     def owner_kwargs(self) -> dict[str, Any]:
         """Steer/stop authority of the originating session, passed to every child run."""
@@ -148,6 +151,18 @@ def _run_gated(batch: _Batch, gate: Any, honor_parent_interrupt: bool, i: int, t
     _release_unstarted_child(batch, child)
     return _fabricated_entry(i, "interrupted", "Stopped while waiting for the batch's shared prompt cache", child)
 
+def _run_waved(batch: _Batch, run: Any, honor_parent_interrupt: bool, i: int, task: dict[str, Any],
+               child: Any) -> dict[str, Any]:
+    """``run`` behind the call's rolling-window slot gate: a queued child starts only once a slot
+    frees, and one stopped while queued never starts. The slot is taken before the prompt-cache
+    gate so queueing cannot eat the stagger window."""
+    parent = batch.parent_agent if honor_parent_interrupt else None
+    entry = batch.wave_gate.run(i, child, lambda: run(i, task, child), parent=parent)
+    if entry is not None:
+        return entry
+    _release_unstarted_child(batch, child)
+    return _fabricated_entry(i, "interrupted", "Stopped before it started: it was still waiting for a free slot", child)
+
 def _run_children_parallel(batch: _Batch, results: list, *, honor_parent_interrupt: bool) -> None:
     """Run the batch's children in parallel, appending entries to ``results`` (sorted by task_index on return, one
     completion line printed per child). Polls futures with a short ``wait()`` timeout instead of ``as_completed()``
@@ -185,6 +200,8 @@ def _run_children_parallel(batch: _Batch, results: list, *, honor_parent_interru
         from tools.delegate_tool_prefix_gate import PrefixCacheGate
         gate = PrefixCacheGate.for_children(batch.children, _get_prefix_stagger_seconds())
         run = batch.run_child if gate is None else partial(_run_gated, batch, gate, honor_parent_interrupt)
+        if batch.wave_gate is not None:
+            run = partial(_run_waved, batch, run, honor_parent_interrupt)
         futures = {executor.submit(contextvars.copy_context().run, run, i, t, child): i for i, t, child in batch.children}
         pending = set(futures)
         while pending:
@@ -544,6 +561,9 @@ def _refuse_detached_only(batch: _Batch, why: str) -> str:
 def _run_batch(batch: _Batch, background: bool) -> str:
     """Tool result JSON: a dispatch handle (background) or the joined combined results."""
     from tools.delegate_tool import session_joins_delegation
+    from tools.delegate_tool_waves import WaveGate
+    if batch.wave_gate is None:
+        batch.wave_gate = WaveGate.for_call(len(batch.children), batch.max_children)
     # Every unit of this call shares task_list, so its last joined unit emits the call's one row.
     begin_delegation_run(
         batch.task_list, subagents=len(batch.children), depth=getattr(batch.parent_agent, "_delegate_depth", 0) + 1,

@@ -207,7 +207,8 @@ Subagents inherit the parent's enabled toolsets. `delegate_task` does not accept
 
 | Config | Default | Range | Effect |
 |--------|---------|-------|--------|
-| `max_concurrent_children` | 10 | >=1 | Parallel batch size per `delegate_task` call |
+| `max_concurrent_children` | 10 | >=1 | Children running at once per `delegate_task` call |
+| `max_tasks_per_call` | 0 (= `max_concurrent_children`) | >=0 | Longest `tasks` list one call may carry; larger queues the rest in a rolling window |
 | `max_spawn_depth` | 1 | >=1 | How many delegation levels can spawn further |
 
 Example: running 30 parallel workers with nested subagents:

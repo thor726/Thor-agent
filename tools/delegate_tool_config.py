@@ -112,6 +112,18 @@ def _get_max_concurrent_children() -> int:
         )
     return result
 
+def _get_max_tasks_per_call(max_children: Optional[int] = None) -> int:
+    """delegation.max_tasks_per_call: longest ``tasks`` list one call may carry. Unset or 0 (the default)
+    keeps it equal to max_concurrent_children, so a longer list is refused exactly as before; a larger
+    value queues the rest in a rolling window (tools/delegate_tool_waves.py), at most
+    max_concurrent_children running at once. Never below max_concurrent_children."""
+    limit = _get_max_concurrent_children() if max_children is None else max_children
+    return max(limit, _knob(
+        "max_tasks_per_call", None, lambda v: max(0, int(v)), 0,
+        "delegation.max_tasks_per_call=%r is not a valid integer; a call may list "
+        "max_concurrent_children tasks",
+    ))
+
 def _get_independent_completions() -> bool:
     """delegation.independent_completions (bool, default False): split a background call into per-task / per-group
     completion messages that land as each finishes. Off = one consolidated message when the whole call is done."""
