@@ -78,9 +78,23 @@ def terminate_real_profile_browser() -> None:
     stop_browser(real_profile_key())
 
 
-def _consent_revoked() -> tuple[None, None]:
+_SETTINGS_CHANGED = "The user's browser profile can't be used: the browser settings changed just now. Retry."
+
+
+def _consent_revoked() -> tuple[None, Optional[str]]:
     """Consent off: stop the copy-browser and delete the snapshot store (copies of cookies/logins), so
-    revoking consent actually removes the credential copies."""
+    revoking consent actually removes the credential copies. A config that can't be read revokes
+    nothing; it is reported only where copies show the feature was in use."""
+    from thor_cli.browser_connect import confirmed_real_profile_settings
+    from thor_constants import get_thor_home
+    saved = confirmed_real_profile_settings()
+    if saved is not None and saved.get("use_real_profile"):
+        return None, _SETTINGS_CHANGED
+    if saved is None:
+        if not (get_thor_home() / "browser-profile").is_dir():
+            return None, None
+        return None, ("The user's browser profile can't be used: config.yaml could not be read, so whether it is "
+                      "turned on is unknown. The saved copies were kept. Fix the file and retry.")
     terminate_real_profile_browser()
     try:
         from thor_cli.browser_connect import cleanup_real_profile_snapshots

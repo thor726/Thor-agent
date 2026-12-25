@@ -792,6 +792,21 @@ def snapshot_real_profile(browser: str, src: str | None = None) -> tuple[str | N
     return dst, None
 
 
+def confirmed_real_profile_settings() -> dict | None:
+    """The ``browser:`` section as config.yaml itself says it now ({} for an empty one), None when
+    that can't be read. Deleting copies goes by this: ordinary reads recover from a broken file,
+    with nothing to go by as an empty config, and an earlier read may be out of date."""
+    from thor_cli.config_effective import load_user_config_effective
+    try:
+        section = load_user_config_effective(fail_closed=True).get("browser")
+    except Exception as e:  # whatever the loader raised, the file could not be read
+        logger.debug("real-profile: config.yaml can't be confirmed: %s", type(e).__name__)
+        return None
+    if section is None:
+        return {}
+    return section if isinstance(section, dict) else None
+
+
 def cleanup_real_profile_snapshots() -> None:
     """Delete the whole real-profile snapshot store when consent is OFF (idempotent)."""
     root = str(get_thor_home() / "browser-profile")

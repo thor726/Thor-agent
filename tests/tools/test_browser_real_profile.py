@@ -971,6 +971,42 @@ class TestReviewRound3:
         assert cdp is None and err is None
         assert called["n"] == 1
 
+    def test_broken_config_keeps_the_saved_copies(self, tmp_path, monkeypatch):
+        """A config.yaml that can't be parsed never reads as consent withdrawn: the copies stay
+        and the user is told why, instead of the store being deleted."""
+        home = tmp_path / "hh"
+        copy = home / "browser-profile" / "chrome" / "Default"
+        copy.mkdir(parents=True)
+        (copy / "Cookies").write_text("kept", encoding="utf-8")
+        called = {"n": 0}
+        with patch.object(bs_cloud, "use_real_profile", return_value=False), \
+             patch("thor_cli.browser_connect.confirmed_real_profile_settings", return_value=None), \
+             patch("thor_constants.get_thor_home", return_value=home), \
+             patch("thor_cli.browser_connect.cleanup_real_profile_snapshots",
+                   side_effect=lambda: called.__setitem__("n", called["n"] + 1)):
+            cdp, err = rp.real_profile_cdp()
+        assert cdp is None and err and "could not be read" in err
+        assert called["n"] == 0
+        assert (copy / "Cookies").is_file()
+
+    def test_broken_config_without_copies_is_quiet(self, tmp_path):
+        with patch.object(bs_cloud, "use_real_profile", return_value=False), \
+             patch("thor_cli.browser_connect.confirmed_real_profile_settings", return_value=None), \
+             patch("thor_constants.get_thor_home", return_value=tmp_path / "hh"):
+            assert rp.real_profile_cdp() == (None, None)
+
+    def test_settings_changed_to_on_keeps_the_saved_copies(self):
+        """The switch read as off, but config.yaml now says on: delete nothing, ask for a retry."""
+        called = {"n": 0}
+        with patch.object(bs_cloud, "use_real_profile", return_value=False), \
+             patch("thor_cli.browser_connect.confirmed_real_profile_settings",
+                   return_value={"use_real_profile": True}), \
+             patch("thor_cli.browser_connect.cleanup_real_profile_snapshots",
+                   side_effect=lambda: called.__setitem__("n", called["n"] + 1)):
+            cdp, err = rp.real_profile_cdp()
+        assert cdp is None and err and "changed just now" in err
+        assert called["n"] == 0
+
     # ── ① overlay must not run before the reuse check (live-browser safety) ──
     def test_reuse_skips_snapshot_overlay(self, tmp_path):
         """When the live real-profile browser on our copy dir is reused, snapshot_real_profile
