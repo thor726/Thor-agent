@@ -95,6 +95,8 @@ function Get-UserEnvironmentReset {
     $driverRoots = @($env:THOR_HOME, $env:THOR_RUNTIME_DIR) | Where-Object { $_ }
     $path = @($env:PATH -split ';' | Where-Object { $entry = $_; $_ -and -not @($driverRoots | Where-Object {
         $entry.StartsWith($_, [StringComparison]::OrdinalIgnoreCase) }).Count })
+    $lines += @('set "THOR_NONINTERACTIVE=1"', 'set "GIT_TERMINAL_PROMPT=0"',
+        'set "GCM_INTERACTIVE=never"', 'set "PIP_NO_INPUT=1"')
     return $lines + @('set "PATH=' + ($path -join ';') + '"')
 }
 
@@ -131,12 +133,25 @@ function Test-BundlePluginInstall([string]$Root, [string]$Out) {
         if ($LASTEXITCODE -ne 0) { throw 'Could not commit the smoke plugin' }
         $url = 'file:///' + ($plugin -replace '\\', '/')
 
-        $code = Invoke-BasicUserBatch 'install' @(
-            "`"$alias`" plugins install `"$url`" --enable --yes-deps > install.log 2>&1",
-            "`"$alias`" plugins list --json > list.json 2> list.err") $scratch 25
-        foreach ($name in 'probe.log', 'install.log', 'list.json', 'list.err') {
-            $file = Join-Path $scratch $name
-            if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $Out "plugin-smoke-$name") }
+        $code = 0
+        try {
+            $code = Invoke-BasicUserBatch 'install' @(
+                "`"$alias`" plugins install `"$url`" --enable --yes-deps < NUL > install.log 2>&1") $scratch 25
+            $listCode = Invoke-BasicUserBatch 'list' @(
+                "`"$alias`" plugins list --json < NUL > list.json 2> list.err") $scratch 5
+            if ($code -eq 0) { $code = $listCode }
+        } catch {
+            $stuck = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
+                $_.CommandLine -and ($_.CommandLine -match 'thor-plugin-smoke|plugins (install|list)') })
+            $stuck | Format-List ProcessId, ParentProcessId, Name, CommandLine |
+                Out-String -Width 4096 | Set-Content -LiteralPath (Join-Path $Out 'plugin-smoke-processes.txt')
+            foreach ($proc in $stuck) { Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue }
+            throw
+        } finally {
+            foreach ($name in 'probe.log', 'install.log', 'list.json', 'list.err') {
+                $file = Join-Path $scratch $name
+                if (Test-Path -LiteralPath $file) { Copy-Item -LiteralPath $file -Destination (Join-Path $Out "plugin-smoke-$name") -Force }
+            }
         }
         $listing = if (Test-Path -LiteralPath (Join-Path $scratch 'list.json')) { Get-Content -Raw -LiteralPath (Join-Path $scratch 'list.json') } else { '' }
         # Startup warnings may precede the JSON array; it is the block from a line starting '['.
