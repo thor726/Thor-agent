@@ -1,0 +1,21 @@
+{"entries": {
+  "z-midi-console": {"sha":"99c79706d23eeaeb9911e4431e98b1426717a1c4","choices":[[[["agent.redact","redact_sensitive_text","__init__.py:522"]],[]],[[["plugins.plugin_storage","plugin_data_dir","profile_store.py:177"]],[]]]},
+  "z0live": {"sha":"23a89749d286ad04c0a67d3c6e588c9c286921b6","imports":[["agent.secret_scope","get_secret","__init__.py:210"],["gateway.config","PlatformConfig","desktop/hermes_host.py:71"],["gateway.platforms.api_server","APIServerAdapter","desktop/hermes_host.py:72"],["agent.auxiliary_client","call_llm","voice-adapter/lane_server.py:19"],["gateway.session_pending_controls","PendingControls","voice-adapter/probe_call_approvals.py:21"],["tools.approval","observe_gateway_settle","voice-adapter/probe_call_approvals.py:23"],["tools.approval_gateway_wait","_await_gateway_decision","voice-adapter/probe_call_approvals.py:24"],["agent.redact","redact_approval_display","voice-adapter/probe_call_approvals.py:71"],["tools.approval","resolve_gateway_approval","voice-adapter/probe_call_approvals.py:91"],["pm.environments","selected_venv","voice-adapter/probe_call_approvals.py:102"],["pm.environments","site_packages","voice-adapter/probe_call_approvals.py:102"],["pm.environments","venv_python_version","voice-adapter/probe_call_approvals.py:102"]],"choices":[[[["agent.auxiliary_client","resolve_provider_client","desktop/liaison_host.py:42"]],[]]]},
+  "zalo-platform": {"sha":"5a989368d0877c930e76fcc75ea125e7af7ea872","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zalodesk": {"sha":"ddb81049ef4b92dc14d36b3d44ccd19ed93d35ec"},
+  "zaltrack": {"sha":"4e9d13ac8624039e9f2417175656177663a524d7","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zambo-receipts": {"sha":"e93f9188f53f293dbf4db1b01f318b3604bf9c3f","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zaprite": {"sha":"2422546b20ed0d4b59e931061d0017e8f9004583","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zedmode": {"sha":"0e6ebbacb1696e49d28181c37ff382ca41b05ec1","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zenifra": {"sha":"bd43d132ef13d419be91035520198ec264adb169","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zennotes": {"sha":"61698bf1b47f347ac9663ffc9fa575ed37c30b94","subdir":"plugins/zennotes"},
+  "zerofactory": {"sha":"f50356eb5098006b3e89f2a7a3d91fe7369237f0"},
+  "zeromem": {"sha":"1c3bd5e8135271930c611a3449c82a17d4f3bf33","subdir":"thor/zeromem"},
+  "zerosignal": {"sha":"ed2ddacfa611943d239c152535334f6db1e39998","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zhidian-workbench": {"sha":"4cb9b573979d8fdc8a9f805c75e24c75f0498f65","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "ziztu": {"sha":"d60bc4db05feeec103340e6c3721080d6715e8ce"},
+  "zkagent-attest": {"sha":"e67adfeba736b4baf91ffa41d271db42907305b4","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zolva": {"sha":"17516f666abcc422f0302bae7be3ca2d9f6d2139","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zotero": {"sha":"ee8a7ad87bcda0f98250eba7e9b0385fd77b3a75","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"},
+  "zoth": {"sha":"3531a9b5ff15e21ce6c6212c30ed0827914f22e6","error":"fatal: could not read Username for 'https://github.com': terminal prompts disabled"}
+}}
