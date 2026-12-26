@@ -448,7 +448,7 @@ def test_seed_lock_prunes_foreign_platform_packages():
     seed = (
         'version = 1\nrevision = 5\nrequires-python = ">=3.11"\n'
         '[[package]]\nname = "root"\nversion = "0.1.0"\nsource = { editable = "." }\n'
-        f'dependencies = [{{ name = "foreign", marker = "sys_platform == {q}android{q}" }},'
+        f'dependencies = [{{ name = "foreign", marker = "sys_platform == {q}android{q}", git = "https://example.invalid/foreign.git?rev=abc" }},'
         ' { name = "local" }]\n'
         '[[package]]\nname = "foreign"\nversion = "1.0"\n'
         'source = { git = "https://example.invalid/foreign.git?rev=abc#abc" }\n'

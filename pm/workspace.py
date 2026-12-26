@@ -276,6 +276,9 @@ def _drop_foreign_platform_requirements(document: dict, target: Mapping[str, str
     project = document.get("project", {})
 
     def keep(requirement: str) -> bool:
+        # Registry forks stay: core-lock convergence moves them per fork.
+        if "git+" not in requirement:
+            return True
         marker = requirement.partition(";")[2].strip()
         return not marker or _marker_applies(marker, target)
 
@@ -307,13 +310,14 @@ def _pruned_seed_lock(seed: bytes, target: Mapping[str, str]) -> bytes:
     kept = []
     for package in packages:
         markers = package.get("resolution-markers") or []
-        if markers and not any(_marker_applies(marker, target) for marker in markers):
+        if markers and "git" in package.get("source", {}) and not any(_marker_applies(marker, target) for marker in markers):
             continue
         dependencies = package.get("dependencies")
         if isinstance(dependencies, list):
             package["dependencies"] = [
                 dep for dep in dependencies
-                if not dep.get("marker") or _marker_applies(dep["marker"], target)]
+                if "git" not in dep or not dep.get("marker")
+                or _marker_applies(dep["marker"], target)]
         kept.append(package)
     if len(kept) == len(packages):
         return seed
