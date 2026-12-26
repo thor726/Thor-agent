@@ -312,12 +312,19 @@ def _pruned_seed_lock(seed: bytes, target: Mapping[str, str]) -> bytes:
         markers = package.get("resolution-markers") or []
         if markers and "git" in package.get("source", {}) and not any(_marker_applies(marker, target) for marker in markers):
             continue
+        def keep_dep(dep: dict) -> bool:
+            git_sourced = "git" in dep or "git" in dep.get("source", {})
+            return not git_sourced or not dep.get("marker") or _marker_applies(dep["marker"], target)
+
         dependencies = package.get("dependencies")
         if isinstance(dependencies, list):
-            package["dependencies"] = [
-                dep for dep in dependencies
-                if "git" not in dep or not dep.get("marker")
-                or _marker_applies(dep["marker"], target)]
+            package["dependencies"] = [dep for dep in dependencies if keep_dep(dep)]
+        for extra, deps in (package.get("optional-dependencies") or {}).items():
+            if isinstance(deps, list):
+                package["optional-dependencies"][extra] = [dep for dep in deps if keep_dep(dep)]
+        requires = (package.get("metadata") or {}).get("requires-dist")
+        if isinstance(requires, list):
+            package["metadata"]["requires-dist"] = [dep for dep in requires if keep_dep(dep)]
         kept.append(package)
     if len(kept) == len(packages):
         return seed
