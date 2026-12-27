@@ -27,6 +27,9 @@ def _start_deferred_state_db_integrity_check(evidence: dict) -> None:
 # Log-record parity with the origin module.
 logger = logging.getLogger("gateway.run")
 
+# Strong refs for background tasks a runner cannot retain itself (duck-typed runners).
+_background_tasks: set = set()
+
 async def _start_gateway_replace_existing_instance(existing_pid: int, replace: bool) -> bool:
     """Handle a live gateway PID under this THOR_HOME: replace it (``--replace``) or refuse.
     Returns False when startup must abort (refused, permission denied, target still alive)."""
@@ -695,8 +698,13 @@ async def _start_gateway_run_runner(runner, _signal_initiated_shutdown: list) ->
         except Exception:
             logger.warning("MCP tool discovery failed in background", exc_info=True)
 
-    runner._retain_background_task(
-        asyncio.create_task(_discover_mcp_in_background(), name="gateway-mcp-discovery"))
+    task = asyncio.create_task(_discover_mcp_in_background(), name="gateway-mcp-discovery")
+    retain = getattr(runner, "_retain_background_task", None)
+    if callable(retain):
+        retain(task)
+    else:
+        _background_tasks.add(task)
+        task.add_done_callback(_background_tasks.discard)
 
     try:
         success = await runner.start()
