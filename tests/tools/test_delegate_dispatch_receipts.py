@@ -80,10 +80,10 @@ def test_no_request_id_and_control_actions_unchanged(tmp_path, monkeypatch):
 def test_dead_claimant_refused_unconfirmed(tmp_path):
     claim, answered = claim_or_replay(tmp_path, "root-1", "call-1", {"goal": "a"})
     assert claim is not None and answered is None
-    record = json.loads(claim.path.read_text())
+    record = json.loads(claim.path.read_text(encoding="utf-8-sig"))
     record["pid"] = 999999999
     record["host"] = socket.gethostname()
-    claim.path.write_text(json.dumps(record))
+    claim.path.write_text(json.dumps(record), encoding="utf-8")
     claim2, answered = claim_or_replay(tmp_path, "root-1", "call-1", {"goal": "a"})
     assert claim2 is None
     data = json.loads(answered)
@@ -122,6 +122,6 @@ def test_receipt_stores_digests_not_payload(tmp_path, monkeypatch):
         parent_agent=_parent(tmp_path), request_id="call-1")
     files = list((tmp_path / "subagents" / "dispatch_receipts").glob("*.json"))
     assert len(files) == 1
-    raw = files[0].read_text()
+    raw = files[0].read_text(encoding="utf-8-sig")
     assert "secret goal text" not in raw and "secret context" not in raw
     assert os.stat(files[0]).st_mode & 0o777 == 0o600

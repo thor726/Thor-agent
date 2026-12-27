@@ -754,8 +754,8 @@ def delegate_task(
         )
     home = _parent_live_home(parent_agent)
     if home is None:
-        from thor_constants import get_thor_dir
-        home = get_thor_dir()
+        from thor_constants import get_thor_home
+        home = get_thor_home()
     from tools.delegate_tool_receipts import (
         claim_or_replay, release_receipt, result_started_nothing, settle_receipt,
     )

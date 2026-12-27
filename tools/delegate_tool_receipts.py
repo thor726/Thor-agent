@@ -60,7 +60,7 @@ def _receipt_path(home: Path, owner: str, request_id: str) -> Path:
 
 def _read_record(path: Path) -> Optional[dict]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None
@@ -70,14 +70,10 @@ def _pid_alive(pid: Any) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True
-    except OSError:
-        return False
-    return True
+        from gateway.status import _pid_exists
+    except Exception:
+        return True  # unknown: wait rather than refuse a live dispatch
+    return bool(_pid_exists(pid))
 
 
 def _refusal(message: str, **extra: Any) -> str:
