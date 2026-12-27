@@ -64,3 +64,17 @@ def test_ambient_cmake_policy_version_is_not_overwritten(tmp_path, monkeypatch):
     managed_environment(tmp_path / "candidate", cache=tmp_path).sync(tmp_path)
 
     assert seen[0]["CMAKE_POLICY_VERSION_MINIMUM"] == "3.10"
+
+
+def test_uv_git_fetches_never_wait_on_a_credential_prompt(tmp_path, monkeypatch):
+    """PM spawns uv non-interactively; a git dependency whose remote needs
+    credentials the installing user does not have must fail fast with its
+    cause, not hang on a prompt nobody can answer."""
+    seen = _record_uv_envs(monkeypatch)
+    monkeypatch.setenv("GIT_ASKPASS", "askpass-helper")
+
+    _environment(tmp_path).sync(tmp_path)
+
+    assert seen[0]["GIT_TERMINAL_PROMPT"] == "0"
+    assert "GIT_ASKPASS" not in seen[0]
+    assert "BatchMode=yes" in seen[0]["GIT_SSH_COMMAND"]

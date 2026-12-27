@@ -148,7 +148,8 @@ def _copy_core_inputs(source: Path, destination: Path) -> None:
 
 
 def _generate_pyproject(plugin_dirs: list[Path] | Mapping[Path, Path], root: Path, *, source: Path,
-                        python: Path, extras: Iterable[str] = ()) -> None:
+                        python: Path, extras: Iterable[str] = ()) -> frozenset[str]:
+    """Returns canonical names of git/direct-URL packages only unselected extras named."""
     """Snapshot core and plugin build inputs into a fresh generation for the *python* that installs it."""
     source = source.resolve()
     if root.resolve() == source or source.is_relative_to(root.resolve()):
@@ -181,14 +182,17 @@ def _generate_pyproject(plugin_dirs: list[Path] | Mapping[Path, Path], root: Pat
         uv_policy.setdefault("sources", {})[document["project"]["name"]] = {"workspace": True}
         _solve_only_for(uv_policy, target)
         _drop_foreign_platform_requirements(document, target)
+        dropped_fetch = _prune_unselected_core_extras(document, extras, candidates)
         text = tomli_w.dumps(document)
     else:
+        dropped_fetch = frozenset()
         # A member-less generation syncs frozen against core's own lock.
         text = core_text.rstrip("\n") + "\n"
     target = root / "pyproject.toml"
     text = _without_release_age(text)
     _copy_core_inputs(source, root)
     target.write_text(text, encoding="utf-8")
+    return dropped_fetch
 
 
 def _without_release_age(text: str) -> str:
@@ -289,12 +293,108 @@ def _drop_foreign_platform_requirements(document: dict, target: Mapping[str, str
             project["optional-dependencies"][extra] = [r for r in requirements if keep(r)]
 
 
-def _pruned_seed_lock(seed: bytes, target: Mapping[str, str]) -> bytes:
-    """Seed lock without packages only foreign platforms select.
+def _prune_unselected_core_extras(document: dict, extras: Iterable[str],
+                                  candidates: Mapping[Path, Path]) -> frozenset[str]:
+    """Keep only the core extras this generation installs, not every declared extra.
 
-    Companion to ``_drop_foreign_platform_requirements``: a seeded git package
-    for another platform makes uv clone and build its metadata on re-resolve
-    even though the host fork never installs it.
+    uv locks every declared extra even when sync installs a subset, so an
+    opt-in extra's git dependency was cloned during an unrelated plugin
+    install -- and a git remote that needs credentials the installing user
+    does not have waited on a prompt nobody could answer. A generation
+    installs the selected extras, their self-reference closure, and any core
+    extra a member names; the rest is not this install's business. Returns
+    the git/direct-URL package names only dropped extras named, so the seed
+    lock can drop them too (a seeded git package is fetched on re-resolve
+    even when no requirement names it any more).
+    """
+    import tomllib
+
+    from packaging.requirements import InvalidRequirement, Requirement
+    from packaging.utils import canonicalize_name
+
+    from pm.install import _extra_key
+
+    document.pop("dependency-groups", None)
+    project = document.get("project", {})
+    optional = project.get("optional-dependencies") or {}
+    if not optional:
+        return frozenset()
+    declared = {_extra_key(name): name for name in optional}
+    core_name = canonicalize_name(str(project.get("name", "")))
+
+    def core_extras_named(specs) -> set[str]:
+        named = set()
+        for spec in specs:
+            try:
+                requirement = Requirement(spec)
+            except InvalidRequirement:
+                continue
+            if canonicalize_name(requirement.name) == core_name:
+                named.update(_extra_key(extra) for extra in requirement.extras)
+        return named & declared.keys()
+
+    selected = {_extra_key(extra) for extra in extras} & declared.keys()
+    for source in candidates.values():
+        declaration = read_python_declaration(source)
+        specs = list(declaration.requirements)
+        if declaration.pyproject is not None:
+            try:
+                member = tomllib.loads(declaration.pyproject.read_text(encoding="utf-8-sig"))
+            except Exception:
+                member = {}
+            member_project = member.get("project", {})
+            specs += member_project.get("dependencies", [])
+            for values in (member_project.get("optional-dependencies") or {}).values():
+                specs += values
+        selected |= core_extras_named(specs)
+    keep = set(selected)
+    frontier = list(selected)
+    while frontier:
+        key = frontier.pop()
+        for named in core_extras_named(optional[declared[key]]):
+            if named not in keep:
+                keep.add(named)
+                frontier.append(named)
+    dropped_fetch = set()
+    for key, name in declared.items():
+        if key in keep:
+            continue
+        for spec in optional[name]:
+            if "git+" not in spec and " @ http" not in spec:
+                continue
+            try:
+                dropped_fetch.add(canonicalize_name(Requirement(spec).name))
+            except InvalidRequirement:
+                continue
+    kept = {name: specs for key, name in declared.items() if key in keep
+            for specs in [optional[name]]}
+    if kept:
+        project["optional-dependencies"] = kept
+    else:
+        project.pop("optional-dependencies", None)
+    settings = document.get("tool", {}).get("uv", {})
+    _prune_member_sources(settings, keep)
+    if "conflicts" in settings:
+        conflicts = [[spec for spec in conflict
+                      if "group" not in spec and ("extra" not in spec or _extra_key(spec["extra"]) in keep)]
+                     for conflict in settings["conflicts"]]
+        conflicts = [conflict for conflict in conflicts if len(conflict) > 1]
+        if conflicts:
+            settings["conflicts"] = conflicts
+        else:
+            settings.pop("conflicts")
+    return frozenset(dropped_fetch)
+
+
+def _pruned_seed_lock(seed: bytes, target: Mapping[str, str],
+                      dropped_fetch: Iterable[str] = ()) -> bytes:
+    """Seed lock without packages only foreign platforms or unselected extras select.
+
+    Companion to ``_drop_foreign_platform_requirements`` and
+    ``_prune_unselected_core_extras``: a seeded git package for another
+    platform, or one only an unselected extra named, makes uv clone and
+    build its metadata on re-resolve even though this generation never
+    installs it.
     """
     import tomllib
 
@@ -307,12 +407,20 @@ def _pruned_seed_lock(seed: bytes, target: Mapping[str, str]) -> bytes:
     packages = document.get("package")
     if not isinstance(packages, list):
         return seed
+    from packaging.utils import canonicalize_name
+
+    dropped = {canonicalize_name(name) for name in dropped_fetch}
     kept = []
     for package in packages:
+        source = package.get("source", {})
+        if canonicalize_name(str(package.get("name", ""))) in dropped and ("git" in source or "url" in source):
+            continue
         markers = package.get("resolution-markers") or []
-        if markers and "git" in package.get("source", {}) and not any(_marker_applies(marker, target) for marker in markers):
+        if markers and "git" in source and not any(_marker_applies(marker, target) for marker in markers):
             continue
         def keep_dep(dep: dict) -> bool:
+            if canonicalize_name(str(dep.get("name", ""))) in dropped and ("git" in dep or "url" in dep):
+                return False
             git_sourced = "git" in dep or "git" in dep.get("source", {})
             return not git_sourced or not dep.get("marker") or _marker_applies(dep["marker"], target)
 
@@ -950,10 +1058,12 @@ def lock_and_sync(
     if root.exists() or root.is_symlink():
         raise InstallError("venv", f"workspace must be fresh: {root}")
     if replay is None:
-        _generate_pyproject(plugin_dirs, root, source=source, python=environment.python, extras=extras)
+        dropped_fetch = _generate_pyproject(plugin_dirs, root, source=source,
+                                            python=environment.python, extras=extras)
         if seed_lock is not None:
             (root / "uv.lock").write_bytes(
-                _pruned_seed_lock(seed_lock.read_bytes(), _target_environment(environment.python)))
+                _pruned_seed_lock(seed_lock.read_bytes(), _target_environment(environment.python),
+                                  dropped_fetch))
     else:
         if not (replay / "pyproject.toml").is_file() or not (replay / "uv.lock").is_file():
             raise InstallError("venv", f"recorded workspace is missing: {replay}")

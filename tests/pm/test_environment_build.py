@@ -700,7 +700,11 @@ def test_explicit_workspace_preserves_seed_and_replays_copied_members(locked_pro
     recorded_lock = (recorded / "uv.lock").read_bytes()
     import tomllib
     document = tomllib.loads((recorded / "pyproject.toml").read_text(encoding="utf-8-sig"))
-    assert document["project"] == tomllib.loads(project.read_text(encoding="utf-8-sig"))["project"]
+    expected_project = tomllib.loads(project.read_text(encoding="utf-8-sig"))["project"]
+    # The generation installs only the chosen extra; unselected extras leave
+    # the generated root so admission never resolves (or fetches) them.
+    del expected_project["optional-dependencies"]["other"]
+    assert document["project"] == expected_project
     [relative] = document["tool"]["uv"]["workspace"]["members"]
     copied = recorded / relative / "pyproject.toml"
     copied_document = tomllib.loads(copied.read_text(encoding="utf-8-sig"))

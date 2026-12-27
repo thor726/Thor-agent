@@ -459,3 +459,42 @@ def test_seed_lock_prunes_foreign_platform_packages():
     pruned = tomllib.loads(ws._pruned_seed_lock(seed, default_environment()).decode())
     assert [package["name"] for package in pruned["package"]] == ["root", "local"]
     assert pruned["package"][0]["dependencies"] == [{"name": "local"}]
+
+
+def test_unselected_core_extras_leave_the_generated_root_and_seed():
+    """An opt-in extra nobody selected must not be locked during plugin admission:
+    uv locks every declared extra, so its git dependency was cloned -- and a
+    remote needing credentials the installing user lacks hung the install."""
+    import tomllib
+
+    from packaging.markers import default_environment
+
+    document = {
+        "project": {"name": "thor-agent", "version": "0.0.0", "dependencies": [],
+                    "optional-dependencies": {
+                        "chosen": ["chosen-dep==1.0"],
+                        "bundle": ["thor-agent[chosen]"],
+                        "opt-in": ["voice-dep @ git+https://example.invalid/voice.git@abc",
+                                   "wheel-dep @ https://example.invalid/wheel_dep-1.0-py3-none-any.whl"],
+                    }},
+        "dependency-groups": {"dev": ["chosen-dep==2.0"]},
+        "tool": {"uv": {}},
+    }
+    dropped = ws._prune_unselected_core_extras(document, ["bundle"], {})
+    assert set(document["project"]["optional-dependencies"]) == {"chosen", "bundle"}
+    assert "dependency-groups" not in document
+    assert dropped == frozenset({"voice-dep", "wheel-dep"})
+
+    seed = (
+        b'version = 1\nrevision = 5\nrequires-python = ">=3.11"\n'
+        b'[[package]]\nname = "thor-agent"\nversion = "0.0.0"\nsource = { editable = "." }\n'
+        b'[package.optional-dependencies]\n'
+        b'opt-in = [{ name = "voice-dep", git = "https://example.invalid/voice.git?rev=abc" }]\n'
+        b'[[package]]\nname = "voice-dep"\nversion = "1.0"\n'
+        b'source = { git = "https://example.invalid/voice.git?rev=abc#abc" }\n'
+        b'[[package]]\nname = "chosen-dep"\nversion = "1.0"\n'
+        b'source = { registry = "https://pypi.org/simple" }\n'
+    )
+    pruned = tomllib.loads(ws._pruned_seed_lock(seed, default_environment(), dropped).decode())
+    assert [package["name"] for package in pruned["package"]] == ["thor-agent", "chosen-dep"]
+    assert pruned["package"][0]["optional-dependencies"]["opt-in"] == []

@@ -344,6 +344,15 @@ class PythonEnvironment:
         # Every source build uv drives inherits this env; older CMake ignores
         # the variable, and a value the caller or user already set wins.
         env.setdefault("CMAKE_POLICY_VERSION_MINIMUM", "3.5")
+        # A git dependency uv fetches must never wait on a credential prompt:
+        # PM runs non-interactively (a basic-user plugin install has nobody
+        # to answer), so an unreachable or private remote fails fast with
+        # its cause instead of hanging until the caller's timeout. Credential
+        # helpers from git config still apply; only prompting is off.
+        env["GIT_TERMINAL_PROMPT"] = "0"
+        env.pop("GIT_ASKPASS", None)
+        env.pop("SSH_ASKPASS", None)
+        env.setdefault("GIT_SSH_COMMAND", "ssh -o BatchMode=yes")
         with tempfile.TemporaryDirectory(prefix="pm-uv-config-") as config:
             env.update(XDG_CONFIG_HOME=config, XDG_CONFIG_DIRS=config)
             command = [native(self.uv), *map(native, args)]
