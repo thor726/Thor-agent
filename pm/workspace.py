@@ -419,7 +419,10 @@ def _pruned_seed_lock(seed: bytes, target: Mapping[str, str],
         if markers and "git" in source and not any(_marker_applies(marker, target) for marker in markers):
             continue
         def keep_dep(dep: dict) -> bool:
-            if canonicalize_name(str(dep.get("name", ""))) in dropped and ("git" in dep or "url" in dep):
+            # Optional-dependency entries carry no source of their own, so a
+            # reference to a dropped package must go whatever shape it has;
+            # a kept requirement naming it again re-resolves it from the manifest.
+            if canonicalize_name(str(dep.get("name", ""))) in dropped:
                 return False
             git_sourced = "git" in dep or "git" in dep.get("source", {})
             return not git_sourced or not dep.get("marker") or _marker_applies(dep["marker"], target)
@@ -434,7 +437,7 @@ def _pruned_seed_lock(seed: bytes, target: Mapping[str, str],
         if isinstance(requires, list):
             package["metadata"]["requires-dist"] = [dep for dep in requires if keep_dep(dep)]
         kept.append(package)
-    if len(kept) == len(packages):
+    if kept == packages:
         return seed
     document["package"] = kept
     return tomli_w.dumps(document).encode()

@@ -489,7 +489,7 @@ def test_unselected_core_extras_leave_the_generated_root_and_seed():
         b'version = 1\nrevision = 5\nrequires-python = ">=3.11"\n'
         b'[[package]]\nname = "thor-agent"\nversion = "0.0.0"\nsource = { editable = "." }\n'
         b'[package.optional-dependencies]\n'
-        b'opt-in = [{ name = "voice-dep", git = "https://example.invalid/voice.git?rev=abc" }]\n'
+        b'opt-in = [{ name = "voice-dep" }, { name = "chosen-dep" }]\n'
         b'[[package]]\nname = "voice-dep"\nversion = "1.0"\n'
         b'source = { git = "https://example.invalid/voice.git?rev=abc#abc" }\n'
         b'[[package]]\nname = "chosen-dep"\nversion = "1.0"\n'
@@ -497,4 +497,4 @@ def test_unselected_core_extras_leave_the_generated_root_and_seed():
     )
     pruned = tomllib.loads(ws._pruned_seed_lock(seed, default_environment(), dropped).decode())
     assert [package["name"] for package in pruned["package"]] == ["thor-agent", "chosen-dep"]
-    assert pruned["package"][0]["optional-dependencies"]["opt-in"] == []
+    assert pruned["package"][0]["optional-dependencies"]["opt-in"] == [{"name": "chosen-dep"}]
