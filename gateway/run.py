@@ -1868,12 +1868,31 @@ async def _discover_gateway_mcp_tools(config: object) -> None:
         if not getattr(config, "multiplex_profiles", False):
             await loop.run_in_executor(None, copy_context().run, discover_mcp_tools)
             return
-        for profile_name, profile_home in _multiplex_profile_homes(config):
-            try:
-                with _profile_runtime_scope(Path(profile_home)):
-                    await loop.run_in_executor(None, copy_context().run, discover_mcp_tools)
-            except Exception:
-                logger.warning("MCP tool discovery failed for profile '%s'", profile_name, exc_info=True)
+        # Bounded across profiles: one slow profile must not hold up the rest, and a fleet of
+        # profiles must not all connect at once. Only the event loop advances this iterator; each
+        # profile is bound and reset inside its own thread context, including on failure.
+        pending = iter(_multiplex_profile_homes(config))
+
+        def discover(home):
+            with _profile_runtime_scope(Path(home)):
+                discover_mcp_tools()
+
+        async def worker():
+            for profile_name, profile_home in pending:
+                started = time.monotonic()
+                logger.info("MCP tool discovery starting for profile '%s'", profile_name)
+                try:
+                    await asyncio.to_thread(discover, profile_home)
+                except Exception:
+                    logger.warning("MCP tool discovery failed for profile '%s' after %.2fs",
+                                   profile_name, time.monotonic() - started, exc_info=True)
+                else:
+                    logger.info("MCP tool discovery finished for profile '%s' in %.2fs",
+                                profile_name, time.monotonic() - started)
+
+        async with asyncio.TaskGroup() as group:
+            for _ in range(4):
+                group.create_task(worker())
 
 
 def _platform_has_bot_credential(platform: "Platform", platform_config: "PlatformConfig") -> bool:

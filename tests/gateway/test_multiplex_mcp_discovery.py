@@ -40,8 +40,84 @@ async def test_gateway_boot_discovers_mcp_under_every_profile_home(
     await gateway_run._discover_gateway_mcp_tools(GatewayConfig(multiplex_profiles=True))
 
     # Ran once per profile, under that profile's home, off the loop thread.
-    assert [home for home, _ in seen] == [home for _, home in homes]
+    assert sorted(home for home, _ in seen) == sorted(home for _, home in homes)
     assert all(thread != threading.current_thread().name for _, thread in seen)
+
+
+@pytest.mark.asyncio
+async def test_gateway_boot_bounds_concurrent_profile_discovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import time
+
+    import gateway.run as gateway_run
+    from tools import mcp_tool_discovery as _mcp_discovery
+
+    homes = [(f"p{i}", tmp_path / f"p{i}") for i in range(9)]
+    for _name, home in homes:
+        home.mkdir()
+    lock = threading.Lock()
+    state = {"now": 0, "peak": 0, "done": 0}
+
+    def fake_discover() -> list[str]:
+        with lock:
+            state["now"] += 1
+            state["peak"] = max(state["peak"], state["now"])
+        time.sleep(0.05)
+        with lock:
+            state["now"] -= 1
+            state["done"] += 1
+        return []
+
+    monkeypatch.setattr("thor_cli.profiles.profiles_to_serve", lambda multiplex: homes)
+    monkeypatch.setattr(_mcp_discovery, "discover_mcp_tools", fake_discover)
+
+    await gateway_run._discover_gateway_mcp_tools(GatewayConfig(multiplex_profiles=True))
+
+    assert state["done"] == len(homes)
+    assert 1 < state["peak"] <= 4
+
+
+@pytest.mark.asyncio
+async def test_platforms_start_without_waiting_for_mcp_discovery(
+    monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import asyncio
+
+    import gateway.run as gateway_run
+    from gateway.run_bootstrap import _start_gateway_run_runner
+
+    discovery_started = asyncio.Event()
+    release_discovery = asyncio.Event()
+    retained: list[asyncio.Task] = []
+
+    async def slow_discovery(config) -> None:
+        discovery_started.set()
+        await release_discovery.wait()
+
+    monkeypatch.setattr(gateway_run, "_discover_gateway_mcp_tools", slow_discovery)
+
+    runner = SimpleNamespace(
+        config=GatewayConfig(),
+        should_exit_cleanly=False,
+        exit_reason=None,
+        exit_code=None,
+        _running=True,
+        _retain_background_task=retained.append,
+    )
+
+    async def start() -> bool:
+        return True
+
+    runner.start = start
+
+    verdict = await asyncio.wait_for(_start_gateway_run_runner(runner, [False]), timeout=5)
+
+    assert verdict is None
+    await asyncio.wait_for(discovery_started.wait(), timeout=5)
+    assert len(retained) == 1 and not retained[0].done()
+    release_discovery.set()
+    await asyncio.wait_for(retained[0], timeout=5)
 
 
 @pytest.mark.asyncio
