@@ -50,6 +50,8 @@ The helpers:
 | `goto_url(url)` | Navigate the current tab (later navigations). |
 | `wait_for_load()` | Wait for the page to finish loading. |
 | `page_info()` | Summarize the current page state. |
+| `page_list(find='')` | The page's visible text and controls in reading order, each control with a ref. |
+| `click_ref(ref)` / `fill_ref(ref, text)` | Click or fill a control from `page_list()` by its ref, with real input; returns what changed. Refs last across calls until the page navigates or redraws the control. |
 | `js(expr)` | Evaluate JavaScript and return the value (wrap function bodies as `js('(() => {...})()')`). |
 | `fill_input(selector, text)` | Type into an input. |
 | `click_at_xy(x, y)` | Click viewport coordinates. |
@@ -69,8 +71,8 @@ print(js("[...document.querySelectorAll('article h2 a')].slice(0, 10).map(a => a
 
 **Screenshots.** On a model with native vision, an image saved by
 `capture_screenshot()` is attached to the tool result and the model inspects it
-directly. Text-only models are told to work text-first (`page_info()`, `js()`,
-`fill_input()`); they can still hand a saved path to `vision_analyze`. On
+directly. Text-only models are told to work text-first (`page_list()`, `click_ref()`,
+`fill_ref()`); they can still hand a saved path to `vision_analyze`. On
 messaging platforms you can ask the agent to send you a screenshot — it arrives
 as a native photo attachment.
 
