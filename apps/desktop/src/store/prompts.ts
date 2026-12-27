@@ -97,6 +97,15 @@ export interface ApprovalRequest extends KeyedPrompt {
   smartDenied?: boolean
   /** The folder (`access`) or site (`network`) the card names. */
   target?: ApprovalTarget
+  /** A file write: the change itself, drawn instead of `command` (which carries it as plain text). */
+  fileDiff?: ApprovalFileDiff
+}
+
+export interface ApprovalFileDiff {
+  diff: string
+  /** Too long to send whole: its middle is left out. */
+  partial: boolean
+  path: string
 }
 
 // A sandbox asks for a folder (`access`) or a site (`network`) through the same
@@ -118,7 +127,7 @@ export interface ApprovalNetworkTarget {
 
 export type ApprovalTarget = ApprovalAccessTarget | ApprovalNetworkTarget
 
-type ApprovalKindFields = Pick<ApprovalRequest, 'kind' | 'risk' | 'target'>
+type ApprovalKindFields = Pick<ApprovalRequest, 'fileDiff' | 'kind' | 'risk' | 'target'>
 
 // Code points that draw nothing, end the line or reorder the text around them: controls, format
 // characters (zero-width, bidirectional marks, overrides and isolates), unassigned and private-use
@@ -165,9 +174,20 @@ export const withSpaceRuns = (name: string): string =>
 /** The kind, target and risk an approval payload carries (live request params,
  *  `approval.pending` entries, resume snapshots). Missing or unknown kinds read
  *  as a command, so an older or newer backend never gets a blank card. */
+function approvalFileDiff(raw: unknown): ApprovalFileDiff | undefined {
+  const value = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const path = nameText(value.path)
+
+  return path && typeof value.diff === 'string' && value.diff
+    ? { diff: value.diff, partial: value.partial === true, path }
+    : undefined
+}
+
 export function approvalKindFields(raw: Record<string, unknown> | null | undefined): ApprovalKindFields {
   if (!raw || (raw.kind !== 'access' && raw.kind !== 'network')) {
-    return {}
+    const fileDiff = approvalFileDiff(raw?.file_diff)
+
+    return fileDiff ? { fileDiff } : {}
   }
 
   const risk = wireText(raw.risk)
@@ -217,6 +237,7 @@ interface PendingApprovalPayload {
   choices?: unknown
   command?: unknown
   description?: unknown
+  file_diff?: unknown
   host?: unknown
   kind?: unknown
   label?: unknown

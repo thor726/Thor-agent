@@ -41,5 +41,9 @@ export const zhApproval: Partial<ApprovalCopy> = {
     badge: '你的电脑',
     badgeHint: '此操作在你的电脑上运行，而不是在智能体的机器上。',
     sendFailed: '无法发送你的回答'
+  },
+  fileEdit: {
+    title: '允许此文件更改？',
+    partial: '此更改过长，无法完整显示：中间部分已省略。'
   }
 }

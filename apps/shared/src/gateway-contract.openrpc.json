@@ -5359,6 +5359,31 @@
         "title": "ApprovalChoice",
         "type": "string"
       },
+      "ApprovalFileDiff": {
+        "additionalProperties": true,
+        "description": "A guarded file write's change, for a client that draws diffs; redacted where it was built.\n``partial``: too long to send whole, its middle is left out.",
+        "properties": {
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "diff": {
+            "title": "Diff",
+            "type": "string"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path",
+          "diff"
+        ],
+        "title": "ApprovalFileDiff",
+        "type": "object"
+      },
       "ApprovalKind": {
         "enum": [
           "command",
@@ -5614,6 +5639,17 @@
             ],
             "default": null,
             "title": "Risk"
+          },
+          "file_diff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalFileDiff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "required": [
@@ -9669,6 +9705,17 @@
             ],
             "default": null,
             "title": "Edit"
+          },
+          "file_diff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalFileDiff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           },
           "question": {
             "anyOf": [
@@ -27032,6 +27079,17 @@
             ],
             "default": null,
             "title": "Tool Name"
+          },
+          "file_diff": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovalFileDiff"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
         "title": "PendingApproval",

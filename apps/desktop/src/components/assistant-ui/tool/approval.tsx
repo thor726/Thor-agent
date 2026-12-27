@@ -16,6 +16,7 @@ import {
 } from 'react'
 
 import { useSessionView } from '@/app/chat/session-view'
+import { FileDiffPanel } from '@/components/chat/diff-lines'
 import { SCAFFOLD_LABEL_CLASS, ScaffoldRow } from '@/components/chat/scaffold-row'
 import { Button } from '@/components/ui/button'
 import { CardStack, type CardStackAction } from '@/components/ui/card-stack'
@@ -42,6 +43,7 @@ import { notifyError } from '@/store/notifications'
 import {
   accessTarget,
   answerApproval,
+  type ApprovalFileDiff,
   type ApprovalRequest,
   clearApprovalRequest,
   isCommandApproval,
@@ -561,6 +563,27 @@ function DenyReasonForm({
   )
 }
 
+/** The file a card asks to write and what changes in it. Lines wrap: they are read, not skimmed. */
+function ApprovalFileChange({ change }: { change?: ApprovalFileDiff }) {
+  const { t } = useI18n()
+
+  return !change ? null : (
+    <div className="min-w-0 pt-1.5" data-slot="tool-approval-diff">
+      <p className="m-0 px-2.5 pb-1.5 font-mono text-xs text-(--ui-text-primary) [overflow-wrap:anywhere]">
+        {change.path}
+      </p>
+      <FileDiffPanel
+        className="mx-0 mb-0 max-h-80 [&_span.block]:min-w-0 [&_span.block]:whitespace-pre-wrap! [&_span.block]:[overflow-wrap:anywhere]"
+        diff={change.diff}
+        path={change.path}
+      />
+      {change.partial && (
+        <p className="m-0 px-2.5 pt-1.5 text-xs text-(--ui-text-secondary)">{t.assistant.approval.fileEdit.partial}</p>
+      )}
+    </div>
+  )
+}
+
 const CommandApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, stack }) => {
   const { t } = useI18n()
   const copy = t.assistant.approval
@@ -601,18 +624,22 @@ const CommandApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, 
       ref={cardRef}
     >
       <div className="flex items-center gap-2 px-2.5 pt-2 text-xs text-(--ui-text-secondary)">
-        <Codicon name="terminal" size="0.875rem" />
-        <span>{showsDescription ? copy.commandDetails : copy.command}</span>
+        <Codicon name={request.fileDiff ? 'edit' : 'terminal'} size="0.875rem" />
+        <span>{request.fileDiff ? copy.fileEdit.title : showsDescription ? copy.commandDetails : copy.command}</span>
         {total > 1 && (
           <span className="ml-auto text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)">
             {position} / {total}
           </span>
         )}
       </div>
-      {details.length > 0 && (
-        <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-xs leading-relaxed text-(--ui-text-primary)">
-          {details}
-        </pre>
+      {request.fileDiff ? (
+        <ApprovalFileChange change={request.fileDiff} />
+      ) : (
+        details.length > 0 && (
+          <pre className="m-0 max-h-40 overflow-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-xs leading-relaxed text-(--ui-text-primary)">
+            {details}
+          </pre>
+        )
       )}
       <div className="flex items-center justify-end gap-1.5 px-2 pb-2 pt-1" data-slot="tool-approval-actions">
         <Button data-approval-deny="" disabled={busy} onClick={() => void respond('deny')} size="sm" variant="text">
@@ -661,9 +688,9 @@ const CommandApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, 
             <DialogDescription>{copy.alwaysDescription(request.description)}</DialogDescription>
           </DialogHeader>
 
-          {request.command.trim() && (
+          {(request.fileDiff?.path || request.command.trim()) && (
             <pre className="max-h-32 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-mono text-xs leading-snug text-foreground">
-              {request.command.trim()}
+              {request.fileDiff?.path ?? request.command.trim()}
             </pre>
           )}
 

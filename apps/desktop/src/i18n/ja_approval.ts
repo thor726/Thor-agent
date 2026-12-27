@@ -45,5 +45,9 @@ export const jaApproval: Partial<ApprovalCopy> = {
     badge: 'あなたのコンピューター',
     badgeHint: 'エージェントのマシンではなく、あなたのコンピューターで実行されました。',
     sendFailed: '回答を送信できませんでした'
+  },
+  fileEdit: {
+    title: 'このファイル変更を許可しますか？',
+    partial: 'この変更は長すぎるため全体を表示できません。中間部分は省略されています。'
   }
 }

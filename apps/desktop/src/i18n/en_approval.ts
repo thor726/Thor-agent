@@ -48,5 +48,9 @@ export const enApproval: ApprovalCopy = {
     badge: 'Your computer',
     badgeHint: 'This ran on your computer, not where the agent runs.',
     sendFailed: 'Could not send your answer'
+  },
+  fileEdit: {
+    title: 'Allow this file change?',
+    partial: 'This change is too long to show in full: its middle is left out.'
   }
 }

@@ -87,6 +87,15 @@ def format_approval_timed_out_notice(timeout_s: int) -> str:
     return approval_timed_out_notice(format_approval_window(timeout_s))
 
 
+# Guarded file writes: the card body is a diff, read rather than copied into a shell.
+_FILE_WRITE_PATTERNS = frozenset({"protected_instruction_file", "ssh_config_write", "shell_rc_write"})
+
+
+def approval_kind_of(approval_data: dict) -> str:
+    """``file_write`` for a guarded file write, else ``command``."""
+    return "file_write" if approval_data.get("pattern_key") in _FILE_WRITE_PATTERNS else "command"
+
+
 def code_fence(command: str) -> str:
     """A backtick fence longer than any backtick run in ``command``, so the command cannot close it."""
     return "`" * max(3, max((len(run) for run in re.findall(r"`+", command)), default=0) + 1)
@@ -162,7 +171,8 @@ def render_exec_approval(adapter: Any, command: str, description: str, smart_den
 
 
 async def card_shows_whole_command(adapter: Any, chat_id: str, session_key: str, request_id: Optional[str],
-                                   command: str, metadata: Optional[dict], truncated: bool) -> bool:
+                                   command: str, metadata: Optional[dict], truncated: bool,
+                                   pattern_key: Optional[str] = None) -> bool:
     """Lift a request's Deny-only mark once the user can read the whole command: on the card itself, or
     (for a truncated preview) in a full-command send ahead of it. The request was created Deny-only, so a
     tap that lands before this, or during the send, can only deny it; on any failure (or a raise) the
@@ -170,7 +180,7 @@ async def card_shows_whole_command(adapter: Any, chat_id: str, session_key: str,
     from tools.approval import restrict_gateway_approval_card_to_deny
     if truncated:
         restrict_gateway_approval_card_to_deny(session_key, request_id)  # a re-render starts Deny-only too
-        if not await send_full_command(adapter, chat_id, command, metadata):
+        if not await send_full_command(adapter, chat_id, command, metadata, pattern_key=pattern_key):
             return False
     restrict_gateway_approval_card_to_deny(session_key, request_id, restricted=False)
     return True
@@ -190,11 +200,17 @@ def send_cannot_prove_whole(adapter: Any, chat_id: str, content: str) -> bool:
         adapter.format_message(content)) > adapter.max_message_length_for_chat(chat_id)
 
 
-async def send_full_command(adapter: Any, chat_id: str, command: str, metadata: Optional[dict]) -> bool:
+async def send_full_command(adapter: Any, chat_id: str, command: str, metadata: Optional[dict],
+                            pattern_key: Optional[str] = None) -> bool:
     """Send the whole command as a fenced block (the adapter's ``send`` splits it to fit) before a
     card whose preview is truncated. False when it cannot be shown verbatim and whole, or a chunk failed."""
     if "```" in command:  # it would close the fence early and the rest would render as markdown
-        return False
+        if approval_kind_of({"pattern_key": pattern_key}) == "command":
+            return False  # a command is copied and compared by the character: never altered
+        # A file's text is prose, often with a fenced example. Most formatters and the splitter know
+        # only the ``` fence, not a longer one, so its own runs are split by an invisible U+200C
+        # (WhatsApp strips U+200B).
+        command = re.sub(r"`{3,}", lambda run: "\u200c".join(run.group()), command)
     content = f"```\n{command}\n```"
     if send_cannot_prove_whole(adapter, chat_id, content):
         return False

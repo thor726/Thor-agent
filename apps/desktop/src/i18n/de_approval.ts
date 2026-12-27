@@ -49,5 +49,9 @@ export const deApproval: Partial<ApprovalCopy> = {
     badge: 'Dein Computer',
     badgeHint: 'Lief auf deinem Computer, nicht auf dem Rechner des Agenten.',
     sendFailed: 'Antwort konnte nicht gesendet werden'
+  },
+  fileEdit: {
+    title: 'Diese Dateiänderung erlauben?',
+    partial: 'Diese Änderung ist zu lang, um sie ganz anzuzeigen: Der mittlere Teil fehlt.'
   }
 }

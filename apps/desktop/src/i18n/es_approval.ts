@@ -50,5 +50,9 @@ export const esApproval: Partial<ApprovalCopy> = {
     badge: 'Tu ordenador',
     badgeHint: 'Se ejecutó en tu ordenador, no en la máquina del agente.',
     sendFailed: 'No se pudo enviar tu respuesta'
+  },
+  fileEdit: {
+    title: '¿Permitir este cambio en el archivo?',
+    partial: 'Este cambio es demasiado largo para mostrarlo completo: falta la parte central.'
   }
 }

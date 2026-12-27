@@ -136,3 +136,16 @@ def test_slack_fence_sits_on_its_own_line_so_the_commands_backticks_never_merge_
     assert text.splitlines().count(fence) == 2  # opener and closer each alone on a line
     shown = text.split(fence + "\n", 1)[1].rsplit("\n" + fence, 1)[0]
     assert shown.startswith("`" * 20) and max(map(len, re.findall("`+", shown))) == 20
+
+
+@pytest.mark.asyncio
+async def test_a_file_change_holding_a_fenced_example_is_sent_whole_and_stays_approvable():
+    """AGENTS.md often holds a fenced example: its diff is read, not copied into a shell, so its fences
+    are split to keep ours closed. The same text as a command stays Deny-only (above)."""
+    adapter = _Chat()
+    diff = "write_file /repo/AGENTS.md\n+```sh\n+make test\n+```\n" + "+- rule\n" * 150 + "+TAIL"
+    await adapter.send_exec_approval("c1", diff, "sk", description="flagged", request_id="r1",
+                                     pattern_key="protected_instruction_file")
+    assert _choices(adapter) == ["once", "session", "always", "deny"]
+    assert adapter.sent[0].count("```") == 2
+    assert adapter.sent[0].replace("\u200c", "") == f"```\n{diff}\n```"

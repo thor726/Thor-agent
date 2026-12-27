@@ -51,6 +51,17 @@ describe('approvalKindFields', () => {
     expect(approvalKindFields(null)).toEqual({})
   })
 
+  it('reads a guarded file write diff off a command payload', () => {
+    expect(
+      approvalKindFields({
+        command: 'write_file /repo/AGENTS.md',
+        file_diff: { diff: '@@ -1 +1 @@\n-old\n+new', partial: true, path: '/repo/AGENTS.md' }
+      })
+    ).toEqual({ fileDiff: { diff: '@@ -1 +1 @@\n-old\n+new', partial: true, path: '/repo/AGENTS.md' } })
+    expect(approvalKindFields({ file_diff: { diff: '', path: '/x' } })).toEqual({})
+    expect(approvalKindFields({ file_diff: { diff: '+x' } })).toEqual({})
+  })
+
   it('reads a folder target and its risk line', () => {
     expect(
       approvalKindFields({

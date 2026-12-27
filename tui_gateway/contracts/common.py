@@ -208,6 +208,15 @@ TERMINAL_SUBAGENT_STATUSES = frozenset({
 })
 
 
+class ApprovalFileDiff(OpenModel):
+    """A guarded file write's change, for a client that draws diffs; redacted where it was built.
+    ``partial``: too long to send whole, its middle is left out."""
+
+    path: str
+    diff: str
+    partial: bool = False
+
+
 class PendingApproval(OpenModel):
     """One unresolved ``approval/gate.py`` gateway queue entry as ``server._approval_request_payload``
     renders it (command redacted; ``choices`` precomputed). The key set is owned by the approval tool."""
@@ -222,6 +231,7 @@ class PendingApproval(OpenModel):
     smart_denied: bool | None = None
     choices: list[str] | None = None
     tool_name: str | None = None
+    file_diff: ApprovalFileDiff | None = None
 
 
 class MessageReaction(OpenModel):

@@ -32,6 +32,8 @@ class PendingControls:
             if 'edit' in data:
                 prompt['edit'] = deepcopy(data['edit'])
                 prompt['choices'] = ['once', 'deny']
+            if data.get('file_diff'):  # a file write's change, redacted where it was built
+                prompt['file_diff'] = deepcopy(data['file_diff'])
             if timeout_s is not None:
                 prompt['timeout_s'] = timeout_s
             self.pending[prompt_id] = (route, prompt)

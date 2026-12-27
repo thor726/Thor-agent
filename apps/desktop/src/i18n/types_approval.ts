@@ -34,6 +34,11 @@ export interface ApprovalCopy {
     alwaysTitle: string
     alwaysDescription: string
   }
+  /** A write to a guarded file (`ApprovalRequest.fileDiff`): the card shows the diff. */
+  fileEdit: {
+    title: string
+    partial: string
+  }
   /** The card a remote agent's `device.authorize` raises in Ask every time mode, and the tool row badge. */
   device: DeviceConsentCopy
 }

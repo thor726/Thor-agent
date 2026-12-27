@@ -345,6 +345,10 @@ export const zhHantAssistant = {
         alwaysTitle: '一律允許此網站？',
         alwaysDescription: '此網站將加入此設定檔的允許網站。Thor 在任何對話中都不會再詢問。'
       },
+      fileEdit: {
+        title: '允許此檔案變更？',
+        partial: '此變更過長，無法完整顯示：中間部分已省略。'
+      },
       device: {
         title: '在你的電腦上執行？',
         allowOnce: '允許一次',

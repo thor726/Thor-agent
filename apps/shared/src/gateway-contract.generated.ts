@@ -3133,6 +3133,14 @@ export interface PendingApproval {
   smart_denied?: boolean | null
   choices?: string[] | null
   tool_name?: string | null
+  file_diff?: ApprovalFileDiff | null
+  [key: string]: unknown
+}
+/** A guarded file write's change, for a client that draws diffs; redacted where it was built. ``partial``: too long to send whole, its middle is left out. */
+export interface ApprovalFileDiff {
+  path: string
+  diff: string
+  partial?: boolean
   [key: string]: unknown
 }
 export interface ApprovalReceivedParams {
@@ -5406,6 +5414,7 @@ export interface CanonicalPendingPrompt {
   command?: string | null
   description?: string | null
   edit?: Record<string, unknown> | null
+  file_diff?: ApprovalFileDiff | null
   question?: string | null
   multi_select?: boolean | null
   timeout_s?: number | null
@@ -5872,6 +5881,7 @@ export interface ApprovalRequestParams {
   host?: string | null
   label?: string | null
   risk?: string | null
+  file_diff?: ApprovalFileDiff | null
   [key: string]: unknown
 }
 export type ApprovalKind = 'command' | 'access' | 'network'

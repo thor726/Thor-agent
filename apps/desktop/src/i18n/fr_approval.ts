@@ -47,5 +47,9 @@ export const frApproval: Partial<ApprovalCopy> = {
     badge: 'Votre ordinateur',
     badgeHint: 'Exécuté sur votre ordinateur, pas sur la machine de l’agent.',
     sendFailed: 'Impossible d’envoyer votre réponse'
+  },
+  fileEdit: {
+    title: 'Autoriser cette modification du fichier ?',
+    partial: 'Cette modification est trop longue pour être affichée en entier : la partie centrale est omise.'
   }
 }
