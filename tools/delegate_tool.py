@@ -591,7 +591,7 @@ def _oneshot_spawn_budget(parent_agent: Any, requested: int) -> Optional[str]:
     return None
 
 
-def delegate_task(
+def _delegate_task_impl(
     goal: Optional[str] = None, context: Optional[str] = None, tasks: Optional[list[dict[str, Any]]] = None,
     max_iterations: Optional[int] = None, role: Optional[str] = None, background: Optional[bool] = None,
     output_schema: Optional[dict[str, Any]] = None, images: Optional[list[str]] = None, action: Optional[str] = None,
@@ -715,6 +715,70 @@ def delegate_task(
         live_home=_live_home, refused=refused,
     )
     return _run_batch(batch, background)
+
+
+def delegate_task(
+    goal: Optional[str] = None, context: Optional[str] = None, tasks: Optional[list[dict[str, Any]]] = None,
+    max_iterations: Optional[int] = None, role: Optional[str] = None, background: Optional[bool] = None,
+    output_schema: Optional[dict[str, Any]] = None, images: Optional[list[str]] = None, action: Optional[str] = None,
+    subagent_id: Optional[str] = None, message: Optional[str] = None, parent_agent=None,
+    credentials_cfg: Optional[dict[str, Any]] = None, request_id: Optional[str] = None,
+) -> str:
+    """Spawn/control entry point. A spawn carrying ``request_id`` (the model
+    tool_call_id) is dispatch-receipted: an exact resend returns the original
+    receipt instead of starting a second run, and a claim left unsettled by a
+    dead process is refused as unconfirmed. Control actions and internal
+    callers without a request id are unchanged."""
+    normalized_action = (action or "").strip().lower()
+    if not request_id or normalized_action not in ("", "spawn") or parent_agent is None:
+        return _delegate_task_impl(
+            goal=goal, context=context, tasks=tasks, max_iterations=max_iterations, role=role,
+            background=background, output_schema=output_schema, images=images, action=action,
+            subagent_id=subagent_id, message=message, parent_agent=parent_agent,
+            credentials_cfg=credentials_cfg,
+        )
+    owner = None
+    root_id = getattr(parent_agent, "_conversation_root_id", None)
+    if callable(root_id):
+        try:
+            owner = root_id()
+        except Exception:
+            owner = None
+    owner = owner or getattr(parent_agent, "session_id", None)
+    if not owner:
+        return _delegate_task_impl(
+            goal=goal, context=context, tasks=tasks, max_iterations=max_iterations, role=role,
+            background=background, output_schema=output_schema, images=images, action=action,
+            subagent_id=subagent_id, message=message, parent_agent=parent_agent,
+            credentials_cfg=credentials_cfg,
+        )
+    home = _parent_live_home(parent_agent)
+    if home is None:
+        from thor_constants import get_thor_dir
+        home = get_thor_dir()
+    from tools.delegate_tool_receipts import (
+        claim_or_replay, release_receipt, result_started_nothing, settle_receipt,
+    )
+    payload = {
+        "goal": goal, "context": context, "tasks": tasks, "role": role,
+        "background": background, "output_schema": output_schema, "images": images,
+    }
+    claim, answered = claim_or_replay(Path(home), str(owner), str(request_id), payload)
+    if answered is not None:
+        return answered
+    # An exception leaves the claim in place: children may already have
+    # started, so a resend must refuse as unconfirmed, not re-run.
+    result = _delegate_task_impl(
+        goal=goal, context=context, tasks=tasks, max_iterations=max_iterations, role=role,
+        background=background, output_schema=output_schema, images=images, action=action,
+        subagent_id=subagent_id, message=message, parent_agent=parent_agent,
+        credentials_cfg=credentials_cfg,
+    )
+    if result_started_nothing(result):
+        release_receipt(claim)
+    else:
+        settle_receipt(claim, result)
+    return result
 
 
 # ── OpenAI function-calling schema ──────────────────────────────────────────
@@ -994,7 +1058,7 @@ registry.register(
         max_iterations=args.get("max_iterations"), role=args.get("role"),
         background=_model_background_value(args, kw.get("parent_agent")), output_schema=args.get("output_schema"),
         images=args.get("images"), action=args.get("action"), subagent_id=args.get("subagent_id"), message=args.get("message"),
-        parent_agent=kw.get("parent_agent"),
+        parent_agent=kw.get("parent_agent"), request_id=kw.get("tool_call_id"),
     ),
     check_fn=check_delegate_requirements,
     emoji="🔀",
