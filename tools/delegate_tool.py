@@ -737,14 +737,15 @@ def delegate_task(
             subagent_id=subagent_id, message=message, parent_agent=parent_agent,
             credentials_cfg=credentials_cfg,
         )
-    owner = None
-    root_id = getattr(parent_agent, "_conversation_root_id", None)
-    if callable(root_id):
-        try:
-            owner = root_id()
-        except Exception:
-            owner = None
-    owner = owner or getattr(parent_agent, "session_id", None)
+    # Owner identity without a store walk: _conversation_root_id() reads the
+    # session DB, which on a managed worker is a synchronous RPC and refuses
+    # to run on an event loop. The cached root (when an earlier turn resolved
+    # it), else the parent session, else this session.
+    owner = (
+        getattr(parent_agent, "_cached_conversation_root", None)
+        or getattr(parent_agent, "_parent_session_id", None)
+        or getattr(parent_agent, "session_id", None)
+    )
     if not owner:
         return _delegate_task_impl(
             goal=goal, context=context, tasks=tasks, max_iterations=max_iterations, role=role,
