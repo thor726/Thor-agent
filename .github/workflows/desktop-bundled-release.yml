@@ -2450,6 +2450,10 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
           filter: blob:none
+          # The Pages host checkout (pages-host/) holds the materialized
+          # artifacts and rendered status page the publish step below
+          # commits; the default clean would delete that nested repo.
+          clean: false
       - name: Publish the post-build commit receipt
         env:
           BUILD_COMMIT: ${{ needs.validate.outputs.sha }}

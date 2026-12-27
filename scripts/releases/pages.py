@@ -485,10 +485,18 @@ def publish_worktree(repo_dir: str | Path, message: str, *, push: bool = False) 
     Returns the new commit SHA, or None when nothing was staged.
     """
     worktree = Path(repo_dir)
+    if not (worktree / ".git").exists():
+        raise ValueError(
+            f"Pages worktree is not a git checkout: {worktree} "
+            "(was it cleaned away before publish?)")
     staged = subprocess.run(["git", "-C", str(worktree), "diff", "--cached", "--quiet"],
                             capture_output=True, text=True, check=False)
     if staged.returncode == 0:
         return None
+    if staged.returncode != 1:
+        raise ValueError(
+            f"Pages worktree staged check failed in {worktree}: "
+            f"{staged.stderr.strip()}")
     # GitHub rejects any single file over 100 MB at push time, and the
     # rejection used to surface as a bare CalledProcessError with the
     # reason swallowed. Fail here, naming the file, instead.

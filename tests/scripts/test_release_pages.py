@@ -140,6 +140,7 @@ def test_publish_worktree_commit_carries_explicit_git_identity(tmp_path, monkeyp
             return subprocess.CompletedProcess(argv, 0, stdout="abc123def\n")
         return subprocess.CompletedProcess(argv, 0)
 
+    (tmp_path / ".git").mkdir()
     monkeypatch.setattr(subprocess, "run", fake_run)
     sha = pages.publish_worktree(tmp_path, "darwin publish updater feed")
     assert sha == "abc123def"
@@ -149,3 +150,14 @@ def test_publish_worktree_commit_carries_explicit_git_identity(tmp_path, monkeyp
     assert commit[1:5] == ["-c", "user.name=Thor Release Automation",
                            "-c", "user.email=release-bot@users.noreply.github.com"]
     assert commit.index("commit") > 4  # identity flags precede the subcommand
+
+
+def test_publish_worktree_refuses_missing_checkout(tmp_path):
+    # Regression (bundled run 52055144640): a workspace clean deleted the
+    # Pages host checkout before publish, and the failure surfaced as a
+    # bare CalledProcessError with the git stderr swallowed. A worktree
+    # without .git must refuse with the reason named.
+    import pytest
+
+    with pytest.raises(ValueError, match="not a git checkout"):
+        pages.publish_worktree(tmp_path / "pages-host", "publish status page")
