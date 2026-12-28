@@ -4,7 +4,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from scripts.bundles import release_artifacts as artifacts
-from scripts.releases import pages
+from scripts.releases import gh_assets, pages
 from tests.scripts.release_fakes import page_bytes, release_transport
 
 
@@ -32,8 +32,16 @@ def test_canary_publication_verifies_native_identity_and_uploads_bundle_before_p
         puts.append(kwargs["key"])
         return original_put(**kwargs)
     monkeypatch.setattr(pages, "put", recording_put)
+    original_archive_put = gh_assets.put
+    def recording_archive_put(key, file, **kwargs):
+        puts.append(key)
+        return original_archive_put(key, file, **kwargs)
+    monkeypatch.setattr(gh_assets, "put", recording_archive_put)
     artifacts.main(args)
-    assert page_bytes(worktree, f'{directory}/{bundle.name}') == bundle.read_bytes()
+    # Bundle bytes live in the archive release, never in the Pages worktree
+    # (the real bundle is far over the git host's 100 MB file limit).
+    assert release_transport.store[f'{directory}/{bundle.name}'][0] == bundle.read_bytes()
+    assert page_bytes(worktree, f'{directory}/{bundle.name}') is None
     descriptor = ET.fromstring(page_bytes(worktree, pointer))
     assert descriptor.attrib == {'Uri': f'{base}/{pointer}', 'Version': version}
     assert descriptor.find('{*}MainBundle').attrib == {
@@ -53,8 +61,8 @@ def test_canary_publication_verifies_native_identity_and_uploads_bundle_before_p
         assert page_bytes(worktree, pointer) == previous
 
     # Fail a real immutable upload by occupying its name with different bytes.
-    occupied = worktree.joinpath(*f'{directory}/{bundle.name}'.split("/"))
-    occupied.write_bytes(b'other bundle')
+    release_transport.gh.put_bytes(f'{directory}/{bundle.name}', b'other bundle')
+    gh_assets._assets_cache.clear()
     puts.clear()
     with pytest.raises(ValueError, match='immutable'):
         artifacts.main(args)
