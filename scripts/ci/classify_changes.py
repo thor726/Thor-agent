@@ -484,6 +484,10 @@ _E2E_LANES: dict[str, tuple[str, ...]] = {
         "thor_state_holders.py",
         # The search-index notice (thor_cli/update_cmd_maint.py) reads the stored FTS layout through it.
         "thor_state_fts.py",
+        # The saved-state preflight (thor_cli/update_state_compat.py) reads the target's
+        # declared features and schema version through these.
+        "persistence/core/state_compat.py",
+        "thor_state_common.py",
         "thor_cli/_old_updater",
         "thor_cli/post_update",
         "thor_cli/config_migrations",
