@@ -65,33 +65,14 @@ _ROLES = frozenset({"leaf", "orchestrator"})
 def _parent_live_home(parent_agent: Any) -> Optional[Path]:
     """Resolve the live transcripts' profile home from parent-owned state.
 
-    The parent's per-profile SessionDB sits directly under its profile home
-    (``<home>/state.db``), so the db path's parent IS the home. Returns None
-    when the parent exposes no usable SessionDB — the caller then falls back
-    to the ambient resolve, which is exactly the #91996 failure mode, so the
-    skip is logged rather than silent.
+    Shared with the dispatch-receipt held-id check (see
+    ``tools.delegate_tool_receipts.dispatch_home``) so receipts and live
+    transcripts always land in the same profile home. The fallback to the
+    ambient resolve is exactly the #91996 failure mode, so the skip is
+    logged rather than silent.
     """
-    parent_db = getattr(getattr(parent_agent, "_session_db", None), "db_path", None)
-    # Concrete str/Path only — NOT the os.PathLike protocol: MagicMock (and any
-    # duck-typed test double) registers __fspath__ and so IS PathLike, which is
-    # how a Mock "home" slipped through and transcripts landed at
-    # str(<MagicMock>) paths (PR #131931 side-effect screen).
-    if isinstance(parent_db, (str, Path)):
-        return Path(parent_db).parent
-    if parent_db is not None:
-        logger.debug(
-            "delegate_task: parent _session_db.db_path is %r (not a str/Path); "
-            "live-transcript home pinning skipped, falling back to ambient "
-            "THOR_HOME resolve (transcripts may land in a different profile, #91996)",
-            parent_db,
-        )
-        return None
-    logger.warning(
-        "delegate_task: parent agent exposes no _session_db; live-transcript "
-        "home pinning skipped, falling back to ambient THOR_HOME resolve "
-        "(transcripts may land in a different profile, #91996)"
-    )
-    return None
+    from tools.delegate_tool_receipts import dispatch_home
+    return dispatch_home(parent_agent, warn_logger=logger)
 
 
 # Nested delegation is granted by depth/role in _build_child_agent, never by the
@@ -737,15 +718,10 @@ def delegate_task(
             subagent_id=subagent_id, message=message, parent_agent=parent_agent,
             credentials_cfg=credentials_cfg,
         )
-    # Owner identity without a store walk: _conversation_root_id() reads the
-    # session DB, which on a managed worker is a synchronous RPC and refuses
-    # to run on an event loop. The cached root (when an earlier turn resolved
-    # it), else the parent session, else this session.
-    owner = (
-        getattr(parent_agent, "_cached_conversation_root", None)
-        or getattr(parent_agent, "_parent_session_id", None)
-        or getattr(parent_agent, "session_id", None)
-    )
+    # Owner identity without a store walk, shared with the emission-time
+    # held-id check so both use the same receipt key space.
+    from tools.delegate_tool_receipts import dispatch_owner
+    owner = dispatch_owner(parent_agent)
     if not owner:
         return _delegate_task_impl(
             goal=goal, context=context, tasks=tasks, max_iterations=max_iterations, role=role,
@@ -764,7 +740,7 @@ def delegate_task(
         "goal": goal, "context": context, "tasks": tasks, "role": role,
         "background": background, "output_schema": output_schema, "images": images,
     }
-    claim, answered = claim_or_replay(Path(home), str(owner), str(request_id), payload)
+    claim, answered = claim_or_replay(Path(home), owner, str(request_id), payload)
     if answered is not None:
         return answered
     # An exception leaves the claim in place: children may already have

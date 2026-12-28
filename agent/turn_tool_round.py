@@ -100,6 +100,18 @@ def run_tool_round(
     # Filtering can turn a mixed batch into an all-provider one; re-check the final batch
     # before it is staged (idempotent for already-normalized ids).
     normalize_provider_tool_call_ids(assistant_message.tool_calls)
+    # Expansion and that last normalization can mint an id the history or a
+    # held dispatch receipt already owns; rename the fresh call away from
+    # both before it is staged, so it runs instead of replaying.
+    from tools.delegate_tool_receipts import held_request_ids
+    agent._uniquify_tool_call_ids(
+        assistant_message.tool_calls,
+        taken={
+            coalesce_tool_call_id(tc)
+            for msg in messages if msg.get("role") == "assistant"
+            for tc in msg.get("tool_calls") or ()
+        } | held_request_ids(agent, assistant_message.tool_calls),
+    )
 
     # Mixed batch: the assistant message keeps EVERY emitted call (each tool_call needs a
     # matching result) while only valid ones dispatch.

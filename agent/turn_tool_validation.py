@@ -120,6 +120,12 @@ def validate_tool_calls(
         for msg in messages if msg.get("role") == "assistant"
         for tc in msg.get("tool_calls") or ()
     }
+    # A delegate_task request id holding a dispatch receipt is taken too,
+    # even once compression dropped its original call from the history:
+    # a fresh emission under it is renamed and runs, instead of replaying
+    # or being refused as a resend of the settled request.
+    from tools.delegate_tool_receipts import held_request_ids
+    taken |= held_request_ids(agent, tool_calls)
     agent._uniquify_tool_call_ids(tool_calls, taken=taken)
     normalize_provider_tool_call_ids(tool_calls)
 
@@ -136,6 +142,10 @@ def validate_tool_calls(
                               force=True, diagnostic=True)
                 tc.function.name = repaired
                 repaired_ids.add(id(tc))
+    # Normalization can turn a provider id into a digest already held, and
+    # name repair can turn a damaged name into delegate_task after the
+    # first uniquify. Repair against history + held ids again.
+    agent._uniquify_tool_call_ids(tool_calls, taken=taken | held_request_ids(agent, tool_calls))
     # Signed-thinking turns replay the native sidecar blocks, not tool_calls: every rename must reach them.
     if repaired_ids and (provider_data := getattr(assistant_message, "provider_data", None)):
         from agent.tool_call_batches import replace_native_tool_blocks
