@@ -22,6 +22,7 @@ from persistence.sqlite.state.common import (
     FTS_TRIGRAM_EXCLUDED_SOURCES, FTS_TRIGRAM_SQL,
     MAX_FTS5_QUERY_CHARS, SCHEMA_VERSION,
     escape_like as _escape_like, fts_rebuild_admission, fts_trigram_session_sql, routed_sessions_setting,
+    sender_scope_sql as _sender_scope_sql,
 )
 from persistence.sqlite.state.fts import fts_layout_current, fts_layout_drift
 
@@ -269,14 +270,17 @@ def _search_filter_clauses(
     where: list[str], params: list, *, include_inactive: bool, source_filter: Optional[list[str]],
     exclude_sources: Optional[list[str]], role_filter: Optional[list[str]],
     after_ts: Optional[int] = None, before_ts: Optional[int] = None,
-    session_ids: Optional[list[str]] = None, compacted_in_session: Optional[str] = None) -> None:
+    session_ids: Optional[list[str]] = None, compacted_in_session: Optional[str] = None,
+    sender_scope=None) -> None:
     """Append the visibility/source/role/session-start predicates every search route shares. Live
     rows (active=1) AND compaction-archived rows (compacted=1) are discoverable; only
     rewind/undo rows (active=0, compacted=0) are hidden. ``after_ts``/``before_ts`` bound
     ``sessions.started_at`` (inclusive / exclusive) and ``session_ids`` scopes to those
     sessions, both inside the query so LIMIT cannot be filled by out-of-scope hits.
     ``compacted_in_session`` keeps only that session's rows that left its live transcript:
-    compaction-archived rows plus superseded originals (``SUPERSEDED_ORIGINAL_SQL``)."""
+    compaction-archived rows plus superseded originals (``SUPERSEDED_ORIGINAL_SQL``).
+    ``sender_scope`` keeps only rows of sessions the scope admits, inside the query so LIMIT
+    cannot be filled by another sender's hits."""
     if compacted_in_session is not None:
         where.append(f"m.session_id = ? AND (m.compacted = 1 OR {SUPERSEDED_ORIGINAL_SQL})")
         params.append(compacted_in_session)
@@ -302,6 +306,9 @@ def _search_filter_clauses(
     if session_ids is not None:
         where.append(f"m.session_id IN ({','.join('?' for _ in session_ids) or 'NULL'})")
         params.extend(session_ids)
+    scope_sql, scope_params = _sender_scope_sql(sender_scope)
+    where.append(scope_sql)
+    params.extend(scope_params)
 
 
 class SessionSearchMixin:
@@ -1176,6 +1183,7 @@ class SessionSearchMixin:
         include_inactive: bool = False, fields: Optional[Collection[str]] = None,
         after_ts: Optional[int] = None, before_ts: Optional[int] = None,
         session_ids: Optional[list[str]] = None, compacted_in_session: Optional[str] = None,
+        sender_scope=None,
     ) -> list[dict[str, Any]]:
         """:meth:`_search_messages_impl` plus one log line per slow search with the routing
         path taken. Threshold THOR_SEARCH_SLOW_MS (default 1000; 0 logs every call)."""
@@ -1186,7 +1194,8 @@ class SessionSearchMixin:
                 query, source_filter=source_filter, exclude_sources=exclude_sources, role_filter=role_filter,
                 limit=limit, offset=offset, sort=sort, include_inactive=include_inactive, fields=fields,
                 after_ts=after_ts, before_ts=before_ts,
-                session_ids=session_ids, compacted_in_session=compacted_in_session)
+                session_ids=session_ids, compacted_in_session=compacted_in_session,
+                sender_scope=sender_scope)
             return rows
         finally:
             elapsed_ms = (time.time() - started) * 1000.0
@@ -1201,6 +1210,7 @@ class SessionSearchMixin:
         include_inactive: bool = False, fields: Optional[Collection[str]] = None,
         after_ts: Optional[int] = None, before_ts: Optional[int] = None,
         session_ids: Optional[list[str]] = None, compacted_in_session: Optional[str] = None,
+        sender_scope=None,
     ) -> list[dict[str, Any]]:
         """FTS5 search across session messages (keywords, ``"phrases"``, AND/OR/NOT, ``prefix*``).
         Returns snippet + session metadata + 1-message context per hit; ``fields`` selects a
@@ -1218,7 +1228,8 @@ class SessionSearchMixin:
         filters = dict(include_inactive=include_inactive, source_filter=source_filter,
                        exclude_sources=exclude_sources, role_filter=role_filter,
                        after_ts=after_ts, before_ts=before_ts,
-                       session_ids=session_ids, compacted_in_session=compacted_in_session)
+                       session_ids=session_ids, compacted_in_session=compacted_in_session,
+                       sender_scope=sender_scope)
         # New oversized tool results index only a bounded prefix; an explicit tool-role search is the
         # opt-in full-body path and scans canonical rows via LIKE.
         if role_filter and "tool" in role_filter:
@@ -1308,7 +1319,8 @@ class SessionSearchMixin:
         like_params: list = [p for tok in non_op_tokens for p in _like_params(tok)]
         like_where = [f"({' OR '.join([_LIKE_ANY_COLUMN_SQL] * len(non_op_tokens))})"]
         filters = {k: route[k] for k in ("include_inactive", "source_filter", "exclude_sources", "role_filter",
-                                         "after_ts", "before_ts", "session_ids", "compacted_in_session")}
+                                         "after_ts", "before_ts", "session_ids", "compacted_in_session",
+                                         "sender_scope")}
         _search_filter_clauses(like_where, like_params, **filters)
         # instr() for the snippet uses the first search token.
         return self._like_rows(like_where, [non_op_tokens[0], *like_params, route["limit"], route["offset"]],

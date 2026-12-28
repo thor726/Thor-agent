@@ -1079,6 +1079,44 @@ group_sessions_per_user: false
 
 That reverts groups/channels to a single shared session per room, which preserves shared conversational context but also shares token costs, interrupt state, and context growth.
 
+### Keeping group members' recall apart
+
+Per-user sessions keep each member's live transcript apart, and by default
+recall is apart too: `group_sessions.recall_scope` defaults to `sender`, so
+in a group, channel or thread the `session_search` tool (searching, browsing
+recent sessions, reading or scrolling a session by ID) only reaches sessions
+stored with the same platform, the same chat and the asking person's own user
+ID. One member's conversation — and their direct messages with Thor — cannot
+be found or quoted while answering another member; a session outside the
+scope reads as not found, and naming another profile does not widen it.
+
+```yaml
+group_sessions:
+  recall_scope: sender            # default; "shared" opts back into room-wide recall
+  # Optional: senders who may also recall their own DMs with Thor from a group chat
+  recall_operators: ["telegram:123456789"]
+```
+
+A sender listed in `recall_operators` (as `<platform>:<user id>`) can also
+reach their own direct messages with Thor on that platform — never anyone
+else's. Sessions with no stored sender, other members' sessions, other chats,
+CLI/TUI/Desktop sessions and other profiles are not reachable from a shared
+chat. The sender is the person whose message Thor is answering now, not
+whoever started the session, so it also holds in a session several people
+share. Threads and topics are a separate setting,
+`thread_sessions_per_user`, which defaults to `false`: every participant then
+shares one thread session, stored under the member who started it, so the
+others cannot recall it. Set `thread_sessions_per_user: true` to give each
+thread member their own recallable session.
+
+Set `recall_scope: shared` only when the room is meant to have one shared
+memory of every session Thor has. Recall scope changes nothing in direct
+messages or in the CLI, TUI and Desktop. Built-in memory (`MEMORY.md`,
+`USER.md`) is still one store per agent, shared by everyone who talks to it,
+and anyone with operator access to Thor can still open every member's
+conversation. To keep people fully apart, give each of them their own
+[profile](./profiles.md).
+
 ### Session continuity
 
 Gateway conversations do not reset after inactivity or at a daily boundary. Use `/new`

@@ -2901,6 +2901,16 @@ group_sessions_per_user: true  # true = per-user isolation in groups/channels, f
 - Direct messages are unaffected. Thor still keys DMs by chat/DM ID as usual.
 - Threads stay isolated from their parent channel either way; with `true`, each participant also gets their own session inside the thread.
 
+Recall in shared chats is scoped to the asking person by default:
+
+```yaml
+group_sessions:
+  recall_scope: sender  # default; "shared" opts back into room-wide recall
+  recall_operators: []  # "<platform>:<user id>" senders who may also recall their own DMs
+```
+
+With `sender`, `session_search` in a group, channel or thread only reaches sessions stored with the same platform, the same chat and the asking person's own user ID; a listed operator can also reach their own direct messages on that platform. Direct messages and local surfaces (CLI, TUI, Desktop) are never scoped. See [Sessions](./sessions.md#keeping-group-members-recall-apart).
+
 For the behavior details and examples, see [Sessions](./sessions.md) and the [Discord guide](./messaging/discord.md).
 
 ## Native Hosted-Room Discussion Limits

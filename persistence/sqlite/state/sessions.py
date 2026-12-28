@@ -21,7 +21,7 @@ from persistence.sqlite.state.common import (
     _shape_preview, _sql_preview_raw, QUEUED_PROMPT_METADATA_KEY,
     _sql_in_window, _sql_json_extract, _sql_session_last_active, _sql_session_last_active_by_id,
     escape_like as _escape_like, _SQL_IN_CHUNK, _id_chunks, _placeholders as _session_ids_placeholders,
-    _source_match_clause, emit_session_deleted, launch_stub_filter_sql,
+    _source_match_clause, emit_session_deleted, launch_stub_filter_sql, sender_scope_sql,
 )
 from persistence.sqlite.state.compression import _CHAIN_CAP, _UNSET_CREATED_SQL
 
@@ -1131,6 +1131,7 @@ class SessionSessionsMixin:
         timeout_seconds: float = 3.0,
         candidate_limit: int | None = None,
         lineage_limit: int | None = None,
+        sender_scope=None,
     ) -> list[dict[str, Any]]:
         """Latency-bounded recent-conversation browse (``session_search()``): preselect a small candidate set
         from the indexed durable activity timestamp (fallback ``started_at``), resolve only those across
@@ -1159,6 +1160,12 @@ class SessionSessionsMixin:
             placeholders = ",".join("?" for _ in exclude_sources)
             candidate_clauses.append(f"s.source NOT IN ({placeholders})")
             candidate_params.extend(exclude_sources)
+        # A sender scope holds on each candidate and the shown tip; an out-of-scope
+        # root lends neither title nor start (see the SELECT below).
+        (scope_sql, scope_params), (tip_scope_sql, tip_scope_params) = (
+            sender_scope_sql(sender_scope, alias) for alias in ("s", "tip"))
+        candidate_clauses.append(scope_sql)
+        candidate_params.extend(scope_params)
         candidate_where = " AND ".join(candidate_clauses)
 
         # A compression continuation is an implementation edge, unlike /new
@@ -1240,8 +1247,8 @@ class SessionSessionsMixin:
                 tip.id,
                 tip.source,
                 tip.model,
-                COALESCE(tip.title, s.title) AS title,
-                s.started_at AS started_at,
+                CASE WHEN {scope_sql} THEN COALESCE(tip.title, s.title) ELSE tip.title END AS title,
+                CASE WHEN {scope_sql} THEN s.started_at ELSE tip.started_at END AS started_at,
                 tip.ended_at,
                 tip.end_reason,
                 tip.message_count,
@@ -1257,7 +1264,7 @@ class SessionSessionsMixin:
               AND s.archived = 0
               AND s.hidden = 0
               AND {_LISTABLE_CHILD_SQL}
-              AND {_delegate_from_json('s.model_config')} IS NULL
+              AND {_delegate_from_json('s.model_config')} IS NULL AND {tip_scope_sql}
             ORDER BY rt.activity DESC, s.started_at DESC, tip.id DESC
             LIMIT ?
         """
@@ -1265,6 +1272,7 @@ class SessionSessionsMixin:
             candidate_limit,
             lineage_limit,
             lineage_limit,
+            *scope_params, *scope_params, *tip_scope_params,
             limit,
         ]
         deadline = time.monotonic() + timeout_seconds

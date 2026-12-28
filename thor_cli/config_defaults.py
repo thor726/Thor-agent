@@ -45,6 +45,13 @@ DEFAULT_CONFIG = {
     # least-recently-active DETACHED sessions (no live client); reopening re-resumes from disk.
     # 0/null disables.
     "max_live_sessions": 16,
+    # Recall privacy in shared messaging chats (group/channel/thread): with
+    # "sender" (the default), session_search in such a chat only reaches
+    # sessions stored for the person asking (same platform, same chat, their
+    # own user id); recall_operators ("<platform>:<user id>") may also reach
+    # their own DMs on that platform. "shared" opts back into one room-wide
+    # recall. Direct messages and local surfaces are never scoped.
+    "group_sessions": {"recall_scope": "sender", "recall_operators": []},
     "session": {
         # Per-terminal `thor -c`: each CLI session writes a breadcrumb under
         # $THOR_HOME/terminal-sessions/<terminal-id>, so bare -c/--continue resumes THIS

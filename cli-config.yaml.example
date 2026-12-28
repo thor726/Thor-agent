@@ -1073,6 +1073,15 @@ max_concurrent_sessions: null
 # explicitly want one shared "room brain" per group/channel.
 group_sessions_per_user: true
 
+# Recall privacy in shared chats: with "sender" (the default), session_search
+# in a group/channel/thread only reaches sessions stored for the person asking
+# (same platform, same chat, their own user id). recall_operators
+# ("<platform>:<user id>") may also reach their own DMs on that platform.
+# "shared" opts back into room-wide recall. DMs and local surfaces are unscoped.
+group_sessions:
+  recall_scope: sender
+  recall_operators: []
+
 # =============================================================================
 # Native Hosted-Room Discussion Limits
 # =============================================================================
