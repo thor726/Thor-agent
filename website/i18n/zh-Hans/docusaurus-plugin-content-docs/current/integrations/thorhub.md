@@ -6,7 +6,7 @@ sidebar_label: ThorHub
 # ThorHub
 
 ThorHub 是位于 **https://llm.thormarket.site** 的 AI Token 商店。
-买家可获得一个带 Token 额度的子 API 密钥（`sk-thor-...`），并通过
+买家的额度记在账户上，在仪表盘创建 API 密钥（`sk-thor-...`），并通过
 `https://llm.thormarket.site/v1` 的 OpenAI 兼容 API 使用它。
 
 ThorHub 是**付费商品，不是免费的**。如需免费使用，买家可在安装
@@ -14,19 +14,17 @@ Thor 时直接选择免费 provider（例如自己已有密钥的免费 provider
 
 ## 购买与充值
 
-- 商店：https://llm.thormarket.site/beli
-- 套餐：1000 万 Token Rp 5,000，2000 万 Rp 10,000，
-  5000 万 Rp 25,000，1 亿 Rp 48,000，2 亿 Rp 93,000，
-  5 亿 Rp 225,000，10 亿 Rp 435,000（价格可能变动，请以
-  商店最新价格为准）。
-- 通过 QRIS 支付，金额必须精确 = 套餐价格 + 1–999 印尼盾的唯一码。
-  完成前请勿关闭页面。
-- 新密钥会显示在页面上，并发送到买家邮箱。密钥自签发之日起
-  有效 25 天。
-- 充值：在 https://llm.thormarket.site/topup 登录，选择套餐并通过
-  QRIS 支付。额度将加到你的账户，有效期从充值起恢复为 25 天。
-- 自动确认付款依赖于管理员手机 + MacroDroid 处于在线状态。
-  付款金额低于应付金额时不会自动确认，需要管理员手动确认。
+- 先免费注册或登录，然后在 https://llm.thormarket.site/topup 购买。
+  老会员可先用旧 API Key 登录一次，再绑定邮箱或 Google 账户。
+- 套餐：1000 万额度 Rp 5,000，2000 万 Rp 9,000，
+  5000 万 Rp 21,000，1 亿 Rp 40,000，2 亿 Rp 76,000，
+  5 亿 Rp 180,000，10 亿 Rp 340,000（价格可能变动，请以
+  门户最新价格为准）。
+- 通过 QRIS 支付（任意 QRIS 应用）。付款确认后，额度自动进入账户。
+- 额度自充值付款起有效 25 天。再次充值会增加额度并把有效期重置为
+  25 天；有效期过后，剩余旧额度作废。
+- 可在仪表盘（Integrasi API 标签页）创建最多 5 个 API Key，
+  全部共用同一账户额度。
 
 ## 在 Thor 中使用 ThorHub 密钥
 
@@ -36,18 +34,20 @@ Thor 时直接选择免费 provider（例如自己已有密钥的免费 provider
 
 将 ThorHub 作为其中一个 provider 使用：
 
-1. 在 https://llm.thormarket.site/beli 购买套餐，并保存自己的
-   `sk-thor-...` 密钥。
-2. 在 Thor 中添加一个自定义（OpenAI 兼容）provider：
-   - `base_url: https://llm.thormarket.site/v1`
-   - API 密钥：自己的 ThorHub 密钥。
+1. 注册或登录，在 https://llm.thormarket.site/topup 购买套餐，
+   然后在仪表盘（Integrasi API 标签页）创建自己的
+   `sk-thor-...` API 密钥。
+2. 在 Thor 中选择内置的 **ThorHub** provider（桌面引导或
+   Settings → Providers，或终端中的 `thor setup` / `thor auth add thor`），
+   粘贴自己的 ThorHub 密钥。端点已预设为
+   `https://llm.thormarket.site/v1`，无需自定义 provider。
 3. 在 Thor 会话中使用 `/model` 切换 provider/模型，按自己的
    选择决定。
 
 ## 查看余额
 
-打开 https://llm.thormarket.site/portal，使用自己的 ThorHub 密钥
-登录。可以看到剩余额度（`tokens_remaining`）和密钥剩余有效期。
+登录 https://llm.thormarket.site 并打开仪表盘，
+可以看到账户剩余额度和剩余有效期。
 在 Thor 中设置好 ThorHub 密钥后，`/topup` 会直接显示剩余额度。
 
 ## 不要这样做

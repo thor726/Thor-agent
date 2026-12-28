@@ -79,7 +79,7 @@ thor doctor       # 诊断问题
 
 Thor 始终允许你使用任意服务商，这点不会改变。运行 `thor setup`，选择自己的服务商和模型；每个服务商都有自己的 API Key 和计费方式。这才是使用 Thor 的常规方式。
 
-如果你不想管理服务商账户、而是想直接购买 Token，**[ThorHub](https://llm.thormarket.site)** 是 Thor 自己的 Token 商店：在 https://llm.thormarket.site/beli 购买 Token 套餐（QRIS 支付），获得子 Key（`sk-thor-...`），在 `thor setup` 中选择 ThorHub（它是内置服务商选项之一，与其他所有服务商并列）并粘贴 Key。随时用 `/topup`（已配置 ThorHub Key 时） 查看余额，在 https://llm.thormarket.site/topup 充值。完整说明见 [ThorHub 文档](https://docs.thoragent.web.id/docs/integrations/thorhub)。
+如果你不想管理服务商账户、而是想直接购买 Token，**[ThorHub](https://llm.thormarket.site)** 是 Thor 自己的 Token 商店：先注册或登录，在 https://llm.thormarket.site/topup 购买 Token 套餐（QRIS 支付），在仪表盘创建 API Key（`sk-thor-...`），在 `thor setup` 中选择 ThorHub（它是内置服务商选项之一，与其他所有服务商并列）并粘贴 Key。随时用 `/topup`（已配置 ThorHub Key 时） 查看余额，在 https://llm.thormarket.site/topup 充值。完整说明见 [ThorHub 文档](https://docs.thoragent.web.id/docs/integrations/thorhub)。
 
 ThorHub 是付费 Token 商店，不是免费套餐——它只覆盖模型 Token，不包括网页搜索、图像生成、TTS 或云浏览器。这些工具各自需要自己的 Key，用 `thor tools` 添加。
 

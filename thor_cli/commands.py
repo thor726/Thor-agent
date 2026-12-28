@@ -320,7 +320,7 @@ COMMAND_REGISTRY: list[CommandDef] = [
                gateway_only=True, busy_policy="dispatch", desktop="terminal"),
     CommandDef("usage", "Show token usage and rate limits; `reset` redeems a banked Codex limit reset", "Info",
                args_hint="[reset [--force]]"),
-    CommandDef("subscription", "View ThorHub token packages and buy at llm.thormarket.site/beli", "Info",
+    CommandDef("subscription", "View ThorHub token packages and top up at llm.thormarket.site/topup", "Info",
                cli_only=True, aliases=("upgrade",)),
     CommandDef("topup", "Show your ThorHub token balance and top up at llm.thormarket.site", "Info"),
     CommandDef("insights", "Show usage insights and analytics", "Info",

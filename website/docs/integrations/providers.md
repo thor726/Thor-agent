@@ -71,7 +71,7 @@ In the `model:` config section, you can use either `default:` or `model:` as the
 
 ### ThorHub
 
-[ThorHub](https://llm.thormarket.site) is Thor's own token store. Buy token packages (QRIS) at [llm.thormarket.site/beli](https://llm.thormarket.site/beli), get a sub-key (`sk-thor-...`), and paste it into Thor's built-in ThorHub provider (endpoint preset to `https://llm.thormarket.site/v1`). Check your balance with `/topup` (when a ThorHub key is configured), and top up at [llm.thormarket.site/topup](https://llm.thormarket.site/topup).
+[ThorHub](https://llm.thormarket.site) is Thor's own token store. Register or sign in, buy a token package (QRIS) at [llm.thormarket.site/topup](https://llm.thormarket.site/topup), create an API key (`sk-thor-...`) in the dashboard, and paste it into Thor's built-in ThorHub provider (endpoint preset to `https://llm.thormarket.site/v1`). Check your balance with `/topup` (when a ThorHub key is configured), and top up at [llm.thormarket.site/topup](https://llm.thormarket.site/topup).
 
 ```bash
 thor model              # pick a model, or switch to your ThorHub alias

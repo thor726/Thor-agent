@@ -79,7 +79,8 @@ def _quick_setup_thorhub(config: dict) -> None:
     print_header("ThorHub", gap=True)
     # Tampilkan panduan ThorHub / provider langsung.
     _info(None, "  Thor sekarang berdiri sendiri — tidak ada login portal.",
-          "  Beli key token di: https://llm.thormarket.site/beli", None,
+          "  Daftar/masuk lalu beli paket token di: https://llm.thormarket.site/topup",
+          "  Buat API key dari dashboard ThorHub (tab Integrasi API).", None,
           "  Lalu pasang di Thor kamu (pilih sendiri, tanpa default bawaan):",
           "    - jalankan `thor setup` dan pilih provider / model sendiri, atau",
           "    - tambah ThorHub sebagai custom provider",

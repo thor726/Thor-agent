@@ -5,7 +5,8 @@ title: ThorHub — Buy AI Tokens for Thor
 # ThorHub
 
 ThorHub is an AI token store at **https://llm.thormarket.site**.
-Buyers get a sub-API key (`sk-thor-...`) with a token quota, and use it
+Buyers hold a credit quota on their account, create API keys
+(`sk-thor-...`) in the dashboard, and use them
 through the OpenAI-compatible API at `https://llm.thormarket.site/v1`.
 
 ThorHub is **paid merchandise, not free**. For free use, buyers pick a
@@ -14,21 +15,20 @@ they already have a key for).
 
 ## Buy and top up
 
-- Store: https://llm.thormarket.site/beli
-- Packages: 10 million tokens Rp 5,000, 20 million Rp 10,000,
-  50 million Rp 25,000, 100 million Rp 48,000, 200 million Rp 93,000,
-  500 million Rp 225,000, 1 billion Rp 435,000 (check the latest prices
-  in the store, as prices can change).
-- Pay via QRIS with the exact amount = package price + unique code
-  Rp 1–999. Do not close the page until it finishes.
-- A new key appears on the page and is sent to the buyer's email.
-  Keys are valid for 25 days from issuance.
-- Top up: sign in at https://llm.thormarket.site/topup, pick a package,
-  and pay via QRIS. Credit is added to your account and its validity
-  returns to 25 days from the top-up.
-- Automatic payment confirmation depends on the admin phone +
-  MacroDroid being online. A payment below the requested amount is not
-  auto-confirmed and needs manual confirmation by the admin.
+- Register for free or sign in first, then buy at
+  https://llm.thormarket.site/topup. Existing members can sign in once
+  with their old API key and link an email or Google account.
+- Packages: 10 million credits Rp 5,000, 20 million Rp 9,000,
+  50 million Rp 21,000, 100 million Rp 40,000, 200 million Rp 76,000,
+  500 million Rp 180,000, 1 billion Rp 340,000 (check the portal for
+  the latest prices, as prices can change).
+- Pay via QRIS (any QRIS app). Credit is added to your account
+  automatically once payment is confirmed.
+- Credit is valid for 25 days from a paid top-up. A later top-up adds
+  quota and resets validity to 25 days; leftover credit expires once
+  validity runs out.
+- Create up to 5 API keys from the dashboard (Integrasi API tab); all
+  of them share the same account quota.
 
 ## Using a ThorHub key in Thor
 
@@ -38,8 +38,9 @@ buyers pick their own provider, model, and key.
 
 To use ThorHub as one provider:
 
-1. Buy a package at https://llm.thormarket.site/beli and save your own
-   `sk-thor-...` key.
+1. Register or sign in, buy a package at
+   https://llm.thormarket.site/topup, then create your own
+   `sk-thor-...` API key in the dashboard (Integrasi API tab).
 2. In Thor, pick the built-in **ThorHub** provider (desktop onboarding
    or Settings → Providers, or `thor setup` / `thor auth add thor` in the
    terminal) and paste your own ThorHub key. The endpoint is preset to
@@ -64,9 +65,8 @@ a model outside ThorHub's catalog can be penalised by ThorHub.
 
 ## Check your balance
 
-Open https://llm.thormarket.site/portal and log in with your own ThorHub
-key. It shows the remaining quota (`tokens_remaining`) and the key's
-remaining validity. When a ThorHub key is set in Thor, `/topup` shows
+Sign in at https://llm.thormarket.site and open your dashboard. It
+shows the remaining account quota and its remaining validity. When a ThorHub key is set in Thor, `/topup` shows
 the remaining quota directly.
 
 ## Don't

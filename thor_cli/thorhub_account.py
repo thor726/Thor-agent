@@ -32,7 +32,7 @@ from typing import Any, Literal, Optional
 THORHUB_BASE_URL = "https://llm.thormarket.site"
 THORHUB_TOPUP_URL = f"{THORHUB_BASE_URL}/topup"
 THORHUB_PORTAL_URL = f"{THORHUB_BASE_URL}/portal"
-THORHUB_PACKAGES_URL = f"{THORHUB_BASE_URL}/beli"
+THORHUB_PACKAGES_URL = f"{THORHUB_BASE_URL}/topup"
 THORHUB_API_BASE_URL = f"{THORHUB_BASE_URL}/v1"
 
 

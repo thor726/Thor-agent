@@ -14,7 +14,7 @@ sidebar_position: 1
 
 | 提供商 | 配置方式 |
 |----------|-------|
-| **ThorHub** | 在 https://llm.thormarket.site/beli 购买 Key，以自定义服务商添加（见 [ThorHub](#thorhub)） |
+| **ThorHub** | 注册或登录后在 https://llm.thormarket.site/topup 购买套餐，在仪表盘创建 API Key，以自定义服务商添加（见 [ThorHub](#thorhub)） |
 | **OpenAI Codex** | `thor model` → **ChatGPT or Codex Subscription**（ChatGPT OAuth，使用 Codex 模型） |
 | **Anthropic** | `thor model`（Claude Max + 额外用量积分，通过 OAuth；也支持 Anthropic API key 或手动 setup-token——见下方说明） |
 | **OpenRouter** | `~/.thor/.env` 中的 `OPENROUTER_API_KEY` |
@@ -51,7 +51,7 @@ sidebar_position: 1
 
 ### ThorHub
 
-[ThorHub](https://llm.thormarket.site) 是 Thor 自己的 Token 商店：在 https://llm.thormarket.site/beli 购买 Token 套餐（QRIS 支付），获得子 Key（`sk-thor-...`），再以自定义服务商的方式添加到 Thor 中。用 `/topup`（已配置 ThorHub Key 时）查看余额，在 https://llm.thormarket.site/topup 充值。
+[ThorHub](https://llm.thormarket.site) 是 Thor 自己的 Token 商店：先注册或登录，在 https://llm.thormarket.site/topup 购买 Token 套餐（QRIS 支付），在仪表盘创建 API Key（`sk-thor-...`），再以自定义服务商的方式添加到 Thor 中。用 `/topup`（已配置 ThorHub Key 时）查看余额，在 https://llm.thormarket.site/topup 充值。
 
 ```bash
 thor setup --portal     # 一键 ThorHub 设置指南：购买 ThorHub Key 并添加为自定义服务商
