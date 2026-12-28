@@ -185,9 +185,9 @@ CREDITS_DEPLETED_KEY = "credits.depleted"
 CREDITS_WINDOW_LIMIT_KEY = "credits.window_limit"
 CREDITS_RESTORED_KEY = "credits.restored"
 CREDITS_GRANT_SPENT_KEY = "credits.grant_spent"
-_DEPLETED_TEXT = "✕ Credit access paused · top up ThorHub: https://llm.thormarket.site/beli/topup"
-_PAUSED_TEXT = "✕ Included usage paused · your subscription payment failed · update your card, or top up ThorHub (https://llm.thormarket.site/beli/topup) to keep going"
-_PAUSED_OTHER_TEXT = "✕ Included usage paused · see ThorHub portal, or top up ThorHub (https://llm.thormarket.site/beli/topup) to keep going"
+_DEPLETED_TEXT = "✕ Credit access paused · top up ThorHub: https://llm.thormarket.site/topup"
+_PAUSED_TEXT = "✕ Included usage paused · your subscription payment failed · update your card, or top up ThorHub (https://llm.thormarket.site/topup) to keep going"
+_PAUSED_OTHER_TEXT = "✕ Included usage paused · see ThorHub portal, or top up ThorHub (https://llm.thormarket.site/topup) to keep going"
 _TOP_TIER_LIMIT = "You've hit your monthly large-model limit"
 _AUTO_TOP_UP_SUFFIX = " · auto top-up is on"
 
@@ -299,11 +299,11 @@ def window_stop_resets_at_ms(state: CreditsState, *, model_is_top_tier: Optional
 
 # "Keep going on credits" (pengaturan akun Nous) sudah pensiun; CTA sekarang
 # menunjuk top-up ThorHub.
-_ADD_CREDITS_ACTION = "top up ThorHub di llm.thormarket.site/beli/topup"
+_ADD_CREDITS_ACTION = "top up ThorHub di llm.thormarket.site/topup"
 _CREDITS_STEP = {  # keyed by agent.plan_limits.credits_action
-    "use_credits": "top up ThorHub di llm.thormarket.site/beli/topup",
+    "use_credits": "top up ThorHub di llm.thormarket.site/topup",
     "add_credits": _ADD_CREDITS_ACTION,
-    "add_credits_and_keep_going": "top up ThorHub di llm.thormarket.site/beli/topup",
+    "add_credits_and_keep_going": "top up ThorHub di llm.thormarket.site/topup",
 }
 
 

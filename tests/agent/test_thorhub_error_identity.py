@@ -69,7 +69,7 @@ def test_thorhub_401_diagnostics_name_the_key_and_topup(capsys, monkeypatch):
     output = capsys.readouterr().out
     assert "ThorHub 401" in output
     assert "thor auth add thor" in output
-    assert "https://llm.thormarket.site/beli/topup" in output
+    assert "https://llm.thormarket.site/topup" in output
     assert "portal.thor-agent.local" not in output
     assert "Thor couldn't start a new one" not in output
 

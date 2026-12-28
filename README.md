@@ -131,7 +131,7 @@ thor doctor       # Diagnose any issues
 
 Thor works with whatever provider you want — that's not changing. Run `thor setup` and pick your own provider and model; each provider has its own API key and billing. That is the normal way to run Thor.
 
-If you would rather buy tokens than manage a provider account, **[ThorHub](https://llm.thormarket.site)** is Thor's own token store: buy a token package at https://llm.thormarket.site/beli (QRIS), get a sub-key (`sk-thor-...`), and pick ThorHub in `thor setup` (it is a built-in provider option, alongside every other provider) and paste the key. Check your balance any time with `/topup` (when a ThorHub key is configured) and top up at https://llm.thormarket.site/beli/topup. Full details on the [ThorHub docs page](https://docs.thoragent.web.id/docs/integrations/thorhub).
+If you would rather buy tokens than manage a provider account, **[ThorHub](https://llm.thormarket.site)** is Thor's own token store: buy a token package at https://llm.thormarket.site/beli (QRIS), get a sub-key (`sk-thor-...`), and pick ThorHub in `thor setup` (it is a built-in provider option, alongside every other provider) and paste the key. Check your balance any time with `/topup` (when a ThorHub key is configured) and top up at https://llm.thormarket.site/topup. Full details on the [ThorHub docs page](https://docs.thoragent.web.id/docs/integrations/thorhub).
 
 ThorHub is a paid token store, not a free tier — and it only covers model tokens, not web search, image generation, TTS, or a cloud browser. Those tools each need their own key, which you add with `thor tools`.
 

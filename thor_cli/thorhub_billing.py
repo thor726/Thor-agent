@@ -2,7 +2,7 @@
 
 ThorHub has no billing API: balances are read-only (``GET /portal/member/me``,
 see :mod:`thor_cli.thorhub_account`), and token packages are bought on the
-store page (``/beli/topup``). The *write* side of the old Portal client —
+store page (``/topup``). The *write* side of the old Portal client —
 charges, auto top-up, subscriptions — raises :class:`BillingError` pointing
 at the store, so the terminal billing screens degrade honestly instead of
 calling a dead Portal. The typed error hierarchy is kept so callers keep

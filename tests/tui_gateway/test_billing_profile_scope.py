@@ -156,7 +156,7 @@ def test_sibling_writes_are_refused_without_touching_any_portal(runtime, caplog,
         result = _call(runtime.server, method, params | ({} if profile == "launch" else {"profile": profile}))
     assert result["ok"] is False, result
     assert result["error"] == "thorhub_no_billing_api", result
-    assert result["portal_url"] == "https://llm.thormarket.site/beli/topup", result
+    assert result["portal_url"] == "https://llm.thormarket.site/topup", result
     assert runtime.calls == []
     assert not [r for r in caplog.records if "no profile secret scope" in r.getMessage()]
 
@@ -168,7 +168,7 @@ def test_step_up_is_always_declined_on_thorhub(runtime, profile):
     result = _call(runtime.server, "billing.step_up", {} if profile == "launch" else {"profile": profile})
     assert result["ok"] is True, result
     assert result["granted"] is False, result
-    assert result["message"] == "ThorHub has no billing step-up. Top up at https://llm.thormarket.site/beli/topup.", result
+    assert result["message"] == "ThorHub has no billing step-up. Top up at https://llm.thormarket.site/topup.", result
     assert runtime.calls == []
 
 

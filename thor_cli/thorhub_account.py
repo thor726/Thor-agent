@@ -30,7 +30,7 @@ from typing import Any, Literal, Optional
 
 
 THORHUB_BASE_URL = "https://llm.thormarket.site"
-THORHUB_TOPUP_URL = f"{THORHUB_BASE_URL}/beli/topup"
+THORHUB_TOPUP_URL = f"{THORHUB_BASE_URL}/topup"
 THORHUB_PORTAL_URL = f"{THORHUB_BASE_URL}/portal"
 THORHUB_PACKAGES_URL = f"{THORHUB_BASE_URL}/beli"
 THORHUB_API_BASE_URL = f"{THORHUB_BASE_URL}/v1"
@@ -414,10 +414,10 @@ def thorhub_topup_url(account_info: Optional[ThorHubAccountInfo] = None) -> str:
     """ThorHub top-up URL.
 
     Dulu: portal ThorHub ``{base}/billing?topup=open`` (portal .local sudah mati).
-    Sekarang: halaman top-up ThorHub ``/beli/topup`` — kuota ditambah ke key yang
-    sama dan masa aktif diperpanjang 25 hari.
+    Sekarang: halaman top-up ThorHub ``/topup`` — masuk akun dulu, kredit
+    ditambah ke akun dan masa aktif kembali 25 hari dari top-up.
     """
-    return "https://llm.thormarket.site/beli/topup"
+    return "https://llm.thormarket.site/topup"
 
 
 def format_usage_window_block_guidance(account_info: Optional[ThorHubAccountInfo]) -> Optional[str]:

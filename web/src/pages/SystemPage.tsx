@@ -287,7 +287,7 @@ async function getThorhubStatus(): Promise<ThorhubStatus> {
     portal_url: portalUrl,
     inference_url: portalUrl ? `${portalUrl.replace(/\/$/, "")}/v1` : null,
     provider: "",
-    subscription_url: "https://llm.thormarket.site/beli/topup",
+    subscription_url: "https://llm.thormarket.site/topup",
     features: [],
   };
 }
@@ -1129,7 +1129,7 @@ export default function SystemPage() {
                 </span>
               )}
               <a
-                href={portal?.subscription_url || "https://llm.thormarket.site/beli/topup"}
+                href={portal?.subscription_url || "https://llm.thormarket.site/topup"}
                 target="_blank"
                 rel="noreferrer"
                 className="ml-auto text-xs text-primary underline"

@@ -337,7 +337,7 @@ def _print_thorhub_401_diagnostics(agent: Any, api_error: Exception) -> None:
         agent,
         "   Troubleshooting:",
         "     • Re-authenticate: thor auth add thor",
-        "     • Check credits / top up: https://llm.thormarket.site/beli/topup",
+        "     • Check credits / top up: https://llm.thormarket.site/topup",
         f"     • Verify stored credentials: {display_thor_home()}/auth.json",
         "     • Switch providers temporarily: /model <model> --provider openrouter",
     )
@@ -829,7 +829,7 @@ def _print_nonretryable_auth_guidance(
                 "   💡 ThorHub key was rejected (HTTP 401). Your key may be",
                 "      revoked, or your account may be out of credits. To fix:",
                 "      1. Re-authenticate: thor auth add thor",
-                "      2. Check credits / top up: https://llm.thormarket.site/beli/topup",
+                "      2. Check credits / top up: https://llm.thormarket.site/topup",
             )
             # ``:free`` is OpenRouter slug syntax; ThorHub will reject the model
             # name even with a valid key.

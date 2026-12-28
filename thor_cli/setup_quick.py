@@ -85,7 +85,7 @@ def _quick_setup_thorhub(config: dict) -> None:
           "    - tambah ThorHub sebagai custom provider",
           "      (base URL https://llm.thormarket.site/v1) dengan key kamu, lalu",
           "      ganti model dengan `/model thorhub`.",
-          "  Top-up: https://llm.thormarket.site/beli/topup", None)
+          "  Top-up: https://llm.thormarket.site/topup", None)
     # The wizard's later save_config(config) must not clobber an earlier save.
     _reload_config_into(config)
 

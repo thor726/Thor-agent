@@ -51,7 +51,7 @@ sidebar_position: 1
 
 ### ThorHub
 
-[ThorHub](https://llm.thormarket.site) 是 Thor 自己的 Token 商店：在 https://llm.thormarket.site/beli 购买 Token 套餐（QRIS 支付），获得子 Key（`sk-thor-...`），再以自定义服务商的方式添加到 Thor 中。用 `/topup`（已配置 ThorHub Key 时）查看余额，在 https://llm.thormarket.site/beli/topup 充值。
+[ThorHub](https://llm.thormarket.site) 是 Thor 自己的 Token 商店：在 https://llm.thormarket.site/beli 购买 Token 套餐（QRIS 支付），获得子 Key（`sk-thor-...`），再以自定义服务商的方式添加到 Thor 中。用 `/topup`（已配置 ThorHub Key 时）查看余额，在 https://llm.thormarket.site/topup 充值。
 
 ```bash
 thor setup --portal     # 一键 ThorHub 设置指南：购买 ThorHub Key 并添加为自定义服务商

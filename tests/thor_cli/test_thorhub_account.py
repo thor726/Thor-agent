@@ -140,10 +140,10 @@ def test_cached_snapshot_survives_reset_only_via_reset(monkeypatch):
 
 def test_thorhub_urls():
     assert thorhub_billing_url(None) == "https://llm.thormarket.site/portal"
-    assert thorhub_topup_url(None) == "https://llm.thormarket.site/beli/topup"
+    assert thorhub_topup_url(None) == "https://llm.thormarket.site/topup"
     info = ThorHubAccountInfo(logged_in=True, source="api_key", fresh=True)
     assert thorhub_billing_url(info) == "https://llm.thormarket.site/portal"
-    assert thorhub_topup_url(info) == "https://llm.thormarket.site/beli/topup"
+    assert thorhub_topup_url(info) == "https://llm.thormarket.site/topup"
 
 
 def test_policy_is_always_unknown():

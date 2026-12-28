@@ -78,7 +78,7 @@ def _thorhub_billing_url() -> Optional[str]:
         from thor_cli.thorhub_account import thorhub_billing_url
         return thorhub_billing_url(None)
     except Exception:
-        return "https://llm.thormarket.site/beli/topup"
+        return "https://llm.thormarket.site/topup"
 
 
 def _resolve_provider_link(slug: str, base_url: str) -> tuple[str, Optional[str]]:

@@ -23,9 +23,8 @@ Thor 时直接选择免费 provider（例如自己已有密钥的免费 provider
   完成前请勿关闭页面。
 - 新密钥会显示在页面上，并发送到买家邮箱。密钥自签发之日起
   有效 25 天。
-- 为已有密钥充值：前往 /beli 页面的 "Top-up Key Saya" 标签页，或
-  https://llm.thormarket.site/beli/topup。额度将加到同一密钥上，
-  有效期延长 25 天。
+- 充值：在 https://llm.thormarket.site/topup 登录，选择套餐并通过
+  QRIS 支付。额度将加到你的账户，有效期从充值起恢复为 25 天。
 - 自动确认付款依赖于管理员手机 + MacroDroid 处于在线状态。
   付款金额低于应付金额时不会自动确认，需要管理员手动确认。
 

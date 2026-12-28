@@ -23,9 +23,9 @@ they already have a key for).
   Rp 1–999. Do not close the page until it finishes.
 - A new key appears on the page and is sent to the buyer's email.
   Keys are valid for 25 days from issuance.
-- Top up an existing key: the "Top-up Key Saya" tab on the /beli page, or
-  https://llm.thormarket.site/beli/topup. Quota is added to the same key
-  and its validity is extended by 25 days.
+- Top up: sign in at https://llm.thormarket.site/topup, pick a package,
+  and pay via QRIS. Credit is added to your account and its validity
+  returns to 25 days from the top-up.
 - Automatic payment confirmation depends on the admin phone +
   MacroDroid being online. A payment below the requested amount is not
   auto-confirmed and needs manual confirmation by the admin.

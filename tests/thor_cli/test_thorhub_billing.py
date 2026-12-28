@@ -85,8 +85,8 @@ def test_write_calls_raise_pointing_at_the_store(call):
     with pytest.raises(nb.BillingError) as ei:
         call()
     assert ei.value.error == "thorhub_no_billing_api"
-    assert "https://llm.thormarket.site/beli/topup" in str(ei.value)
-    assert ei.value.portal_url == "https://llm.thormarket.site/beli/topup"
+    assert "https://llm.thormarket.site/topup" in str(ei.value)
+    assert ei.value.portal_url == "https://llm.thormarket.site/topup"
 
 
 def test_post_charge_requires_an_idempotency_key():
@@ -119,7 +119,7 @@ def test_resolve_portal_base_url_env_override(monkeypatch):
 
 
 def test_absolutize_portal_url_joins_relative_urls():
-    assert nb._absolutize_portal_url("/beli/topup") == "https://llm.thormarket.site/beli/topup"
+    assert nb._absolutize_portal_url("/topup") == "https://llm.thormarket.site/topup"
     assert nb._absolutize_portal_url("https://other.example/x") == "https://other.example/x"
     assert nb._absolutize_portal_url(None) is None
 
