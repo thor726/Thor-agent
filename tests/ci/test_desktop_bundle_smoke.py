@@ -222,7 +222,8 @@ def test_canary_publisher_consumes_staged_bytes_and_writes_pointer_last(tmp_path
     with zipfile.ZipFile(bundle, 'w') as archive:
         archive.writestr('AppxMetadata/AppxBundleManifest.xml',
                          '<Bundle><Identity Name="thor726.ThorBundledCanary" '
-                         'Publisher="CN=Thor Labs Inc., O=Thor Labs Inc., L=Austin, S=Texas, C=US" '
+                         'Publisher="CN=Thor Labs Inc., O=Thor Labs Inc., L=Austin, S=Texas, C=US, '
+                         'OID.2.25.311729368913984317654407730594956997722=1" '
                          f'Version="{version}"/></Bundle>')
     tested_bytes = bundle.read_bytes()
     jobs = _workflow()['jobs']
