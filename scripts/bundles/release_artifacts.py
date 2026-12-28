@@ -396,6 +396,7 @@ def write_appinstaller(out: Path, *, identity: str, publisher: str, version: str
 def publish_canary_appinstaller(root: Path, *, tag: str, variant: str, bundle: Path,
                                identity: str, publisher: str, version: str, public_base: str) -> None:
     """Native SDK work is complete; verify its identity before writing a feed."""
+    from scripts.releases import gh_assets
     from scripts.releases.pages import put
     from thor_cli.update_channel import is_canary_tag
 
@@ -416,8 +417,11 @@ def publish_canary_appinstaller(root: Path, *, tag: str, variant: str, bundle: P
     write_appinstaller(descriptor, identity=identity, publisher=publisher, version=version,
                        self_uri=f"{base}/{directory}/{descriptor.name}",
                        artifact_uri=f"{base}/{directory}/{bundle.name}")
-    # A failed upload or HEAD verification leaves the previous pointer intact.
-    put(tag=tag, key=f"{directory}/{bundle.name}", file=bundle, key_is_full=True, immutable=True)
+    # The bundle is far over the Pages git host's 100 MB file limit, so its
+    # bytes live as split archive-release assets (like every other large
+    # release object); only the small descriptor commits to Pages. A failed
+    # upload leaves the previous pointer intact.
+    gh_assets.put(f"{directory}/{bundle.name}", str(bundle), immutable=True)
     put(tag=tag, key=f"{directory}/{descriptor.name}", file=descriptor, key_is_full=True)
 
 
