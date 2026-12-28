@@ -1231,6 +1231,14 @@ def _refuse_before_commit_point(git_cmd, target_ref, _windows_gateway_resume) ->
         if reason is not None:
             _record_stop("downgrade_refused")
     if reason is None:
+        # Saved-state compatibility of every profile against the target, read-only and
+        # fail-closed; dead profile links are named and skipped, never blocking.
+        from thor_cli.update_state_compat import state_compat_refusal_for_git_ref
+        refusal = state_compat_refusal_for_git_ref(git_cmd, _m().PROJECT_ROOT, target_ref)
+        if refusal is not None:
+            _record_stop(refusal[0])
+            reason = refusal[1]
+    if reason is None:
         return
     print(reason)
     print("  No update was applied; your install is unchanged.")

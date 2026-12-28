@@ -2114,6 +2114,13 @@ def _update_preflight_handled(args) -> bool:
     from thor_cli.update_channel import handle_metadata_args
     from thor_cli.update_cmd_common import _record_stop
 
+    # --check-state-compat is a read-only diagnostic: it runs even on a managed install (where
+    # it is often the only way to see why an update would refuse), before any metadata write.
+    if getattr(args, "check_state_compat", False):
+        from thor_cli.update_state_compat import run_check_state_compat
+
+        run_check_state_compat(args)
+        return True
     if handle_metadata_args(args, PROJECT_ROOT):
         sys.exit(0)
     if is_managed():

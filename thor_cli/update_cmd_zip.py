@@ -590,6 +590,20 @@ def _download_and_swap_zip(branch: str, zip_url: str, target_sha: str | None = N
                              f"{target_sha or 'a full commit SHA'}; refusing to install unidentified bytes")
         target_sha = archived
         extracted = _extracted_root(tmp_dir, branch)
+        # Saved-state compatibility against the extracted tree, before anything is staged:
+        # fail-closed, dead profile links named and skipped.
+        from thor_cli.update_state_compat import (
+            check_state_compat_for_tree,
+            state_compat_refusal,
+            warn_skipped_profiles,
+        )
+        _compat = check_state_compat_for_tree(Path(extracted))
+        warn_skipped_profiles(_compat.skipped_profiles)
+        _refusal = state_compat_refusal(_compat, target_label=(target_sha or branch)[:12])
+        if _refusal is not None:
+            print(_refusal[1])
+            _record_stop(_refusal[0])
+            _m().sys.exit(1)
         entries = [i for i in os.listdir(extracted) if i not in _ZIP_PRESERVED_TOP_LEVEL]
         project_root = str(_m().PROJECT_ROOT)
         _require_staging_space(extracted, entries, project_root)

@@ -418,6 +418,24 @@ without applying code, installing dependencies, or restarting gateways. The
 comparison can fetch Git metadata; it is not a promise of zero filesystem writes.
 Package-owned installs report their external update method.
 
+### Saved-state compatibility: `thor update --check-state-compat`
+
+Before an update moves any code, Thor checks every profile's saved state
+(`state.db`) against the target build: feature markers a newer build left in
+the store and the writer stamp of the build that last owned it. If a profile
+holds saved state the target cannot read, or a store cannot be verified at
+all (damaged database, unreadable stamp), the update refuses before changing
+anything and names the profile and the reason. A profile linked to a folder
+that does not exist (for example a disconnected drive) is skipped and named
+in a warning instead of blocking the update; reconnect the drive or remove
+the link so its state is checked again.
+
+`thor update --check-state-compat` runs the same check against the currently
+installed build without changing anything, printing a JSON report: exit code
+0 when every profile is compatible, 4 when a profile blocks this build or
+cannot be verified. Skipped dead profile links are named on stderr so stdout
+stays valid JSON.
+
 ### Fleet preview: `thor update --plan`
 
 Before updating a machine that runs several profiles or services, run `thor update --plan`. It prints the install kind, running Thor services across profiles, their supervisors and running code versions, and the restart mechanism for each service. Manually launched `thor serve` / `thor dashboard` backends appear with their recorded bind endpoint, but restart is deferred to their owner; the updater does not stop or relaunch them. Image- or package-managed installs report the external update command instead. The plan is read-only and safe on a live fleet.

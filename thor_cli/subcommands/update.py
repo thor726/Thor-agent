@@ -19,6 +19,12 @@ def build_update_parser(subparsers, *, cmd_update: Callable) -> None:
         "--check", action="store_true", default=False,
         help="Check whether an update is available without installing anything")
     update_parser.add_argument(
+        "--check-state-compat", action="store_true", default=False,
+        help="Report saved-state compatibility of every profile against this build as JSON "
+            "and exit without changing anything: 0 when every profile is compatible, 4 when "
+            "a profile's saved state blocks this build or cannot be verified. A profile "
+            "linked to a missing folder is skipped and named on stderr.")
+    update_parser.add_argument(
         "--plan", action="store_true", default=False,
         help="Show the update plan and exit without changing anything: install "
             "kind (git/docker/nix), every running Thor service across all "

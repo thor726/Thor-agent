@@ -1038,6 +1038,7 @@ class SessionSchemaMixin:
         if fts5_available:
             self._init_fts(cursor)
             self._stamp_settled_fts_layout(cursor)
+        self._stamp_writer_release(cursor)
         self._conn.commit()
         # After the commit: the repair takes its own write transaction, and only once per store.
         advance_legacy_refusal_repair(self, self._conn)
@@ -1065,6 +1066,27 @@ class SessionSchemaMixin:
             (str(FTS_STORAGE_VERSION),),
         ).fetchone() is None:
             cursor.execute(_STATE_META_UPSERT_SQL, ("fts_storage_version", str(FTS_STORAGE_VERSION)))
+
+    def _stamp_writer_release(self, cursor: sqlite3.Cursor) -> None:
+        """Record this build as the store's writer for the update state-compat preflight.
+
+        Read before writing: a store already stamped by this build never takes the write lock
+        here. A stamp from a newer schema is never stamped down (its identity is what a later
+        preflight must judge), and an unreadable stamp is left in place for the preflight to
+        report rather than silently healed."""
+        from persistence.core.state_compat import (
+            STATE_FEATURES, WRITER_KEY, parse_writer_record, release_for,
+        )
+
+        record = release_for(SCHEMA_VERSION, STATE_FEATURES).to_record()
+        row = _meta_row(cursor, WRITER_KEY)
+        if row is not None:
+            existing = parse_writer_record(row[0], schema_version=None)
+            if existing is None or existing.schema_version > SCHEMA_VERSION:
+                return
+            if existing.to_record() == record:
+                return
+        cursor.execute(_STATE_META_UPSERT_SQL, (WRITER_KEY, json.dumps(record, sort_keys=True)))
 
     def _run_data_migrations(self, cursor: sqlite3.Cursor, current_version: int, fts5_available: bool) -> None:
         """Version-gated chain for DATA migrations only (row backfills); column additions never
