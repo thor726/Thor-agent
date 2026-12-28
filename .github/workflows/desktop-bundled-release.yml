@@ -1725,7 +1725,7 @@ jobs:
       && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
     runs-on: ubuntu-latest
     environment: release-publishing
-    timeout-minutes: 15
+    timeout-minutes: 60
     concurrency:
       group: win32-updater-feed-canary
       cancel-in-progress: false
