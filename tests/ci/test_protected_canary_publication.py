@@ -310,3 +310,13 @@ def test_published_canary_workflow_advances_only_after_every_gate(canary, releas
     result = run(script)
     assert result.returncode != 0 and "moved" in result.stderr
     assert release_transport.store == after
+
+
+def test_windows_canary_publish_expects_the_bundle_publisher():
+    """Unsigned bundles carry the Unsigned Publisher OID; the publish step
+    must expect outOfStorePublisher(), not the bare signing subject."""
+    jobs = workflow_jobs()
+    script = step_script(jobs["publish-win32-updater"],
+                         "Publish identical tested bytes without rebuilding")
+    assert "outOfStorePublisher()" in script
+    assert "publisher: OUT_OF_STORE_PUBLISHER" not in script

@@ -1761,9 +1761,9 @@ jobs:
         run: |
           node --input-type=module -e '
             import identity from "./apps/desktop/product-identity.cjs";
-            import { appIdentity, OUT_OF_STORE_PUBLISHER } from "./scripts/msix-shared.mjs";
+            import { appIdentity, outOfStorePublisher } from "./scripts/msix-shared.mjs";
             const build = appIdentity(process.cwd() + "/apps/desktop");
-            console.log(JSON.stringify({identity: identity.msixAppIdWithOrg, publisher: OUT_OF_STORE_PUBLISHER, version: build.version}));
+            console.log(JSON.stringify({identity: identity.msixAppIdWithOrg, publisher: outOfStorePublisher(), version: build.version}));
           ' > staged/expected-identity.json
           python - <<'PY'
           import json, os, re
