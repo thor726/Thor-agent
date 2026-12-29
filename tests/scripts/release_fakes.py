@@ -98,9 +98,12 @@ class DiskFakeGh:
                 out.extend(self.keys(tag_dir.name))
         return sorted(out)
 
-    def delete(self, key: str, tag: str = "ci-archive") -> None:
+    def delete(self, key: str, tag: str | None = None) -> None:
         asset = gh_assets.asset_name_for(key)
-        (self.state_dir / tag / asset).unlink(missing_ok=True)
+        tags = [tag] if tag else [d.name for d in self.state_dir.iterdir() if d.is_dir()] \
+            if self.state_dir.is_dir() else []
+        for name in tags:
+            (self.state_dir / name / asset).unlink(missing_ok=True)
         # Keep gh_assets' per-runner listing cache coherent with the delete:
         # the real `gh` CLI re-lists from the server, so a deleted asset never
         # survives in a later listing. put() already maintains the same cache
@@ -108,9 +111,10 @@ class DiskFakeGh:
         # bytes is refused by put()'s immutability guard on the stale digest
         # (test_channel_build_publication re-stages an admitted artifact).
         with gh_assets._assets_lock:
-            cached = gh_assets._assets_cache.get((self, gh_assets.release_tag(tag)))
-            if cached is not None:
-                cached.pop(asset, None)
+            for name in tags:
+                cached = gh_assets._assets_cache.get((self, gh_assets.release_tag(name)))
+                if cached is not None:
+                    cached.pop(asset, None)
 
     def uploads(self) -> list[str]:
         """Object keys uploaded through the gh surface, in call order."""
@@ -245,16 +249,16 @@ def install_fake_gh(monkeypatch, state_dir: Path) -> DiskFakeGh:
     originals = {name: getattr(gh_assets, name)
                  for name in ("put", "get_bytes", "download", "asset_info", "ensure_release")}
     monkeypatch.setattr(gh_assets, "put",
-                        lambda key, file, **kw: originals["put"](key, file, runner=fake, **kw))
+                        lambda key, file, **kw: originals["put"](key, file, runner=fake, sleep=lambda _: None, **kw))
     monkeypatch.setattr(gh_assets, "get_bytes",
-                        lambda key, **kw: originals["get_bytes"](key, runner=fake, **kw))
+                        lambda key, **kw: originals["get_bytes"](key, runner=fake, sleep=lambda _: None, **kw))
     monkeypatch.setattr(gh_assets, "download",
-                        lambda key, path, **kw: originals["download"](key, path, runner=fake, **kw))
+                        lambda key, path, **kw: originals["download"](key, path, runner=fake, sleep=lambda _: None, **kw))
     monkeypatch.setattr(gh_assets, "asset_info",
-                        lambda key, **kw: originals["asset_info"](key, runner=fake, **kw))
+                        lambda key, **kw: originals["asset_info"](key, runner=fake, sleep=lambda _: None, **kw))
     def _ensure(tag=None, **kw):
-        kw.pop("runner", None)
-        return originals["ensure_release"](tag, runner=fake, **kw)
+        kw.pop("runner", None); kw.pop("sleep", None)
+        return originals["ensure_release"](tag, runner=fake, sleep=lambda _: None, **kw)
     monkeypatch.setattr(gh_assets, "ensure_release", _ensure)
     flat, wrapper = _flat_apt_wrapper(fake)
     monkeypatch.setattr(flat, "publish_flat_apt", wrapper)
@@ -273,13 +277,13 @@ def install_fake_gh_driver() -> DiskFakeGh:
     fake = DiskFakeGh(Path(os.environ["THOR_FAKE_GH_STATE"]))
     originals = {name: getattr(module, name)
                  for name in ("put", "get_bytes", "download", "asset_info", "ensure_release")}
-    module.put = lambda key, file, **kw: originals["put"](key, file, runner=fake, **kw)
-    module.get_bytes = lambda key, **kw: originals["get_bytes"](key, runner=fake, **kw)
-    module.download = lambda key, path, **kw: originals["download"](key, path, runner=fake, **kw)
-    module.asset_info = lambda key, **kw: originals["asset_info"](key, runner=fake, **kw)
+    module.put = lambda key, file, **kw: originals["put"](key, file, runner=fake, sleep=lambda _: None, **kw)
+    module.get_bytes = lambda key, **kw: originals["get_bytes"](key, runner=fake, sleep=lambda _: None, **kw)
+    module.download = lambda key, path, **kw: originals["download"](key, path, runner=fake, sleep=lambda _: None, **kw)
+    module.asset_info = lambda key, **kw: originals["asset_info"](key, runner=fake, sleep=lambda _: None, **kw)
     def _ensure(tag=None, **kw):
-        kw.pop("runner", None)
-        return originals["ensure_release"](tag, runner=fake, **kw)
+        kw.pop("runner", None); kw.pop("sleep", None)
+        return originals["ensure_release"](tag, runner=fake, sleep=lambda _: None, **kw)
     module.ensure_release = _ensure
     flat, wrapper = _flat_apt_wrapper(fake)
     flat.publish_flat_apt = wrapper

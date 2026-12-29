@@ -107,6 +107,8 @@ def canary(tmp_path, release_transport, monkeypatch):
            "RELEASE_COMMIT": commit, "RELEASE_PHASE": "", "THOR_DESKTOP_VARIANT": "bundled",
            "THOR_BUILD_COMMIT": "", "CHANNEL_BUILD": "", "PAGES_DISPOSABLE_RUN": "",
            "THOR_PAGES_PUBLIC_URL": base,
+           # The bundled workflow stages tag builds under archive-<tag>.
+           "THOR_ARCHIVE_RELEASE": f"archive-{tag}",
            "GITHUB_WORKSPACE": str(tmp_path), "GITHUB_ENV": str(tmp_path / "github-env"),
            "RELEASE_NEEDS": json.dumps({name: {"result": "success"} for name in canary_job()["needs"]})}
 
@@ -232,11 +234,14 @@ def test_published_canary_workflow_advances_only_after_every_gate(canary, releas
         assert result.returncode != 0
         assert release_transport.store == missing
         release_transport.store[key] = (b"corrupt", '"corrupt"')
+        # Canary handoffs are fetched from the archive, so corrupt that copy.
+        release_transport.gh.put_bytes(key, b"corrupt", tag=env["THOR_ARCHIVE_RELEASE"])
         corrupted = dict(release_transport.store)
         result = run(script)
-        assert result.returncode != 0 and "checksum mismatch" in result.stderr
+        assert result.returncode != 0 and "mismatch" in result.stderr
         assert release_transport.store == corrupted
         release_transport.store[key] = saved
+        release_transport.gh.put_bytes(key, saved[0], tag=env["THOR_ARCHIVE_RELEASE"])
     assert release_transport.store == before
     # The controller owns the draft flip and its independent custody read-back.
     release.write_text(json.dumps({**published, "isDraft": True}))
@@ -290,6 +295,7 @@ def test_published_canary_workflow_advances_only_after_every_gate(canary, releas
     _git("push", "origin", newer_tag, cwd=clone)
     newer = {**env, "RELEASE_TAG": newer_tag, "THOR_PAYLOAD_TAG": newer_tag,
              "RELEASE_TAG_OBJECT": newer_object,
+             "THOR_ARCHIVE_RELEASE": f"archive-{newer_tag}",
              "FIXTURE_WINDOWS_VERSION": "26.913.0.1100"}
     stage_canary(clone, identity, newer, run)
     release.write_text(json.dumps({**published, "tagName": newer_tag}))
