@@ -440,9 +440,19 @@ async def _execute_claimed(authority, ref, row):
                     event.text = '\n'.join(part['text'] for part in prepared['content'] if part.get('type') == 'text')
                 event.allow_gateway_control = False
                 event.internal = True  # trust comes from the private binding and preclaim, never client JSON
-            with _adapter_turn(authority.runner._adapter_for_source(event.source), event), \
+            adapter = authority.runner._adapter_for_source(event.source)
+            from gateway.session_private_reply import bind_later_lane
+            with _adapter_turn(adapter, event), bind_later_lane(adapter, event) as lane_ok, \
                     _wait_evidence(authority, ref, row, live.source, event):
-                response = await authority.runner._handle_message(event)
+                if lane_ok:
+                    response = await authority.runner._handle_message(event)
+                else:
+                    # Private, with no lane to the asker: the row does not run
+                    # and nothing is sent to the channel.
+                    captured['result'] = {'final_response': '', 'messages': [], 'failed': True,
+                                          'completed': False,
+                                          'error': 'private reply lane unavailable'}
+                    response = None
             result = captured.get('terminal_result', captured.get('result'))
             if result is None:
                 # No TurnRunner result means the handler answered without executing the turn.
@@ -712,6 +722,9 @@ async def dispatch_shared_busy(adapter, event, session_key, *, durable=False):
     # by its own send's result.
     event._producer_delivery = event._busy_observed = True
     delivery_event = replace(event, source=replace_source(event.source))
+    for _attr in ('_private_reply', '_private_to', '_private_late'):
+        if hasattr(event, _attr):
+            setattr(delivery_event, _attr, getattr(event, _attr))
     accepted = asyncio.get_running_loop().create_future()
     committed = asyncio.get_running_loop().create_future()
 

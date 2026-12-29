@@ -111,7 +111,7 @@ _LIVE_STATES = {"running", "stalling", "finalizing"}
 _ACTIVE_STATES = ("running", "stalling")
 # Routing origin persisted at dispatch so a restart-recovered completion can
 # reconstruct a full SessionSource (scope_id drives relay tenant egress).
-_ROUTING_KEYS = ("scope_id", "user_id", "user_name")
+_ROUTING_KEYS = ("scope_id", "user_id", "user_name", "private_to")
 # Structured stall metadata — additive, present only on stall finalizations.
 _STALL_META_KEYS = ("stalled_after_quiet_seconds", "stall_threshold_seconds", "stall_phase", "stall_grace_seconds")
 # Private stall bookkeeping on the record -> public field in list_async_delegations().
@@ -208,7 +208,14 @@ def _capture_routing_origin() -> dict[str, Any]:
     Best-effort: empty values are omitted."""
     try:
         from gateway.session_context import get_session_env
-        return {k: v for k in _ROUTING_KEYS if (v := get_session_env(f"THOR_SESSION_{k.upper()}", ""))}
+        origin = {k: v for k in _ROUTING_KEYS if k != "private_to"
+                  and (v := get_session_env(f"THOR_SESSION_{k.upper()}", ""))}
+        # Work a private turn leaves behind names its asker at dispatch; the
+        # completion (and any automatic resume) answers that person alone.
+        from gateway.session_private_reply import private_asker
+        if asker := private_asker():
+            origin["private_to"] = asker
+        return origin
     except Exception:
         return {}
 

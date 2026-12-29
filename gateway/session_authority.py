@@ -600,6 +600,10 @@ class SessionAuthority:
             payload['native_text_v1']['ingress_sha256'] = fingerprint  # the delivery before a rewrite
         from gateway.session_moa_turn import stamp_moa_turn
         stamp_moa_turn(event, payload['native_text_v1'])
+        # That the answer is private (never the reply lane itself), so a later
+        # process answers the asker instead of the channel.
+        from gateway.session_private_reply import mark_private
+        mark_private(event, payload['native_text_v1'], self.runner._adapter_for_source(event.source))
         self._require_admission_open()
         source = restore_native_source(payload)  # no re-hash of the just-captured media on the loop
         from gateway.session_runtime_workers import tracked_write
@@ -623,12 +627,23 @@ class SessionAuthority:
         if (scope := _lease_scope.get()) is not None:
             scope.write_started = True
         native_write_started.set(True)  # shielded from here: a cancelled caller may still commit
-        return await tracked_write(self, partial(
-            self._admit_native_write, principal_id='messaging:' + identity, session_id=ref.session_id,
-            request_id=request_id, payload=payload,
-            authorize=session_retry_admission.compose(rewrite, self._admission_gate(fence)),
-            raw=getattr(event, 'raw_message', None)),
-            then=admitted, ordered=True, after=lambda _receipt: self._schedule_admitted(committed[0]))
+        event._raw_publishing = True
+        with self._raw_lock:
+            self._raw_publishing += 1  # a claim racing this commit knows its raw is on its way
+        try:
+            return await tracked_write(self, partial(
+                self._admit_native_write, principal_id='messaging:' + identity, session_id=ref.session_id,
+                request_id=request_id, payload=payload,
+                authorize=session_retry_admission.compose(rewrite, self._admission_gate(fence)),
+                raw=getattr(event, 'raw_message', None)),
+                then=admitted, ordered=True, after=lambda _receipt: self._schedule_admitted(committed[0]))
+        except asyncio.CancelledError:
+            raise  # the shielded commit may still land; its _admitted settles the count
+        except BaseException:
+            event._raw_publishing = False
+            with self._raw_lock:
+                self._raw_publishing = max(0, self._raw_publishing - 1)
+            raise
 
     def _admit_native_write(self, *, principal_id, session_id, request_id, payload, authorize, raw=None):
         # Off the loop and in admission order: the redelivery reconcile reads the ledger it decides
@@ -669,6 +684,18 @@ class SessionAuthority:
     def _admitted(self, ref, event, row):
         if event is not None:
             event._gateway_accepted = True
+            # Publish the admitting event's raw payload for its row: the claim
+            # binds the reply owner (a slash invocation) from it, in this
+            # process only. A recovered row has none and binds its later lane.
+            raw = getattr(event, 'raw_message', None)
+            if getattr(event, '_raw_publishing', False):
+                event._raw_publishing = False
+                with self._raw_lock:
+                    self._raw_publishing = max(0, self._raw_publishing - 1)
+                    if raw is not None and row['status'] in ('queued', 'started') \
+                            and row['admission_id'] not in self._raw_taken:
+                        self.admission_raw[row['admission_id']] = raw
+                    self._raw_taken.discard(row['admission_id'])
             if row['status'] == 'queued' and (committed := getattr(event, '_on_commit', None)) is not None:
                 committed()  # a queued slash command's ack follows its commit (``_queue_command_turn``)
             mark_producer_admission(self, event, row)

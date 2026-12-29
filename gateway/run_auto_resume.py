@@ -108,11 +108,17 @@ def _start_continue(runner: Any, record: dict[str, Any], unit: dict[str, Any], m
     from persistence.sqlite.state.registry import acquire, release_or_close
     reset_session_vars()
     route = _session_route(unit)
+    # A resumed child of private work still names its asker, so the work it
+    # leaves behind and its completion answer that person alone.
+    import json as _json
+    from gateway.session_private_reply import resumed_private_turn
+    _private_to = _json.loads(unit.get("task_json") or "{}").get("private_to")
     # An api_server parent has no push channel: its result is persisted for its next request, as at dispatch.
     set_session_vars(**route, async_delivery=not unit.get("origin_session_id"), cron_session="")
     db = acquire(get_thor_home() / "state.db")  # the bound profile's store, never the launch profile's
     try:
-        out = _continue_as_parent(runner, db, record, unit, route, message)
+        with resumed_private_turn(_private_to):
+            out = _continue_as_parent(runner, db, record, unit, route, message)
     finally:
         release_or_close(db)
     if out.get("status") == "dispatched":

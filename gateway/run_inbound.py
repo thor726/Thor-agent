@@ -655,7 +655,7 @@ class GatewayInboundMixin(
         from gateway.platforms.base import merge_pending_message_event
         adapter = self._delivery_adapter_for(source)
         if adapter:
-            merge_pending_message_event(adapter._pending_messages, _quick_key, event, merge_text=merge_text)
+            merge_pending_message_event(adapter._pending_messages, _quick_key, event, merge_text=merge_text, adapter=adapter)
 
     async def _hm_busy_slash_or_photo(
         self, event: MessageEvent, source: SessionSource, _quick_key: str

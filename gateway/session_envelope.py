@@ -316,6 +316,8 @@ def restore_native(payload, runner=None):
                         **deepcopy(envelope['event']))
     from gateway.session_moa_turn import restore_moa_turn
     restore_moa_turn(envelope, event)
+    from gateway.session_private_reply import restore_private_reply
+    restore_private_reply(envelope, event)
     if 'automation' in envelope:
         event.internal = True
         if envelope['automation'].get('heartbeat'):
@@ -325,6 +327,8 @@ def restore_native(payload, runner=None):
         from gateway.session_automation import automation_display_metadata, automation_notification_metadata
         event.metadata.update(automation_notification_metadata(envelope['automation']))
         event.metadata.update(automation_display_metadata(envelope['automation']))
+        if envelope['automation'].get('private_to'):
+            event.metadata['private_to'] = envelope['automation']['private_to']
     return event
 
 

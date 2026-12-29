@@ -144,6 +144,11 @@ def _waiting_completion(authority, evt, event):
     if (descriptor.get('notification_category', 'result') != event.metadata.get('notification_category', 'result')
             or descriptor.get('display_kind') != event.metadata.get('display_kind')):
         return None
+    # Two audiences never share a turn: a private result folds only with the
+    # same asker's, a public one only with public ones.
+    from gateway.session_private_reply import result_asker
+    if (descriptor.get('private_to') or None) != result_asker(event):
+        return None
     return {**tail, '_skip': skip}
 
 
@@ -429,7 +434,7 @@ def automation_display_metadata(metadata):
 _AUTOMATION_METADATA = frozenset({'gateway_session_key', 'gateway_session_id', 'automation_identities',
     'turn_author', 'notification_origin', 'original_trigger_message_id', 'notification_category',
     'display_kind', 'display_text', 'gateway_proven_session_id', 'gateway_completion_ids', 'heartbeat_tick',
-    'completion_wakes_parent', 'completion_resumes_parent', 'requester_user_id'})
+    'completion_wakes_parent', 'completion_resumes_parent', 'requester_user_id', 'private_to'})
 
 
 def admission_display(payload):
@@ -586,6 +591,11 @@ def snapshot_automation(authority, adapter, event, identity):
         'event': {'message_id': identity}, 'provenance': provenance,
         'automation': {'identity': identity, 'owner': owner}}
     envelope['automation'].update(notification)
+    from gateway.session_private_reply import result_asker
+    if private_to := result_asker(event):
+        envelope['automation']['private_to'] = private_to
+        envelope['private_reply'] = True
+        envelope['private_to'] = private_to
     if getattr(event, '_heartbeat_session_id', None):
         envelope['automation']['heartbeat'] = event._heartbeat_session_id
     identities = event.metadata.get('automation_identities')
@@ -657,6 +667,9 @@ def snapshot_local_automation(authority, adapter, event, identity, entry):
             raise RuntimeStoreError('invalid_params')
     if event.metadata.get('automation_identities'):
         descriptor['identities'] = sorted(set(event.metadata['automation_identities']))
+    from gateway.session_private_reply import result_asker
+    if private_to := result_asker(event):
+        descriptor['private_to'] = private_to
     if getattr(event, '_heartbeat_session_id', None):
         descriptor['heartbeat'] = event._heartbeat_session_id
     return {'text': event.text, 'local_automation_v1': descriptor}, entry
@@ -696,6 +709,9 @@ def restore_local_automation(authority, ref, row):
         event.metadata['turn_author'] = deepcopy(descriptor['turn_author'])
     if descriptor.get('heartbeat'):
         event._heartbeat_session_id = descriptor['heartbeat']
+    if descriptor.get('private_to'):
+        from gateway.session_private_reply import mark_private_result
+        mark_private_result(event, descriptor['private_to'])
     return event
 
 

@@ -11,7 +11,7 @@ logger = logging.getLogger("thor_cli.plugins")
 
 def inject_plugin_message(
     ctx: Any, content: str, role: str, *, session_key: Optional[str],
-    origin: Optional[Mapping[str, Any]],
+    origin: Optional[Mapping[str, Any]], private_to: Optional[str] = None,
 ) -> bool:
     manager = ctx._manager
     msg = content if role == "user" else f"[{role}] {content}"
@@ -63,8 +63,18 @@ def inject_plugin_message(
         target = {"session_key": session_key, "plugin_home": manager.home_path}
     else:
         target = {"origin": dict(origin), "plugin_home": manager.home_path}
+    if private_to is None:
+        # A hook rewaking the chat from inside a private turn answers its
+        # asker; the caller's context is dropped at scheduling, so name the
+        # audience here, explicitly.
+        try:
+            from gateway.session_private_reply import private_asker
+            private_to = private_asker()
+        except Exception:
+            private_to = None
     try:
-        return bool(manager.inject_gateway_message(**target, content=msg, plugin_id=ctx.plugin_id))
+        return bool(manager.inject_gateway_message(
+            **target, content=msg, plugin_id=ctx.plugin_id, private_to=private_to))
     except Exception:
         logger.warning("inject_message: gateway scheduling failed for plugin %s", ctx.plugin_id, exc_info=True)
         return False

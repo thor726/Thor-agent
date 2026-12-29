@@ -341,6 +341,17 @@ posted publicly to the channel as a fallback. (Commands typed as regular
 messages — `!cmd` in threads, `@Thor /cmd` — reply as normal visible
 messages instead.)
 
+That privacy survives the queue and a restart: a slash command that waits
+behind a running turn, or is still queued when Thor restarts, is still
+answered ephemerally to the person who asked — never posted to the channel.
+Files in a private answer go to the asker's DM (Slack has no ephemeral
+upload), and so do late results of work a private command left behind (a
+background process, a subagent): those can land hours later, so they arrive
+as a DM to the asker instead of an ephemeral. The next public message in the
+channel is answered publicly as usual; nothing private sticks to the
+session. `/goal`, `/loop`, scheduled cron jobs, Kanban cards, approval
+prompts, and the model picker still post in the channel where they belong.
+
 ### Clarify prompts (one-tap buttons)
 
 When the agent needs to ask you a multiple-choice question (the `clarify`

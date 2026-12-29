@@ -64,6 +64,7 @@ try:  # sibling modules; support both package and flat plugin-dir import
     from .block_kit import render_blocks, sanitize_blocks
     from .adapter_slash_lane import SlashHandoffLanes
     from .adapter_slash_payload import slash_command_text, slash_thread_id
+    from .adapter_slash_reply import SlackSlashReplyMixin, _slash_user_id, private_reply_context, strip_thread_metadata
     from .adapter_reactions_context import slack_reactions_marker
     from .adapter_socket_lifecycle import SlackSocketLifecycleMixin
     from .adapter_vault_code import SlackVaultCodeMixin
@@ -78,6 +79,7 @@ except ImportError:  # pragma: no cover - plugin loaded outside package context
     from block_kit import render_blocks, sanitize_blocks  # type: ignore
     from adapter_slash_lane import SlashHandoffLanes  # type: ignore
     from adapter_slash_payload import slash_command_text, slash_thread_id  # type: ignore
+    from adapter_slash_reply import SlackSlashReplyMixin, _slash_user_id, private_reply_context, strip_thread_metadata  # type: ignore
     from adapter_reactions_context import slack_reactions_marker  # type: ignore
     from adapter_socket_lifecycle import SlackSocketLifecycleMixin  # type: ignore
     from adapter_vault_code import SlackVaultCodeMixin  # type: ignore
@@ -248,10 +250,6 @@ def _wrap_markdown_tables(text: str) -> str:
     return "\n".join(out)
 
 
-# Slash invoker's user_id: set in _handle_slash_command, read in send() to pick the right stashed
-# response_url under concurrent slashes (ContextVars propagate to the background task).
-_slash_user_id: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar(
-    "_slash_user_id", default=None)
 
 
 @dataclass
@@ -991,7 +989,7 @@ def _is_transient_transport_error(e: BaseException) -> bool:
         and not is_permanent_tls_error)
 
 
-class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformAdapter):
+class SlackAdapter(SlackSlashReplyMixin, SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformAdapter):
     """Slack bot adapter (Socket Mode).
     Needs SLACK_BOT_TOKEN (xoxb-, API calls) and SLACK_APP_TOKEN (xapp-, Socket Mode). DMs +
     mention-gated channels, threads, attachments, slash commands, status text."""
@@ -2044,6 +2042,8 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         metadata: Optional[dict[str, Any]] = None,
     ) -> bool:
         """Placement eligibility independent of connection/stream availability."""
+        if self._private_context_for(chat_id) is not None:
+            return False  # a task card posts in the channel; a private answer never does
         return self._native_task_card_key(chat_id, reply_to, metadata) is not None
 
     async def send_native_task_card_progress(
@@ -2051,6 +2051,8 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         reply_to: Optional[str] = None, metadata: Optional[dict[str, Any]] = None,
         fallback_text: Optional[str] = None) -> SendResult:
         """Start or update a Slack-native plan/task progress stream."""
+        if self._private_context_for(chat_id) is not None:
+            return SendResult(success=False, error="private reply: no channel task card")
         title = title or t("platform.slack.task_card.title")
         if not self._app:
             return SendResult(success=False, error="Not connected")
@@ -2201,6 +2203,19 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         blocked = self._outbound_blocked(chat_id, "outbound generic send to")
         if blocked:
             return blocked
+        private_ctx = self._private_context_for(chat_id)
+        if private_ctx is not None:
+            if private_ctx.get("blocked"):
+                return SendResult(success=False, error="no private lane to the asker")
+            if private_ctx.get("late"):
+                return await self.send_private_result(
+                    chat_id, private_ctx["user_id"], content, metadata=metadata)
+            team_id = self._metadata_team_id(metadata)
+            slash_ctx = self._pop_slash_context(chat_id, team_id)
+            if slash_ctx:
+                return await self._send_slash_reply(chat_id, slash_ctx, content, metadata)
+            return await self._post_ephemeral_fallback(
+                chat_id, {"user_id": private_ctx["user_id"]}, content)
         chat_id = await self._dm_target(chat_id, metadata)
         thread_ts = None
         try:
@@ -2435,6 +2450,8 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
     def supports_draft_streaming(
         self, chat_type: Optional[str] = None, metadata: Optional[dict[str, Any]] = None) -> bool:
         """Return whether Slack's native stream can preserve configured behavior."""
+        if private_reply_context() is not None:
+            return False  # a native stream is a channel message; a private answer never is
         if self._native_stream_unsupported:
             return False
         # chat.*Stream has no unfurl controls; configured unfurl behavior needs
@@ -2455,6 +2472,8 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         """Stream a frame via Slack's native streaming APIs.
         First frame for a (chat, draft_id) starts the stream; later frames append the delta.
         ``content`` is the full accumulated text (append-only within one text segment)."""
+        if self._private_context_for(chat_id) is not None:
+            return SendResult(success=False, error="private reply: no channel stream")
         if not self._app:
             return SendResult(success=False, error="Not connected")
         if self._native_stream_unsupported:
@@ -2917,6 +2936,7 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
             return blocked
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"File not found: {file_path}")
+        chat_id, metadata = self._private_file_target(chat_id, metadata)
         chat_id = await self._dm_target(chat_id, metadata)
         thread_ts = self._resolve_thread_ts(reply_to, metadata)
         return await self._upload_with_retry(
@@ -2931,6 +2951,7 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
             return SendResult(success=False, error="Not connected")
         if not os.path.exists(file_path):
             return SendResult(success=False, error=not_found_error)
+        chat_id, metadata = self._private_file_target(chat_id, metadata)
         chat_id = await self._dm_target(chat_id, metadata)
         try:
             thread_ts = self._resolve_thread_ts(reply_to, metadata)
@@ -2954,6 +2975,7 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
             return SendResult(success=False, error="Not connected")
         if not images:
             return SendResult(success=False, error="no images to send")
+        chat_id, metadata = self._private_file_target(chat_id, metadata)
         chat_id = await self._dm_target(chat_id, metadata)
         try:
             from urllib.parse import unquote as _unquote
@@ -3428,6 +3450,7 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
                 async with client.stream("GET", image_url) as response:
                     response.raise_for_status()
                     content = await read_httpx_body_with_limit(response, media_type="image")
+            chat_id, metadata = self._private_file_target(chat_id, metadata)
             thread_ts = self._resolve_thread_ts(reply_to, metadata)
             chat_id = await self._dm_target(chat_id, metadata)
             return await self._upload_with_retry(
@@ -5508,6 +5531,18 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
         """Clarify prompt as Block Kit buttons: one ``thor_clarify_choice_<idx>`` per option
         (value ``clarify_id|idx``) plus "✏️ Other…" (``thor_clarify_other``), which flips the
         entry into text-capture mode for the gateway's text-intercept. No choices → base impl."""
+        private_ctx = self._private_context_for(chat_id)
+        if private_ctx is not None and private_ctx.get("blocked"):
+            return SendResult(success=False, error="no private lane to the asker")
+        if private_ctx is not None and private_ctx.get("late"):
+            chat_id = str(private_ctx["user_id"])  # the asker's DM, buttons and all
+            metadata = strip_thread_metadata(metadata)
+        elif private_ctx is not None:
+            # No channel buttons for a private answer: the plain question rides
+            # the private lane (ephemeral) and the typed reply resolves it.
+            return await super().send_clarify(
+                chat_id=chat_id, question=question, choices=choices, clarify_id=clarify_id,
+                session_key=session_key, metadata=metadata)
         if not choices:
             return await super().send_clarify(
                 chat_id=chat_id, question=question, choices=choices, clarify_id=clarify_id,
@@ -6244,8 +6279,11 @@ class SlackAdapter(SlackSocketLifecycleMixin, SlackVaultCodeMixin, BasePlatformA
             response_url = command.get("response_url", "")
             if response_url and user_id and channel_id and text.startswith("/"):
                 self._stash_slash_context(team_id, channel_id, user_id, response_url)
+            if self.reply_is_private(event):
+                event._private_reply = True  # the mark admission stamps; the URL never leaves here
             # The slot opens once handle_message returns: the gateway may suspend before queueing.
-            await self.handle_message(event)
+            with self.claim_admission_turn(event, command):
+                await self.handle_message(event)
         finally:
             _slash_user_id.reset(slash_user_token)
             self._slash_lanes.release(lane, ahead, handed_off)

@@ -1677,12 +1677,20 @@ class EphemeralReply(str):
 
 
 def merge_pending_message_event(pending_messages: dict[str, MessageEvent], session_key: str,
-                                event: MessageEvent, *, merge_text: bool = False) -> None:
+                                event: MessageEvent, *, merge_text: bool = False, adapter=None) -> None:
     """Store or merge a pending event: photo bursts/albums merge into the queued event so the next
     turn sees the whole burst; with ``merge_text`` rapid TEXT follow-ups append instead of
-    replace."""
+    replace. A private and a public input never merge into one turn: the later
+    one chains behind the pending one (``_audience_next``) and runs as its own."""
     existing = pending_messages.get(session_key)
     if existing:
+        from gateway.session_private_reply import audience_key
+        if audience_key(adapter, existing) != audience_key(adapter, event):
+            tail = existing
+            while getattr(tail, '_audience_next', None) is not None:
+                tail = tail._audience_next
+            tail._audience_next = event
+            return
         existing_type = getattr(existing, "message_type", None)
         existing_is_photo = existing_type == MessageType.PHOTO
         incoming_is_photo = event.message_type == MessageType.PHOTO
@@ -3694,7 +3702,10 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
                 return (platform, "dm", str(source.chat_id))
             return None
         existing_sender = _identity(existing)
-        return existing_sender is not None and existing_sender == _identity(event)
+        if existing_sender is None or existing_sender != _identity(event):
+            return False
+        from gateway.session_private_reply import audience_key
+        return audience_key(self, existing) == audience_key(self, event)
 
     def _text_debounce_delay(self, session_key: str) -> float:
         """Return bounded busy-text debounce delay for ``session_key``."""
@@ -3717,7 +3728,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
             if state is not None and not self._can_merge_text_debounce_events(state.event, event):
                 existing_pending = self._pending_messages.get(session_key)
                 if existing_pending is not None and self._can_merge_text_debounce_events(existing_pending, event):
-                    merge_pending_message_event(self._pending_messages, session_key, event, merge_text=True)
+                    merge_pending_message_event(self._pending_messages, session_key, event, merge_text=True, adapter=self)
                 return
         now = time.monotonic()
         if state is None:
@@ -3763,7 +3774,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         if pending is not None and not self._can_merge_text_debounce_events(pending, state.event):
             return False
         store.pop(session_key, None)
-        merge_pending_message_event(self._pending_messages, session_key, state.event, merge_text=True)
+        merge_pending_message_event(self._pending_messages, session_key, state.event, merge_text=True, adapter=self)
         return True
 
     def _discard_text_debounce(self, session_key: str) -> None:
@@ -3866,7 +3877,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         """Tail of /stop, /new, /reset: release the command-scoped guard, then
         spawn a fresh processing task for any follow-up queued meanwhile."""
         await self._flush_text_debounce_now(session_key)
-        pending_event = self._pending_messages.pop(session_key, None)
+        pending_event = self._pop_pending_event(session_key)
         self._release_session_guard(session_key, guard=command_guard)
         if pending_event is not None:
             self._start_session_processing(pending_event, session_key)
@@ -3911,11 +3922,14 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         # On-entry self-heal: clear a guard whose owner task already exited.
         if session_key in self._active_sessions:
             self._heal_stale_session_lock(session_key)
-        if session_key in self._active_sessions or behind_burst:
-            await self._handle_message_while_active(event, session_key)
-            return
-        # Guard installed synchronously BEFORE the task spawns so a second message can't race in.
-        event._gateway_accepted = self._start_session_processing(event, session_key)
+        from gateway.session_ingress import _adapter_turn
+        from gateway.session_private_reply import private_turn_scope
+        with private_turn_scope(self, event), _adapter_turn(self, event):
+            if session_key in self._active_sessions or behind_burst:
+                await self._handle_message_while_active(event, session_key)
+                return
+            # Guard installed synchronously BEFORE the task spawns so a second message can't race in.
+            event._gateway_accepted = self._start_session_processing(event, session_key)
 
     def _shared_runtime_owns_input(self, event: MessageEvent) -> bool:
         """True when a non-command input belongs to the shared runtime's session authority."""
@@ -4022,7 +4036,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         # Photo bursts/albums: queue without interrupting; they run after the current task.
         if event.message_type == MessageType.PHOTO:
             logger.debug("[%s] Queuing photo follow-up for session %s without interrupt", self.name, session_key)
-            merge_pending_message_event(self._pending_messages, session_key, event)
+            merge_pending_message_event(self._pending_messages, session_key, event, adapter=self)
             event._gateway_accepted = True
             return
         if self._is_queue_text_debounce_candidate(event):
@@ -4034,7 +4048,7 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
             logger.debug("[%s] New message while session %s is active — queuing follow-up "
                          "(no interrupt, will cascade after current turn)", self.name, session_key)
             merge_pending_message_event(self._pending_messages, session_key, event,
-                                        merge_text=event.message_type == MessageType.TEXT)
+                                        merge_text=event.message_type == MessageType.TEXT, adapter=self)
             event._gateway_accepted = True
 
     def _get_human_delay(self) -> float:
@@ -4221,7 +4235,11 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
                     logical_platform=event.source.platform, chat_id=event.source.chat_id, metadata=_thread_metadata)
             if content is None:
                 return _thread_metadata
-            await self.send(chat_id=event.source.chat_id, content=content, metadata=_thread_metadata)
+            from gateway.session_private_reply import asked_privately, send_result_notice
+            if asked_privately(self, event):
+                await send_result_notice(self, event, content, metadata=_thread_metadata)
+            else:
+                await self.send(chat_id=event.source.chat_id, content=content, metadata=_thread_metadata)
         except Exception as notify_err:
             logger.error(
                 "[%s] Failed to send error notification to user: %s", self.name, notify_err, exc_info=True)
@@ -4436,6 +4454,10 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
                 delay = self._requeue_backoff_delay(session_key, pending_event, event)
                 if not delay:  # a backed-off event stays queued until the drain task wakes
                     self._pending_messages.pop(session_key)
+                    chained = getattr(pending_event, '_audience_next', None)
+                    if chained is not None:
+                        pending_event._audience_next = None
+                        self._pending_messages[session_key] = chained
                 logger.debug("[%s] Processing queued follow-up message", self.name)
                 self._clear_session_guard(session_key)
                 await self._stop_typing_refresh(event.source.chat_id, typing_task, metadata=_typing_metadata, event=event)
@@ -4589,9 +4611,19 @@ class BasePlatformAdapter(_SessionModelSettingsMixin, ABC):
         """Check if there's a pending interrupt for a session."""
         return session_key in self._active_sessions and self._active_sessions[session_key].is_set()
 
+    def _pop_pending_event(self, session_key: str) -> Optional[MessageEvent]:
+        """Pop the pending event; a chained different-audience input
+        (``_audience_next``) takes the slot and runs as its own turn."""
+        pending_event = self._pending_messages.pop(session_key, None)
+        chained = getattr(pending_event, '_audience_next', None)
+        if chained is not None:
+            pending_event._audience_next = None
+            self._pending_messages[session_key] = chained
+        return pending_event
+
     def get_pending_message(self, session_key: str) -> Optional[MessageEvent]:
         """Get and clear any pending message for a session."""
-        return self._pending_messages.pop(session_key, None)
+        return self._pop_pending_event(session_key)
 
     def build_source(
         self, chat_id: str, chat_name: Optional[str] = None, chat_type: str = "dm",

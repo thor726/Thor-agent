@@ -595,7 +595,7 @@ class GatewayBusySessionMixin:
         ):
             merge_pending_message_event(
                 adapter._pending_messages, session_key, event,
-                merge_text=event.message_type == MessageType.TEXT,
+                merge_text=event.message_type == MessageType.TEXT, adapter=adapter,
             )
             event._gateway_accepted = True
             return
@@ -1281,7 +1281,7 @@ class GatewayBusySessionMixin:
     @staticmethod
     def _queued_turn_event(event: MessageEvent, text: str, has_media: bool) -> MessageEvent:
         """*event*'s turn as its own FIFO input with *text* as the prompt (``/queue``, ``/moa``)."""
-        return MessageEvent(
+        queued = MessageEvent(
             text=text, message_type=event.message_type if has_media else MessageType.TEXT,
             source=event.source, raw_message=event.raw_message, message_id=event.message_id,
             media_urls=list(getattr(event, "media_urls", []) or []),
@@ -1296,6 +1296,12 @@ class GatewayBusySessionMixin:
             internal=event.internal, timestamp=event.timestamp,
             edit_revision=event.edit_revision,  # an edited /queue is its own input (admission id)
         )
+        # The queued turn keeps the command's audience: a private slash answer
+        # stays private when this row runs, in this process or a later one.
+        for attr in ('_private_reply', '_private_to', '_private_late'):
+            if hasattr(event, attr):
+                setattr(queued, attr, getattr(event, attr))
+        return queued
 
     async def _busy_moa_command(self, event: MessageEvent, quick_key: str, source):
         from gateway.session_moa_turn import queue_busy_moa
@@ -1323,6 +1329,7 @@ class GatewayBusySessionMixin:
             adapter = self._delivery_adapter_for(source)
             if adapter and await self._queue_command_turn(quick_key, event, MessageEvent(
                 text=steer_text, message_type=MessageType.TEXT, source=event.source,
+                raw_message=event.raw_message,
                 message_id=event.message_id, channel_prompt=event.channel_prompt,
                 channel_context=event.channel_context, edit_revision=event.edit_revision,
             ), adapter, reply):
@@ -1400,6 +1407,9 @@ class GatewayBusySessionMixin:
         on the transport's earlier release or a refusal. False: the in-process slot (no authority),
         and the caller answers with ``ack`` itself."""
         event._mute_exempt = True  # a slash command's own turn: commands pierce /mute
+        for attr in ('_private_reply', '_private_to', '_private_late'):
+            if hasattr(command, attr) and not hasattr(event, attr):
+                setattr(event, attr, getattr(command, attr))
         if not self._command_turn_admitted(event, session_key):
             self._enqueue_fifo(session_key, event, adapter)
             return False

@@ -83,7 +83,7 @@ async def dispatch_busy_burst(adapter, event, session_key):
     while (burst := bursts.get(session_key)) is not None:
         if kind is not None and kind == _kind(adapter, burst.head) and adapter._can_merge_text_debounce_events(
                 burst.head, event):
-            merge_pending_message_event({session_key: burst.head}, session_key, event, merge_text=kind == 'text')
+            merge_pending_message_event({session_key: burst.head}, session_key, event, merge_text=kind == 'text', adapter=adapter)
             burst.absorbed.append(event)
             note_busy_merged(burst.head, event)
             burst.last_ts = time.monotonic()
