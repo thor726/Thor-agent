@@ -24,6 +24,7 @@ from pathlib import Path
 
 from tools.binary_extensions import has_binary_extension
 from agent.file_safety import get_write_denied_error
+from agent.redaction.cut import CONTEXT_CHARS, CUT_LINE_MARK
 from tools.file_operations_common import (
     ExecuteResult, PatchResult, ReadResult, SearchResult, WriteResult,
     _UTF8_BOM, _detect_line_ending, _has_bom, _normalize_line_endings, _strip_bom,
@@ -508,10 +509,12 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
     def _is_image(self, path: str) -> bool:
         return os.path.splitext(path)[1].lower() in IMAGE_EXTENSIONS
 
-    def _add_line_numbers(self, content: str, start_line: int = 1) -> str:
+    def _add_line_numbers(self, content: str, start_line: int = 1,
+                          cut_lines: Optional[dict[int, str]] = None) -> str:
         """Prefix each line with a compact ``<n>|`` gutter, clamping long lines. Not
         fixed-width: padding cost ~16% more tokens per line for no accuracy gain in
-        A/B, while dropping numbers regressed line-referencing."""
+        A/B, while dropping numbers regressed line-referencing. *cut_lines* collects what
+        followed each clamped line, so the caller can find a secret the clamp split."""
         from tools.tool_output_limits import get_max_line_length
         max_line_length = get_max_line_length()
         # A trailing newline terminates the final line — it does not start a new,
@@ -520,9 +523,13 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         # Exactly ONE terminator is dropped, so a genuinely selected trailing
         # blank line in a page keeps its own number.
         content = content.removesuffix('\n')
-        return '\n'.join(
-            f"{i}|{line if len(line) <= max_line_length else line[:max_line_length] + '... [truncated]'}"
-            for i, line in enumerate(content.split('\n'), start=start_line))
+        lines = content.split('\n')
+        for index, line in enumerate(lines):
+            if len(line) > max_line_length:
+                if cut_lines is not None:
+                    cut_lines[index + start_line] = line[max_line_length:max_line_length + CONTEXT_CHARS]
+                lines[index] = line[:max_line_length] + CUT_LINE_MARK
+        return '\n'.join(f"{i}|{line}" for i, line in enumerate(lines, start=start_line))
 
     def _expand_path(self, path: str) -> str:
         """Expand ``~`` / ``~user`` via the backend's shell (its HOME, not the
@@ -836,8 +843,10 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         from tools.tool_output_limits import get_max_line_length
         max_line_length = get_max_line_length()
         truncated_lines = any(len(line) > max_line_length for line in content.split('\n'))
+        cut_lines: dict[int, str] = {}
         return ReadResult(
-            content=self._add_line_numbers(content, offset), total_lines=total_lines,
+            _cut_lines=cut_lines,
+            content=self._add_line_numbers(content, offset, cut_lines), total_lines=total_lines,
             file_size=file_size, truncated=truncated, hint=" ".join(hint_parts),
             truncated_lines=True if truncated_lines else None)
 
@@ -863,7 +872,7 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
             return self._read_file_sequential(path, offset, limit)
 
         from tools.tool_output_limits import get_max_line_length
-        line_clamp_bytes = 4 * get_max_line_length() + 1
+        line_clamp_bytes = 4 * get_max_line_length() + 1 + CONTEXT_CHARS
         end_line = offset + limit - 1
         sentinel = _new_sentinel(_READ_SENTINEL_PREFIX)
         probe = self._exec(self._read_probe_cmd(path, offset, end_line, line_clamp_bytes, sentinel))
@@ -977,7 +986,7 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
             return self._image_redirect_result(file_size)
 
         from tools.tool_output_limits import get_max_line_length
-        clamp = 4 * get_max_line_length() + 1
+        clamp = 4 * get_max_line_length() + 1 + CONTEXT_CHARS
         end_line = offset + limit - 1
 
         page: list[bytes] = []
@@ -1056,7 +1065,8 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         reaches ``head``/``sed``. A missing path echoes ``MISSING_SENTINEL`` (a compound
         command only reports its last status). Every stage silences stderr: the local
         backend merges stderr into stdout and a stray diagnostic would land inside a
-        segment. The byte clamp is ``4 * max_line_length + 1``; see ``_read_file_sequential``."""
+        segment. The byte clamp is ``4 * max_line_length + 1`` plus the text the redaction
+        check reads; see ``_read_file_sequential``."""
         arg = self._escape_shell_arg(path)
         mark = f"echo {sentinel}"
         return (
@@ -1129,7 +1139,7 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         # (silent truncation). UTF-8 codepoints are ≤4 bytes, so every over-long
         # line still trips the char clamp, which also drops a boundary-split U+FFFD.
         from tools.tool_output_limits import get_max_line_length
-        line_clamp_bytes = 4 * get_max_line_length() + 1
+        line_clamp_bytes = 4 * get_max_line_length() + 1 + CONTEXT_CHARS
         end_line = offset + limit - 1
         read_result = self._exec(
             f"sed -n '{offset},{end_line}p' {self._escape_shell_arg(path)}"
@@ -1193,8 +1203,10 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         from tools.tool_output_limits import get_max_line_length
         max_line_length = get_max_line_length()
         truncated_lines = any(len(line) > max_line_length for line in read_output.split('\n'))
+        cut_lines: dict[int, str] = {}
         return ReadResult(
-            content=self._add_line_numbers(read_output, offset), total_lines=total_lines,
+            _cut_lines=cut_lines,
+            content=self._add_line_numbers(read_output, offset, cut_lines), total_lines=total_lines,
             file_size=file_size, truncated=truncated, hint=hint,
             truncated_lines=True if truncated_lines else None)
 

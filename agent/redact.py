@@ -22,6 +22,7 @@ from agent.redact_connstr import _KV_CONNSTR_GATE_RE, _redact_kv_connection_stri
 from agent.redact_control_split import mask_control_split_tokens, mask_prefix_matches
 from agent.redact_db_url import _DSN_PW_PLACEHOLDER_RE, _is_userinfo_placeholder, redact_db_url_query_passwords
 from agent.redact_discord import _redact_discord_tokens
+from agent.redaction.as_read import as_read
 from agent.redaction.field_dumps import redact_labelled_fields
 from agent.redact_credential_stores import (
     _LINE_NUMBER_GUTTER, _SECRET_CFG_NAMES, aws_credential_process_keys, outside_spans,
@@ -386,7 +387,9 @@ _PASSWORD_KEY_RE = re.compile(r"passwd|password|pass|pw", re.IGNORECASE)
 # A leading ``$(`` is a command substitution (``SSH_AUTH_SOCK=$(gpgconf --list-dirs
 # agent-ssh-socket)``): the value token stops at whitespace, so only ``$(gpgconf`` is seen.
 _SHELL_VAR_REF = r"\$(?:\{[A-Za-z_]\w*[^}]*\}|[A-Za-z_]\w*)"
-_PATH_OR_VAR_VALUE_RE = re.compile(rf"^(?:{_SHELL_VAR_REF}|\$\(|~|/)(?:[\w./:-]|{_SHELL_VAR_REF})*$")
+# Only the plain run is possessive: CPython 3.11.3 lets a possessive group end inside ``${V``, and the value then
+# passed as a harmless reference.
+_PATH_OR_VAR_VALUE_RE = re.compile(rf"^(?:{_SHELL_VAR_REF}|\$\(|~|/)(?:[\w./:-]++|{_SHELL_VAR_REF})*$")
 # ``$VAR`` / ``$(cmd`` are unambiguous references. A ``/``- or ``~``-led value is a path only
 # while every segment reads like one: a 16+ char segment mixing case and digits with no ``.``
 # (``/wJalrXUtnFEMIK7MDENG/bPxRf…``) is a secret that happens to start with a path character,
@@ -1137,6 +1140,7 @@ def _redact_python_repr_fields(text: str) -> str:
     return _PYTHON_REPR_FIELD_RE.sub(_sub, text)
 
 
+@as_read
 def _redact_python_diagnostic_repr_fields(text: str) -> str:
     """Mask repr fields only on pytest/error lines in source-preserving output."""
     lines = text.splitlines(keepends=True)
@@ -1519,7 +1523,7 @@ def redact_sensitive_text(text: str, *, force: bool = False, code_file: bool = F
     if not text:
         return text
     # Vault secrets are a hard model-egress boundary: scrubbed regardless of the redact_secrets preference.
-    text = redact_secret_source_values(redact_registered_vault_values(text))
+    text = redact_exact_values(text)
     if not (force or _redact_enabled()):
         return text
     return redact_credential_shapes(text, force=force, code_file=code_file, file_read=file_read,
@@ -1527,6 +1531,13 @@ def redact_sensitive_text(text: str, *, force: bool = False, code_file: bool = F
                                     keep_phone_numbers=keep_phone_numbers)
 
 
+@as_read
+def redact_exact_values(text: str) -> str:
+    """Registered exact values (vault and secret sources), also as read through control codes."""
+    return redact_secret_source_values(redact_registered_vault_values(text))
+
+
+@as_read
 def redact_credential_shapes(text: str, *, force: bool = False, code_file: bool = False,
                              file_read: bool = False, secret_file: bool = False,
                              redact_url_credentials: bool = False, keep_phone_numbers: bool = False) -> str:
@@ -1790,6 +1801,11 @@ def redact_for_egress(text: str, *, urls: bool = False, keep_phone_numbers: bool
                                      keep_phone_numbers=keep_phone_numbers)
     except Exception:
         return REDACTION_UNAVAILABLE
+    return _redact_bearer_residue(text)
+
+
+@as_read
+def _redact_bearer_residue(text: str) -> str:
     if "earer" in text.lower():  # IGNORECASE regex; the gate must fold case too (#108807)
         text = _BEARER_RESIDUE_RE.sub("Bearer [redacted]", text)
     return text
@@ -1839,8 +1855,13 @@ def redact_code_output(output: str, *, force: bool = False) -> str:
     redacted = redact_sensitive_text(output, force=force, code_file=True)
     if not redacted or "=" not in redacted or not (force or _redact_enabled()):
         return redacted
+    return _redact_env_dump_lines(redacted)
+
+
+@as_read
+def _redact_env_dump_lines(text: str) -> str:
     mask_env = _assignment_sub(lambda g: f"{g[0]}={g[1]}{_mask_token(g[2])}{g[1]}", check_keyword=True)
-    return _ENV_DUMP_LINE_RE.sub(lambda m: _mask_env_dump_line(m, mask_env), redacted)
+    return _ENV_DUMP_LINE_RE.sub(lambda m: _mask_env_dump_line(m, mask_env), text)
 
 # --- Prefix pre-screen: derived from _PREFIX_PATTERNS so a new prefix can't
 # silently break the gate (every match contains its pattern's literal prefix).

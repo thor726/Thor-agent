@@ -1709,9 +1709,9 @@ class GatewayNotificationsMixin(GatewayUpdateNotificationsMixin, GatewayNotifica
     def _redacted_output_tail(session, limit: int) -> str:
         """Last ``limit`` chars of process output through the secret redactors (unconditional floor)."""
         from gateway.run import _redact_gateway_user_facing_secrets
-        from tools.ansi_strip import strip_ansi
         from tools.process_registry import transform_process_output
-        new_output = strip_ansi(session.output_buffer[-limit:]) if session.output_buffer else ""
+        from tools.process_registry_results import chat_hider, output_tail
+        new_output = output_tail(session, limit, chat_hider(session, _redact_gateway_user_facing_secrets)) if session.output_buffer else ""
         if new_output:
             from agent.redact import redact_terminal_output
             _command = getattr(session, "command", "") or ""
@@ -1749,10 +1749,11 @@ class GatewayNotificationsMixin(GatewayUpdateNotificationsMixin, GatewayNotifica
         """Build the synthetic ``completion`` event for an agent-notify watcher."""
         from gateway.run import _redact_gateway_user_facing_secrets
         from agent.redact import redact_terminal_output
-        from tools.ansi_strip import strip_ansi
         from tools.process_registry import transform_process_output
+        from tools.process_registry_results import chat_hider, output_tail
         _command = getattr(session, "command", "") or ""
-        _raw = strip_ansi(session.output_buffer) if session.output_buffer else ""
+        _raw = output_tail(session, len(session.output_buffer),
+                           chat_hider(session, _redact_gateway_user_facing_secrets)) if session.output_buffer else ""
         _raw = transform_process_output(_raw, command=_command, returncode=session.exit_code,
                                         task_id=getattr(session, "task_id", "") or "") if _raw else _raw
         _raw = redact_terminal_output(_raw, _command)

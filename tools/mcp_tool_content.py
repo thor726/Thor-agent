@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from tools.ansi_strip import strip_unicode_tags
 from tools.mcp_tool_common import exact_mcp_identifier, mcp_field
 from tools.mcp_tool_schema import mcp_prefixed_tool_name
-from tools.tool_output_truncate import truncate_head_tail
+from tools.tool_output_truncate import truncate_middle
 
 logger = logging.getLogger("tools.mcp_tool")
 
@@ -30,8 +30,11 @@ _MCP_RESOURCE_MAX_B64_CHARS = _MCP_RESOURCE_MAX_BYTES * 4 // 3 + 4
 
 
 def _truncate_mcp_text_result(text: str, max_chars: int = _MCP_HARD_RESULT_CAP_CHARS) -> str:
-    """Bound pathological MCP text before it propagates (#56059)."""
-    return truncate_head_tail(text, max_chars, label="MCP RESULT")
+    """Bound pathological MCP text before it propagates (#56059), without leaving part of
+    a secret at either cut."""
+    from agent.redact import redact_sensitive_text
+
+    return truncate_middle(text, max_chars, redact_sensitive_text, label="MCP RESULT")
 
 
 def _is_reserved_mcp_meta_key(key: str) -> bool:

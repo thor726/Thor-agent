@@ -31,6 +31,9 @@ class ReadResult:
     not_found: bool = False
     similar_files: list[str] = field(default_factory=list)
     _snapshot: Optional[tuple] = None
+    # Line number -> what followed a line the length clamp cut, so the caller can find
+    # a secret the clamp split. Never serialized.
+    _cut_lines: dict[int, str] = field(default_factory=dict)
     # sha256 of the exact on-disk bytes ``read_file_raw`` decoded (BOM included).
     _content_sha256: Optional[str] = None
     # read_file_raw refused the file for exceeding its size cap: it exists, but no content came back.
@@ -105,6 +108,9 @@ class SearchMatch:
     line_number: int
     content: str
     mtime: float = 0.0  # Modification time for sorting
+    # What followed the shown part of the line, so the caller can find a secret the
+    # preview cut split. Never serialized.
+    _after: str = field(default="", repr=False, compare=False)
 
 
 @dataclass

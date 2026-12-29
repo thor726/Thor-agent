@@ -12,6 +12,8 @@ import sqlite3
 import time
 from thor_dir_acl import make_user_dir
 
+from agent.redaction.as_read import strip_codes
+from agent.redaction.cut import CONTEXT_CHARS, LONG_RUN_CHARS, Hide, seal
 from thor_constants import get_thor_home
 from utils import atomic_json_write
 
@@ -24,6 +26,41 @@ _RESULT_FIELDS = (
     "parent_session_id", "started_at", "exit_code", "completion_reason",
     "termination_source", "notify_on_complete",
 )
+
+
+def secret_hider(command: str | None, *, force: bool = False) -> Hide:
+    """What hides secrets in *command*'s output."""
+    from agent.redact import redact_terminal_output
+
+    return lambda text: redact_terminal_output(text, command or "", force=force)
+
+
+def chat_hider(session, for_chat: Hide) -> Hide:
+    """What a chat notice hides in *session*'s output: the terminal rules, then the chat's own."""
+    hide = secret_hider(getattr(session, "command", ""))
+    return lambda text: for_chat(hide(text))
+
+
+def raw_output_tail(session, n: int, hide: Hide | None = None) -> str:
+    """Last *n* chars of a session's output, fewer when a secret crosses that cut. A secret
+    can only be recognized whole, so its rest must not start the tail. *hide* when the
+    reader hides more than the process tool."""
+    text = getattr(session, "output_dropped", "") + session.output_buffer
+    start = len(text) - min(n, len(session.output_buffer))
+    if not 0 < start < len(text):
+        return text[start:]
+    before = text[max(0, start - CONTEXT_CHARS - LONG_RUN_CHARS):start]
+    return seal(before, text[start:], "", hide or secret_hider(getattr(session, "command", "")))
+
+
+def plain_output(session, text: str) -> str:
+    """*text*, output of *session*, without its control codes."""
+    return strip_codes(text, secret_hider(getattr(session, "command", "")))
+
+
+def output_tail(session, n: int, hide: Hide | None = None) -> str:
+    """``raw_output_tail`` with ANSI sequences stripped."""
+    return plain_output(session, raw_output_tail(session, n, hide))
 
 
 def _result_paths():
@@ -56,7 +93,8 @@ def save_completed_result(session) -> None:
 
     with session._lock:
         record = {key: getattr(session, key) for key in _RESULT_FIELDS}
-        record["output"] = session.output_buffer[-MAX_OUTPUT_CHARS:]
+        record["output"] = raw_output_tail(
+            session, MAX_OUTPUT_CHARS, secret_hider(session.command, force=True))
     # Live-output opt-out must not persist raw credentials in durable receipts.
     record["output"] = redact_terminal_output(record["output"], record["command"], force=True)
     record["command"] = redact_sensitive_text(record["command"], code_file=True, force=True)

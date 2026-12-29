@@ -433,8 +433,11 @@ def _run_attached_cell(kernel: RemoteKernel, key: tuple, code: str, *, env, task
         stop_event.set()
         rpc_thread.join(timeout=5)
     kernel_info: dict[str, Any] = {"reused": reused, "remote": True}
+    from tools.tool_output_truncate import captured_stream
+
     result: dict[str, Any] = {
-        "status": "error", "stdout": cell_payload.get("stdout", ""), "stderr": cell_payload.get("stderr", ""),
+        "status": "error", "stdout": captured_stream(cell_payload, "stdout"),
+        "stderr": captured_stream(cell_payload, "stderr"),
         "traceback": cell_payload.get("traceback", ""), "tool_calls_made": tool_call_counter[0], "kernel": kernel_info,
         "tool_errors": tool_errors_since(tool_call_log),
     }

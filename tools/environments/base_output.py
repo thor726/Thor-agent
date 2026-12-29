@@ -14,6 +14,9 @@ from collections import deque
 from pathlib import Path
 from typing import IO, Callable, Protocol
 
+from dataclasses import dataclass
+
+from agent.redaction.cut import CONTEXT_CHARS, LONG_RUN_CHARS, Hide, hidden_near, join_cut, seal
 from thor_constants import get_thor_home
 from tools.environments.fd_wait import open_fd_waiter
 from tools.tool_output_truncate import head_tail_split, truncation_notice
@@ -24,6 +27,39 @@ from thor_cli._subprocess_compat import windows_hide_flags
 _UNBOUNDED_CAPTURE_CHARS = 2**63 - 1
 
 _SPILL_MAX_AGE_S = 7 * 86400
+
+
+@dataclass(frozen=True)
+class OutputCut:
+    """Where ``render`` left out the middle of an output, with the text next to both cuts: a
+    secret can only be hidden by a reader who knows the command, and by then its other part
+    is gone."""
+
+    notice: str
+    omitted: int
+    total: int
+    head_chars: int
+    after_head: str
+    before_tail: str
+
+    def sealed(self, output: str, hide: Hide, *, more_follows: bool = False) -> str:
+        """*output* without the part of a secret either cut went through, and the notice
+        counting it. When *more_follows* its end stays as printed: masking half a secret
+        there would leave the other half readable."""
+        at = output.find(self.notice, max(0, self.head_chars - len(self.notice)))
+        if at < 0:
+            return output
+        head, tail = output[:at], output[at + len(self.notice):]
+        if not (hidden_near(head + self.after_head, len(head), hide)
+                or hidden_near(self.before_tail + tail, len(self.before_tail), hide)):
+            return output
+        shown_head = seal("", head, self.after_head, hide)
+        shown_tail = seal(self.before_tail, tail, "", hide)
+        dropped = len(head) - len(shown_head) + len(tail) - len(shown_tail)
+        notice = truncation_notice(self.omitted + dropped, self.total)
+        if more_follows:
+            return join_cut(shown_head, notice, "", True, hide) + shown_tail
+        return join_cut(shown_head, notice, shown_tail, True, hide)
 
 
 class _BoundedOutputCollector:
@@ -42,6 +78,11 @@ class _BoundedOutputCollector:
         self._tail: deque[str] = deque()
         self._head_chars = 0
         self._tail_chars = 0
+        # What the window left out right after the head and right before the tail, for ``cut``.
+        self._after_head = ""
+        self._before_tail: deque[str] = deque()
+        self._before_tail_chars = 0
+        self.cut: OutputCut | None = None
         self._total_chars = 0
         self._lock = threading.Lock()
         self._spill_path = spill_path
@@ -64,10 +105,11 @@ class _BoundedOutputCollector:
                 backlog = "".join(self._head) + "".join(self._tail)
                 self._spill_fh.write(backlog)
                 self._spill_chars = len(backlog)
-            budget = self._SPILL_CAP_CHARS - self._spill_chars
+            # A little past the cap, so the reader can see a secret there whole and cut
+            # before it (``capped_spill`` writes the capped notice).
+            budget = self._SPILL_CAP_CHARS + CONTEXT_CHARS - self._spill_chars
             if budget <= 0 or len(text) > budget:
                 self._spill_fh.write(text[:max(0, budget)])
-                self._spill_fh.write("\n... [spill capped at 5,000,000 chars] ...\n")
                 self._spill_capped = True
             else:
                 self._spill_fh.write(text)
@@ -120,7 +162,11 @@ class _BoundedOutputCollector:
             remaining = text_len - start
             if remaining <= 0 or self._tail_limit <= 0:
                 return
+            if (missing := CONTEXT_CHARS - len(self._after_head)) > 0:
+                self._after_head += text[start:start + missing]
             if remaining >= self._tail_limit:
+                for piece in (*self._tail, text[start:-self._tail_limit]):
+                    self._evict(piece)
                 self._tail.clear()
                 self._tail.append(text[-self._tail_limit :])
                 self._tail_chars = self._tail_limit
@@ -132,22 +178,34 @@ class _BoundedOutputCollector:
             while (excess := self._tail_chars - self._tail_limit) > 0:
                 first = self._tail[0]
                 if len(first) <= excess:
-                    self._tail.popleft()
+                    self._evict(self._tail.popleft())
                     self._tail_chars -= len(first)
                 else:
+                    self._evict(first[:excess])
                     self._tail[0] = first[excess:]
                     self._tail_chars -= excess
+
+    def _evict(self, text: str) -> None:
+        """Remember the end of what the tail window dropped."""
+        limit = CONTEXT_CHARS + LONG_RUN_CHARS
+        if text := text[-limit:]:
+            self._before_tail.append(text)
+            self._before_tail_chars += len(text)
+        while self._before_tail and self._before_tail_chars - len(self._before_tail[0]) >= limit:
+            self._before_tail_chars -= len(self._before_tail.popleft())
 
     def render(self, *, suffix: str = "") -> str:
         """Render within ``max_chars``, preserving a required status suffix."""
         with self._lock:
             if len(suffix) >= self.max_chars:
+                self.cut = None
                 return suffix[-self.max_chars :]
 
             head = "".join(self._head)
             tail = "".join(self._tail)
             available = self.max_chars - len(suffix)
             if self._total_chars <= available:
+                self.cut = None
                 return head + tail + suffix
 
             # The notice length depends on the omitted count, which depends on
@@ -163,6 +221,9 @@ class _BoundedOutputCollector:
             content_budget = max(0, available - len(notice))
             head_chars, tail_chars = head_tail_split(content_budget)
             rendered_tail = tail[-tail_chars:] if tail_chars else ""
+            self.cut = OutputCut(notice, omitted, self._total_chars, head_chars,
+                                 head[head_chars:] + self._after_head,
+                                 "".join(self._before_tail) + tail[:len(tail) - len(rendered_tail)])
             return head[:head_chars] + notice[:available] + rendered_tail + suffix
 
 
@@ -202,6 +263,8 @@ def _new_output_collector(proc, bounded_capture: bool) -> _BoundedOutputCollecto
 def _finalize_wait_result(collector: _BoundedOutputCollector, rendered: str, returncode: int | None) -> dict:
     """Assemble a wait result, attaching spill metadata when overflow occurred."""
     result = {"output": rendered, "returncode": returncode}
+    if collector.cut:
+        result["cut"] = collector.cut
     spill = collector.close_spill()
     if spill:
         result["output_total_chars"] = collector.total_chars

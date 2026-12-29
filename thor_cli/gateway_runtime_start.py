@@ -1,6 +1,8 @@
 """One detached-process primitive; callers must first prove owner/service absence."""
 from __future__ import annotations
 
+from functools import partial
+
 import os
 from pathlib import Path
 import subprocess
@@ -199,7 +201,12 @@ def startup_failure_report(profile_home: Path, offset: int, status: int, pid: in
         from gateway.status import read_runtime_status
         status_file = read_runtime_status(profile_home / "gateway_state.json") or {}
         if status_file.get("exit_reason") and pid is not None and status_file.get("pid") == pid:
-            lines = [str(status_file["exit_reason"])[:2000]]
+            from agent.redact import redact_sensitive_text
+            from agent.redaction.cut import hidden_head
+
+            lines = [hidden_head(str(status_file["exit_reason"]), 2000,
+                                 partial(redact_sensitive_text, force=True,
+                                         redact_url_credentials=True))]
             path = profile_home / "logs" / "gateway.log"
     from agent.redact import redact_sensitive_text
     tail = redact_sensitive_text("\n".join(lines), force=True, redact_url_credentials=True)

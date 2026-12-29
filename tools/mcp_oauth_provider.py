@@ -460,9 +460,12 @@ class ThorProviderMixin:
         tag-stripped, redacted excerpt rides along with the status."""
         from mcp.client.auth.oauth2 import OAuthTokenError
         if not (200 <= response.status_code < 300):
+            from agent.redaction.cut import hidden_head
             from tools.mcp_tool_common import _sanitize_error
-            excerpt = " ".join(re.sub(r"<[^>]+>", " ", response.text).split())[:200]
-            raise OAuthTokenError(f"Token exchange failed ({response.status_code}): {_sanitize_error(excerpt)}".rstrip(": "))
+
+            excerpt = hidden_head(" ".join(re.sub(r"<[^>]+>", " ", response.text).split()),
+                                  200, _sanitize_error)
+            raise OAuthTokenError(f"Token exchange failed ({response.status_code}): {excerpt}".rstrip(": "))
         from httpx import HTTPError
         from mcp.client.auth.utils import handle_token_response_scopes
         try:

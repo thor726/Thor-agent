@@ -317,8 +317,11 @@ def _merge_smallest_packs(repo_root: Path, pack_dir: Path, deadline: float, resu
                 return
             outputs = list(staging.glob("pack-*.idx"))
             if done.returncode != 0 or len(outputs) != 1:
+                from agent.redact import redact_sensitive_text
+                from agent.redaction.cut import hidden_tail
+
                 logger.warning("Merging %d packs failed (%d outputs): %s", len(batch), len(outputs),
-                               done.stderr.strip()[-300:])
+                               hidden_tail(done.stderr.strip(), 300, redact_sensitive_text))
                 return
             new = outputs[0].with_suffix("")
             # Payload last: git ignores an index whose .pack is absent, so a kill before the final move

@@ -34,14 +34,18 @@ from typing import Any, Dict, List, Literal, NamedTuple, Optional
 
 from thor_cli.config import get_thor_home
 
+from agent.redaction.cut import CONTEXT_CHARS, LONG_RUN_CHARS, clean_cut
 from tools.process_registry_notifications import (
-    format_process_notification, heartbeat_output_tail, is_child_process_notification, should_surface_notification)
+    HEARTBEAT_OUTPUT_CHARS, format_process_notification, is_child_process_notification,
+    should_surface_notification)
 from tools.process_registry_checkpoint import ProcessCheckpointMixin
 from tools.process_registry_env_scope import ProcessEnvScopeMixin
 from tools.process_registry_output_log import ProcessOutputLogMixin, open_output_log, record_exit_command, worker_output_log
 from tools.process_registry_ownership import ProcessOwnershipMixin
 from tools.process_registry_termination import ProcessTerminationMixin
-from tools.process_registry_results import load_completed_results, save_completed_result
+from tools.process_registry_results import (
+    load_completed_results, output_tail, plain_output, raw_output_tail, save_completed_result,
+    secret_hider)
 from tools.process_registry_env_log import fallback_exit_code, log_delta_command, parse_log_delta_reply
 from tools.process_registry_wsl import _is_wsl_launcher_command
 from tools.process_registry_wait import max_wait_timeout, process_deadline_floor
@@ -519,11 +523,10 @@ def _not_found(session_id: str) -> dict:
     return {"status": "not_found", "error": f"No process with ID {session_id}"}
 
 
-def _output_tail(session: "ProcessSession", n: int) -> str:
-    """Last *n* chars of the session output with ANSI sequences stripped."""
-    from tools.ansi_strip import strip_ansi
-
-    return strip_ansi(session.output_buffer[-n:])
+def _output_tail(session: "ProcessSession", n: int, hide=None) -> str:
+    """Last *n* chars of the session output with ANSI sequences stripped, fewer when a
+    secret crosses that cut."""
+    return output_tail(session, n, hide)
 
 
 def _completion_output(session: "ProcessSession") -> dict:
@@ -533,8 +536,9 @@ def _completion_output(session: "ProcessSession") -> dict:
     or one-shot session cannot receive notifications and polls instead, so the polled result must
     carry the same whole reply and the same cut marker (#115334)."""
     limit = session.completion_output_chars or COMPLETION_OUTPUT_CHARS
-    cut = len(session.output_buffer) - limit
-    return {"output": _output_tail(session, limit), **({"output_cut": cut} if cut > 0 else {})}
+    output = raw_output_tail(session, limit)
+    cut = len(session.output_buffer) - len(output) if len(session.output_buffer) > limit else 0
+    return {"output": plain_output(session, output), **({"output_cut": cut} if cut > 0 else {})}
 
 
 @dataclass
@@ -561,6 +565,7 @@ class ProcessSession:
     completion_reason: str = "exited"           # exited|killed|lost
     termination_source: str = ""                # process.kill|kill_all|backend_lost|env_closed
     output_buffer: str = ""                     # Rolling tail (last max_output_chars)
+    output_dropped: str = field(default="", repr=False)  # what stood right before it: see ``raw_output_tail``
     max_output_chars: int = MAX_OUTPUT_CHARS
     detached: bool = False                      # Recovered from checkpoint (no pipe)
     pid_scope: str = "host"                     # "host" for local/PTY PIDs, "sandbox" for env-local PIDs
@@ -638,7 +643,9 @@ class ProcessSession:
         self.output_buffer += text
         self.total_output_chars += len(text)
         if len(self.output_buffer) > self.max_output_chars:
-            self.output_buffer = self.output_buffer[-self.max_output_chars:]
+            cut = len(self.output_buffer) - self.max_output_chars
+            self.output_dropped = (self.output_dropped + self.output_buffer[:cut])[-CONTEXT_CHARS - LONG_RUN_CHARS:]
+            self.output_buffer = self.output_buffer[cut:]
 
     def mark_exited(self, exit_code, reason: str = "exited", source: str = "") -> bool:
         """Record an exit unless one is already recorded: the first observer's result (a raced kill,
@@ -767,11 +774,12 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
             if session.exited:
                 return
             delta = session.total_output_chars - session._heartbeat_total_at_last
-            output = session.output_buffer[-delta:] if delta > 0 else ""
+            new = min(delta, len(session.output_buffer))
+            output = raw_output_tail(session, min(new, HEARTBEAT_OUTPUT_CHARS)) if new > 0 else ""
             session._heartbeat_total_at_last = session.total_output_chars
             if not output:
                 return
-            output, omitted = heartbeat_output_tail(output)
+            omitted = new - len(output)
             session._heartbeat_seq += 1
             notification = {
                 **self._watch_event_base(session),
@@ -856,7 +864,7 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
                 session.notify_on_complete = True
         output = "\n".join(matched_lines[:20])
         if len(output) > 2000:
-            output = output[:2000] + "\n...(truncated)"
+            output = output[:clean_cut(output, 2000, secret_hider(session.command), keep="head")] + "\n...(truncated)"
         if self._global_watch_admit(now):
             notification = {
                 **self._watch_event_base(session),
@@ -1439,7 +1447,7 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
                         with session._lock:
                             if session.exited:
                                 return
-                            session.output_buffer = ""
+                            session.output_buffer = session.output_dropped = ""
                     prev_output_bytes = reply.size
                 if delta:
                     # A kill that landed after this fetch already published its output
@@ -1449,7 +1457,10 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
                             return
                         session.output_buffer += delta
                         if len(session.output_buffer) > session.max_output_chars:
-                            session.output_buffer = session.output_buffer[-session.max_output_chars:]
+                            cut = len(session.output_buffer) - session.max_output_chars
+                            session.output_dropped = (session.output_dropped
+                                                      + session.output_buffer[:cut])[-CONTEXT_CHARS - LONG_RUN_CHARS:]
+                            session.output_buffer = session.output_buffer[cut:]
                     self._check_watch_patterns(session, delta)
                     self._emit_output(session, delta)
 
@@ -2076,13 +2087,13 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
 
     def read_log(self, session_id: str, offset: int | None = None, limit: int = 200) -> dict:
         """Read the full output log with optional pagination by lines."""
-        from tools.ansi_strip import strip_ansi
+        from agent.redaction.cut import seal
 
         session = self.get(session_id)
         if session is None:
             return _not_found(session_id)
         with session._lock:
-            full_output = strip_ansi(session.output_buffer)
+            full_output = output_tail(session, len(session.output_buffer))
             exited, finalizing = session.exited, self._reader_finalizing(session)
         lines = full_output.splitlines()
         total_lines = len(lines)
@@ -2090,15 +2101,19 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
         # default and silently returned the TAIL instead of the head (same falsy-coercion class as the
         # wait() timeout guard; salvaged from PR #60004, credit @isheng-eqi).
         if offset is None and limit > 0:
-            selected = lines[-limit:]
+            offset = max(0, total_lines - limit)
+            selected = lines[offset:]
             observed_completion_output = bool(selected) or total_lines == 0
         else:
             offset = offset or 0
             selected = lines[offset:offset + limit]
             stop = slice(offset, offset + limit).indices(total_lines)[1]
             observed_completion_output = total_lines == 0 or (bool(selected) and stop == total_lines)
+        page = seal("".join(f"{line}\n" for line in lines[:offset]), "\n".join(selected),
+                    "".join(f"\n{line}" for line in lines[offset + len(selected):]),
+                    secret_hider(session.command))
         result = {
-            **self._status_head(session), "output": "\n".join(selected),
+            **self._status_head(session), "output": page,
             "total_lines": total_lines, "showing": f"{len(selected)} lines"}
         if exited and observed_completion_output and not finalizing:
             self._completion_consumed.add(session.id)
@@ -2450,14 +2465,14 @@ class ProcessRegistry(ProcessTerminationMixin, ProcessCheckpointMixin, ProcessOu
             self._reconcile_local_exit(s)
             entry = {
                 "session_id": s.id,
-                "command": s.command[:200],
+                "command": s.command[:clean_cut(s.command, 200, secret_hider(None), keep="head")],
                 "cwd": s.cwd,
                 "pid": s.pid,
                 "owner_task_id": s.owner_task_id,
                 "started_at": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(s.started_at)),
                 "uptime_seconds": int(time.time() - s.started_at),
                 "status": "exited" if s.exited else "running",
-                "output_preview": s.output_buffer[-200:] if s.output_buffer else "",
+                "output_preview": raw_output_tail(s, 200),
             }
             # Flag processes surfaced only because they share the gateway session (not the current task) —
             # these are the long-lived background processes a user may have forgotten about (#29177).

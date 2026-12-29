@@ -16,6 +16,7 @@ import stat
 import threading
 import time
 from contextlib import ExitStack
+from functools import partial
 from pathlib import Path, PurePosixPath
 
 from agent.file_safety import (
@@ -30,6 +31,7 @@ from tools.file_operations_common import DEFAULT_READ_LIMIT, count_conflict_bloc
 from tools import file_state
 from thor_platform.host import facts
 from agent.redact import _is_secret_file_arg, redact_sensitive_text
+from agent.redaction.cut import CUT_LINE_MARK, seal
 from tools.file_tools_paths import (
     _expand_tilde, _hosted_tilde, _path_resolution_warning, _resolve_base_dir, _resolve_entry_for_task,
     _resolve_path_for_task)
@@ -116,6 +118,27 @@ def _apply_char_budget(result_dict: dict, content: str, offset: int, total_lines
             " Note: the first line alone exceeded the budget and was "
             "clamped mid-line; its remainder is not retrievable via offset.")
     return trimmed
+
+
+def _redact_page(content: str, uncut: str, cut_lines: dict[int, str], offset: int,
+                 secret_file: bool) -> str:
+    """*content* with its secrets hidden, without the part of one that a shortened line
+    ends in. *uncut* is the page before the char budget."""
+    def hide(text: str) -> str:
+        return redact_sensitive_text(text, file_read=True, secret_file=secret_file)
+
+    rows = content.split("\n")
+    first = uncut.split("\n", 1)[0]
+    if len(rows) == 1 and len(rows[0]) < len(first):
+        rest = first[len(rows[0]):].removesuffix(CUT_LINE_MARK) + cut_lines.get(offset, "")
+        rows[0] = hide(seal("", rows[0], rest, hide))
+    for number, after in cut_lines.items():
+        row = number - offset
+        if row < len(rows) and rows[row].endswith(CUT_LINE_MARK):
+            # Hidden before the mark goes on: "...", put right after a value, reads as
+            # already shortened.
+            rows[row] = hide(seal("", rows[row].removesuffix(CUT_LINE_MARK), after, hide)) + CUT_LINE_MARK
+    return hide("\n".join(rows))
 
 
 # Above this size, a wide read (limit > 200) gets a hint toward targeted reads.
@@ -466,8 +489,9 @@ def _read_extracted_document(path: str, _resolved, offset: int, limit: int, task
     from tools.tool_output_limits import get_max_line_length
     max_line_length = get_max_line_length()
     truncated_lines = any(len(line) > max_line_length for line in page_text.split('\n'))
+    cut_lines: dict[int, str] = {}
     result_dict = {
-        "content": file_ops._add_line_numbers(page_text, offset) if page_text else "",
+        "content": file_ops._add_line_numbers(page_text, offset, cut_lines) if page_text else "",
         "total_lines": total_lines,
         "file_size": binary.file_size,
         "truncated": total_lines > end_line,
@@ -477,13 +501,13 @@ def _read_extracted_document(path: str, _resolved, offset: int, limit: int, task
             f"Use offset={end_line + 1} to continue reading "
             f"(showing {offset}-{min(end_line, total_lines)} of {total_lines} lines)")
     max_chars = _get_max_read_chars()
-    if len(result_dict["content"]) > max_chars:
-        _apply_char_budget(result_dict, result_dict["content"], offset, total_lines, max_chars)
+    uncut = result_dict["content"]
+    if len(uncut) > max_chars:
+        _apply_char_budget(result_dict, uncut, offset, total_lines, max_chars)
     if result_dict["content"]:
         rendered = result_dict["content"]
-        result_dict["content"] = redact_sensitive_text(
-            rendered, file_read=True,
-            secret_file=_is_secret_file_arg(str(_resolved)))
+        result_dict["content"] = _redact_page(
+            rendered, uncut, cut_lines, offset, _is_secret_file_arg(str(_resolved)))
         redacted = result_dict["content"] != rendered
     else:
         redacted = False
@@ -706,15 +730,17 @@ def read_file_tool(path: str, offset: int = 1, limit: int = DEFAULT_READ_LIMIT, 
         # with a next_offset instead of rejecting.
         file_size = result_dict.get("file_size", 0)
         max_chars = _get_max_read_chars()
-        if len(result.content or "") > max_chars:
+        uncut = result.content or ""
+        if len(uncut) > max_chars:
             result.content = _apply_char_budget(
-                result_dict, result.content or "", offset,
+                result_dict, uncut, offset,
                 result_dict.get("total_lines", "unknown"), max_chars)
         redacted = False
         if result.content:
             unredacted = result.content
-            result.content = redact_sensitive_text(
-                unredacted, file_read=True, secret_file=_is_secret_file_arg(resolved_str))
+            result.content = _redact_page(
+                unredacted, uncut, getattr(result, "_cut_lines", {}), offset,
+                _is_secret_file_arg(resolved_str))
             redacted = result.content != unredacted
             result_dict["content"] = result.content
 
@@ -1186,9 +1212,11 @@ def search_tool(pattern: str, target: str = "content", path: str = ".",
         omitted = _filter_read_blocked_search_results(result, task_id)
         for m in getattr(result, "matches", None) or ():
             if getattr(m, "content", None):
-                m.content = redact_sensitive_text(
-                    m.content, file_read=True,
-                    secret_file=_is_secret_file_arg(_resolved_match_path(m.path, task_id)))
+                hide = partial(redact_sensitive_text, file_read=True,
+                               secret_file=_is_secret_file_arg(_resolved_match_path(m.path, task_id)))
+                if getattr(m, "_after", ""):
+                    m.content = hide(seal("", m.content, m._after, hide))
+                m.content = hide(m.content)
         result_dict = result.to_dict(densify=True)
 
         if omitted:

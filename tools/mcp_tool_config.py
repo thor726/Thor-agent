@@ -552,8 +552,12 @@ def _packaged_npx_entry(command: str, args: list) -> Optional[tuple]:
         except (subprocess.SubprocessError, OSError) as exc:  # hang, unwritable prefix, AV lock, node not startable
             result = subprocess.CompletedProcess(install, 1, "", str(exc))
         if result.returncode != 0 or not manifest.is_file():
+            from agent.redact import redact_sensitive_text
+            from agent.redaction.cut import hidden_tail
+
             logger.warning("npm install of %s with the packaged node failed: %s", spec,
-                           (result.stderr or result.stdout).strip()[-500:])
+                           hidden_tail((result.stderr or result.stdout).strip(), 500,
+                                       redact_sensitive_text))
             if not manifest.is_file():
                 return None
     try:

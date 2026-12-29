@@ -583,8 +583,11 @@ def _deepen_shallow_repo(repo_root: str, timeout: int = 600) -> bool:
                     return False
                 if result.returncode == 0:
                     break
+                from agent.redact import redact_sensitive_text
+                from agent.redaction.cut import hidden_tail
+
                 logger.debug("git fetch --unshallow%s failed: %s", " " + " ".join(extra) if extra else "",
-                             result.stderr.strip()[-500:])
+                             hidden_tail(result.stderr.strip(), 500, redact_sensitive_text))
         finally:
             # The filtered attempt makes the clone partial (git writes the config before fetching,
             # so even when it fails); its old packs need the marker or git 2.53+ crashes every

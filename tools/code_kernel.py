@@ -50,10 +50,10 @@ _RUNNER_CAPTURE_BYTES = 1_000_000
 _RUNNER_SPILL_CHARS = 5_000_000
 
 # Read bound for a cell spill file, in bytes: the runner writes at most _RUNNER_SPILL_CHARS
-# characters as UTF-8 (<= 4 bytes each) plus a short marker, so anything larger at that
+# plus 8192 characters as UTF-8 (<= 4 bytes each), so anything larger at that
 # name is a swapped-in file, not our spill. A char-count bound here would refuse genuine
 # multibyte (CJK, accented) spills and drop them to the clipped-head fallback.
-_CELL_SPILL_READ_CAP = 4 * _RUNNER_SPILL_CHARS + 4096
+_CELL_SPILL_READ_CAP = 4 * (_RUNNER_SPILL_CHARS + 8192)
 
 # Shared by both generated runners (which define _CAPTURE_LIMIT first): exec one request in the
 # persistent GLOBALS namespace, build the payload. `__name__` is `__main__` as on the per-call path.
@@ -63,6 +63,10 @@ GLOBALS = {"__name__": "__main__", "__builtins__": __builtins__}
 
 def _clip(text):
     return (text, False) if len(text) <= _CAPTURE_LIMIT else (text[:_CAPTURE_LIMIT], True)
+
+
+def _after_clip(text):
+    return text[_CAPTURE_LIMIT:_CAPTURE_LIMIT + 8192]
 
 
 _MODULE_RECORDS = {}
@@ -124,6 +128,7 @@ def run_cell(request, execution_count):
         "id": request.get("id", ""), "status": status,
         "stdout": stdout_text, "stderr": stderr_text,
         "stdout_clipped": stdout_clipped, "stderr_clipped": stderr_clipped,
+        "stdout_after": _after_clip(out.getvalue()), "stderr_after": _after_clip(err.getvalue()),
         "traceback": trace, "execution_count": execution_count,
     }, out.getvalue()
 '''
@@ -217,9 +222,7 @@ def _spill(text, spill_name):
             os.close(fd)
             raise
         with f:
-            f.write(text[:_SPILL_CAP])
-            if len(text) > _SPILL_CAP:
-                f.write("\\n\\n[... spill capped ...]")
+            f.write(text[:_SPILL_CAP + 8192])  # the host cuts at the cap, and sees a secret there whole
         return spill_path
     except Exception:
         return ""
@@ -328,21 +331,36 @@ class CellAuthority:
 
 
 class _BoundedBuffer:
-    """Byte chunks capped at a total size; ``drain`` returns text and resets."""
+    """Raw fd bytes: the first *cap*, then a notice counting the rest. Head only: these
+    bytes are redacted after ``drain``, and a kept tail could start inside a secret whose
+    recognizable prefix was dropped. A secret the end of the head goes through is left out."""
 
     def __init__(self):
-        self.chunks: list[bytes] = []
-        self.total = 0
+        self.head = bytearray()
+        self.after = bytearray()
+        self.omitted = 0
 
     def append(self, data: bytes, cap: int) -> None:
-        keep = data[: max(0, cap - self.total)]
-        if keep:
-            self.chunks.append(keep)
-            self.total += len(keep)
+        from agent.redaction.cut import CONTEXT_CHARS
+
+        kept = data[:max(0, cap - len(self.head))]
+        self.head += kept
+        self.omitted += len(data) - len(kept)
+        self.after += data[len(kept):][:CONTEXT_CHARS - len(self.after)]
 
     def drain(self) -> str:
-        chunks, self.chunks, self.total = self.chunks, [], 0
-        return b"".join(chunks).decode("utf-8", errors="replace")
+        head, omitted, after = self.head, self.omitted, self.after
+        self.head, self.omitted, self.after = bytearray(), 0, bytearray()
+        text = head.decode("utf-8", errors="replace")
+        if not omitted:
+            return text
+        from agent.redact import redact_code_output
+        from agent.redaction.cut import seal
+        from tools.tool_output_truncate import truncation_notice
+
+        shown = seal("", text, after.decode("utf-8", errors="replace"), redact_code_output)
+        total, omitted = omitted + len(head), omitted + len(text[len(shown):].encode("utf-8"))
+        return shown + truncation_notice(omitted, total, unit="bytes")
 
 
 def _kill_process_group(proc) -> None:
@@ -939,9 +957,12 @@ def _cell_result(kernel: SessionKernel, key: tuple, status: str, payload: dict[s
         _REGISTRY.discard(key, kernel)
     duration = round(time.monotonic() - exec_start, 2)
     kernel.execution_count = int(payload.get("execution_count", kernel.execution_count + 1))
+    from tools.tool_output_truncate import captured_stream
+
     stderr_raw = kernel.stderr.drain()
-    stdout_text, stdout_metadata = _truncate_stdout_text(clean(str(payload.get("stdout", "")) + kernel.raw.drain()))
-    cell_stderr = clean(str(payload.get("stderr", "")) + stderr_raw)
+    stdout_text, stdout_metadata = _truncate_stdout_text(
+        clean(captured_stream(payload, "stdout") + kernel.raw.drain()))
+    cell_stderr = clean(captured_stream(payload, "stderr") + stderr_raw)
     cell_status = payload.get("status", "")
     result: dict[str, Any] = {
         "status": status, "output": stdout_text, "exit_code": 0,

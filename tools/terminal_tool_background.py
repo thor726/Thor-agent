@@ -305,6 +305,14 @@ def yield_to_background_handler(
         return {
             "output": output_so_far, "returncode": None, "yielded_session_id": session.id, "pid": session.pid,
         }
+
+    # Hides *output_so_far*: its cuts are cleared of secrets while their other side is
+    # still known (see ``OutputCut.sealed``).
+    from functools import partial
+
+    from agent.redact import redact_terminal_output
+
+    _handler.hide = partial(redact_terminal_output, command=command)  # type: ignore[attr-defined]
     return _handler
 
 

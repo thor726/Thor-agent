@@ -15,6 +15,7 @@ import time
 from pathlib import Path
 from typing import Any, List, Optional
 
+from agent.redaction.cut import CONTEXT_CHARS
 from agent.search_policy import SEARCH_PRUNE_DIR_NAMES
 from tools import interrupt as tool_interrupt
 from tools.file_operations_common import ExecuteResult, SearchMatch, SearchResult
@@ -508,13 +509,15 @@ def _parse_search_output(result, output_mode: str, limit: int, offset: int,
         if m:
             matches.append(SearchMatch(
                 path=(m.group(1) or '') + m.group(2), line_number=int(m.group(3)), content=m.group(4)[:500],
+                _after=m.group(4)[500:500 + CONTEXT_CHARS],
             ))
             continue
         # Context lines only when requested, to avoid false positives on dashy paths.
         if context > 0:
             parsed = _parse_search_context_line(line)
             if parsed:
-                matches.append(SearchMatch(path=parsed[0], line_number=parsed[1], content=parsed[2][:500]))
+                matches.append(SearchMatch(path=parsed[0], line_number=parsed[1], content=parsed[2][:500],
+                                           _after=parsed[2][500:500 + CONTEXT_CHARS]))
     total = len(matches)
     return SearchResult(
         matches=matches[offset:offset + limit], total_count=total,
@@ -1414,14 +1417,14 @@ class SearchMixin:
         rows report the true total (context mode also emits "--" separators, so
         grab 200 more). pipefail keeps the engine's exit 2 alive across ``| head``
         (a truncating head makes rg exit 0 / grep 141, which the ==2 guard ignores).
-        ``line_cap`` appends ``| cut -c1-2000`` for engines without --max-columns
+        ``line_cap`` appends a ``cut`` column cap for engines without --max-columns
         (grep): bounds giant single-line matches at the pipe layer; skipped for
         files_only/count where lines are paths/counts."""
         fetch_limit = limit + offset + (200 if context > 0 else 0)
         if line_cap:  # grep/find pipelines: shell only, with the column cap
             parts = cmd_parts + ["|", "head", "-n", str(fetch_limit)]
             if output_mode not in ("files_only", "count"):
-                parts += ["|", "cut", "-c1-2000"]
+                parts += ["|", "cut", f"-c1-{500 + CONTEXT_CHARS}"]
             result = self._exec("set -o pipefail; " + " ".join(parts), timeout=60)
         else:
             result = self._run_rg_bounded(cmd_parts, fetch_limit, timeout=60, merge_stderr=True,
@@ -1439,10 +1442,11 @@ class SearchMixin:
         # Giant-single-line containment (cline#13525): a match inside a multi-MB
         # single-line dump makes rg emit the ENTIRE line (``head -n`` counts lines).
         # --max-columns bounds each printed line at the rg layer; --max-columns-preview
-        # keeps a truncated prefix so the model still sees the hit. 2000 cols exceeds
-        # the 500-char content clamp, so nothing previously visible is lost.
+        # keeps a truncated prefix so the model still sees the hit. The cap exceeds the
+        # 500-char content clamp by what the redaction check reads past it, so a secret
+        # the clamp splits is still seen whole; nothing previously visible is lost.
         if output_mode not in ("files_only", "count"):
-            cmd_parts.extend(["--max-columns", "2000", "--max-columns-preview"])
+            cmd_parts.extend(["--max-columns", str(500 + CONTEXT_CHARS), "--max-columns-preview"])
         # A regex \n hard-errors in line-oriented mode; enable -U up front and say so.
         multiline = _pattern_has_regex_newline(pattern)
         if multiline:
