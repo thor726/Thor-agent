@@ -382,7 +382,11 @@ def publish_release(policy: str, env: dict, root: Path) -> dict:
                 else ["metadata-*.json", "*-mac.yml"])
     log(f"Fetching native handoffs for {', '.join(NATIVE_LEGS)} from releases/tag/{tag}/ "
         f"({'packages' if local_bytes else 'metadata and feed legs only'})")
-    handoff.fetch(tag, commit, list(NATIVE_LEGS), root, includes, public_base=publisher.public_base)
+    # Only an accepted stable candidate published its receipts to the public
+    # Pages origin; canary receipts exist solely in the archive the build
+    # jobs staged them under, so fetching those publicly 404s.
+    handoff.fetch(tag, commit, list(NATIVE_LEGS), root, includes,
+                  public_base=publisher.public_base if accepted is not None else None)
     native = read_native_receipts(root, tag, commit, payload_tag=payload_tag)
     log(f"Native receipts verified: {len(native['packages'])} packages, {len(native['files'])} files")
     windows = next(row for row in native["packages"] if row["platform"] == "windows")
