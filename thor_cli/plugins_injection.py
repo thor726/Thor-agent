@@ -74,7 +74,8 @@ def inject_plugin_message(
             private_to = None
     try:
         return bool(manager.inject_gateway_message(
-            **target, content=msg, plugin_id=ctx.plugin_id, private_to=private_to))
+            **target, content=msg, plugin_id=ctx.plugin_id,
+            **({"private_to": private_to} if private_to else {})))
     except Exception:
         logger.warning("inject_message: gateway scheduling failed for plugin %s", ctx.plugin_id, exc_info=True)
         return False

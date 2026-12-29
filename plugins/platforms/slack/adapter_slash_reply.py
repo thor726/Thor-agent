@@ -112,11 +112,14 @@ class SlackSlashReplyMixin:
         this process; a recovered row has none and binds the later lane from
         its mark instead. A private row with no lane binds a blocked lane, so
         a reply is dropped rather than posted to the channel."""
-        from gateway.session_private_reply import asked_privately
-
         if raw is not None and getattr(event, "raw_message", None) is None:
             event.raw_message = raw
-        if not asked_privately(self, event):
+        private = (getattr(event, "_private_reply", False) or getattr(event, "_private_to", None)
+                   or self.reply_is_private(event)
+                   or (not getattr(event, "internal", False)
+                       and not getattr(event, "message_id", None)
+                       and self.queued_text_is_private(getattr(event, "text", "") or "")))
+        if not private:
             yield
             return
         lane = self.private_reply_lane(event)

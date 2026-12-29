@@ -603,7 +603,11 @@ class SessionAuthority:
         # That the answer is private (never the reply lane itself), so a later
         # process answers the asker instead of the channel.
         from gateway.session_private_reply import mark_private
-        mark_private(event, payload['native_text_v1'], self.runner._adapter_for_source(event.source))
+        try:
+            _adapter = self.runner._adapter_for_source(event.source)
+        except Exception:  # a duck-typed event the envelope already judged
+            _adapter = None
+        mark_private(event, payload['native_text_v1'], _adapter)
         self._require_admission_open()
         source = restore_native_source(payload)  # no re-hash of the just-captured media on the loop
         from gateway.session_runtime_workers import tracked_write
@@ -627,7 +631,10 @@ class SessionAuthority:
         if (scope := _lease_scope.get()) is not None:
             scope.write_started = True
         native_write_started.set(True)  # shielded from here: a cancelled caller may still commit
-        event._raw_publishing = True
+        try:
+            event._raw_publishing = True
+        except AttributeError:  # a duck-typed event with no attribute store
+            pass
         with self._raw_lock:
             self._raw_publishing += 1  # a claim racing this commit knows its raw is on its way
         try:
@@ -640,7 +647,10 @@ class SessionAuthority:
         except asyncio.CancelledError:
             raise  # the shielded commit may still land; its _admitted settles the count
         except BaseException:
-            event._raw_publishing = False
+            try:
+                event._raw_publishing = False
+            except AttributeError:
+                pass
             with self._raw_lock:
                 self._raw_publishing = max(0, self._raw_publishing - 1)
             raise

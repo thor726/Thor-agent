@@ -580,7 +580,7 @@ def _adapter_turn(adapter, event):
     write (None for any other row, e.g. one recovered after a restart), never inherited from the
     input whose admission started the drain."""
     claim = getattr(type(adapter), 'claim_admission_turn', None)
-    return claim(adapter, event, event._admission_raw) if callable(claim) else nullcontext()
+    return claim(adapter, event, getattr(event, '_admission_raw', None)) if callable(claim) else nullcontext()
 
 
 def _launch_body_if_launch_owner(authority):
