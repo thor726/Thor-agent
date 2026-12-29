@@ -2670,6 +2670,14 @@ jobs:
           ref: ${{ needs.validate.outputs.sha }}
           fetch-depth: 0
           filter: blob:none
+      - name: Check out the Pages release host
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
+        with:
+          repository: thor726/thor-agent-releases
+          token: ${{ secrets.PAGES_REPO_TOKEN }}
+          path: pages-host
+      - name: Point the Pages publisher at the host checkout
+        run: echo "PAGES_REPO_DIR=$GITHUB_WORKSPACE/pages-host" >> "$GITHUB_ENV"
       - uses: ./.github/actions/setup-pm
         with:
           cache-python: false
@@ -2689,3 +2697,6 @@ jobs:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
           THOR_PAGES_PUBLIC_URL: ${{ vars.THOR_PAGES_PUBLIC_URL || 'https://thor726.github.io/thor-agent-releases' }}
         run: python -m scripts.releases.channel_releases canary
+      - name: Publish the Pages host changes
+        shell: bash
+        run: python -m scripts.releases.pages publish --message "canary publish channel head" --push
