@@ -107,6 +107,7 @@ def canary(tmp_path, release_transport, monkeypatch):
            "RELEASE_COMMIT": commit, "RELEASE_PHASE": "", "THOR_DESKTOP_VARIANT": "bundled",
            "THOR_BUILD_COMMIT": "", "CHANNEL_BUILD": "", "PAGES_DISPOSABLE_RUN": "",
            "THOR_PAGES_PUBLIC_URL": base,
+           "GITHUB_WORKSPACE": str(tmp_path), "GITHUB_ENV": str(tmp_path / "github-env"),
            "RELEASE_NEEDS": json.dumps({name: {"result": "success"} for name in canary_job()["needs"]})}
 
     def run(script, **overrides):
