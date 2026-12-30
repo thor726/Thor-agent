@@ -33,13 +33,13 @@ iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts
 它不替换系统 Git，也不再使用 MinGit 或 `thor\node` 的旧布局。
 安装完成后，打开新终端以读取用户 PATH。
 
-**桌面软件包：** MSIX/App Installer 是自包含的软件包，与源码脚本不同。
+**桌面软件包：** 桌面软件包目前尚不能直接下载。在官方软件包托管并在此链接之前，请使用上面的安装脚本，然后运行 `thor desktop` 使用桌面应用。MSIX/App Installer 是自包含的软件包，与源码脚本不同。
 它要求 Windows 11 22H2 或更新版本，首次启动无需克隆源码或编译基础运行时。
-打开 `.appinstaller` 文件安装并登记更新源。Microsoft Store 版本由商店更新。
+官方软件包托管后，打开 `.appinstaller` 文件安装并登记更新源。Microsoft Store 版本由商店更新。
 `Thor-Setup.exe` 则是下载并配置源码的引导安装程序。
 
-macOS 的 DMG 包含应用；将它复制到 Applications 后启动。
-其自动更新使用包含已签名应用的 ZIP。详情见 [桌面指南](../user-guide/desktop.md)。
+macOS 的 DMG 托管后包含应用；将它复制到 Applications 后启动。
+其自动更新使用 ZIP。详情见 [桌面指南](../user-guide/desktop.md)。
 
 ### Android / Termux
 

@@ -47,16 +47,16 @@ iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts
 
 ### MSIX / App Installer 和 Microsoft Store
 
-自包含 MSIX 要求 Windows 11 22H2 或更新版本。
+自包含 MSIX 目前尚不能直接下载。在官方软件包托管并链接到[安装指南](../getting-started/installation.md)之前，请使用上面的 `install.ps1` 脚本，然后运行 `thor desktop` 使用桌面应用。它要求 Windows 11 22H2 或更新版本。
 Windows 10 源码安装支持不代表 MSIX 支持 Windows 10。
-打开 `.appinstaller` 文件，Windows 会安装签名包并记录更新源。
+官方软件包托管后，打开 `.appinstaller` 文件，Windows 会安装软件包并记录更新源。
 软件包包含 Python、Node 和基础依赖，首次启动无需克隆或编译源码。
 
 执行别名提供 `thor`、`thor-agent` 和 `thor-acp`。
 用 `Get-Command thor -All` 检查是否被其他安装覆盖。
 在 Windows 的应用执行别名设置中管理这些入口。
 
-侧载版通过桌面 Update 控件交给 App Installer 更新。
+托管后，侧载版将通过桌面 Update 控件交给 App Installer 更新。
 Thor 先下载本地描述文件，再停止自己的后端、退出并等待包替换。
 它不依赖 `ms-appinstaller:` URL 协议。商店版本由 Microsoft Store 更新。
 
