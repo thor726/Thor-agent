@@ -29,13 +29,21 @@ def _leg_sha512(root: Path, files: dict, arch: str) -> dict[str, str]:
 
 
 def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
-             local_bytes: bool = True) -> tuple[dict, list[Path]]:
+             local_bytes: bool = True, bundle_url: str | None = None) -> tuple[dict, list[Path]]:
     """Every native target (desktop_targets.MANIFEST_TARGETS) is required.
 
     ``local_bytes=False`` trusts the receipts instead of downloaded packages:
     every artifact is bound by its receipt sha256 (and was validated when the
     candidate was accepted), the macOS sha512s come from the receipt-bound
-    per-arch feed legs, and no multi-GB package needs to be on disk."""
+    per-arch feed legs, and no multi-GB package needs to be on disk.
+
+    The Windows descriptor and manifest name the hosted bundle URL: the
+    bundle fits no GitHub surface as one file, so ``bundle_url`` is the
+    immutable bundle-host location bound to the bundle receipt. When not
+    supplied it is resolved (uploading local bytes first) through
+    ``bundle_host.ensure_hosted``, which reads the hosted bytes back
+    publicly before returning; re-assembly finds the same receipt-bound
+    bytes, so the manifest is deterministic across qualification retries."""
     files = native["files"]
     rows = native["packages"]
     if sorted((row["platform"], row["arch"]) for row in rows) != sorted(MANIFEST_TARGETS):
@@ -48,6 +56,22 @@ def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
     bundle_name = single(name for name in files if name.endswith(".msixbundle") and not name.startswith("Store-"))
     if local_bytes:
         validate_windows_bundle(root / bundle_name, windows)
+    from scripts.releases import bundle_host
+
+    bundle_receipt = files.get(bundle_name)
+    if bundle_receipt is None:
+        raise ChannelError("Missing receipt-bound native artifact")
+    if bundle_url is None:
+        bundle_url = bundle_host.ensure_hosted(
+            artifact_prefix + bundle_name, bundle_receipt["size"],
+            bundle_receipt["sha256"],
+            file=root / bundle_name if local_bytes else None)
+    else:
+        _repo, _revision, hosted_path = bundle_host.parse_hosted_url(bundle_url)
+        if hosted_path != artifact_prefix + bundle_name:
+            raise ChannelError("Hosted bundle URL does not name this build's bundle")
+        bundle_host.verify_public(bundle_url, bundle_receipt["size"],
+                                  bundle_receipt["sha256"])
     packages, mac_files = [], []
     for row in rows:
         mac = row["platform"] == "macos"
@@ -59,7 +83,8 @@ def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
         packages.append({"platform": "darwin" if mac else "win32", "arch": row["arch"], "variant": "bundled",
                          "identity": row["identity"], "version": row["version"], signing: row.get(signing),
                          **({"signed": row.get("signed", True)} if mac else {}),
-                         "artifact": {"key": artifact_prefix + filename, "sha256": receipt["sha256"], "size": receipt["size"]},
+                         "artifact": {"key": artifact_prefix + filename, "sha256": receipt["sha256"], "size": receipt["size"],
+                                      **({} if mac else {"url": bundle_url})},
                          "feed": {"key": prefix + ("darwin/stable-mac.yml" if mac else "win32/stable.appinstaller"),
                                   "channel": "stable"}})
         if mac:
@@ -87,7 +112,7 @@ def assemble(request: dict, native: dict, root: Path, *, artifact_prefix: str,
     descriptor = root / "win32" / "stable.appinstaller"
     write_appinstaller(descriptor, identity=windows[0]["identity"], publisher=windows[0]["publisher"],
                        version=windows[0]["version"], self_uri=f"{base}/{prefix}win32/stable.appinstaller",
-                       artifact_uri=f"{base}/{artifact_prefix}{bundle_name}", update_policy="pinned")
+                       artifact_uri=bundle_url, update_policy="pinned")
     feed = root / "darwin" / "stable-mac.yml"
     feed.parent.mkdir(parents=True, exist_ok=True)
     first = single(row for row in mac_files if row["url"].endswith("-arm64.zip"))

@@ -227,7 +227,9 @@ export class ChannelResolver {
       manifest,
       package: entry,
       manifestSha256: channel.head.sha256,
-      artifactUrl: `${this.base}/${entry.artifact.key}`,
+      // Windows bundles are hosted as one public file outside GitHub; the
+      // manifest pins that immutable URL and the descriptor must name it.
+      artifactUrl: entry.artifact.url ?? `${this.base}/${entry.artifact.key}`,
       feedUrl: `${this.base}/${entry.feed.key}`
     }
   }

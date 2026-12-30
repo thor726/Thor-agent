@@ -433,9 +433,22 @@ def test_candidate_publication_and_store_selection(tmp_path, monkeypatch, releas
         'Uri': base + '/releases/win32/stable/stable.appinstaller',
         'Version': WINDOWS_VERSION,
     }
-    assert descriptor.find('{*}MainBundle').attrib == {
-        'Name': 'Product', 'Publisher': 'CN=Test', 'Version': WINDOWS_VERSION,
-        'Uri': base + f"/releases/tag/{manifest['archive']}/Product-win.msixbundle"}
+    main_bundle = descriptor.find('{*}MainBundle').attrib
+    assert main_bundle['Name'] == 'Product'
+    assert main_bundle['Publisher'] == 'CN=Test'
+    assert main_bundle['Version'] == WINDOWS_VERSION
+    # Stable MainBundle Uri is the immutable hosted bundle bound to the
+    # candidate receipt, never the Pages URL (which holds no bundle bytes).
+    from scripts.releases import bundle_host
+
+    repo, _revision, hosted_path = bundle_host.parse_hosted_url(main_bundle['Uri'])
+    assert repo == bundle_host.DEFAULT_DATASET
+    assert hosted_path == f"releases/tag/{manifest['archive']}/Product-win.msixbundle"
+    receipt = next(item for item in manifest['files'] if item['path'] == 'Product-win.msixbundle')
+    found = release_transport.bundle_host.lookup(hosted_path)
+    assert found['size'] == receipt['size']
+    assert found['sha256'] == receipt['sha256']
+    assert main_bundle['Uri'] in release_transport.bundle_host.probes
     pointer = 'releases/win32/stable/stable.appinstaller'
     original = https_origin.store[pointer]
     from scripts.releases import pages as pages_module
@@ -573,7 +586,7 @@ def candidate_workflow_step(tmp_path, release_transport, staged_candidate):
         expressions = {
             '${{ inputs.tag }}': manifest['tag'], '${{ inputs.claim-tag }}': manifest['archive'],
             '${{ inputs.manifest-sha256 }}': pinned,
-            '${{ needs.validate.outputs.sha }}': manifest['commit'], '${{ github.token }}': 'inert',
+            '${{ needs.validate.outputs.sha }}': manifest['commit'], '${{ github.token }}': 'inert', '${{ secrets.HF_TOKEN }}': 'inert',
             '${{ needs.validate.outputs.release-epoch }}': str(manifest['releaseEpoch']),
             '${{ needs.admit.outputs.tag }}': manifest['tag'],
             '${{ needs.admit.outputs.claim-tag }}': manifest['archive'],

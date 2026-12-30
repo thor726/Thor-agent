@@ -103,6 +103,10 @@ def match_accepted_packages(manifest: dict, accepted: dict) -> None:
             raise ChannelError("Protected package differs from the accepted release")
         if platform == "windows" and row.get("applicationId") != manifest["request"]["identity"]["appNamePascal"]:
             raise ChannelError("Protected application ID differs from the accepted release")
+        if platform == "windows" and "url" in package["artifact"]:
+            from thor_cli.release_channels import hosted_bundle_url
+
+            hosted_bundle_url(package["artifact"]["url"], package["artifact"]["key"])
     if manifest.get("receiverProtocol") == 1 and any(
             row.get("receiverProtocol") != 1 for row in accepted["packages"] if row["platform"] in ("windows", "macos")):
         raise ChannelError("Accepted packages do not declare retirement receiver support")
@@ -314,8 +318,19 @@ def verify_canary_outputs(request: dict, manifest: dict, reader) -> None:
         root = Path(directory)
         handoff.fetch(tag, request["commit"], list(NATIVE_LEGS), root,
                       ["metadata-*.json", "*.zip", "*.dmg", "*.blockmap", "*.msixbundle"], public_base=base)
+        descriptor = ET.fromstring(reader.read_bytes("releases/win32/canary/canary.appinstaller"))
+        bundle = descriptor.find("{*}MainBundle")
+        hosted_uri = bundle.get("Uri", "") if bundle is not None else ""
+        from scripts.releases import bundle_host
+
+        try:
+            _repo, _revision, hosted_path = bundle_host.parse_hosted_url(hosted_uri)
+        except ValueError as error:
+            raise ChannelError("Canary Windows feed does not name a hosted bundle") from error
+        if not hosted_path.startswith(f"releases/tag/{tag}/"):
+            raise ChannelError("Canary Windows feed archive mismatch")
         expected, feeds = assemble(request, read_native_receipts(root, tag, request["commit"]), root,
-                                   artifact_prefix=f"releases/tag/{tag}/")
+                                   artifact_prefix=f"releases/tag/{tag}/", bundle_url=hosted_uri)
         if manifest != expected:
             raise ChannelError("Canary bootstrap differs from receipt-bound native packages")
         live = parse_mac_feed(reader.read_bytes("releases/darwin/canary/canary-mac.yml").decode())
@@ -324,17 +339,14 @@ def verify_canary_outputs(request: dict, manifest: dict, reader) -> None:
                  for entry in live["files"]]
         if live["version"] != request["version"] or sorted(files, key=lambda x: x["url"]) != sorted(pinned["files"], key=lambda x: x["url"]):
             raise ChannelError("Canary macOS feed has not promoted these packages")
-        descriptor = ET.fromstring(reader.read_bytes("releases/win32/canary/canary.appinstaller"))
-        bundle = descriptor.find("{*}MainBundle")
         native = next(p for p in manifest["packages"] if p["platform"] == "win32")
         if bundle is None or any(bundle.get(k) != v for k, v in {
                 "Name": native["identity"], "Publisher": native["publisher"], "Version": native["version"]}.items()):
             raise ChannelError("Canary Windows feed has not promoted these packages")
-        uri = bundle.get("Uri", "")
-        if not uri.startswith(base + "/releases/win32/canary/"):
+        if hosted_uri != native["artifact"].get("url"):
             raise ChannelError("Canary Windows feed archive mismatch")
-        pages.download_public_object(base, uri.removeprefix(base + "/"), root / "promoted.msixbundle",
-                                  expected_size=native["artifact"]["size"], expected_sha256=native["artifact"]["sha256"])
+        bundle_host.verify_public(hosted_uri, native["artifact"]["size"],
+                                  native["artifact"]["sha256"])
 
 
 def publish_release(policy: str, env: dict, root: Path) -> dict:
@@ -417,6 +429,26 @@ def publish_release(policy: str, env: dict, root: Path) -> dict:
                                            version=payload_tag[1:], windows_version=windows["version"],
                                            identity=identity, policy=policy, release_gate=release_gate,
                                            archive_ref=tag if parsed else None)
+    if not local_bytes:
+        # Stable bytes stay receipt-bound in the archive; host the bundle
+        # (downloading the exact receipt bytes only when the host does not
+        # already carry them) so assemble can pin its immutable URL.
+        from scripts.releases import bundle_host, gh_assets
+
+        bundle_name = next(name for name in native["files"]
+                           if name.endswith(".msixbundle") and not name.startswith("Store-"))
+        receipt = native["files"][bundle_name]
+        hosted_path = f"releases/tag/{tag}/{bundle_name}"
+        try:
+            bundle_host.ensure_hosted(hosted_path, receipt["size"], receipt["sha256"])
+        except bundle_host.BundleHostError as error:
+            if "not hosted" not in str(error):
+                raise
+            local = root / bundle_name
+            gh_assets.download(hosted_path, local, expected_size=receipt["size"],
+                               expected_sha256=receipt["sha256"])
+            bundle_host.ensure_hosted(hosted_path, receipt["size"], receipt["sha256"],
+                                      file=local)
     manifest, feeds = assemble(request, native, root, artifact_prefix=f"releases/tag/{tag}/",
                                local_bytes=local_bytes)
     if accepted is not None:

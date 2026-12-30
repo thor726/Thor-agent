@@ -475,6 +475,9 @@ def test_accepted_release_receipts_feed_the_protected_head_without_rebuilding(tm
     from scripts.releases.handoff import receipt_name
     from copy import deepcopy
     import zipfile
+    from tests.scripts.release_fakes import install_fake_bundle_host
+
+    install_fake_bundle_host(monkeypatch, tmp_path / "bundle-host")
     identity = preview_identity("released", "2" * 16)
     tag, commit = "v2.0.0", "d" * 40
     with object_server() as (url, objects, _headers, _requests, _faults):
@@ -530,6 +533,21 @@ def test_accepted_release_receipts_feed_the_protected_head_without_rebuilding(tm
         assert {(p["platform"], p["arch"]) for p in manifest["packages"]} == set(desktop_targets.TARGETS)
         assert all(p["artifact"]["key"].startswith(prefix) for p in manifest["packages"])
         assert all(f.is_file() for f in feeds)
+        # The pinned Windows descriptor and manifest name the hosted bundle,
+        # never the Pages URL; re-assembly is deterministic (same URL).
+        from scripts.releases import bundle_host
+        import xml.etree.ElementTree as ET
+
+        windows = [p for p in manifest["packages"] if p["platform"] == "win32"]
+        assert len({p["artifact"]["url"] for p in windows}) == 1
+        hosted = windows[0]["artifact"]["url"]
+        _repo, _revision, hosted_path = bundle_host.parse_hosted_url(hosted)
+        assert hosted_path == windows[0]["artifact"]["key"]
+        descriptor = ET.parse(next(f for f in feeds if f.suffix == ".appinstaller")).getroot()
+        assert descriptor.find("{*}MainBundle").get("Uri") == hosted
+        assert descriptor.find("{*}UpdateSettings") is None
+        again, _feeds = assemble(request, native, tmp_path, artifact_prefix=prefix)
+        assert again == manifest
         accepted = {"packages": []}
         for row in manifest["packages"]:
             accepted["packages"].append({"platform": "macos" if row["platform"] == "darwin" else "windows", "arch": row["arch"], "identity": row["identity"], "version": row["version"], "artifact": {"url": base + "/" + row["artifact"]["key"], "sha256": row["artifact"]["sha256"]}, **{k: row[k] for k in ("teamId", "publisher") if k in row}})

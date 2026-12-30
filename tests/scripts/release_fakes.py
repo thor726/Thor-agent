@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
-from scripts.releases import gh_assets
+from scripts.releases import bundle_host, gh_assets
 
 
 class DiskFakeGh:
@@ -235,6 +235,71 @@ def _flat_apt_wrapper(fake: DiskFakeGh):
     return flat, wrapper
 
 
+
+class DiskFakeBundleHost:
+    """Disk-backed bundle-host stand-in: state_dir/<path> files.
+
+    Implements the bundle_host transport interface (lookup/upload/probe)
+    with deterministic revisions, so subprocess workflow steps and the test
+    process agree. ``fail_upload``/``corrupt_probe`` let tests prove a
+    failed upload or read-back mismatch never moves a pointer.
+    """
+
+    repo = bundle_host.DEFAULT_DATASET
+
+    def __init__(self, state_dir: Path):
+        self.state_dir = Path(state_dir)
+        self.state_dir.mkdir(parents=True, exist_ok=True)
+        self.uploads: list[str] = []
+        self.probes: list[str] = []
+        self.fail_upload = False
+        self.corrupt_probe = False
+
+    def _file(self, path: str) -> Path:
+        return self.state_dir.joinpath(*path.split("/"))
+
+    @staticmethod
+    def _revision(path: str, sha256: str) -> str:
+        return hashlib.sha1(f"{path}\0{sha256}".encode()).hexdigest()
+
+    def lookup(self, path: str) -> dict | None:
+        file = self._file(path)
+        if not file.is_file():
+            return None
+        body = file.read_bytes()
+        sha256 = hashlib.sha256(body).hexdigest()
+        return {"revision": self._revision(path, sha256), "size": len(body),
+                "sha256": sha256}
+
+    def upload(self, file: Path, path: str, size: int, sha256: str) -> str:
+        if self.fail_upload:
+            raise bundle_host.BundleHostError("fixture bundle host upload failure")
+        body = Path(file).read_bytes()
+        if len(body) != size or hashlib.sha256(body).hexdigest() != sha256:
+            raise bundle_host.BundleHostError("fixture bundle host receipt mismatch")
+        target = self._file(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(body)
+        self.uploads.append(path)
+        return self._revision(path, sha256)
+
+    def probe(self, url: str) -> dict:
+        self.probes.append(url)
+        _repo, revision, path = bundle_host.parse_hosted_url(url)
+        found = self.lookup(path)
+        if found is None or found["revision"] != revision:
+            raise bundle_host.BundleHostError(f"fixture hosted bundle missing: {url}")
+        if self.corrupt_probe:
+            return {"size": found["size"], "sha256": "0" * 64, "range_ok": True}
+        return {"size": found["size"], "sha256": found["sha256"], "range_ok": True}
+
+
+def install_fake_bundle_host(monkeypatch, state_dir: Path) -> DiskFakeBundleHost:
+    fake = DiskFakeBundleHost(state_dir)
+    monkeypatch.setattr(bundle_host, "_transport_factory", lambda: fake)
+    return fake
+
+
 def install_fake_gh(monkeypatch, state_dir: Path) -> DiskFakeGh:
     """Point scripts.releases.gh_assets at a DiskFakeGh for this process."""
     fake = DiskFakeGh(state_dir)
@@ -275,6 +340,9 @@ def install_fake_gh_driver() -> DiskFakeGh:
     import scripts.releases.gh_assets as module
 
     fake = DiskFakeGh(Path(os.environ["THOR_FAKE_GH_STATE"]))
+    if os.environ.get("THOR_FAKE_BUNDLE_HOST_STATE"):
+        host_fake = DiskFakeBundleHost(Path(os.environ["THOR_FAKE_BUNDLE_HOST_STATE"]))
+        bundle_host._transport_factory = lambda: host_fake
     originals = {name: getattr(module, name)
                  for name in ("put", "get_bytes", "download", "asset_info", "ensure_release")}
     module.put = lambda key, file, **kw: originals["put"](key, file, runner=fake, sleep=lambda _: None, **kw)
@@ -461,6 +529,8 @@ def release_transport(tmp_path, monkeypatch):
 
     gh_state = tmp_path / "gh-state"
     fake = install_fake_gh(monkeypatch, gh_state)
+    host_state = tmp_path / "bundle-host-state"
+    host_fake = install_fake_bundle_host(monkeypatch, host_state)
     worktree = init_pages_worktree(tmp_path)
     origin = PublicOrigin(worktree=worktree, gh_state=gh_state)
     monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
@@ -476,8 +546,10 @@ def release_transport(tmp_path, monkeypatch):
         "THOR_PAGES_VISIBILITY_TRIES": "5",
         "THOR_PAGES_VISIBILITY_DELAY_S": "0",
         "THOR_FAKE_GH_STATE": str(gh_state),
+        "THOR_FAKE_BUNDLE_HOST_STATE": str(host_state),
     }
-    namespace = SimpleNamespace(gh=fake, gh_state=gh_state, worktree=worktree,
+    namespace = SimpleNamespace(gh=fake, gh_state=gh_state, bundle_host=host_fake,
+                                bundle_host_state=host_state, worktree=worktree,
                                 origin=origin, base=origin.base, env=env)
     namespace.store = TransportStore(namespace)
     try:

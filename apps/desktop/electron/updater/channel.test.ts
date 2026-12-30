@@ -236,7 +236,8 @@ test('protected canary accepts bounded Windows revisions without relaxing stable
       artifact: {
         key: `releases/channel-builds/${f.manifest.request.buildId}/win32/Thor.msixbundle`,
         sha256: 'd'.repeat(64),
-        size: 100
+        size: 100,
+        url: `https://huggingface.co/datasets/thoragent29/thor-agent-releases/resolve/${'a'.repeat(40)}/releases/channel-builds/${f.manifest.request.buildId}/win32/Thor.msixbundle`
       },
       feed: {
         key: `releases/channel-builds/${f.manifest.request.buildId}/win32/stable.appinstaller`,
@@ -651,7 +652,8 @@ test('Windows resolves its numeric native version, publisher and immutable descr
       artifact: {
         key: `releases/channel-builds/${f.manifest.request.buildId}/win32/Thor.msixbundle`,
         sha256: 'd'.repeat(64),
-        size: 100
+        size: 100,
+        url: `https://huggingface.co/datasets/thoragent29/thor-agent-releases/resolve/${'a'.repeat(40)}/releases/channel-builds/${f.manifest.request.buildId}/win32/Thor.msixbundle`
       },
       feed: {
         key: `releases/channel-builds/${f.manifest.request.buildId}/win32/stable.appinstaller`,
@@ -676,6 +678,19 @@ test('Windows resolves its numeric native version, publisher and immutable descr
 
   expect(result.target.package.version).toBe('0.0.2.0')
   expect(result.target.feedUrl).toContain('/win32/stable.appinstaller')
+  // The pinned artifact URL is the hosted bundle, not the Pages key URL;
+  // the Windows host guard compares the descriptor against exactly this.
+  expect(result.target.artifactUrl).toBe(
+    `https://huggingface.co/datasets/thoragent29/thor-agent-releases/resolve/${'a'.repeat(40)}/releases/channel-builds/${f.manifest.request.buildId}/win32/Thor.msixbundle`
+  )
+
+  // A hosted URL naming anything but the artifact key is refused.
+  f.manifest.packages[0].artifact.url =
+    `https://huggingface.co/datasets/thoragent29/thor-agent-releases/resolve/${'a'.repeat(40)}/releases/channel-builds/${'b'.repeat(32)}/win32/Thor.msixbundle`
+  f.publish()
+  await expect(
+    new ChannelResolver({ build: f.build, platform: 'win32', arch: 'x64', signer: 'CN=Thor Labs' }).resolve()
+  ).rejects.toThrow('Hosted bundle URL does not name the artifact key')
 })
 
 test('failed checks clear a previously checked selection, never authorizing a stale apply', async (): Promise<void> => {

@@ -72,7 +72,7 @@ export interface ChannelPackage {
   variant: 'bundled'
   version: string
   identity: string
-  artifact: { key: string; sha256: string; size: number }
+  artifact: { key: string; sha256: string; size: number; url?: string }
   publisher?: string
   teamId?: string
   feed: { key: string; channel: string }
@@ -444,6 +444,18 @@ function packageEntry(value: unknown): ChannelPackage {
 
   const artifact = fields.object('artifact')
   const feed = fields.object('feed')
+  const artifactKey = channelKey(artifact.text('key'))
+
+  // The Windows bundle is hosted as one public file outside GitHub and
+  // pinned by revision; its hosted path must be the artifact key itself.
+  const artifactUrl = artifact.optional(
+    'url',
+    /^https:\/\/huggingface\.co\/datasets\/[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*\/resolve\/[a-f0-9]{40}\/[A-Za-z0-9_./+-]+\.msixbundle$/
+  )
+
+  if (artifactUrl !== undefined && (platform !== 'win32' || artifactUrl.split('/resolve/')[1].split('/').slice(1).join('/') !== artifactKey)) {
+    throw new Error('Hosted bundle URL does not name the artifact key')
+  }
 
   return {
     platform,
@@ -452,9 +464,10 @@ function packageEntry(value: unknown): ChannelPackage {
     version: fields.text('version', platform === 'darwin' ? VERSION : /^\d+\.\d+\.\d+\.\d+$/),
     identity: fields.text('identity'),
     artifact: {
-      key: channelKey(artifact.text('key')),
+      key: artifactKey,
       sha256: artifact.text('sha256', SHA256),
-      size: artifact.integer('size')
+      size: artifact.integer('size'),
+      ...(artifactUrl === undefined ? {} : { url: artifactUrl })
     },
     publisher: fields.optional('publisher'),
     teamId: fields.optional('teamId', /^[A-Z0-9]{10}$/),

@@ -266,12 +266,10 @@ def test_published_canary_workflow_advances_only_after_every_gate(canary, releas
     mac_feed["path"] = mac_feed["path"].removeprefix(env["THOR_PAGES_PUBLIC_URL"])
     release_transport.store["releases/darwin/canary/canary-mac.yml"] = (canonical_json(mac_feed), '"feed"')
     win = next(p for p in resolved.manifest["packages"] if p["platform"] == "win32")
-    promoted_key = "releases/win32/canary/" + bundle.name
-    release_transport.store[promoted_key] = release_transport.store[win["artifact"]["key"]]
     descriptor = tmp_path / "canary.appinstaller"
     write_appinstaller(descriptor, identity=win["identity"], publisher=win["publisher"], version=win["version"],
                        self_uri=env["THOR_PAGES_PUBLIC_URL"] + "/releases/win32/canary/canary.appinstaller",
-                       artifact_uri=env["THOR_PAGES_PUBLIC_URL"] + "/" + promoted_key)
+                       artifact_uri=win["artifact"]["url"])
     release_transport.store["releases/win32/canary/canary.appinstaller"] = (descriptor.read_bytes(), '"feed"')
     monkeypatch.setattr(stable, "output", lambda args: env["RELEASE_COMMIT"] if "/commits/" in args[2]
                         else json.dumps({"draft": False, "prerelease": True, "published_at": "fixture-published"}))

@@ -102,6 +102,22 @@ def artifact_key(value: object) -> str:
     return key
 
 
+def hosted_bundle_url(value: object, key: str) -> str:
+    """The Windows bundle's immutable bundle-host URL, bound to its key.
+
+    The bundle fits no GitHub surface as one file; it is hosted in the public
+    Hugging Face dataset and pinned by revision. The hosted path must be the
+    artifact key itself, so a manifest cannot point App Installer at bytes
+    outside the admitted build namespace."""
+    url = _match(
+        r"https://huggingface\.co/datasets/[A-Za-z0-9][A-Za-z0-9_.-]*/"
+        r"[A-Za-z0-9][A-Za-z0-9_.-]*/resolve/[a-f0-9]{40}/[A-Za-z0-9_./+-]+\.msixbundle",
+        value, "hosted bundle URL")
+    if url.rsplit("/resolve/", 1)[1].split("/", 1)[1] != key:
+        raise ChannelError("Hosted bundle URL does not name the artifact key")
+    return url
+
+
 def package_versions(sequence: int) -> tuple[str, str]:
     _integer(sequence, "sequence", 1, MAX_SEQUENCE)
     return f"0.0.{sequence}", f"0.{sequence // 65536}.{sequence % 65536}.0"
@@ -382,6 +398,10 @@ def validate_manifest(value: object, record: dict, base_url: str) -> dict:
             raise ChannelError("Artifact outside admitted build namespace")
         require_sha256(artifact.get("sha256"))
         _integer(artifact.get("size"), "artifact size", maximum=2**53 - 1)
+        if "url" in artifact:
+            if target[0] != "win32":
+                raise ChannelError("Only the Windows bundle carries a hosted URL")
+            hosted_bundle_url(artifact.get("url"), key)
         identity_field, version_field, signing_field = (
             ("appId", "version", "teamId") if target[0] == "darwin"
             else ("msixAppIdWithOrg", "windowsVersion", "publisher"))

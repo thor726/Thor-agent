@@ -1680,6 +1680,9 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_NEEDS: ${{ toJSON(needs) }}
       THOR_PAGES_PUBLIC_URL: ${{ needs.validate.outputs.public-root }}
+      # Bundle-host write token (Hugging Face dataset); descriptors
+      # pin the hosted bundle's immutable revision URL.
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
@@ -1734,6 +1737,9 @@ jobs:
       THOR_DESKTOP_VARIANT: bundled
       RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
       THOR_PAGES_PUBLIC_URL: ${{ vars.THOR_PAGES_PUBLIC_URL || 'https://thor726.github.io/thor-agent-releases' }}
+      # Bundle-host write token (Hugging Face dataset); descriptors
+      # pin the hosted bundle's immutable revision URL.
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
@@ -2483,6 +2489,9 @@ jobs:
       THOR_ARCHIVE_TAG: ${{ needs.validate.outputs.archive-tag }}
       CANDIDATE_MANIFEST_SHA256: ${{ inputs.manifest-sha256 }}
       THOR_PAGES_PUBLIC_URL: ${{ vars.THOR_PAGES_PUBLIC_URL || 'https://thor726.github.io/thor-agent-releases' }}
+      # Bundle-host write token (Hugging Face dataset); descriptors
+      # pin the hosted bundle's immutable revision URL.
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
         with:
@@ -2696,6 +2705,9 @@ jobs:
           RELEASE_COMMIT: ${{ needs.validate.outputs.sha }}
           RELEASE_NEEDS: ${{ toJSON(needs) }}
           THOR_PAGES_PUBLIC_URL: ${{ vars.THOR_PAGES_PUBLIC_URL || 'https://thor726.github.io/thor-agent-releases' }}
+          # Bundle-host write token (Hugging Face dataset); descriptors
+          # pin the hosted bundle's immutable revision URL.
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: python -m scripts.releases.channel_releases canary
       - name: Publish the Pages host changes
         shell: bash

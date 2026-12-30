@@ -369,6 +369,15 @@ def publish(manifest: dict, root: Path, public_base: str) -> None:
         paths = {item["url"]: item["path"] for item in manifest["files"]}
         (universal,) = {paths[row["artifact"]["url"]] for row in windows}
         validate_windows_bundle(root / universal, windows)
+        # Host the whole bundle where App Installer can fetch it as one file,
+        # bound to the candidate receipt; promote() later resolves this exact
+        # path and refuses bytes that differ from the receipt.
+        from scripts.releases import bundle_host
+
+        receipt = next(item for item in manifest["files"] if item["path"] == universal)
+        bundle_host.ensure_hosted(
+            f"releases/tag/{manifest['archive']}/{universal}",
+            receipt["size"], receipt["sha256"], file=root / universal)
     if any(row["platform"] == "termux" for row in manifest["packages"]):
         publish_flat_apt(root / "apt", "stable", deb_only=True)
 
@@ -413,14 +422,23 @@ def publish_canary_appinstaller(root: Path, *, tag: str, variant: str, bundle: P
             raise ValueError(f"Universal bundle {attr} does not match its expected identity")
     directory = f"releases/win32/{'light/' if variant == 'light' else ''}canary"
     base = public_base.rstrip("/")
+    # The bundle fits no GitHub surface as one file, so App Installer must
+    # fetch it from the public bundle host. Upload the whole bundle and read
+    # it back (HEAD/Range + size + sha256) before the descriptor pointer
+    # moves; a failed upload or mismatch leaves the previous pointer intact.
+    # The hosted path is the archive key, so the protected canary channel
+    # assemble finds the same receipt-bound bytes instead of re-uploading.
+    from scripts.releases import bundle_host
+
+    hosted_path = (f"releases/tag/{tag}/{bundle.name}" if variant == "bundled"
+                   else f"{directory}/{bundle.name}")
+    artifact_uri = bundle_host.ensure_hosted(
+        hosted_path, bundle.stat().st_size, sha256_file(bundle), file=bundle)
     descriptor = root / "canary.appinstaller"
     write_appinstaller(descriptor, identity=identity, publisher=publisher, version=version,
                        self_uri=f"{base}/{directory}/{descriptor.name}",
-                       artifact_uri=f"{base}/{directory}/{bundle.name}")
-    # The bundle is far over the Pages git host's 100 MB file limit, so its
-    # bytes live as split archive-release assets (like every other large
-    # release object); only the small descriptor commits to Pages. A failed
-    # upload leaves the previous pointer intact.
+                       artifact_uri=artifact_uri)
+    # Split archive-release assets remain the receipt-bound staging copy.
     gh_assets.put(f"{directory}/{bundle.name}", str(bundle), immutable=True)
     put(tag=tag, key=f"{directory}/{descriptor.name}", file=descriptor, key_is_full=True)
 
@@ -438,10 +456,34 @@ def promote(manifest: dict, root: Path, public_base: str) -> None:
     windows = next((r for r in manifest["packages"] if r["platform"] == "windows"), None)
     appinstaller = None
     if windows is not None:
+        # The descriptor must name the hosted bundle, never the Pages URL
+        # (canonical identity only; no bytes live there). Resolve the
+        # immutable host location bound to the candidate receipt and read it
+        # back publicly before any pointer is written; if publish() has not
+        # hosted it yet, fetch the receipt-bound archive bytes and host them.
+        from scripts.releases import bundle_host, gh_assets
+
+        paths = {item["url"]: item for item in manifest["files"]}
+        receipt = paths[windows["artifact"]["url"]]
+        if receipt["sha256"] != windows["artifact"]["sha256"]:
+            raise ValueError("Windows package receipt differs from candidate file receipt")
+        hosted_path = f"releases/tag/{manifest['archive']}/{receipt['path']}"
+        try:
+            artifact_uri = bundle_host.ensure_hosted(
+                hosted_path, receipt["size"], receipt["sha256"])
+        except bundle_host.BundleHostError as error:
+            if "not hosted" not in str(error):
+                raise
+            local = root / receipt["path"]
+            local.parent.mkdir(parents=True, exist_ok=True)
+            gh_assets.download(hosted_path, local, expected_size=receipt["size"],
+                               expected_sha256=receipt["sha256"])
+            artifact_uri = bundle_host.ensure_hosted(
+                hosted_path, receipt["size"], receipt["sha256"], file=local)
         uri = f"{public_base.rstrip('/')}/releases/win32/stable/stable.appinstaller"
         appinstaller = root / "stable.appinstaller"
         write_appinstaller(appinstaller, identity=windows["identity"], publisher=windows["publisher"],
-                           version=windows["version"], self_uri=uri, artifact_uri=windows["artifact"]["url"])
+                           version=windows["version"], self_uri=uri, artifact_uri=artifact_uri)
     else:
         print("::warning::No Windows packages in this release: the Windows update "
               "channel stays on its previous release")
