@@ -180,7 +180,13 @@ class HuggingFaceTransport:
                     response.read()
             verify = actions.get("verify")
             if verify and verify.get("href"):
-                self._json("POST", verify["href"], {"oid": sha256, "size": size})
+                # LFS verify carries its own auth header; without it HF 401s.
+                headers = dict(verify.get("header") or {})
+                headers["Content-Type"] = "application/json"
+                body = json.dumps({"oid": sha256, "size": size}).encode()
+                with self._request("POST", verify["href"], body=body,
+                                   headers=headers) as response:
+                    response.read()
         parent = self._json("GET", f"{HOST}/api/datasets/{self.repo}", auth=True)
         lines = [
             {"key": "header", "value": {

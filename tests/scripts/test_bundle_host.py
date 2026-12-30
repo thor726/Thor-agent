@@ -106,11 +106,12 @@ def test_real_transport_wire_shape_and_token_requirement(tmp_path, monkeypatch):
         if url.endswith("/info/lfs/objects/batch"):
             return _Response(json.dumps({"objects": [{"oid": sha256, "size": size, "actions": {
                 "upload": {"href": "https://cdn.example/upload", "header": {}},
-                "verify": {"href": "https://cdn.example/verify", "header": {}}}}]}).encode())
+                "verify": {"href": "https://cdn.example/verify", "header": {"Authorization": "Bearer lfs-verify"}}}}]}).encode())
         if url == "https://cdn.example/upload":
             assert body == file.read_bytes()
             return _Response(b"")
         if url == "https://cdn.example/verify":
+            assert dict(request.header_items()).get("Authorization") == "Bearer lfs-verify"
             return _Response(b"{}")
         if url.endswith("/commit/main"):
             lines = [json.loads(line) for line in body.decode().splitlines()]
