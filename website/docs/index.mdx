@@ -53,7 +53,7 @@ The self-improving AI agent built by [Thor Labs](https://github.com/thor726/Thor
     Explore Bot Mode
   </Link>
   <a
-    href="https://github.com/thor726/Thor-agent/"
+    href="./getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative"
     style={{
       display: "inline-block",
       padding: "0.6rem 1.2rem",
@@ -82,13 +82,13 @@ The self-improving AI agent built by [Thor Labs](https://github.com/thor726/Thor
 
 ### Windows or macOS
 
-To easily install the command-line and desktop applications, [download the Thor Desktop installer](https://github.com/thor726/Thor-agent/) from our website and run it.
+To easily install the command-line and desktop applications, [download the Thor Desktop installer](./getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative) and run it.
 
 ### Without Thor Desktop:
 
 For a command-line only install without Thor Desktop, run:
 
-For aarch64 Android devices, use the separate [Termux APT guide](./getting-started/termux.md).
+On aarch64 Android (Termux), use the same one command as a PC below — it sets up the signed package for you. The [Termux guide](./getting-started/termux.md) covers the manual fallback.
 
 #### Linux / macOS / WSL2
 
@@ -101,8 +101,10 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 Run in powershell:
 
 ```powershell
-iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1)
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
+
+The one-liner script is fetched from `main`, but it installs the latest stable release by default.
 
 See the full **[Installation Guide](./getting-started/installation.md)** for what the installer does, installation ownership and data locations, and Windows-specific notes. For the complete platform support matrix, see **[Platform Support](./getting-started/platform-support.md)**.
 

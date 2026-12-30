@@ -22,7 +22,7 @@ The simplest path: a one-click installer with a guided, point-and-click setup. N
 
 ### 1. Download and install
 
-[Download the Thor Desktop installer](https://github.com/thor726/Thor-agent/) for macOS or Windows, then open it. On first launch it finishes setting itself up (usually under a minute).
+[Download the Thor Desktop installer](../getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative) for macOS or Windows, then open it. On first launch it finishes setting itself up (usually under a minute).
 
 ### 2. Connect NVIDIA NIM
 
@@ -57,7 +57,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 On Windows, run
 
 ```powershell
-iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1)
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
 
 Prefer to review first? Download [`install.sh`](https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh), inspect it, then run it.

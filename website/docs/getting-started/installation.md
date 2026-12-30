@@ -27,7 +27,7 @@ For a command-line only install without Thor Desktop, run:
 curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
 ```
 
-> That one-liner installs the latest version — including the ThorHub billing integration, where `/topup` shows your ThorHub balance.
+> The one-liner script is fetched from `main`, but it installs the latest stable release by default — including the ThorHub billing integration, where `/topup` shows your ThorHub balance.
 >
 > Already installed? Update to the latest version with `thor update`.
 
@@ -45,8 +45,8 @@ thor desktop
 
 ### Desktop packages on macOS or Windows (alternative)
 
-Download the package for your platform from the
-[Thor website](https://github.com/thor726/Thor-agent/).
+Download the package for your platform from this section — pick the
+Windows `.appinstaller` or the macOS DMG/ZIP described below.
 
 - **Windows:** open the `.appinstaller` download with Windows App Installer.
   It installs the signed MSIX bundle and records its update source.
@@ -72,9 +72,15 @@ The macOS installer is **Apple Silicon only**. macOS on x86 (Intel) processors i
 
 ### Android / Termux
 
-Use the [Termux APT package](./termux.md) on aarch64 Android devices.
-Configure its signed repository before running `pkg install thor-agent`.
-The desktop/server scripts are not the Termux installation path.
+On aarch64 Android (Termux), use the same one command as a PC:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash
+```
+
+It downloads the signing key, verifies its fingerprint, adds the signed
+repository, and installs the package for you. The manual signed-repository
+setup in the [Termux guide](./termux.md) is only a fallback.
 
 ### What the source installer does
 

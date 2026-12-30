@@ -25,7 +25,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 打开 PowerShell 并运行：
 
 ```powershell
-iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1)
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
 
 源码安装脚本克隆仓库，再由 PM 准备 Python 3.14、Node.js、npm、pnpm、ripgrep、FFmpeg 和 Python 依赖。

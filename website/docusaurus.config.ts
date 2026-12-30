@@ -199,7 +199,7 @@ const config: Config = {
           position: 'left',
         },
         {
-          href: 'https://github.com/thor726/Thor-agent/',
+          to: '/getting-started/installation#desktop-packages-on-macos-or-windows-alternative',
           label: 'Download',
           position: 'left',
         },
@@ -241,7 +241,7 @@ const config: Config = {
         {
           title: 'More',
           items: [
-            { label: 'Desktop Download', href: 'https://github.com/thor726/Thor-agent/' },
+            { label: 'Desktop Download', to: '/getting-started/installation#desktop-packages-on-macos-or-windows-alternative' },
             { label: 'Compare Thor Agent', href: 'https://github.com/thor726/Thor-agent/compare' },
             { label: 'GitHub', href: 'https://github.com/thor726/thor-agent' },
             { label: 'Thor Labs', href: 'https://github.com/thor726/Thor-agent' },

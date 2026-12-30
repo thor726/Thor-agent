@@ -37,10 +37,10 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 
 ```powershell
 # Windows (native)
-iex (irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1)
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
 
-The other supported routes also stay on official sources: Desktop packages download from the [GitHub repository](https://github.com/thor726/Thor-agent/), Termux uses the signed APT repository on `thor726.github.io/thor-agent-releases` (see the [Termux guide](./termux.md), not the script above), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `thorlabs29/thor-agent` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1`; it is the same script.
+The other supported routes also stay on official sources: Desktop packages download from the [GitHub repository](https://github.com/thor726/Thor-agent/), Termux uses the same one command as a PC, which sets up the signed APT repository (see the [Termux guide](./termux.md) for the manual fallback), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `thorlabs29/thor-agent` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1`; it is the same script.
 
 If an installer, download, image, or "portal" is hosted anywhere other than the sources listed on this page, treat it as untrusted.
 
