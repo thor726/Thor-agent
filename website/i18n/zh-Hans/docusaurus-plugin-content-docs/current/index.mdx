@@ -51,6 +51,12 @@ import Link from "@docusaurus/Link";
 
 ## 安装
 
+### Windows 或 macOS
+
+如需同时安装命令行与桌面应用，请参阅[桌面软件包](./getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative)。桌面软件包目前尚不能直接下载，请使用下面的安装脚本，然后运行 `thor desktop` 使用桌面应用。
+
+### 不使用 Thor Desktop
+
 **Linux / macOS / WSL2**
 
 ```bash
@@ -62,6 +68,20 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 ```powershell
 iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
+
+一行安装脚本从 `main` 获取，但默认安装最新 stable 正式版。如需安装 `main` 的最新提交，请使用对应平台的渠道形式：
+
+```bash
+# Linux / macOS / WSL2 / Termux
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash -s -- --channel main
+```
+
+```powershell
+# Windows（PowerShell）
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) } -Channel main"
+```
+
+也可以在运行任一一行命令前设置 `THOR_INSTALL_CHANNEL=main`。Windows 的短形式 `iex (irm ...)` 不能接收 `-Channel`，选择渠道时请使用上面的长形式。
 
 请参阅完整的 **[安装指南](./getting-started/installation.md)**，了解安装程序的具体操作、按用户与 root 的目录布局以及 Windows 相关说明。
 

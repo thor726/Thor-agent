@@ -33,7 +33,23 @@ iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts
 它不替换系统 Git，也不再使用 MinGit 或 `thor\node` 的旧布局。
 安装完成后，打开新终端以读取用户 PATH。
 
-**桌面软件包：** 桌面软件包目前尚不能直接下载。在官方软件包托管并在此链接之前，请使用上面的安装脚本，然后运行 `thor desktop` 使用桌面应用。MSIX/App Installer 是自包含的软件包，与源码脚本不同。
+一行安装脚本从 `main` 获取，但默认安装最新 stable 正式版。如需安装 `main` 的最新提交，请使用对应平台的渠道形式：
+
+```bash
+# Linux / macOS / WSL2 / Termux
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash -s -- --channel main
+```
+
+```powershell
+# Windows（PowerShell）
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) } -Channel main"
+```
+
+也可以在运行任一一行命令前设置 `THOR_INSTALL_CHANNEL=main`。Windows 的短形式 `iex (irm ...)` 不能接收 `-Channel`，选择渠道时请使用上面的长形式。
+
+### 桌面软件包（macOS 或 Windows，备选） {#desktop-packages-on-macos-or-windows-alternative}
+
+桌面软件包目前尚不能直接下载。在官方软件包托管并在此链接之前，请使用上面的安装脚本，然后运行 `thor desktop` 使用桌面应用。MSIX/App Installer 是自包含的软件包，与源码脚本不同。
 它要求 Windows 11 22H2 或更新版本，首次启动无需克隆源码或编译基础运行时。
 官方软件包托管后，打开 `.appinstaller` 文件安装并登记更新源。Microsoft Store 版本由商店更新。
 `Thor-Setup.exe` 则是下载并配置源码的引导安装程序。
@@ -55,7 +71,7 @@ Dashboard 终端使用 `pywinpty`/ConPTY，不再是尚未实现的 POSIX-only �
 |---|---|---|---|
 | POSIX 源码脚本 | `~/.thor/thor-agent/` | `~/.local/bin/thor` 包装器 | `~/.thor/` |
 | Windows 源码脚本 | `%LOCALAPPDATA%\thor\thor-agent\` | `%LOCALAPPDATA%\thor\bin\` | `%LOCALAPPDATA%\thor\` |
-| 桌面软件包 | 应用包内部 | 包内启动器；Windows 执行别名 | 平台默认数据目录 |
+| 桌面软件包（尚不能直接下载） | 官方软件包托管后位于应用包内部 | 包内启动器；Windows 执行别名 | 平台默认数据目录 |
 | Docker | `/opt/thor/` | 镜像入口和 `thor` | 挂载的 `/opt/data/` |
 | Termux APT | `$PREFIX/lib/thor-agent/` | `$PREFIX/bin/` 符号链接 | `~/.thor/` |
 

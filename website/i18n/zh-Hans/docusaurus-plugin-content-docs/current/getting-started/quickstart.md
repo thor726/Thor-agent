@@ -59,9 +59,23 @@ source ~/.bashrc   # 或 source ~/.zshrc
 
 详细的安装选项、前置条件和故障排查，请参阅 [安装指南](./installation.md)。
 
+一行安装脚本从 `main` 获取，但默认安装最新 stable 正式版。如需安装 `main` 的最新提交，请使用对应平台的渠道形式：
+
+```bash
+# Linux / macOS / WSL2 / Termux
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash -s -- --channel main
+```
+
+```powershell
+# Windows（PowerShell）
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) } -Channel main"
+```
+
+也可以在运行任一一行命令前设置 `THOR_INSTALL_CHANNEL=main`。Windows 的短形式 `iex (irm ...)` 不能接收 `-Channel`，选择渠道时请使用上面的长形式。
+
 ### Thor Desktop 安装器（macOS 或 Windows，备选）
 
-如需同时安装命令行与桌面应用，请参阅[安装指南](./installation.md)中的桌面软件包说明。桌面软件包目前尚不能直接下载，请使用上面的安装脚本，然后运行 `thor desktop` 使用桌面应用。
+如需同时安装命令行与桌面应用，请参阅[安装指南](./installation.md#desktop-packages-on-macos-or-windows-alternative)中的桌面软件包说明。桌面软件包目前尚不能直接下载，请使用上面的安装脚本，然后运行 `thor desktop` 使用桌面应用。
 
 ## 2. 选择 Provider
 

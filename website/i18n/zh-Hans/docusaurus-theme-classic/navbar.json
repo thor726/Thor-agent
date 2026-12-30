@@ -1,0 +1,20 @@
+{
+  "item.label.Docs": {
+    "message": "文档"
+  },
+  "item.label.Skills": {
+    "message": "技能"
+  },
+  "item.label.Plugins": {
+    "message": "插件"
+  },
+  "item.label.Download": {
+    "message": "下载"
+  },
+  "item.label.Home": {
+    "message": "主页"
+  },
+  "item.label.GitHub": {
+    "message": "GitHub"
+  }
+}

@@ -648,7 +648,7 @@ PM 通过 `pyproject.toml` 中的 extras 管理可选 Python 功能。
 4. 验证候选环境后才发布新选择。失败会保留原环境，不会自动禁用或删除其他插件。
 5. 若当前进程仍使用旧环境，则提示重启，不在进程中直接替换已导入的库。
 
-已发布的源码、锁文件和签名载荷保持不变。新增依赖使用包外的可写存储。
+已发布的源码、锁文件和软件包内容保持不变。新增依赖使用包外的可写存储。
 插件依赖共享完整 Python 环境，不是相互隔离的沙箱。
 兼容的传递依赖可以更新，但声明的约束和精确固定版本仍有效。
 失败通过 `pm.InstallError` 和同步记录报告。
@@ -665,4 +665,4 @@ thor config set security.allow_lazy_installs false
 官方 Docker 镜像还通过内部策略关闭按需安装，仅更改配置不能覆盖它。
 
 用 `thor tools` 和 `thor doctor` 检查缺失需求。
-不要向签名载荷或系统 Python 执行 pip 安装。详见[包管理](../reference/package-management.md)。
+不要向软件包内容或系统 Python 执行 pip 安装。详见[包管理](../reference/package-management.md)。

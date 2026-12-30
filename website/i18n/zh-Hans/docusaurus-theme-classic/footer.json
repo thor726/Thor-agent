@@ -1,0 +1,41 @@
+{
+  "link.title.Docs": {
+    "message": "文档"
+  },
+  "link.item.label.Getting Started": {
+    "message": "快速入门"
+  },
+  "link.item.label.User Guide": {
+    "message": "用户指南"
+  },
+  "link.item.label.Developer Guide": {
+    "message": "开发者指南"
+  },
+  "link.item.label.Reference": {
+    "message": "参考"
+  },
+  "link.title.Community": {
+    "message": "社区"
+  },
+  "link.item.label.GitHub Issues": {
+    "message": "GitHub 问题"
+  },
+  "link.item.label.Skills Hub": {
+    "message": "技能中心"
+  },
+  "link.title.More": {
+    "message": "更多"
+  },
+  "link.item.label.Desktop Download": {
+    "message": "桌面下载"
+  },
+  "link.item.label.Compare Thor Agent": {
+    "message": "比较 Thor Agent"
+  },
+  "link.item.label.GitHub": {
+    "message": "GitHub"
+  },
+  "link.item.label.Thor Labs": {
+    "message": "Thor Labs"
+  }
+}
