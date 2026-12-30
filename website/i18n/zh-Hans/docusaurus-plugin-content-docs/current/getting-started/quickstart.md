@@ -61,7 +61,7 @@ source ~/.bashrc   # 或 source ~/.zshrc
 
 ### Thor Desktop 安装器（macOS 或 Windows，备选）
 
-如需同时安装命令行与桌面应用，请从我们的官网[下载 Thor Desktop 安装器](https://github.com/thor726/Thor-agent/)并运行。
+如需同时安装命令行与桌面应用，请参阅[安装指南](./installation.md)中的桌面软件包说明，获取 Windows 和 macOS 软件包。
 
 ## 2. 选择 Provider
 

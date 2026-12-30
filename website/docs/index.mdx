@@ -52,8 +52,8 @@ The self-improving AI agent built by [Thor Labs](https://github.com/thor726/Thor
   >
     Explore Bot Mode
   </Link>
-  <a
-    href="./getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative"
+  <Link
+    to="/getting-started/installation#desktop-packages-on-macos-or-windows-alternative"
     style={{
       display: "inline-block",
       padding: "0.6rem 1.2rem",
@@ -63,7 +63,7 @@ The self-improving AI agent built by [Thor Labs](https://github.com/thor726/Thor
     }}
   >
     Download Desktop
-  </a>
+  </Link>
   <a
     href="https://github.com/thor726/thor-agent"
     style={{
@@ -104,7 +104,19 @@ Run in powershell:
 iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
 
-The one-liner script is fetched from `main`, but it installs the latest stable release by default.
+The one-liner script is fetched from `main`, but it installs the latest stable release by default. To install the tip of `main` instead, use the channel form for your platform:
+
+```bash
+# Linux / macOS / WSL2 / Termux
+curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash -s -- --channel main
+```
+
+```powershell
+# Windows (PowerShell)
+iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) } -Channel main"
+```
+
+Or set `THOR_INSTALL_CHANNEL=main` before running either one-liner. The short Windows form `iex (irm ...)` cannot take `-Channel`, so use the long form above when choosing a channel.
 
 See the full **[Installation Guide](./getting-started/installation.md)** for what the installer does, installation ownership and data locations, and Windows-specific notes. For the complete platform support matrix, see **[Platform Support](./getting-started/platform-support.md)**.
 

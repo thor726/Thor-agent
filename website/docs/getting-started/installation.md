@@ -99,8 +99,10 @@ Other optional tools use their feature-specific installation paths.
 
 A new install lands on the latest stable release, the channel `thor update`
 follows from then on (see [Updating](./updating.md)). To install the tip of
-`main` instead, pass `--channel main` on POSIX or `-Channel main` on Windows
-(or set `THOR_INSTALL_CHANNEL=main` first, for the one-liners).
+`main` instead, run `curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.sh | bash -s -- --channel main`
+on POSIX, or `iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) } -Channel main"`
+on Windows, or set `THOR_INSTALL_CHANNEL=main` before either one-liner. The
+short Windows form `iex (irm ...)` cannot take `-Channel`.
 
 To leave the browser tools out, pass `--skip-browser` on POSIX or `-SkipBrowser`
 on Windows; for the computer-use driver, `--skip-computer-use` /
