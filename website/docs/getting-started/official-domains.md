@@ -14,8 +14,8 @@ Thor Labs publishes Thor Agent through GitHub and ThorHub. The official addresse
 | Address | What it is |
 |---|---|
 | [docs.thoragent.web.id/docs](https://docs.thoragent.web.id/docs/) | Documentation (this site). The old address `thor726.github.io/Thor-agent/docs` redirects here |
-| [github.com/thor726/Thor-agent](https://github.com/thor726/Thor-agent) | Source code, Desktop downloads, releases, and the `install.sh` / `install.ps1` installers |
-| [thor726.github.io/thor-agent-releases](https://thor726.github.io/thor-agent-releases/) | Release artifacts: Desktop update channels, the Termux APT repository, installer mirrors |
+| [github.com/thor726/Thor-agent](https://github.com/thor726/Thor-agent) | Source code, releases, and the `install.sh` / `install.ps1` installers. Desktop packages are not available for direct download yet; see the [Installation Guide](./installation.md) |
+| [thor726.github.io/thor-agent-releases](https://thor726.github.io/thor-agent-releases/) | Reserved release-distribution host. It does not host Desktop downloads yet, so do not download Thor Desktop from there until the [Installation Guide](./installation.md) links it directly |
 | [llm.thormarket.site](https://llm.thormarket.site) | ThorHub — API access, billing and top-up |
 
 Billing and top-up live at ThorHub (above).
@@ -40,7 +40,7 @@ curl -fsSL https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/ins
 iex "& { $(irm https://raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1) }"
 ```
 
-The other supported routes also stay on official sources: Desktop packages download from the [GitHub repository](https://github.com/thor726/Thor-agent/), Termux uses the same one command as a PC, which sets up the signed APT repository (see the [Termux guide](./termux.md) for the manual fallback), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `thorlabs29/thor-agent` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1`; it is the same script.
+The other supported routes also stay on official sources: Desktop packages are not available for direct download yet; use the installer script above, and when the official bundles are hosted, their links will be published in the [Installation Guide](./installation.md) and listed on this page. Termux uses the same one command as a PC, which sets up the signed APT repository (see the [Termux guide](./termux.md) for the manual fallback), Nix builds from the GitHub repository (see [Nix & NixOS](./nix-setup.md)), and Docker pulls `thorlabs29/thor-agent` from Docker Hub. Some guides fetch `install.ps1` straight from the repository at `raw.githubusercontent.com/thor726/Thor-agent/main/scripts/install.ps1`; it is the same script.
 
 If an installer, download, image, or "portal" is hosted anywhere other than the sources listed on this page, treat it as untrusted.
 
