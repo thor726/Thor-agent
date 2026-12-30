@@ -45,14 +45,23 @@ thor desktop
 
 ### Desktop packages on macOS or Windows (alternative)
 
-Download the package for your platform from this section — pick the
-Windows `.appinstaller` or the macOS DMG/ZIP described below.
+Desktop packages are not available for direct download yet. The Windows
+`.appinstaller` and macOS DMG/ZIP bundles are still being prepared for
+official hosting, so there is no download link on this page for now.
 
-- **Windows:** open the `.appinstaller` download with Windows App Installer.
-  It installs the signed MSIX bundle and records its update source.
-  Microsoft Store packages have separate Store ownership.
-- **macOS:** open the DMG, then copy `Thor.app` to Applications. The ZIP
-  artifact carries the signed app used by the automatic updater.
+Until those links are published here, use the installer script above — it is
+the supported path today:
+
+- **Windows:** run the PowerShell one-liner in [Quick Install](#quick-install),
+  then run `thor desktop` if you want the desktop app.
+- **macOS (Apple Silicon):** run the Linux / macOS / WSL2 one-liner in
+  [Quick Install](#quick-install), then run `thor desktop` if you want the
+  desktop app.
+
+When the official bundles are hosted, this section will link the Windows
+`.appinstaller` (MSIX, opened with Windows App Installer) and the macOS
+DMG/ZIP directly. Only download Thor Desktop from links published here or on
+the [official domains](./official-domains.md) page.
 
 Bundled packages contain the agent, Python, supported dependencies, and prebuilt
 interfaces. First launch does not build that base runtime. Provider access and
