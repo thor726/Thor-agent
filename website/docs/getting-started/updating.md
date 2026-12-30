@@ -68,6 +68,11 @@ is baked into the package (see below).
 
 ### Bundled desktop updates
 
+Desktop packages are not available for direct download yet, so this section
+describes the update flow for package installations once the official bundles
+are hosted and linked from the [Installation Guide](./installation.md#desktop-packages-on-macos-or-windows-alternative).
+Until then, use the installer script and `thor update`.
+
 On Windows, the sideload app checks the registered App Installer source. Apply
 downloads the `.appinstaller` descriptor before stopping app-owned backends,
 opens that local file, and quits for Windows to replace the package.
@@ -75,7 +80,7 @@ A detached waiter attempts automatic relaunch after the package version changes.
 A waiter-registration failure produces a manual-reopen warning.
 
 On macOS, apply downloads the ZIP update and waits for Squirrel.Mac to accept
-the signed app before stopping backends. Only that apply flow requests install
+the app before stopping backends. Only that apply flow requests install
 and relaunch. An ordinary quit does not install a pending download.
 Download or verification failures leave backends running.
 

@@ -22,7 +22,7 @@ The simplest path: a one-click installer with a guided, point-and-click setup. N
 
 ### 1. Download and install
 
-[Download the Thor Desktop installer](../getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative) for macOS or Windows, then open it. On first launch it finishes setting itself up (usually under a minute).
+See [Desktop packages](../getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative) for macOS or Windows. Desktop packages are not available for direct download yet, so use the command-line install below, then run `thor desktop`. On first launch it finishes setting itself up (usually under a minute).
 
 ### 2. Connect NVIDIA NIM
 

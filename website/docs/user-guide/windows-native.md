@@ -50,12 +50,16 @@ To diagnose an unexpected short Windows path, use `-ShowResolvedPaths` first.
 
 ### MSIX / App Installer and Microsoft Store
 
-The bundled desktop is separate from the source script. Its MSIX package
-requires **Windows 11 22H2 or later**. Windows 10 source-script support does
-not mean the MSIX package supports Windows 10.
+The bundled desktop is separate from the source script, and it is not
+available for direct download yet. Until the official bundle is hosted and
+linked from the [Installation Guide](../getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative),
+use the `install.ps1` script above, then run `thor desktop` for the desktop
+app. Its MSIX package requires **Windows 11 22H2 or later**. Windows 10
+source-script support does not mean the MSIX package supports Windows 10.
 
-Open the downloaded `.appinstaller` file with Windows App Installer. It installs
-a signed universal bundle and records the update source. The package includes
+When the official bundle is hosted, open its `.appinstaller` file with
+Windows App Installer. It installs the universal bundle and records the
+update source. The package includes
 Python, Node, supported dependencies, and prebuilt interfaces. It does not clone
 a checkout or build the base runtime on first launch.
 
@@ -64,7 +68,7 @@ If another installation shadows an alias, inspect `Get-Command thor -All`.
 Windows Settings → Apps → Advanced app settings → App execution aliases
 controls the aliases.
 
-Sideload updates use the app's Update control and Windows App Installer.
+Once hosted, sideload updates will use the app's Update control and Windows App Installer.
 Thor downloads a local descriptor before teardown and registers automatic
 relaunch. It does not require the `ms-appinstaller:` URL protocol. An unknown
 update-check result is not a claim that the package is current.

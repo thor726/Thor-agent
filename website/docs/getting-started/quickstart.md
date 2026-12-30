@@ -64,7 +64,7 @@ source ~/.bashrc   # or source ~/.zshrc
 For detailed installation options, prerequisites, and troubleshooting, see the [Installation guide](./installation.md).
 
 ### Thor Desktop installer (macOS or Windows, alternative)
-To easily install the command-line and desktop applications, [download the Thor Desktop installer](./installation.md#desktop-packages-on-macos-or-windows-alternative) and run it.
+To easily install the command-line and desktop applications, see [Desktop packages](./installation.md#desktop-packages-on-macos-or-windows-alternative). Desktop packages are not available for direct download yet, so use the installer script above, then run `thor desktop` for the desktop app.
 
 ## 2. Choose a Provider
 

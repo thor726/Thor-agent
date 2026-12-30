@@ -22,7 +22,7 @@ Pick whichever fits the moment. They share state, so you can start a session in 
 
 ## Install
 
-Download the app from the [Desktop packages](../getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative) section of the Installation Guide.
+See the [Desktop packages](../getting-started/installation.md#desktop-packages-on-macos-or-windows-alternative) section of the Installation Guide. Desktop packages are not available for direct download yet, so install with the script there, then run `thor desktop`.
 
 If you already have Thor installed, simply run
 
