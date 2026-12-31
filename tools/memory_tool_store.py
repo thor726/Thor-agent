@@ -4,6 +4,7 @@ Module state that tests monkeypatch (``get_memory_dir``, ``fcntl``/``msvcrt``) s
 in ``tools.memory_tool`` and is read lazily."""
 
 import itertools
+import json
 import logging
 import os
 import re
@@ -30,6 +31,77 @@ def _scan_memory_content(content: str) -> Optional[str]:
     """Error string if *content* matches injection/exfil patterns. Strict scope:
     memory enters the system prompt, so a poisoned entry persists across sessions."""
     return _first_threat_message(content, scope="strict")
+
+_SSH_USER_RE = re.compile(r"((?:ssh|sftp)://)(«redacted(?::\*{3}|[^»]*»)|[^\s:@/\"]+)@", re.IGNORECASE)
+_URL_PARAM_RE = re.compile(r"([?&]([\w.%-]+)=)([^\s&#\"'<>«*]+)(?=[&#\s\"'<>]|$)")
+_ENV_PAIR_RE = re.compile(r"(?<![\w$])([A-Z][A-Z0-9_]*)=([\"']?)(?![<{$%])([^\s\"']*[^\s\"',.;)])\2")
+# ``NAME = value`` and ``NAME="two words"``, which prose uses too: a name that only mentions a credential does not count.
+_LOOSE_PAIR_RE = re.compile(
+    r"(?<![\w$])([A-Z][A-Z0-9_]*)([ \t]*=[ \t]*)(?![=<{$%])(?:([\"'])(?![<{$%])([^\"'\n]+)\3|(?<=[ \t])([^\s\"']*[^\s\"',.;)]))")
+
+# ``AUTH_PROVIDER`` / ``PASSWORD_MIN_LENGTH`` / ``CACHE_KEY`` are settings about a credential, or keys that open nothing.
+# A closed list: ``API_KEY_PROD``, ``VAULT_SECRET_ID`` and ``COSMOS_PRIMARY_KEY`` still hold the credential. A token shape is masked either way.
+_SETTING_NAME_RE = re.compile(
+    r"(?:.*_)?(?:PROVIDER|BACKEND|LENGTH|LIMIT|MIN|MAX|COUNT|MODE|TYPE|METHOD|SCHEME|POLICY|FORMAT|ALGORITHM|ISSUER|REGION|VERSION"
+    r"|URL|URI|ENDPOINT|HOST|PORT|NAME|USER|USERNAME|FILE|PATH|DIR|STORE|MANAGER|ENABLED|REQUIRED|TTL|EXPIRY|TIMEOUT"
+    r"|DAYS|HOURS|MINUTES|SECONDS|(?:CACHE|PARTITION|FOREIGN|SORT|PUBLIC|PROJECT)_KEY)")
+
+
+def mask_credentials(text: str) -> str:
+    """*text* with the credentials in it masked, for the model to read. The file keeps them. Notes are prose, so
+    only recognisable shapes and ``NAME=value`` pairs count; an SSH user name and a phone number are facts.
+    Follows ``security.redact_secrets``. Twice, because the shared rules shorten some values further when they see
+    their own output, and an entry is compared with the form the model was shown."""
+    return _mask_credentials_once(_mask_credentials_once(text))
+
+
+def _mask_loose_pair(match: re.Match[str]) -> str:
+    from agent.redact import (  # health: allow PLC0415 -- agent.redact reads security.redact_secrets when first imported
+        _is_python_repr_secret_key, _mask_token_nonreusable, _should_redact_assignment)
+    from agent.redact_spaced_cfg import _is_code_expression  # health: allow PLC0415 -- used with agent.redact above
+    name, equals, quote, quoted, bare = match.groups()
+    if (_SETTING_NAME_RE.fullmatch(name) or not _is_python_repr_secret_key(name) or (bare and _is_code_expression(name, bare))
+            or not _should_redact_assignment(name, quoted or bare, check_keyword=True)):
+        return match[0]
+    return f"{name}{equals}{quote or ''}{_mask_token_nonreusable(quoted or bare)}{quote or ''}"
+
+
+def _mask_credentials_once(text: str) -> str:
+    from agent.redact import (  # health: allow PLC0415 -- agent.redact reads security.redact_secrets when first imported
+        _is_sensitive_url_param, _looks_like_opaque_credential, _mask_token_nonreusable, _redact_enabled,
+        _should_redact_assignment, redact_sensitive_text)
+    masked = redact_sensitive_text(text, file_read=True, keep_phone_numbers=True)
+    if not _redact_enabled():
+        return masked
+    masked = _URL_PARAM_RE.sub(
+        lambda m: f"{m[1]}***" if _is_sensitive_url_param(m[2]) and _looks_like_opaque_credential(m[3]) else m[0], masked)
+    users = [user for _, user in _SSH_USER_RE.findall(text)]
+    if len(users) == len(_SSH_USER_RE.findall(masked)):
+        names = iter(users)
+        masked = _SSH_USER_RE.sub(
+            # A login name can look random (``svc_build_2025``, a hosting app id); only a known token shape is hidden.
+            lambda m: f"{m[1]}{redact_sensitive_text(next(names), file_read=True)}@", masked)
+    masked = _ENV_PAIR_RE.sub(
+        lambda m: f"{m[1]}={m[2]}{_mask_token_nonreusable(m[3])}{m[2]}"
+        if not _SETTING_NAME_RE.fullmatch(m[1]) and _should_redact_assignment(m[1], m[3], check_keyword=True) else m[0], masked)
+    return _LOOSE_PAIR_RE.sub(_mask_loose_pair, masked)
+
+
+def mask_memory_reply(result: str) -> str:
+    """A memory tool reply (JSON) with every entry it quotes masked."""
+    def walk(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: walk(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        return mask_credentials(value) if isinstance(value, str) else value
+    try:
+        reply = json.loads(result)
+    except (TypeError, ValueError):
+        return mask_credentials(result) if isinstance(result, str) else result
+    masked = walk(reply)
+    return result if masked == reply else json.dumps(masked, ensure_ascii=False)
+
 
 
 # Why the last refusal/failure in this context happened, for the shared metric only (a closed name from
@@ -87,12 +159,15 @@ def _normalize_for_match(text: str) -> str:
 
 def _substring_matches(entries: list[str], old_text: str) -> list[int]:
     """Indices of entries containing *old_text*: byte-exact first, else typography-folded."""
-    if exact := [i for i, e in enumerate(entries) if old_text in e]:
+    # The model reads an entry with its credentials masked and quotes that form back, so both forms count.
+    shown = [mask_credentials(e) for e in entries]
+    if exact := [i for i, e in enumerate(entries) if old_text in e or old_text in shown[i]]:
         return exact
     needle = _normalize_for_match(old_text)
     if not any(c.isalnum() for c in needle):  # punctuation/space alone would select a whole entry
         return []
-    return [i for i, e in enumerate(entries) if needle in _normalize_for_match(e)]
+    return [i for i, e in enumerate(entries)
+            if needle in _normalize_for_match(e) or needle in _normalize_for_match(shown[i])]
 
 
 def _find_unique_match(entries: list[str], old_text: str) -> tuple[Optional[int], bool]:
@@ -102,7 +177,7 @@ def _find_unique_match(entries: list[str], old_text: str) -> tuple[Optional[int]
     entry stays addressable even when its full text is contained inside a
     longer sibling entry (remove('test') vs '...tests pass...'). Exact-duplicate
     matches are safe (first wins); distinct matches → ``(None, True)``."""
-    exact = [i for i, e in enumerate(entries) if e == old_text]
+    exact = [i for i, e in enumerate(entries) if e == old_text or mask_credentials(e) == old_text]
     matches = exact or _substring_matches(entries, old_text)
     if len({entries[i] for i in matches}) > 1:
         return None, True
@@ -118,10 +193,12 @@ def _no_match_error(entries: list[str], old_text: str, verb: str, **extra) -> di
     words = _words(old_text)
     scored = sorted(((len(words & _words(e)) / len(words), i) for i, e in enumerate(entries)) if words else [],
                     key=lambda p: (-p[0], p[1]))
-    closest = [entries[i] for score, i in scored[:3] if score >= 0.3]
+    closest = [mask_credentials(entries[i]) for score, i in scored[:3] if score >= 0.3]
     hint = (" old_text must come from ONE entry ('§' separates entries); use one op per entry."
             if "§" in old_text else "")
-    return _error(f"No entry matched '{old_text}'.{hint} Retry the {verb} with old_text copied verbatim "
+    if "current_entries" in extra:
+        extra = {**extra, "current_entries": [mask_credentials(e) for e in extra["current_entries"]]}
+    return _error(f"No entry matched '{mask_credentials(old_text)}'.{hint} Retry the {verb} with old_text copied verbatim "
                   f"from the intended entry" + (" (closest_entries below)." if closest else "."), "no_match",
                   **({"closest_entries": closest} if closest else {}), **extra)
 
@@ -146,10 +223,17 @@ def _span_occurrences(text: str, span: str) -> int:
 
 def _patch_entry(entry: str, old_text: str, new_text: str) -> tuple[Optional[str], str, str]:
     """``(patched entry, "", "none")``, or ``(None, error, failure class)`` when the span occurs more
-    than once in the entry, the edit changes nothing, or the patched entry fails the threat scan.
+    than once in the entry, covers a hidden credential, the edit changes nothing, or the patched entry
+    fails the threat scan.
     Single and batch patches both go through here, so they share one rule."""
     if (count := _span_occurrences(entry, old_text)) > 1:
         return None, _repeated_span_message(old_text, count), "ambiguous"
+    if not count and old_text in mask_credentials(entry):
+        return None, ("old_text covers a credential that is hidden here, so nothing was changed. "
+                      "Patch a smaller span that leaves it out."), "no_match"
+    if not count:
+        return None, ("No exact match for old_text in the selected entry. Copy the exact span from the "
+                      "current entry, including spaces, line breaks and punctuation, then retry."), "no_match"
     patched = entry.replace(old_text, new_text, 1)
     if patched == entry:
         return None, f"Patch is a no-op: '{old_text}' -> '{new_text}' leaves the entry unchanged.", "invalid_args"
@@ -232,9 +316,10 @@ class MemoryStore:
 
         def _sanitize(entry, filename):
             # Strict scope, same as writes; empty / already-blocked entries pass through.
+            # Credentials are masked in the snapshot only; the file and live lists keep them.
             findings = scan_for_threats(entry, scope="strict") if entry and not entry.startswith("[BLOCKED:") else None
             if not findings:
-                return entry
+                return mask_credentials(entry)
             logger.warning("Memory entry from %s blocked at load time: %s", filename, ", ".join(findings))
             return (f"[BLOCKED: {filename} entry contained threat pattern(s): {', '.join(findings)}. "
                     f"Removed from system prompt; use memory(action=remove, target='{_store_target(filename)}') "
@@ -327,7 +412,9 @@ class MemoryStore:
     def _failure_with_entries(self, target: str, message: str) -> dict[str, Any]:
         """Over-budget consolidation failure carrying the live entries so the model can consolidate."""
         return self._consolidation_failure(
-            _error(message, "over_budget", current_entries=self._entries_for(target), usage=self._usage(target)))
+            _error(message, "over_budget",
+                   current_entries=[mask_credentials(e) for e in self._entries_for(target)],
+                   usage=self._usage(target)))
 
     def _add_overflow(self, target: str, content: str, limit: int) -> dict[str, Any]:
         """A lone add over budget, legacy or one-item batch: the model has not consolidated yet,
@@ -483,8 +570,8 @@ class MemoryStore:
             return idx if idx is not None else _error(_stale_entry_message(matched_entry), "stale_entry")
         idx, ambiguous = _find_unique_match(entries, old_text)
         if ambiguous:
-            return _error(f"Multiple entries matched '{old_text}'. Be more specific.", "ambiguous",
-                          matches=[entries[i][:80] + ("..." if len(entries[i]) > 80 else "")
+            return _error(f"Multiple entries matched '{mask_credentials(old_text)}'. Be more specific.", "ambiguous",
+                          matches=[(shown := mask_credentials(entries[i]))[:80] + ("..." if len(shown) > 80 else "")
                                    for i in _substring_matches(entries, old_text)])
         if idx is None:
             return self._consolidation_failure(_no_match_error(entries, old_text, verb, current_entries=entries))

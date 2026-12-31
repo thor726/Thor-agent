@@ -163,7 +163,9 @@ def _memory(agent, args: dict, ctx: InlineToolContext) -> Any:
                 tool_call_id=ctx.tool_call_id,
             ),
         )
-    return result
+    from tools.memory_tool_store import mask_memory_reply
+
+    return mask_memory_reply(result)
 
 
 _read_preview = _callback_tool(
