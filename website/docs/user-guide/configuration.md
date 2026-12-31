@@ -3277,10 +3277,12 @@ Patterns are case-insensitive fnmatch globs and must be quoted in YAML (a bare l
 
 In unattended contexts — cron jobs, messaging platforms (Telegram, WhatsApp, Discord, Line, webhooks), and the API server — nobody is present to answer an approval prompt, so commands that write to a remote repository are refused unless permanently approved:
 
-- `gh pr merge`, `gh release create` / `delete` / `edit`, `gh api` writes (POST/PUT/PATCH/DELETE, GraphQL mutations)
+- `gh pr merge`, `gh release create` / `new` / `delete` / `delete-asset` / `edit`, `gh api` writes (POST/PUT/PATCH/DELETE, GraphQL mutations)
+- `gh repo delete` / `edit` / `archive` / `unarchive` / `rename`, `gh secret` and `gh variable` `set` / `delete`, `gh issue delete` / `transfer`
+- `gh workflow run`, and `gh run rerun` / `cancel` / `delete` (each group has its own allowlist key)
 - `git push` to `main` / `master`, `git push --all` / `--mirror` / `--branches`
 
-The refusal names the platform and tells the agent not to retry the operation by another route — leave the merge or push for the user. A command the detector cannot read through is treated as a write (fail-closed). Feature-branch pushes, reads (`gh pr view`, `gh release list`, `gh api` GETs), and local-only operations such as `git stash push` are unaffected.
+The refusal names the platform and tells the agent not to retry the operation by another route — leave it for the user. A command the detector cannot read through is treated as a write (fail-closed). Feature-branch pushes, reads (`gh pr view`, `gh release list`, `gh api` GETs), opening, reviewing, commenting on, editing and closing pull requests and issues, and local-only operations such as `git stash push` are unaffected. `gh repo sync --force` and `gh release upload --clobber` are not refused either: the rules for these subcommands do not read options.
 
 Attended turns — the interactive CLI/TUI/Desktop and your own `thor chat -q` — run the same commands as before. When contexts stack (for example a `-q` run launched by a cron turn), the first denial wins: a later unattended context is never waived by an earlier approval.
 
