@@ -77,6 +77,26 @@ def run_preflight_compression(
         v.action, v.result = action, result
         return v
 
+    # One-shot fit admission from overflow recovery: the rebuilt request already
+    # proved it fits the window, so the forced re-check admits the fully assembled
+    # request without a second summary spend. Consumed on sight either way — a
+    # stale admission must never admit a later, different request — and honoured
+    # only for the session it was granted to and only while the assembled request
+    # still fits. The same verdict covers a pass that already proved insufficient
+    # progress this turn: compressing again cannot help a request that fits.
+    _admitted_fit_session = getattr(agent, "_admitted_overflow_fit_session_id", None)
+    if _admitted_fit_session is not None:
+        agent._admitted_overflow_fit_session_id = None
+    _fit_admitted = (
+        _admitted_fit_session is not None
+        and _admitted_fit_session == getattr(agent, "session_id", None)
+    ) or v._preflight_compression_blocked
+    if (
+        provider_overflow_preflight and _fit_admitted
+        and request_exceeds_model_window(agent, request_pressure_tokens) is False
+    ):
+        return _done("fallthrough")
+
     def _exhausted_result() -> dict[str, Any]:
         return _provider_overflow_exhausted_result(
             agent, v.messages, v.conversation_history, v.api_call_count, request_pressure_tokens,

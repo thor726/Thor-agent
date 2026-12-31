@@ -410,12 +410,6 @@ def test_restored_history_shows_each_user_message_once(tmp_path):
         db.close()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a rebuilt request that fits the window after a large paste "
-           "still ends compression-exhausted (session reset) instead of "
-           "being sent",
-)
 def test_large_paste_that_fits_window_does_not_reset_session():
     """History is small; the paste itself is ~120k tokens against a 200k
     window (over the 100k threshold). Compression cannot shrink it, but
@@ -454,6 +448,33 @@ def test_large_paste_that_fits_window_does_not_reset_session():
     assert labels == ["overflow"]
     assert verdict.action == "break"  # restart and send the rebuilt request
     assert not (verdict.result or {}).get("compression_exhausted")
+
+
+def test_overflow_fit_admission_is_one_shot_and_session_bound():
+    """The admission overflow recovery grants is consumed by the forced
+    preflight re-check: the fitting request is sent without a second summary
+    pass, and neither a later request nor another session inherits it."""
+    labels: list = []
+    agent = _gate_agent(labels)
+    agent._admitted_overflow_fit_session_id = "s1"
+    verdict = _preflight(agent, pressure=120_000, provider_overflow=True)
+    assert verdict.action == "fallthrough"
+    assert labels == []  # admitted, not summarised again
+    assert agent._admitted_overflow_fit_session_id is None
+
+    # Consumed: the next over-threshold forced preflight compresses as usual.
+    verdict = _preflight(agent, pressure=120_000, provider_overflow=True)
+    assert verdict.action == "continue"
+    assert labels == ["pre_api"]
+
+    # Another session's admission never admits this session's request.
+    labels = []
+    agent = _gate_agent(labels)
+    agent._admitted_overflow_fit_session_id = "other-session"
+    verdict = _preflight(agent, pressure=120_000, provider_overflow=True)
+    assert verdict.action == "continue"
+    assert labels == ["pre_api"]
+    assert agent._admitted_overflow_fit_session_id is None
 
 
 class _ThinkingStore:

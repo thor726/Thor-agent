@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 from agent.conversation_compression import (
     COMPRESSION_RETRY_MESSAGES_STATUS_TEMPLATE, COMPRESSION_RETRY_TOKENS_STATUS_TEMPLATE,
     COMPRESSION_RETRY_TOO_LARGE_STATUS_TEMPLATE, compression_blocked_transiently,
-    compression_skipped_due_to_lock, context_compression_timed_out,
+    compression_skipped_due_to_lock, context_compression_timed_out, request_exceeds_model_window,
 )
 from agent.conversation_compression_image_shrink import (
     apply_cached_image_shrinks, compute_payload_image_target_bytes,
@@ -616,6 +616,33 @@ def _recover_context_length(st: _Recovery, _retry: TurnRetryState, error_msg: st
     if deferred is not None:
         return deferred
     st.approx_tokens = new_tokens
+    # A rebuilt request that fits the window (plus the output reservation) is sent even
+    # when compression could not shrink it and it sits over the compaction threshold: a
+    # large paste that fits is not evidence the session is incompressible, and ending
+    # compression-exhausted here would auto-reset a healthy chat. The admission is
+    # one-shot and session-bound: the forced preflight re-check measures the fully
+    # assembled request and admits it without paying for a second summary pass, or
+    # falls back to the normal fail-closed path when the assembled shape does not fit.
+    from agent.model_metadata import estimate_request_tokens_rough
+
+    try:
+        rebuilt_tokens = estimate_request_tokens_rough(
+            st.messages,
+            system_prompt=st.active_system_prompt if isinstance(st.active_system_prompt, str) else "",
+            tools=getattr(agent, "tools", None) or None,
+        )
+    except Exception:
+        rebuilt_tokens = None
+    if request_exceeds_model_window(agent, rebuilt_tokens) is False:
+        stopped = restart_after_compression(
+            agent, _retry, messages=st.messages, conversation_history=st.conversation_history,
+            api_call_count=st.api_call_count,
+        )
+        if stopped is not None:
+            return st.done("return", stopped)
+        agent._admitted_overflow_fit_session_id = getattr(agent, "session_id", None)
+        st.provider_overflow_recovery_pending = True
+        return st.done("break")
     if shrank or (new_ctx and new_ctx < old_ctx):
         stopped = restart_after_compression(
             agent, _retry, messages=st.messages, conversation_history=st.conversation_history,
