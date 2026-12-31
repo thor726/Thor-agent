@@ -257,6 +257,12 @@ Restore just one file from a checkpoint without affecting the rest of the direct
 /rollback 1 src/broken_file.py
 ```
 
+## One File's Version History
+
+In Desktop, turn on checkpoints before starting work (see the configuration above). To recover one file without undoing the conversation or touching other files, open **Version history** on the file in Desktop; you can also open it from the changed-files card in chat. Pick a saved version by time to preview it or compare its text with the file on disk. Checkpoints that didn't change the file don't add another row. For example, if you edited a proposal and a spreadsheet together, you can restore the earlier proposal and keep the new spreadsheet. Review the selected version before confirming: the current file is backed up into a checkpoint first, so the restore itself can be undone. If the file has changed since you compared it, the restore is refused — refresh and compare again.
+
+History uses the same checkpoints as `/rollback`. It belongs to the project folder on the machine running the session, not just to the current chat. The time shown is when Thor saved the snapshot, not necessarily when someone last edited the file. Enabling checkpoints now won't recover earlier changes. Open the folder that owns the checkpoint or a parent project containing it. If a nested project has its own checkpoints, Thor looks there first; it never restores from outside the conversation's folder. Only existing regular files in that folder are supported, not symlinks, deleted files or files in a sandbox. Excluded files and pruned snapshots don't appear. A file can have versions even when its format or size prevents a preview.
+
 ## Safety and Performance Guards
 
 ### Nested Git repositories
