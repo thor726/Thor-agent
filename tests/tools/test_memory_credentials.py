@@ -9,7 +9,7 @@ import pytest
 
 from agent import redact
 from agent.inline_tool_executors import _memory
-from tools.memory_tool import memory_tool
+from tools.memory_tool import apply_memory_pending, memory_tool
 from tools.memory_tool_store import MemoryStore, mask_credentials, mask_memory_reply
 
 SECRET = "Zq9Xw7Lk2Vb8Nm4Rt6Yp"
@@ -134,6 +134,7 @@ def test_a_quoted_or_spaced_credential_assignment_is_masked(store, pair, value):
     assert store.add("memory", entry)["success"]
     shown = _shown(store)
     assert value not in shown and shown.endswith(", port 5432")
+    assert _ask(store, {"action": "patch", "old_text": shown, "content": "Staging uses SSO"})["success"]
 
 
 @pytest.mark.parametrize("note", [
@@ -145,3 +146,220 @@ def test_a_quoted_or_spaced_credential_assignment_is_masked(store, pair, value):
     'Bob said "correct horse battery staple" is a joke'])
 def test_prose_and_settings_around_an_equals_sign_stay_readable(note):
     assert mask_credentials(note) == note
+
+
+@pytest.mark.parametrize("entry", HIDDEN)
+@pytest.mark.parametrize("route", ["add", "one batch", "remove then add"])
+def test_text_copied_from_the_prompt_is_not_saved_with_its_mask(store, tmp_path, entry, route):
+    assert _ask(store, {"action": "add", "content": entry})["success"]
+    masked = _shown(store)
+    assert _ask(store, {"action": "add", "content": "Likes tea"})["success"]
+    remove, add = {"action": "remove", "old_text": masked}, {"action": "add", "content": f"{masked} (moved)"}
+    if route == "remove then add":
+        assert _ask(store, remove)["success"]
+    reply = _ask(store, *([remove, add] if route == "one batch" else [add]))
+    assert not reply["success"] and "real value" in reply["error"]
+    saved = (tmp_path / "MEMORY.md").read_text(encoding="utf-8")
+    assert saved == ("Likes tea" if route == "remove then add" else f"{entry}\n§\nLikes tea")
+
+
+def test_a_patch_never_writes_a_mask_and_a_hidden_span_is_not_advised_to_be_added_again(store, tmp_path):
+    entry = HIDDEN[0]
+    assert _ask(store, {"action": "add", "content": entry})["success"]
+    reply = _ask(store, {"action": "patch", "old_text": "port 5432", "content": "DB_PASSWORD=«redacted-secret», port 5432"})
+    assert not reply["success"]
+    reply = _ask(store, {"action": "patch", "old_text": "=«redacted-secret», port 5432", "content": ", port 5433"})
+    assert not reply["success"] and "add it again" not in reply["error"]
+    assert (tmp_path / "MEMORY.md").read_text(encoding="utf-8") == entry
+    assert _ask(store, {"action": "patch", "old_text": "port 5432", "content": "port 5433"})["success"]
+    assert (tmp_path / "MEMORY.md").read_text(encoding="utf-8") == entry.replace("5432", "5433")
+
+
+def test_a_mask_the_user_wrote_is_an_ordinary_fact_beside_a_real_credential(store):
+    assert _ask(store, {"action": "add", "content": HIDDEN[1]})["success"]
+    assert _ask(store, {"action": "add", "content": FACTS[0]})["success"]
+    assert _ask(store, {"action": "patch", "old_text": "Build host", "content": "CI host"})["success"]
+    assert store._entries_for("memory") == [HIDDEN[1], FACTS[0].replace("Build", "CI")]
+
+
+@pytest.mark.parametrize("entry", HIDDEN)
+@pytest.mark.parametrize("batch", [False, True])
+def test_quoting_the_whole_masked_entry_replaces_it(store, entry, batch):
+    assert _ask(store, {"action": "add", "content": entry})["success"]
+    masked = _shown(store)
+    patch = {"action": "patch", "old_text": masked, "content": "Staging uses SSO"}
+    refused = _ask(store, {**patch, "content": f"{masked}, moved"})
+    assert not refused["success"] and store._entries_for("memory") == [entry]
+    prompt = store.format_for_system_prompt("memory")
+    reply = _ask(store, *([patch, {"action": "add", "content": "Likes tea"}][:1 + batch]))
+    assert reply["success"] and store._entries_for("memory") == ["Staging uses SSO", "Likes tea"][:1 + batch]
+    # The prompt keeps its bytes for the whole chat (frozen snapshot).
+    assert store.format_for_system_prompt("memory") == prompt
+
+
+def test_a_masked_form_two_entries_share_replaces_neither(store):
+    entries = [f"Staging DB_PASSWORD={SECRET}{n}, port 5432" for n in "12"]
+    for entry in entries:
+        assert _ask(store, {"action": "add", "content": entry})["success"]
+    assert not _ask(store, {"action": "patch", "old_text": _shown(store), "content": "Staging uses SSO"})["success"]
+    assert store._entries_for("memory") == entries
+
+
+@pytest.mark.parametrize("action", ["patch", "remove"])
+def test_literal_and_generated_masks_share_one_selector(store, tmp_path, action):
+    literal = "Service https://user:***@host.example.com/x"
+    entries = [literal, HIDDEN[1]]
+    path = tmp_path / "MEMORY.md"
+    path.write_text("\n§\n".join(entries), encoding="utf-8")
+    assert mask_credentials(entries[1]) == literal
+    store.load_from_disk()
+    op = {"action": action, "old_text": literal}
+    if action == "patch":
+        op["content"] = "Service uses SSO"
+    assert not _ask(store, op)["success"]
+    assert path.read_text(encoding="utf-8") == "\n§\n".join(entries)
+
+
+def test_a_staged_replacement_by_masked_form_applies_to_the_reviewed_entry(store):
+    assert _ask(store, {"action": "add", "content": HIDDEN[0]})["success"]
+    op = {"action": "patch", "old_text": _shown(store), "content": "Staging uses SSO", "matched_entry": HIDDEN[0]}
+    # The pending review shows the user the text that will be saved, unmasked.
+    from thor_cli.write_approval_commands import _matched_entries
+    assert HIDDEN[0] in _matched_entries({"action": "batch", "operations": [op]})[0]
+    assert apply_memory_pending({"action": "batch", "target": "memory", "operations": [op]}, store)["success"]
+    assert store._entries_for("memory") == ["Staging uses SSO"]
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_full_remove_and_add_after_lowering_the_limit(store, tmp_path, monkeypatch, masked):
+    monkeypatch.setattr(redact, "_REDACT_ENABLED", masked)
+    entry = HIDDEN[0]
+    assert store.add("memory", entry)["success"]
+    store.memory_char_limit = 24
+    shown = _shown(store)
+    assert (shown != entry) == masked
+    add = {"action": "add", "content": "Staging uses SSO"}
+    assert not _ask(store, {"action": "remove", "old_text": "Staging"}, add)["success"]
+    reply = store.apply_batch("memory", [{"action": "remove", "old_text": shown}, add])
+    assert reply["success"]
+    assert store._entries_for("memory") == [add["content"]]
+    assert (tmp_path / reply["drift_backup"]).read_text(encoding="utf-8") == entry
+
+
+@pytest.mark.parametrize("route", ["patch", "remove-add", "add-remove"])
+def test_rewording_a_service_note_does_not_save_the_placeholder(store, tmp_path, route):
+    entry = HIDDEN[1]
+    assert store.add("memory", entry)["success"]
+    shown = _shown(store)
+    assert "***" in shown
+    content = "Service host.example.com, user user, password ***"
+    remove = {"action": "remove", "old_text": shown}
+    add = {"action": "add", "content": content}
+    ops = {"patch": [{**remove, **add, "action": "patch"}],
+           "remove-add": [remove, add], "add-remove": [add, remove]}
+    assert not _ask(store, *ops[route])["success"]
+    assert (tmp_path / "MEMORY.md").read_text(encoding="utf-8") == entry
+
+
+@pytest.mark.parametrize("old,new", [("Service", "***Production*** Service"),
+                                     ("host.example.com/x", "host.example.com/x (***new***)")])
+@pytest.mark.parametrize("batch", [False, True])
+def test_stars_beside_a_password_that_survives_are_ordinary_text(store, old, new, batch):
+    entry = HIDDEN[1]
+    assert store.add("memory", entry)["success"]
+    more = [{"action": "add", "content": "Titles use ***bold italic*** text"}] if batch else []
+    assert _ask(store, {"action": "patch", "old_text": old, "content": new}, *more)["success"]
+    assert store._entries_for("memory") == [entry.replace(old, new), *(op["content"] for op in more)]
+
+
+def test_a_dropped_password_is_not_taken_for_a_word_that_stays(store):
+    entry = "Staging db postgres://pgadmin:pgadmin@db.example.com/main"
+    assert store.add("memory", entry)["success"]
+    assert mask_credentials(entry) != entry
+    reply = _ask(store, {"action": "patch", "old_text": mask_credentials(entry), "content": "DB login pgadmin / ***"})
+    assert not reply["success"] and store._entries_for("memory") == [entry]
+
+
+LOGIN = f"https://user:{SECRET}@host.example/x"
+
+
+@pytest.mark.parametrize("entry,new", [
+    (f"Service {LOGIN} (***old***)", "Service host.example/x, password ***"),
+    (f"Rated *** hotel, login {LOGIN}", "Rated *** hotel, password ***"),
+    (f"Staging DB_PASSWORD={SECRET}, port 5432", "Staging password ***"),
+    (f"Service {LOGIN}", "Service uses ***SSO***")])
+@pytest.mark.parametrize("route", ["patch", "remove and add"])
+def test_a_dropped_credential_leaves_no_new_mask_behind(store, entry, new, route):
+    for content in (entry, "Likes tea"):
+        assert store.add("memory", content)["success"]
+    shown = mask_credentials(entry)
+    operations = [{"action": "patch", "old_text": shown, "content": new}] if route == "patch" else [
+        {"action": "remove", "old_text": shown}, {"action": "add", "content": new}]
+    assert not _ask(store, *operations)["success"] and store._entries_for("memory") == [entry, "Likes tea"]
+
+
+def test_stars_the_note_already_had_stay_when_its_credential_is_dropped(store):
+    entry = f"Service {LOGIN} (***old***)"
+    assert store.add("memory", entry)["success"]
+    patch = {"action": "patch", "old_text": mask_credentials(entry), "content": "Service uses SSO (***old***)"}
+    assert _ask(store, patch)["success"]
+    assert store._entries_for("memory") == ["Service uses SSO (***old***)"]
+
+
+def _look_alikes(store, tmp_path, count, *others):
+    """*count* saved credentials with the same wording, and the one text the model sees for all of them."""
+    entries = [f"Deploy key ghp_{SECRET}{n}" for n in range(count)]
+    (tmp_path / "MEMORY.md").write_text("\n§\n".join([*entries, *others]), encoding="utf-8")
+    masked = _shown(store)
+    assert {mask_credentials(entry) for entry in entries} == {masked}
+    return entries, {"action": "remove", "old_text": masked}
+
+
+@pytest.mark.parametrize("others", [(), ("Likes tea",), ("Likes tea", "literal copy")])
+def test_as_many_removes_as_look_alikes_delete_exactly_those(store, tmp_path, others):
+    _, remove = _look_alikes(store, tmp_path, 2)
+    kept = [f"{remove['old_text']} (note)" if other == "literal copy" else other for other in others]
+    _look_alikes(store, tmp_path, 2, *kept)
+    reply = _ask(store, remove, remove)
+    assert reply["success"] and store._entries_for("memory") == kept
+    assert (tmp_path / "MEMORY.md").read_text(encoding="utf-8") == "\n§\n".join(kept)
+
+
+@pytest.mark.parametrize("saved,sent", [(2, 1), (2, 3), (3, 2), (1, 2)])
+def test_any_other_number_of_removes_changes_nothing_and_says_how_many_look_the_same(store, tmp_path, saved, sent):
+    _, remove = _look_alikes(store, tmp_path, saved)
+    # The longer note contains the same text: a spare remove must not fall through to it.
+    _look_alikes(store, tmp_path, saved, f"{remove['old_text']} (note)", "Likes tea")
+    before = (tmp_path / "MEMORY.md").read_bytes()
+    reply = _ask(store, *[remove] * sent)
+    assert not reply["success"] and (tmp_path / "MEMORY.md").read_bytes() == before
+    assert f"{saved} saved entr" in reply["error"] and f"exactly {saved} identical" in reply["error"]
+    assert "memory file" in reply["error"] and "more specific" not in reply["error"]
+
+
+@pytest.mark.parametrize("action", ["remove", "patch"])
+def test_one_edit_of_a_shared_masked_form_is_refused_with_the_way_out(store, tmp_path, action):
+    entries, remove = _look_alikes(store, tmp_path, 2)
+    op = {**remove, "action": action, **({"content": "Uses SSO"} if action == "patch" else {})}
+    for reply in (_ask(store, op), json.loads(memory_tool(**op, store=store))):
+        assert not reply["success"] and "exactly 2 identical" in reply["error"]
+    assert store._entries_for("memory") == entries
+    # The real text still selects its own entry.
+    assert json.loads(memory_tool("remove", old_text=entries[1], store=store))["success"]
+    assert store._entries_for("memory") == entries[:1]
+
+
+@pytest.mark.parametrize("alone", [False, True])
+def test_a_staged_delete_of_look_alikes_removes_only_the_reviewed_ones(store, tmp_path, monkeypatch, alone):
+    from tools import write_approval as wa
+    monkeypatch.setattr("tools.skill_provenance.is_unattended_review", lambda: True)
+    staged = []
+    monkeypatch.setattr(wa, "stage_write", lambda kind, payload, **kw: staged.append(payload) or {"id": "1"})
+    entries, remove = _look_alikes(store, tmp_path, 2)
+    assert not _ask(store, remove)["success"] and not staged
+    assert _ask(store, remove, remove)["staged"] and store._entries_for("memory") == entries
+    assert [op["matched_entry"] for op in staged[0]["operations"]] == entries
+    later = [] if alone else [f"Deploy key ghp_{SECRET}9"]
+    (tmp_path / "MEMORY.md").write_text("\n§\n".join([*later, *entries]), encoding="utf-8")
+    assert apply_memory_pending(staged[0], store)["success"]
+    assert store._entries_for("memory") == later

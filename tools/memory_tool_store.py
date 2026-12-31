@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import time
+from collections import Counter
 from contextlib import contextmanager, suppress
 from contextvars import ContextVar
 from pathlib import Path
@@ -85,6 +86,74 @@ def _mask_credentials_once(text: str) -> str:
         lambda m: f"{m[1]}={m[2]}{_mask_token_nonreusable(m[3])}{m[2]}"
         if not _SETTING_NAME_RE.fullmatch(m[1]) and _should_redact_assignment(m[1], m[3], check_keyword=True) else m[0], masked)
     return _LOOSE_PAIR_RE.sub(_mask_loose_pair, masked)
+
+_MASK_RE = re.compile(r"«redacted(?::\*{3}|[^»\s]*»)|\[REDACTED PRIVATE KEY\]|(?<!\*)\*{3}(?!\*)|[\w-]{6}\.[.][.][\w-]{4}")
+_WORD_RE = re.compile(r"(?:\[REDACTED PRIVATE KEY\]|\S)+")
+_MASK_LABEL_RE = re.compile(r"[\w.%-]*\W{0,3}$")
+
+
+def _masks(text: str) -> Counter[str]:
+    """The masks in *text*. A bare ``***`` is also ordinary text, so it counts with the name before it (``user:***``)."""
+    masks: Counter[str] = Counter()
+    for match in _MASK_RE.finditer(text):
+        label = _MASK_LABEL_RE.search(text[max(0, match.start() - 40):match.start()]) if match[0] == "***" else None
+        masks[(label[0] if label else "") + match[0]] += 1
+    return masks
+
+
+def _hidden_masks(entry: str) -> set[str]:
+    """The masks the model sees in *entry* that stand for a real value in it."""
+    shown = mask_credentials(entry)
+    return set() if shown == entry else set(_masks(shown) - _masks(entry))
+
+
+def _masked_words(entries: set[str]) -> Counter[str]:
+    """Each mask-shaped piece in *entries* with the text around it up to a space, such as ``(***old***)``."""
+    return Counter(word for entry in entries for word in _WORD_RE.findall(entry) if _MASK_RE.search(word))
+
+
+def _hidden_values(entries: set[str]) -> Counter[str]:
+    """The real values in *entries* that the model sees as a mask, found by the text around each mask."""
+    values: Counter[str] = Counter()
+    for entry in entries:
+        shown = mask_credentials(entry)
+        masks = [] if shown == entry else list(_MASK_RE.finditer(shown))
+        at = masks[0].start() if masks else 0
+        for mask, following in zip(masks, [*masks[1:], None]):
+            text = shown[mask.end():following.start() if following else None]
+            end = entry.find(text, at + 1) if following else len(entry) - len(text)
+            value = entry[at:end if end > at else None]
+            if value != mask[0]:
+                values[value] += 1
+            at += len(value) + len(text)
+    return values
+
+
+def _lost_value(before: list[str], after: list[str]) -> bool:
+    """A hidden value is gone and the new text has a mask-shaped piece that the old text did not have, so it was copied
+    from what the model saw. While every value is still there, stars are ordinary text. Consolidation can move a value
+    to a different label, in either operation order."""
+    removed, added = set(before) - set(after), set(after) - set(before)
+    if not _masked_words(added) - _masked_words(removed):
+        return False
+    old, new, still_hidden = "\n".join(before), "\n".join(after), _hidden_values(added)
+    # The count tells a dropped password from the same word elsewhere (``admin:admin@``).
+    return any(still_hidden[value] < count and new.count(value) < old.count(value)
+               for value, count in _hidden_values(removed).items())
+
+
+def _mask_error(new: str, old: str, hidden: set[str]) -> Optional[str]:
+    """Why *new* cannot be saved in place of *old* ("" for an add): it holds a mask that the model was shown instead of a
+    real value. A mask the user wrote, or one already saved in *old*, is ordinary text."""
+    from agent.redact import _redact_enabled  # health: allow PLC0415 -- agent.redact reads security.redact_secrets when first imported
+    copied = next((m for m in _masks(new) - _masks(old) if m in hidden or m.startswith("«redacted")), None)
+    if copied is None and old and _lost_value([old], [new]):
+        copied = "***"
+    if copied is None or not _redact_enabled():
+        return None
+    return (f"The new text contains '{copied}', which stands for a hidden credential and is not its real value, so nothing "
+            "was changed. To keep the saved credential, patch a smaller span that leaves it out. To store another one, "
+            "write its real value; otherwise leave it out of the text.")
 
 
 def mask_memory_reply(result: str) -> str:
@@ -170,6 +239,24 @@ def _substring_matches(entries: list[str], old_text: str) -> list[int]:
             if needle in _normalize_for_match(e) or needle in _normalize_for_match(shown[i])]
 
 
+def _whole_matches(entries: list[str], old_text: str) -> list[int]:
+    """Indices of entries that *old_text* quotes in full, as saved or as the model reads them."""
+    return [i for i, e in enumerate(entries) if e == old_text or mask_credentials(e) == old_text]
+
+
+def _look_alike_error(entries: list[str], old_text: str, removes: int = 1) -> Optional[str]:
+    """Why an edit quoting a masked entry in full is refused, or None. Entries that differ only in a hidden value look
+    the same to the model, so it deletes them together: *removes* identical removes must cover every one of them."""
+    same = {entries[i] for i in _whole_matches(entries, old_text)}
+    if same <= {old_text} or len(same) == removes:
+        return None
+    count = len(same)
+    return (f"{count} saved {'entry looks' if count == 1 else 'entries look'} exactly like old_text once credentials are hidden, "
+            f"so nothing was changed. To delete {'it' if count == 1 else 'all of them'}, send one batch with exactly {count} identical "
+            f"{'remove' if count == 1 else 'removes'} of that text. To change or keep only some, the user can tell them apart by "
+            "editing the memory file.")
+
+
 def _find_unique_match(entries: list[str], old_text: str) -> tuple[Optional[int], bool]:
     """``(index, ambiguous)`` for entries matching *old_text*. A whole-entry
     EXACT match (``old_text == entry``) takes absolute priority — substring
@@ -177,8 +264,7 @@ def _find_unique_match(entries: list[str], old_text: str) -> tuple[Optional[int]
     entry stays addressable even when its full text is contained inside a
     longer sibling entry (remove('test') vs '...tests pass...'). Exact-duplicate
     matches are safe (first wins); distinct matches → ``(None, True)``."""
-    exact = [i for i, e in enumerate(entries) if e == old_text or mask_credentials(e) == old_text]
-    matches = exact or _substring_matches(entries, old_text)
+    matches = _whole_matches(entries, old_text) or _substring_matches(entries, old_text)
     if len({entries[i] for i in matches}) > 1:
         return None, True
     return (matches[0] if matches else None), False
@@ -221,22 +307,31 @@ def _span_occurrences(text: str, span: str) -> int:
     return sum(text.startswith(span, i) for i in range(len(text) - len(span) + 1))
 
 
-def _patch_entry(entry: str, old_text: str, new_text: str) -> tuple[Optional[str], str, str]:
+def _quotes_masked_entry(entry: str, old_text: str) -> bool:
+    """*old_text* is all of *entry* as the model reads it, credentials masked: the patch replaces the whole entry."""
+    return bool(entry) and old_text.strip() == mask_credentials(entry)
+
+
+def _patch_entry(entry: str, old_text: str, new_text: str, *, hidden: set[str]) -> tuple[Optional[str], str, str]:
     """``(patched entry, "", "none")``, or ``(None, error, failure class)`` when the span occurs more
-    than once in the entry, covers a hidden credential, the edit changes nothing, or the patched entry
-    fails the threat scan.
+    than once in the entry, covers a hidden credential, the edit changes nothing, it would save a mask,
+    or the patched entry fails the threat scan.
     Single and batch patches both go through here, so they share one rule."""
     if (count := _span_occurrences(entry, old_text)) > 1:
         return None, _repeated_span_message(old_text, count), "ambiguous"
-    if not count and old_text in mask_credentials(entry):
+    whole = not count and _quotes_masked_entry(entry, old_text)
+    if not count and not whole and old_text in mask_credentials(entry):
         return None, ("old_text covers a credential that is hidden here, so nothing was changed. "
-                      "Patch a smaller span that leaves it out."), "no_match"
-    if not count:
+                      "Patch a smaller span that leaves it out, or set old_text to the whole entry as shown to "
+                      "replace all of it with text that has no hidden value."), "no_match"
+    if not count and not whole:
         return None, ("No exact match for old_text in the selected entry. Copy the exact span from the "
                       "current entry, including spaces, line breaks and punctuation, then retry."), "no_match"
-    patched = entry.replace(old_text, new_text, 1)
+    patched = new_text if whole else entry.replace(old_text, new_text, 1)
     if patched == entry:
         return None, f"Patch is a no-op: '{old_text}' -> '{new_text}' leaves the entry unchanged.", "invalid_args"
+    if mask_error := _mask_error(patched, entry, hidden):
+        return None, mask_error, "invalid_args"
     if scan_error := _scan_memory_content(patched):
         return None, scan_error, "scan_blocked"
     return patched, "", "none"
@@ -277,6 +372,7 @@ class MemoryStore:
         self.memory_enabled, self.user_profile_enabled = memory_enabled, user_profile_enabled
         self._system_prompt_snapshot: dict[str, str] = {"memory": "", "user": ""}
         self._consolidation_failures = 0  # per turn; reset by reset_consolidation_failures()
+        self._hidden: set[str] = set()  # masks shown for real values, kept after their entry is gone: the model still has them
 
     # Per-turn counter of failed at-capacity consolidation attempts; reset at each turn boundary by
     # reset_consolidation_failures() (#42405).
@@ -395,6 +491,7 @@ class MemoryStore:
 
     def _set_entries(self, target: str, entries: list[str]):
         setattr(self, "user_entries" if target == "user" else "memory_entries", entries)
+        self._hidden.update(*map(_hidden_masks, entries))
 
     def _char_count(self, target: str) -> int:
         return len(ENTRY_DELIMITER.join(self._entries_for(target)))
@@ -468,12 +565,23 @@ class MemoryStore:
                     return _drift_error(path, self._drift_backup(target, raw))
                 return result
             extra_fields = dict(result[2]) if len(result) > 2 else {}
+            quoted_dropped = extra_fields.pop("_quoted_dropped", [])
             # An oversized entry is either free text appended without a delimiter or an entry written before the limit was lowered. Pruning is the way
             # back under a lowered limit, so a write that only deletes entries proceeds; one that
             # drops an oversized entry keeps the snapshot first, as it may hold appended text.
             if oversized:
                 if not set(result[0]) <= set(before):
-                    return _drift_error(path, self._drift_backup(target, raw))
+                    # Quoting the oversized entry in full -- as shown, credentials masked -- is a
+                    # deliberate replacement of exactly that entry, not a flush of glued free text:
+                    # keep the snapshot, then let the replacement through.
+                    limit = self._char_limit(target)
+                    dropped_oversized = [e for e in before if len(e) > limit and e not in result[0]]
+                    if not dropped_oversized or not all(e in quoted_dropped for e in dropped_oversized):
+                        return _drift_error(path, self._drift_backup(target, raw))
+                    bak = self._drift_backup(target, raw)
+                    if bak.endswith(_BACKUP_FAILED):
+                        return _drift_error(path, bak)
+                    extra_fields["drift_backup"] = bak
                 limit = self._char_limit(target)
                 if any(len(e) > limit for e in before if e not in result[0]):
                     bak = self._drift_backup(target, raw)
@@ -498,6 +606,8 @@ class MemoryStore:
         def _add(entries, limit):
             if content in entries:
                 return self._success_response(target, "Entry already exists (no duplicate added).")
+            if mask_error := _mask_error(content, "", self._hidden):
+                return _error(mask_error, "invalid_args")
             if len(ENTRY_DELIMITER.join(entries + [content])) > limit:
                 return self._add_overflow(target, content, limit)
             return entries + [content], "Entry added."
@@ -540,7 +650,7 @@ class MemoryStore:
             if isinstance(idx, dict):
                 return idx
             before = entries[idx]
-            after, message, failure_class = _patch_entry(before, old_text, new_text)
+            after, message, failure_class = _patch_entry(before, old_text, new_text, hidden=self._hidden)
             if after is None:
                 return _error(message, failure_class)
             patched = entries[:idx] + [after] + entries[idx + 1:]
@@ -568,6 +678,8 @@ class MemoryStore:
         if matched_entry is not None:
             idx = _pinned_index(entries, matched_entry)
             return idx if idx is not None else _error(_stale_entry_message(matched_entry), "stale_entry")
+        if look_alike := _look_alike_error(entries, old_text):
+            return _error(look_alike, "ambiguous")
         idx, ambiguous = _find_unique_match(entries, old_text)
         if ambiguous:
             return _error(f"Multiple entries matched '{mask_credentials(old_text)}'. Be more specific.", "ambiguous",
@@ -592,6 +704,8 @@ class MemoryStore:
             idx = self._locate(entries, old_text, "replace" if new_content else "remove", matched_entry)
             if isinstance(idx, dict):
                 return idx
+            if new_content is not None and (mask_error := _mask_error(new_content, entries[idx], self._hidden)):
+                return _error(mask_error, "invalid_args")
             replaced = entries[:idx] + ([] if new_content is None else [new_content]) + entries[idx + 1:]
             if new_content is None:
                 return replaced, "Entry removed.", {"removed_entry": entries[idx]}
@@ -606,18 +720,22 @@ class MemoryStore:
 
     @staticmethod
     def _apply_batch_op(working: list[str], act: str, content: str, old_text: str, pos: str,
-                        matched_entry: Optional[str] = None) -> tuple[Optional[str], Any, str, Optional[str]]:
+                        matched_entry: Optional[str] = None, *, hidden: set[str],
+                        removes: int = 1) -> tuple[Optional[str], Any, str, Optional[str]]:
         """Apply one batch op to *working*; return ``(error message, previous content, failure class,
         patched entry)`` — on a zero-match error the second value is that op's ``closest_entries``
         instead, and the fourth is the entry a patch produced (None for every other op).
         Previous content is captured before each replace/remove, under the store lock.
         It is published only after the entire batch has been validated and persisted.
         A staged op's *matched_entry* selects exactly that entry, as in ``_locate``.
+        *removes* counts this remove and the identical ones after it, which may delete look-alike entries together.
         """
         if act == "add":
             if not content:
                 return f"{pos}: content is required.", None, "missing_content", None
             if content not in working:  # idempotent -- skip duplicate, don't fail the batch
+                if mask_error := _mask_error(content, "", hidden):
+                    return f"{pos}: {mask_error}", None, "invalid_args", None
                 working.append(content)
             return None, None, "none", None
         if act not in ("replace", "remove", "patch"):
@@ -634,6 +752,10 @@ class MemoryStore:
             idx = _pinned_index(working, matched_entry)
             if idx is None:
                 return f"{pos}: {_stale_entry_message(matched_entry)}", None, "stale_entry", None
+        elif look_alike := _look_alike_error(working, old_text, removes):
+            return f"{pos}: {look_alike}", None, "ambiguous", None
+        elif removes > 1 and (same := _whole_matches(working, old_text)):
+            idx = same[0]
         else:
             idx, ambiguous = _find_unique_match(working, old_text)
             if ambiguous:
@@ -644,9 +766,11 @@ class MemoryStore:
                 return f"{pos}: {miss['error']}", miss.get("closest_entries"), "no_match", None
         previous_content = working[idx]
         if act != "patch":
+            if act == "replace" and (mask_error := _mask_error(content, previous_content, hidden)):
+                return f"{pos}: {mask_error}", None, "invalid_args", None
             working[idx:idx + 1] = [content] if act == "replace" else []
             return None, previous_content, "none", None
-        patched, message, failure_class = _patch_entry(previous_content, old_text, content)
+        patched, message, failure_class = _patch_entry(previous_content, old_text, content, hidden=hidden)
         if patched is None:
             return f"{pos}: {message}", None, failure_class, None
         working[idx:idx + 1] = [patched]
@@ -683,20 +807,31 @@ class MemoryStore:
             working = list(entries)  # only committed if the whole batch validates
             matched = []  # per op, the entry a replace/patch/remove selected (None for add)
             produced = {}  # 1-based op index -> the entry a patch produced
+            dropped = []  # entries a remove quoted in full, as saved or as shown masked
             for i, op in enumerate(ops):
                 act = op.get("action")
                 content, old_text = op.get("content") or op.get("new_text") or "", op.get("old_text") or ""
                 if act != "patch":  # whole-entry actions; a patch span keeps its whitespace
                     content, old_text = content.strip(), old_text.strip()
+                identical = [o for o in ops[i:] if act == "remove" == o.get("action") and not o.get("matched_entry")
+                             and (o.get("old_text") or "").strip() == old_text]
                 msg, previous_content, failure_class, after = self._apply_batch_op(
                     working, act, content, old_text, f"Operation {i + 1} ({act or 'unknown'})",
-                    op.get("matched_entry"))
+                    op.get("matched_entry"), hidden=self._hidden, removes=len(identical) or 1)
                 if msg:  # a failed op's second value is its closest_entries (or None)
                     return self._batch_failure(target, msg, failure_class, closest_entries=previous_content)
                 matched.append(previous_content)
+                if act == "remove" and previous_content is not None and (
+                        previous_content in (old_text, op.get("matched_entry"))
+                        or _quotes_masked_entry(previous_content, old_text)):
+                    dropped.append(previous_content)
                 if after is not None:
                     produced[i + 1] = after
-            if entries and not working and not (len(ops) == 1 and ops[0].get("action") == "remove"):
+            quoted = {(op.get("old_text") or "").strip() for op in ops if op.get("action") == "remove"}
+            # Look-alike entries can only be deleted together, so their one-text batch is as deliberate as a single remove.
+            together = all(op.get("action") == "remove" for op in ops) and len(quoted) == 1 and (
+                len(ops) == 1 or len(_whole_matches(entries, *quoted)) == len(entries))
+            if entries and not working and not together:
                 # #103419: a consolidation batch that removes the last entry would
                 # commit an empty file as a normal successful write. Refuse; a batch of
                 # exactly one remove is the deliberate single delete (operations[] is the
@@ -708,6 +843,9 @@ class MemoryStore:
                     f"previously non-empty store. Keep at least one entry — merge overlapping "
                     f"entries into a shorter one instead of removing the last one. To delete the "
                     f"final entry deliberately, remove it alone in a one-item batch."), "would_empty")
+            if _lost_value(entries, working):
+                return self._batch_failure(target, "A new *** may replace a hidden credential. "
+                                           "Patch only the surrounding text or omit the placeholder.", "invalid_args")
             new_total = len(ENTRY_DELIMITER.join(working))  # budget check against the FINAL state only
             # A remove-only batch or a lone duplicate add never grows the store, so like the
             # legacy remove/add it is not refused for excess left by a lowered cap.
@@ -736,6 +874,8 @@ class MemoryStore:
                 replaced_fields["patched_entries_after"] = produced
             if removed:
                 replaced_fields["removed_entries"] = removed
+            if dropped:
+                replaced_fields["_quoted_dropped"] = dropped
             return working, f"Applied {len(operations)} operation(s).", replaced_fields
         return self._mutate(target, _apply, skip_drift=not commit)
 
