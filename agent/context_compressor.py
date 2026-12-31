@@ -918,7 +918,7 @@ def _collect_ghosted_skill_names(turns: list[dict[str, Any]]) -> list[str]:
         text = _content_text_for_contains(content)
         names += _extract_pruned_skill_names(text)
         if msg.get("role") == "user":
-            names += skills_loaded_by_scaffold(text)
+            names += skills_loaded_by_scaffold(_restated_request_text(text))
         elif msg.get("role") == "tool" and not _skill_view_failed(content) and not is_demoted_stub(text):
             names.append(call_id_to_skill.get(str(msg.get("tool_call_id") or ""), ""))
     return [name for name in dict.fromkeys(names) if name]
@@ -970,6 +970,10 @@ def _typed_user_text(content: str) -> str:
     """A ``/skill``, bundle or auto-load turn as the user typed it (``/skill do X``); other text unchanged.
     Its inline skill body is not the user's words — it is carried by a ``[SKILL_PRUNED: ...]`` marker instead."""
     from agent.skill_commands import describe_skill_invocation, skills_loaded_by_scaffold
+    # A restated turn carries the replay header before the scaffold; the
+    # header is compaction scaffolding, not part of the invocation, and
+    # leaving it in place hides the skill load from recognition.
+    content = _restated_request_text(content)
     return (describe_skill_invocation(content, separator=" ") or "") if skills_loaded_by_scaffold(content) else content
 
 
@@ -2303,6 +2307,9 @@ class ContextCompressor(
         self._verify_compaction_cleared_threshold = False
         # Lets the boundary wrapper tell a completed rewrite from a no-op without inferring from length.
         self._last_compression_made_progress = False
+        self._pending_restatements = None
+        self._pending_restatement_texts = []
+        self._pending_pruned_skill_names = []
         # Transient summary errors must not block a fresh session.
         self._summary_failure_cooldown_until = 0.0
         # True while the local cooldown failed to persist: an empty durable row then means unknown, not cleared.
@@ -3601,7 +3608,9 @@ Summary generation was unavailable, so this is a best-effort deterministic fallb
         # routinely cuts [SKILL_PRUNED: ...] markers out of the compacted turns. Re-derive the ghosted
         # skills from the raw turn contents and re-inject deterministically, exactly like the LLM-summary
         # path.
-        _pruned_names = _collect_ghosted_skill_names(turns_to_summarize)
+        _pruned_names = list(dict.fromkeys(
+            _collect_ghosted_skill_names(turns_to_summarize)
+            + list(getattr(self, "_pending_pruned_skill_names", None) or [])))
         del _pruned_names[_MAX_PRUNED_SKILL_MARKERS:]
         summary = self._with_summary_prefix(_redact_compaction_text(body.strip()))
         summary = elide(summary, _FALLBACK_SUMMARY_MAX_CHARS)
@@ -3757,6 +3766,19 @@ Summary generation was unavailable, so this is a best-effort deterministic fallb
             )
         return content
 
+    def _scrub_restated_texts(self, text: str) -> str:
+        """Remove exact restated-request quotes from summary text.
+
+        A request compaction restates after the handoff must not also be
+        quoted inside the summary (dispatch or output): each pass would add
+        another copy. Only whole exact texts of meaningful length are
+        scrubbed, never substrings of a longer request.
+        """
+        for needle in getattr(self, "_pending_restatement_texts", None) or []:
+            if isinstance(needle, str) and len(needle) >= 16 and needle in text:
+                text = text.replace(needle, "[restated after the handoff]")
+        return text
+
     def _generate_summary(
         self, turns_to_summarize: list[dict[str, Any]], focus_topic: Optional[str] = None,
         memory_context: str = "", bypass_cooldown: bool = False,
@@ -3777,12 +3799,15 @@ Summary generation was unavailable, so this is a best-effort deterministic fallb
         if focus_topic:
             focus_topic = _redact_compaction_text(focus_topic)
         if self._previous_summary:
-            self._previous_summary = _redact_compaction_text(self._previous_summary)
+            self._previous_summary = self._scrub_restated_texts(
+                _redact_compaction_text(self._previous_summary))
         summary_budget = self._compute_summary_budget(turns_to_summarize)
         # Ghost-skill defense: LLMs paraphrase [SKILL_PRUNED] markers away; collect the names
         # deterministically BEFORE the call (from the turn LIST, not the bounded text), re-inject after.
         _pruned_skill_names = list(dict.fromkeys(
-            _collect_ghosted_skill_names(turns_to_summarize) + _extract_pruned_skill_names(self._previous_summary or "")
+            _collect_ghosted_skill_names(turns_to_summarize)
+            + list(getattr(self, "_pending_pruned_skill_names", None) or [])
+            + _extract_pruned_skill_names(self._previous_summary or "")
         ))[:_MAX_PRUNED_SKILL_MARKERS]
         # Lean mode even-samples oversized input (one bounded request, never a second).
         if getattr(self, "tail_mode", "lean") == "lean":
@@ -3816,6 +3841,7 @@ Summary generation was unavailable, so this is a best-effort deterministic fallb
             # Restore any [SKILL_PRUNED] marker the summarizer paraphrased away.
             # See #32106.
             summary = _reinject_pruned_skill_markers(summary, _pruned_skill_names)
+            summary = self._scrub_restated_texts(summary)
             summary = self._ground_historical_task_snapshot(summary, turns_to_summarize)
             summary = self._augment_summary_lean(summary, turns_to_summarize)
             self._validate_summary_user_provenance(summary, has_user_turn)
@@ -4233,11 +4259,26 @@ Write only the summary body. Do not include any preamble or prefix."""
 
     @classmethod
     def _derive_auto_focus_topic(cls, messages: list[dict[str, Any]]) -> Optional[str]:
-        """Infer a compact focus hint from the most recent real user turns."""
+        """Infer a compact focus hint from the most recent real user turns.
+
+        The in-flight request is restated after the handoff, so it is not
+        quoted into the summary dispatch as a focus topic either; the same
+        holds for a restatement row an earlier compaction left behind.
+        """
+        inflight = cls._find_inflight_user_task(messages)
+        inflight_uid = inflight.get("message_uid") if isinstance(inflight, dict) else None
+        inflight_text = _restated_request_text(inflight.get("content")) if isinstance(inflight, dict) else ""
         candidates: list[str] = []
         for msg in reversed(messages):
             # display_kind notices are operational traffic, not user intent.
             if msg.get("role") != "user" or cls._is_synthetic_compression_user_turn(msg) or msg.get("display_kind"):
+                continue
+            if msg is inflight or (inflight_uid and msg.get("message_uid") == inflight_uid):
+                continue
+            text_raw = _content_text_for_contains(msg.get("content")).strip()
+            if text_raw.startswith(_INFLIGHT_TASK_REPLAY_HEADER):
+                continue
+            if inflight_text and _restated_request_text(msg.get("content")) == inflight_text:
                 continue
             text = _redact_compaction_text(_typed_user_text(_content_text_for_contains(msg.get("content"))).strip())
             if not text:
@@ -4641,149 +4682,309 @@ Write only the summary body. Do not include any preamble or prefix."""
             # Empty assistant row (a bare reasoning/stub turn): keep looking.
         return messages[last_user_idx]
 
+    def _plan_restatements(
+        self, messages: list[dict[str, Any]], compress_start: int, compress_end: int,
+        turns_to_summarize: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Plan the rows compaction restates after the handoff; return the
+        summary window with those rows removed.
+
+        The in-flight request and every steer correction the window would
+        summarise away are carried verbatim after the handoff instead of
+        being quoted into the summary: quoting them there duplicates the
+        request on every pass (summary snapshot + verbatim section +
+        restatement), and a summariser that paraphrases a steer away loses
+        the correction entirely. A ``/skill`` in-flight turn restates as the
+        invocation the user typed; its body collapses to the one pruned-skill
+        marker in the summary, exactly like a summarised skill turn.
+        """
+        from agent.message_metadata import message_uid_or_none
+        from agent.prompt_builder import steer_marker_text, steer_user_row
+        from agent.skill_commands import skills_loaded_by_scaffold
+
+        entries: list[dict[str, Any]] = []
+        skill_names: list[str] = []
+        scrub_texts: list[str] = []
+
+        inflight = self._find_inflight_user_task(messages)
+        task_row: Optional[dict[str, Any]] = None
+        task_idx = -1
+        if isinstance(inflight, dict):
+            idx = next((i for i, m in enumerate(messages) if m is inflight), -1)
+            if inflight.get("display_kind") == STEER_DISPLAY_KIND and idx > 0:
+                # The newest intent is a steer; the request it corrects is
+                # found by walking back past interim replies, tool rounds
+                # and synthetic nudges to the last real user turn.
+                for j in range(idx - 1, -1, -1):
+                    msg = messages[j]
+                    if not isinstance(msg, dict) or msg.get("role") == "system":
+                        continue
+                    if msg.get("display_kind") == STEER_DISPLAY_KIND:
+                        continue
+                    if self._has_merged_inflight_replay(msg) or self._is_real_user_turn(msg):
+                        task_row, task_idx = msg, j
+                        break
+                    if msg.get("role") == "user" and not self._is_synthetic_compression_user_turn(msg):
+                        break
+            if task_row is None:
+                task_row, task_idx = inflight, idx
+
+        task_entry: Optional[dict[str, Any]] = None
+        if isinstance(task_row, dict):
+            merged = self._has_merged_inflight_replay(task_row)
+            in_tail = task_idx >= compress_end and not merged
+            task_text = _restated_request_text(task_row.get("content"))
+            if task_text and not in_tail:
+                row = _fresh_compaction_message_copy(task_row)
+                typed = _typed_user_text(task_text)
+                skills = skills_loaded_by_scaffold(task_text)
+                if skills:
+                    skill_names += skills
+                    # Restate the typed invocation only; the body is carried
+                    # by the pruned-skill marker in the summary.
+                    row = {"role": "user", "content": typed}
+                    if uid := message_uid_or_none(task_row):
+                        row["message_uid"] = uid
+                    if isinstance(task_row.get("display_metadata"), dict):
+                        row["display_metadata"] = dict(task_row["display_metadata"])
+                    task_text = typed
+                task_entry = {"kind": "task", "row": row, "text": task_text,
+                              "source": task_row}
+                entries.append(task_entry)
+                scrub_texts.append(task_text)
+                original_text = _restated_request_text(task_row.get("content"))
+                if original_text != task_text:
+                    scrub_texts.append(original_text)
+
+        # Steer corrections: every steer the summary window would absorb,
+        # plus head steers correcting the restated task. Tail steers survive
+        # verbatim already. Busy steers riding inside window tool rows count
+        # too. Order is transcript order; duplicates by uid/whole text once.
+        steer_entries: list[dict[str, Any]] = []
+        seen_steer: set = set()
+        for i, msg in enumerate(messages):
+            if not isinstance(msg, dict):
+                continue
+            in_window = compress_start <= i < compress_end
+            in_head_after_task = task_entry is not None and task_idx < i < compress_start
+            if not (in_window or in_head_after_task):
+                continue
+            if msg is task_row:
+                continue
+            row = None
+            text = None
+            if msg.get("role") == "user" and msg.get("display_kind") == STEER_DISPLAY_KIND:
+                text = steer_marker_text(_content_text_for_contains(msg.get("content")))
+                row = _fresh_compaction_message_copy(msg)
+            elif in_window and msg.get("role") == "tool":
+                text = steer_marker_text(_content_text_for_contains(msg.get("content")))
+                if text:
+                    row = steer_user_row(text)
+            if not text or row is None:
+                continue
+            key = message_uid_or_none(row) or text
+            if key in seen_steer or (task_entry and text == task_entry["text"]):
+                continue
+            seen_steer.add(key)
+            steer_entries.append({"kind": "steer", "row": row, "text": text, "source": msg})
+            scrub_texts.append(text)
+        entries += steer_entries
+
+        # Remove the restated rows from the summary window so the dispatch,
+        # the historical snapshot and the verbatim section never quote them.
+        entry_uids = {uid for e in entries if (uid := message_uid_or_none(e["row"]))}
+        entry_texts = {e["text"] for e in entries} | set(scrub_texts)
+        filtered: list[dict[str, Any]] = []
+        dropped: list[dict[str, Any]] = []
+        for row in turns_to_summarize:
+            if not isinstance(row, dict):
+                filtered.append(row)
+                continue
+            if row.get("role") == "user" and row.get("display_kind") == STEER_DISPLAY_KIND:
+                dropped.append(row)
+                continue
+            if message_uid_or_none(row) in entry_uids and entry_uids:
+                dropped.append(row)
+                continue
+            if row.get("role") == "user":
+                whole = _restated_request_text(row.get("content"))
+                if whole and (whole in entry_texts or _typed_user_text(whole) in entry_texts):
+                    dropped.append(row)
+                    continue
+            if row.get("role") == "tool" and steer_entries:
+                content = row.get("content")
+                if isinstance(content, str) and steer_marker_text(content):
+                    row = dict(row)
+                    row["content"] = re.sub(
+                        r"\n*\[OUT-OF-BAND USER MESSAGE.*?\[/OUT-OF-BAND USER MESSAGE\]",
+                        "", content, flags=re.DOTALL)
+                    drop_stale_api_content(row)
+            filtered.append(row)
+        # Skills whose rows left the window still leave their marker.
+        skill_names += _collect_ghosted_skill_names(dropped)
+        self._pending_restatements = entries
+        self._pending_restatement_texts = scrub_texts
+        self._pending_pruned_skill_names = list(dict.fromkeys(skill_names))
+        return filtered
+
+    def _reappend_restatements(
+        self, compressed: list[dict[str, Any]], entries: list[dict[str, Any]],
+    ) -> list[dict[str, Any]]:
+        """Restate planned rows after the compaction handoff, once each.
+
+        ``SUMMARY_PREFIX`` instructs the model to act only on a user message
+        that appears AFTER the summary. Rows that lived in the protected
+        head or the summarised window are re-appended after the surviving
+        tail; when the transcript already ends on a template-visible user
+        row they merge onto the handoff carrier after ``_SUMMARY_END_MARKER``
+        instead, so alternation holds. Presence is judged on whole-request
+        identity (uid, or the exact whole text), never substring: a summary
+        that merely quotes part of a request does not suppress its
+        restatement, and a restatement already present is not duplicated.
+        """
+        if not entries or not compressed:
+            return compressed
+        carrier_idx = next(
+            (i for i in range(len(compressed) - 1, -1, -1)
+             if self._is_context_summary_message(compressed[i])), -1)
+        if carrier_idx < 0:
+            return compressed
+        carrier = compressed[carrier_idx]
+        carrier_text = _content_text_for_contains(carrier.get("content"))
+        if _SUMMARY_END_MARKER not in carrier_text:
+            return compressed
+        after_marker = carrier_text.rpartition(_SUMMARY_END_MARKER)[2].strip()
+
+        from agent.message_metadata import (
+            MESSAGE_UID, mark_inflight_restatement, message_uid_or_none,
+            record_absorbed_message, typed_ask_fields, uid_list,
+        )
+        from agent.prompt_builder import steer_marker_text
+
+        present_uids: set = set(uid_list(carrier.get("_absorbed_message_uids")))
+        present_texts: set = set()
+        if after_marker:
+            present_texts.add(_restated_request_text(after_marker))
+            for block in after_marker.split(_INFLIGHT_TASK_REPLAY_HEADER):
+                if block.strip():
+                    present_texts.add(block.strip())
+            steer_text = steer_marker_text(after_marker)
+            if steer_text:
+                present_texts.add(steer_text)
+        for msg in compressed[carrier_idx + 1:]:
+            if not isinstance(msg, dict) or msg.get("role") != "user":
+                continue
+            if uid := message_uid_or_none(msg):
+                present_uids.add(uid)
+            whole = _restated_request_text(msg.get("content"))
+            if whole:
+                present_texts.add(whole)
+                present_texts.add(_typed_user_text(whole))
+            steer_text = steer_marker_text(_content_text_for_contains(msg.get("content")))
+            if steer_text:
+                present_texts.add(steer_text)
+
+        pending = [
+            e for e in entries
+            if not (message_uid_or_none(e["row"]) in present_uids and present_uids)
+            and e["text"] not in present_texts
+        ]
+        if not pending:
+            return compressed
+        if not self.quiet_mode:
+            logger.info(
+                "Restating %d in-flight/steer row(s) after the compaction handoff",
+                len(pending))
+
+        # A restatement replaces its original occurrence: drop same-uid
+        # copies that survived in the head so the durable transcript does
+        # not render the request twice after reload.
+        pending_uids = {uid for e in pending if (uid := message_uid_or_none(e["row"]))}
+        last_visible_role = _last_template_visible_role(compressed)
+        if pending_uids:
+            before = len(compressed)
+            kept = list(compressed)
+            compressed[:] = [
+                msg for msg in compressed
+                if not (msg is not carrier and msg.get("role") == "user"
+                        and msg.get(MESSAGE_UID) in pending_uids)
+            ]
+            if len(compressed) != before:
+                first = next(
+                    (i for i, msg in enumerate(compressed) if msg.get("role") != "system"), 0)
+                if compressed[first].get("role") != "user":
+                    if _template_visible_role(carrier) is None:
+                        compressed[:] = kept
+                    else:
+                        compressed.insert(first, compressed.pop(compressed.index(carrier)))
+                if _template_visible_role(carrier) == "assistant" and (
+                    _last_template_visible_role(compressed[:compressed.index(carrier)]) != "user"
+                ):
+                    carrier["role"] = "user"
+                    last_visible_role = _last_template_visible_role(compressed)
+
+        def _replay_row(entry: dict[str, Any]) -> dict[str, Any]:
+            source = entry["source"]
+            if entry["kind"] == "task" and self._has_merged_inflight_replay(source):
+                replay = {"role": "user", "content": entry["text"],
+                          "display_metadata": typed_ask_fields(source)}
+                if uid := message_uid_or_none(entry["row"]):
+                    replay["message_uid"] = uid
+            else:
+                replay = _fresh_compaction_message_copy(entry["row"])
+            replay.pop(_COMPACTION_TAIL_MARKER, None)
+            replay.pop("timestamp", None)
+            if entry["kind"] == "task":
+                if isinstance(replay.get("content"), str):
+                    replay["content"] = _INFLIGHT_TASK_REPLAY_HEADER + "\n" + entry["text"]
+                else:
+                    replay["content"] = _append_text_to_content(
+                        replay.get("content"), _INFLIGHT_TASK_REPLAY_HEADER + "\n",
+                        prepend=True)
+            drop_stale_api_content(replay)
+            mark_inflight_restatement(replay)
+            return replay
+
+        if last_visible_role == "user":
+            # Merge onto the carrier after its end marker (alternation).
+            for entry in pending:
+                if entry["kind"] == "task":
+                    block = _INFLIGHT_TASK_REPLAY_HEADER + "\n" + entry["text"]
+                else:
+                    block = _content_text_for_contains(entry["row"].get("content")).strip()
+                carrier["content"] = _append_text_to_content(
+                    carrier.get("content"), "\n\n" + block)
+                record_absorbed_message(carrier, entry["source"])
+                if uid := message_uid_or_none(entry["row"]):
+                    # The carrier absorbed a durable user turn under its uid.
+                    absorbed = uid_list(carrier.get("_absorbed_message_uids"))
+                    if uid != carrier.get(MESSAGE_UID) and uid not in absorbed:
+                        carrier["_absorbed_message_uids"] = [*absorbed, uid]
+            drop_stale_api_content(carrier)
+            return compressed
+
+        for entry in pending:
+            compressed.append(_replay_row(entry))
+        return compressed
+
     def _reappend_inflight_user_task(
         self,
         compressed: list[dict[str, Any]],
         inflight: Optional[dict[str, Any]],
     ) -> list[dict[str, Any]]:
-        """Restate an unfinished user task after the compaction handoff.
-
-        ``SUMMARY_PREFIX`` instructs the model to act only on a user message
-        that appears AFTER the summary, and to do nothing when none does.  When
-        the single in-flight instruction lived in the protected head, the
-        assembled transcript orders it before the handoff and the run ends in a
-        ``[SILENT]`` no-op that the scheduler records as success (#100818).
-
-        Re-append a copy of that turn after the surviving tail so the prefix's
-        "latest user message" pointer resolves to it again.  If the transcript
-        already ends on a template-visible user row, appending a second one
-        would break user/assistant alternation, so the restatement is merged
-        onto the handoff carrier instead — after ``_SUMMARY_END_MARKER``, which
-        is the boundary the prefix's rule is written against.
-        """
-        if inflight is None or not compressed:
+        """Restate an unfinished user task after the compaction handoff (#100818)."""
+        if inflight is None:
             return compressed
-
-        carrier_idx = -1
-        for idx in range(len(compressed) - 1, -1, -1):
-            if self._is_context_summary_message(compressed[idx]):
-                carrier_idx = idx
-                break
-        if carrier_idx < 0:
-            # No handoff was emitted — nothing reordered the instruction.
+        text = _restated_request_text(inflight.get("content"))
+        if not text:
             return compressed
-
-        for msg in compressed[carrier_idx + 1:]:
-            if self._is_real_user_turn(msg):
-                # A real request already follows the summary.
-                return compressed
-
-        carrier = compressed[carrier_idx]
-        carrier_text = _content_text_for_contains(carrier.get("content"))
-        if _SUMMARY_END_MARKER not in carrier_text:
-            return compressed
-        if carrier_text.split(_SUMMARY_END_MARKER, 1)[1].strip():
-            # The _force_user_leading layout keeps the live request on the
-            # carrier itself, after the marker. Already actionable.
-            return compressed
-
-        # Keep any reply pointer: the restated task still needs its disambiguation.
-        task_text = _restated_request_text(inflight.get("content"))
-        if not task_text:
-            return compressed
-
-        if not self.quiet_mode:
-            logger.info(
-                "Re-appending the in-flight user task after the compaction "
-                "handoff so it stays actionable (#100818)"
-            )
-
-        last_visible_role = _last_template_visible_role(compressed)
-        from agent.message_metadata import MESSAGE_UID, mark_inflight_restatement, message_uid_or_none, record_absorbed_message, typed_ask_fields
-        if self._has_merged_inflight_replay(inflight):
-            # Never copy a summary carrier (its metadata marks it synthetic): a plain user row, keeping only the ask stamp.
-            replay = {"role": "user", "content": task_text, "display_metadata": typed_ask_fields(inflight)}
-        else:
-            replay = _fresh_compaction_message_copy(inflight)
-        replay.pop(_COMPACTION_TAIL_MARKER, None)
-        # A restated row is NEW at the compaction boundary: never persist the
-        # in-flight turn's original timestamp, or timestamp-ordered views show
-        # the question after its own answer (#121064). Dropping it lets the
-        # store stamp compaction time (its monotonic now_ts orders it last).
-        replay.pop("timestamp", None)
-        if isinstance(replay.get("content"), str):
-            # Plain text: rebuild from the header-stripped task text so a
-            # task surviving several compactions never stacks headers.
-            replay["content"] = _INFLIGHT_TASK_REPLAY_HEADER + "\n" + task_text
-        else:
-            # Multimodal parts: keep them, prepend the header text part.
-            replay["content"] = _append_text_to_content(
-                replay.get("content"),
-                _INFLIGHT_TASK_REPLAY_HEADER + "\n",
-                prepend=True,
-            )
-        drop_stale_api_content(replay)
-
-        # The replay is a replacement for the in-flight row, not an additional
-        # occurrence of it. When the original survived in the protected head,
-        # retaining it gives the durable transcript two active rows with the
-        # same message_uid and renders the request twice after reload.
-        mark_inflight_restatement(replay)  # only the standalone row: the merged layout is already a summary
-
-        if replay_uid := message_uid_or_none(replay):
-            before = len(compressed)
-            kept = list(compressed)
-            compressed[:] = [
-                msg
-                for msg in compressed
-                if not (
-                    msg is not carrier
-                    and msg.get("role") == "user"
-                    and msg.get(MESSAGE_UID) == replay_uid
-                )
-            ]
-            # When the removed row opened the window, the head's tool flow
-            # (assistant tool_calls) would now lead; native Gemini rejects a
-            # leading model functionCall turn. Open the window on the carrier.
-            first = next(i for i, msg in enumerate(compressed) if msg.get("role") != "system")
-            if len(compressed) != before and compressed[first].get("role") != "user":
-                if _template_visible_role(carrier) is None:
-                    # Carrier merged into a tail assistant(tool_calls) row:
-                    # moving it would split it from its tool results. Keep
-                    # the head row this cycle (pre-dedup layout).
-                    compressed[:] = kept
-                else:
-                    compressed.insert(first, compressed.pop(compressed.index(carrier)))
-            # The summary role was picked against a head that ended on the row
-            # just removed: an assistant carrier would now open the visible
-            # sequence (or follow an assistant). Use the _force_user_leading
-            # layout instead — carrier role=user, request after its end marker.
-            if len(compressed) != before and _template_visible_role(carrier) == "assistant" and (
-                _last_template_visible_role(compressed[: compressed.index(carrier)]) != "user"
-            ):
-                carrier["role"] = "user"
-                last_visible_role = _last_template_visible_role(compressed)
-
-        if last_visible_role == "user":
-            # Alternation is judged on template-visible rows only (tool_calls /
-            # tool rows are exempt), so a user-pinned summary followed by a
-            # tool tail still "ends on user": a standalone user row would break
-            # the Mistral-style pre-flight check (#58753). Merge onto the
-            # carrier instead — its own metadata marks it synthetic, and the
-            # header after its end marker lets _has_merged_inflight_replay
-            # (used by _ensure_compressed_has_user_turn) see intent as present
-            # instead of inserting a second copy of the same request.
-            carrier["content"] = _append_text_to_content(
-                carrier.get("content"),
-                "\n\n" + _INFLIGHT_TASK_REPLAY_HEADER + "\n" + task_text,
-            )
-            drop_stale_api_content(carrier)
-            # The carrier absorbed a durable user turn: record its uid (merge witness).
-            record_absorbed_message(carrier, inflight)
-            return compressed
-
-        compressed.append(replay)
-        return compressed
+        entry = {"kind": "task", "row": _fresh_compaction_message_copy(inflight),
+                 "text": _typed_user_text(text), "source": inflight}
+        if _typed_user_text(text) != text:
+            entry["row"] = {"role": "user", "content": entry["text"]}
+            if uid := inflight.get("message_uid"):
+                entry["row"]["message_uid"] = uid
+        return self._reappend_restatements(compressed, [entry])
 
     def _ensure_last_n_user_messages_in_tail(
         self, messages: list[dict[str, Any]], cut_idx: int, head_end: int, n: int,
@@ -4985,6 +5186,8 @@ Write only the summary body. Do not include any preamble or prefix."""
             if self._previous_summary:
                 self._previous_summary = None
             self._summary_has_user_turn = real_user_present
+            scan.turns_to_summarize = self._plan_restatements(
+                messages, compress_start, compress_end, scan.turns_to_summarize)
             return scan
 
         summary_idx, summary_body = summary_hits[-1]
@@ -5014,6 +5217,8 @@ Write only the summary body. Do not include any preamble or prefix."""
         scan.turns_to_summarize = [row for row in window if row is not None] + messages[summary_idx + 1:compress_end]
         if summary_idx >= compress_end:
             scan.tail_start = summary_idx + 1
+        scan.turns_to_summarize = self._plan_restatements(
+            messages, compress_start, compress_end, scan.turns_to_summarize)
         return scan
 
     def _begin_compress_attempt(self, current_tokens: Optional[int], force: bool) -> dict[str, Any]:
@@ -5028,6 +5233,9 @@ Write only the summary body. Do not include any preamble or prefix."""
         self._last_compress_refused_would_grow = False
         self._last_summary_overload_degraded = False
         self._last_compression_made_progress = False
+        self._pending_restatements = None
+        self._pending_restatement_texts = []
+        self._pending_pruned_skill_names = []
         # Do NOT reset the *_failure flags: the cooldown early-return doesn't re-assert them, so a
         # reset would fall through to the destructive static fallback (#29559). Success clears them.
         telemetry = self._begin_compression_telemetry(current_tokens=current_tokens)
@@ -5232,7 +5440,12 @@ Write only the summary body. Do not include any preamble or prefix."""
         # end, and a replay user row there would strip a genuinely pending assistant(tool_calls).
         compressed = self._sanitize_tool_pairs(compressed)
         spared = _pending_tool_round(compressed) if spare_pending_images else range(0)
-        compressed = self._reappend_inflight_user_task(compressed, self._find_inflight_user_task(messages))
+        pending_restatements = getattr(self, "_pending_restatements", None)
+        if pending_restatements is None:
+            compressed = self._reappend_inflight_user_task(
+                compressed, self._find_inflight_user_task(messages))
+        else:
+            compressed = self._reappend_restatements(compressed, pending_restatements)
         self.compression_count += 1
         self._persist_compression_count()
         # Replace historical image payloads with placeholders; multi-MB base64 blobs otherwise

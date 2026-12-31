@@ -285,12 +285,6 @@ def test_skill_marker_survives_two_passes_exactly_once():
     assert _texts(twice).count(_skill_pruned_marker("pdf")) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a restated /skill turn is not recognised as a skill load on "
-           "the next pass: its body is carried (and duplicated) instead "
-           "of collapsing to the one reload marker",
-)
 def test_restated_skill_turn_is_recognised_and_marked_once():
     """The skill invocation is the in-flight task in the protected head,
     so compaction restates it past the handoff; the next pass must still
@@ -309,13 +303,8 @@ def test_restated_skill_turn_is_recognised_and_marked_once():
     assert _texts(twice).count("build the report") == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="the restated in-flight task is also quoted into the summary "
-           "dispatch and accumulates copies across passes instead of "
-           "appearing exactly once, after the handoff",
-)
 def test_inflight_task_is_restated_once_and_not_quoted_to_summary():
+    """The in-flight task is restated once after the handoff and never quoted into the summary dispatch."""
     task = "UNIQUE_TASK_MARKER build the widget exactly as specified"
     comp = _compressor(protect_first_n=1)
     messages = [
@@ -330,13 +319,8 @@ def test_inflight_task_is_restated_once_and_not_quoted_to_summary():
     assert json.dumps(dispatches).count("UNIQUE_TASK_MARKER") == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="steer corrections from the active turn are summarised away "
-           "with the middle window; the restatement must carry every "
-           "steer of the turn, in order",
-)
 def test_restatement_carries_every_steer_correction():
+    """Restatement carries every steer correction of the turn, in order."""
     comp = _compressor(protect_first_n=1)
     steer_one = steer_user_row("STEER_ONE use blue not red")
     steer_one["message_uid"] = "uid-steer-1"
