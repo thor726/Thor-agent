@@ -3734,6 +3734,23 @@ def _commit_compaction(
                 agent.context_compressor._record_compression_failure_cooldown(
                     _SPLIT_FAILURE_COOLDOWN_SECONDS, f"session_split_failed: {e}"
                 )
+    else:
+        # No session store: nothing persists, but the candidate is still what the
+        # model sees next, so the anti-growth guard applies exactly as on the
+        # durable path — a grown transcript is salvaged or refused, never sent.
+        # Tail tags pop for the same reason as above: they must not inflate the
+        # estimate or reach the provider.
+        for _row in compressed:
+            if isinstance(_row, dict):
+                _row.pop("_compaction_tail", None)
+        original_messages = messages_before_compression if messages_before_compression is not None else messages
+        compressed, _refused_sp = _salvage_or_refuse_grown_transcript(
+            agent, original_messages, compressed, system_message=system_message, attempt=attempt,
+        )
+        if compressed is None:
+            return _CommitOutcome(
+                compressed=messages, refused_prompt=_refused_sp, commit_started_at=commit_started_at
+            )
     return _CommitOutcome(
         compressed=compressed, commit_started_at=commit_started_at, old_session_id=old_session_id,
         split_status=split_status, session_commit_succeeded=session_commit_succeeded,

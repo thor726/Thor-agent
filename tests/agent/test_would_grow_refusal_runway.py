@@ -92,3 +92,32 @@ def test_would_grow_refusal_restores_prune_runway(tmp_path: Path) -> None:
     )
     # And the compression lock must not leak.
     assert db.get_compression_lock_holder(session_id) is None
+
+
+def test_would_grow_refusal_without_a_session_store(tmp_path: Path) -> None:
+    """The anti-growth guard is not a persistence guard: an agent with no
+    session store still sends the candidate to the model, so a grown
+    transcript is refused there too instead of being handed back as the
+    compaction result."""
+    db = SessionDB(db_path=tmp_path / "state.db")
+    session_id = "WOULD_GROW_NO_STORE"
+    db.create_session(session_id, source="test")
+    agent = _build_agent(db, session_id)
+    compressor = agent.context_compressor
+    # Detach the store the way a store-less agent runs: no durable row, and
+    # the compressor bound to nothing.
+    agent._session_db = None
+    compressor.bind_session_state(None, session_id)
+
+    messages = [{"role": "user", "content": f"m{i} " + "x" * 200} for i in range(10)]
+
+    def _growing_compress(msgs, **_kw):
+        return list(msgs) + [
+            {"role": "assistant", "content": "GROWN " * 20_000},
+        ]
+
+    with patch.object(type(compressor), "compress", side_effect=_growing_compress):
+        returned, _sp = agent._compress_context(messages, "sys", approx_tokens=120_000)
+
+    assert returned == messages
+    assert compressor._last_compress_refused_would_grow is True
