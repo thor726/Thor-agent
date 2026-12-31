@@ -5674,6 +5674,14 @@ export interface CanonicalReplaceQueuedParams {
   display_kind?: 'hidden' | null
   title_preview?: string | null
 }
+export interface CanonicalSessionParams {
+  profile?: string | null
+  session_id: string
+}
+export interface CanonicalResumeQueueResult {
+  session_id: string
+  queue_held: boolean
+}
 export interface CanonicalConfigGetResult {
   value?: string | boolean | null
   display?: string | null
@@ -7438,6 +7446,8 @@ export interface CanonicalRpcMethods {
   'prompt.replace_queued': { params: CanonicalReplaceQueuedParams; result: AdmissionStatus }
   /** Acknowledge a turn lost across an owner restart; the FIFO behind it resumes. Never requeues the lost input. */
   'prompt.resolve_unknown': { params: PromptResolveUnknownParams; result: AdmissionStatus }
+  /** Release the queued rows a person's Stop held (session.interrupt hold_queue): the FIFO runs again and the pending fanout reports queue_held false. Idempotent when nothing is held. Only a viewer attached to that session with session:control may resume it. Refusals: permission_denied, profile_mismatch, not_found. */
+  'prompt.resume_queue': { params: CanonicalSessionParams; result: CanonicalResumeQueueResult }
   /** Hand a still-queued admission's text to the running turn's agent as a steer. The admission reads 'started' with that turn (pending snapshots mark it 'steering') and never runs on its own; it settles terminal 'steered' when the turn completes with its text, else 'interrupted' (its completion frame says 'cancelled', as an interrupted turn's does); a text the turn never consumed goes back to its queue place. Refusals: admission_started, session_idle, steer_unavailable (no agent to take it: the admission stays queued), unsupported_control, not_found. */
   'prompt.steer_queued': { params: CanonicalSteerQueuedParams; result: AdmissionStatus }
   'prompt.submit': { params: CanonicalSubmitParams; result: CanonicalSubmitResult }
@@ -7517,6 +7527,7 @@ export const CANONICAL_RPC_METHODS = [
   'prompt.receipt',
   'prompt.replace_queued',
   'prompt.resolve_unknown',
+  'prompt.resume_queue',
   'prompt.steer_queued',
   'prompt.submit',
   'rollback.file_history',

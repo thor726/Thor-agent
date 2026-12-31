@@ -404,6 +404,19 @@ canonical_method('prompt.replace_queued', params=CanonicalReplaceQueuedParams, r
                      "another admission), queue_full, unsupported_control, not_found.")
 
 
+class CanonicalResumeQueueResult(Result):
+    session_id: str
+    queue_held: bool
+
+
+canonical_method('prompt.resume_queue', params=CanonicalSessionParams, result=CanonicalResumeQueueResult,
+                 doc="Release the queued rows a person's Stop held (session.interrupt hold_queue): "
+                     "the FIFO runs again and the pending fanout reports queue_held false. "
+                     "Idempotent when nothing is held. Only a viewer attached to that session "
+                     "with session:control may resume it. "
+                     "Refusals: permission_denied, profile_mismatch, not_found.")
+
+
 class SessionWorktree(Result):
     """One checkout a lane of the conversation worked in (``agent/session_worktrees.py``)."""
 

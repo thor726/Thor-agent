@@ -10223,6 +10223,25 @@
         "title": "CanonicalResumeParams",
         "type": "object"
       },
+      "CanonicalResumeQueueResult": {
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "queue_held": {
+            "title": "Queue Held",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "queue_held"
+        ],
+        "title": "CanonicalResumeQueueResult",
+        "type": "object"
+      },
       "CanonicalRoomApproveParams": {
         "additionalProperties": false,
         "properties": {
@@ -11074,6 +11093,32 @@
           "running"
         ],
         "title": "CanonicalSessionListRow",
+        "type": "object"
+      },
+      "CanonicalSessionParams": {
+        "additionalProperties": false,
+        "properties": {
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Profile"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id"
+        ],
+        "title": "CanonicalSessionParams",
         "type": "object"
       },
       "CanonicalSessionRef": {
@@ -52658,6 +52703,24 @@
         "name": "result",
         "schema": {
           "$ref": "#/components/schemas/AdmissionStatus"
+        }
+      }
+    },
+    {
+      "name": "prompt.resume_queue",
+      "summary": "Release the queued rows a person's Stop held (session.interrupt hold_queue): the FIFO runs again and the pending fanout reports queue_held false. Idempotent when nothing is held. Only a viewer attached to that session with session:control may resume it. Refusals: permission_denied, profile_mismatch, not_found.",
+      "params": [
+        {
+          "name": "params",
+          "schema": {
+            "$ref": "#/components/schemas/CanonicalSessionParams"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CanonicalResumeQueueResult"
         }
       }
     },

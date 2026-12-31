@@ -1,4 +1,5 @@
-"""Steer and Edit of a still-queued admission: ``prompt.steer_queued`` / ``prompt.replace_queued``.
+"""Steer and Edit of a still-queued admission, and releasing a Stop's queue hold:
+``prompt.steer_queued`` / ``prompt.replace_queued`` / ``prompt.resume_queue``.
 
 Both consume the queued row inside one owner write transaction, so it can never also run as its own
 queued turn, and a retry replays the recorded outcome. There is no reorder verb: one FIFO per session.
@@ -32,7 +33,18 @@ _INTERACTIVE_SOURCES = frozenset({'cli', 'tui', 'gui', 'desktop', 'acp'})
 
 def handlers(connection):
     return {'prompt.steer_queued': partial(steer_queued, connection),
-            'prompt.replace_queued': partial(replace_queued, connection)}
+            'prompt.replace_queued': partial(replace_queued, connection),
+            'prompt.resume_queue': partial(resume_queue, connection)}
+
+
+async def resume_queue(connection, ref, params):
+    """Release the queued rows a Stop held: the same attach gate ``prompt.submit`` and
+    ``prompt.replace_queued`` take, then the authority's own control authorization."""
+    if ref.session_id not in connection.subscriptions:
+        raise RuntimeStoreError('permission_denied')
+    if set(params) != {'session_id'}:
+        raise RuntimeStoreError('invalid_params')
+    return await connection.authority.resume_queue(connection.actor, ref)
 
 
 def _interactive(authority, session_id):

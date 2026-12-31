@@ -1042,6 +1042,16 @@ class SessionAuthority:
             request_hard_interrupt(agent)
         return self._handle(ref)
 
+    async def resume_queue(self, actor, ref):
+        """Release a Stop's queue hold (``prompt.resume_queue``): the FIFO runs again.
+        Idempotent when nothing is held; the pending fanout reports ``queue_held: false``
+        either way, so every window unparks from the same frame."""
+        self.authorize(actor, ref, 'session:control')
+        self.held_queues.discard(ref.session_id)
+        self._publish_pending(ref)
+        self._schedule(ref)
+        return {'session_id': ref.session_id, 'queue_held': False}
+
     def _classic_turn_holds(self, route):
         """The route's running slot is held by a turn this FIFO did not claim (the drain is serial:
         its own previous turn released the slot before this claim). Leaked and reaped slots are
