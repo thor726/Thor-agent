@@ -33,30 +33,12 @@ def _profile_from_session_key(session_key):
 
 
 def compress_in_transaction(holder, conn, session_id, payload, prepared):
+    # This store validates with its own refusal type; the publish itself is the
+    # one shared body, so the rotation child carries the same title, automation,
+    # system prompt and model_config whichever store committed the compress.
     snapshot = validate_prepared(holder, conn, session_id, prepared)
-    policy = snapshot['receipt']['policy']
-    target = snapshot['target']
-    from persistence.sqlite.state.worker_compression import archive_on_connection, publish_on_connection
-    # No worker/turn/compactor can be active: validate_prepared checks those
-    # obligations on this exact connection. No separate transaction runs.
-    if prepared['in_place']:
-        child = target
-        archive_on_connection(holder, conn, target, prepared['messages'])
-        affected = {session_id, target}
-    else:
-        child = uuid.uuid4().hex
-        publish_on_connection(holder, conn, parent_session_id=target, child_session_id=child,
-            source=policy['source'], model=policy['model'], messages=prepared['messages'],
-            model_config={'_compressed_from': target}, cwd=policy['cwd'], require_compression_lease=False)
-        # The conversation's name moves to the live segment, as an automatic rotation's does.
-        from persistence.sqlite.state.local import _title_follows_head
-        _title_follows_head(conn, target, child)
-        affected = set()  # Rotation publication already advances the logical revision.
-    conn.execute('UPDATE sessions SET runtime_generation=runtime_generation+1 WHERE id=?', (session_id,))
-    generation = conn.execute('SELECT runtime_generation FROM sessions WHERE id=?', (session_id,)).fetchone()[0]
-    return affected, {'target_session_id': child, 'previous_target_session_id': target,
-                   'execution_generation': generation, 'message_count': len(prepared['messages']),
-                   'summary': prepared.get('summary')}
+    from persistence.sqlite.state.mutation_compress import publish_compress
+    return publish_compress(holder, conn, session_id, snapshot, prepared)
 
 
 def _branch_boundary(conn, target, through):
