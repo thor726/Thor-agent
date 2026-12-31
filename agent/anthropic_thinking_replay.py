@@ -85,8 +85,12 @@ def _bind(agent: Any, session_id: Any, rejected: set[str]) -> None:
 
 def _rejected(agent: Any) -> set[str]:
     # Keyed by session: /new, /resume, /branch and compression rotate ``session_id`` on a live agent.
+    # Retirement is monotonic, so merge the persisted set into any in-memory
+    # one: another client may have retired blocks this agent has not seen,
+    # and persisting the in-memory set alone would erase theirs.
     session_id = getattr(agent, "session_id", None)
     rejected = session_rejected_thinking(agent, getattr(agent, "_session_db", None), session_id)
+    rejected |= rejected_thinking_fingerprints(getattr(agent, "_session_db", None), session_id)
     _bind(agent, session_id, rejected)
     return rejected
 
@@ -168,11 +172,17 @@ def apply_rejected_thinking_suppression(agent: Any, messages: Any) -> int:
     return sum(strip_rejected_thinking(message, rejected) for message in messages)
 
 
-def remember_rejected_thinking(agent: Any, api_messages: Any) -> int:
-    """Fingerprint the rejected request and repair its retry copy without mutating history."""
-    if not isinstance(api_messages, list):
-        return 0
+def record_rejected_thinking(agent: Any, api_messages: Any) -> set[str]:
+    """Record the retirement of every signed block in a rejected request.
 
+    Recording is route-independent: a signature rejection on a route that
+    does not itself replay signed blocks still proves those blocks invalid,
+    and a later signed route (or a compaction rotation carrying the ledger)
+    must not replay them. Merges with retirements other clients recorded.
+    Returns the fingerprints found in *api_messages* (empty when none).
+    """
+    if not isinstance(api_messages, list):
+        return set()
     current = {
         fingerprint
         for message in api_messages
@@ -181,18 +191,30 @@ def remember_rejected_thinking(agent: Any, api_messages: Any) -> int:
         for block in (message.get(key) if isinstance(message.get(key), list) else ())
         if (fingerprint := _fingerprint(block)) is not None
     }
+    if not current:
+        return set()
+    rejected = _rejected(agent)
+    rejected.update(current)
+    _bind(agent, getattr(agent, "session_id", None), rejected)
+    _persist(agent, rejected)
+    return current
+
+
+def remember_rejected_thinking(agent: Any, api_messages: Any) -> int:
+    """Fingerprint the rejected request and repair its retry copy without mutating history."""
+    if not isinstance(api_messages, list):
+        return 0
+
     # The provider-visible history changed while the canonical content fingerprint did
     # not, so a previous prompt-token anchor is no longer valid for this request shape.
     from agent.usage_anchor import set_usage_anchor
 
     set_usage_anchor(agent, None)
-    if not current:
+    if not record_rejected_thinking(agent, api_messages):
         # Nothing to fingerprint: repair this retry copy only. A persisted strip-all would also
         # drop every valid signature the session produces later.
         return sum(strip_rejected_thinking(message, None) for message in api_messages)
     rejected = _rejected(agent)
-    rejected.update(current)
-    _persist(agent, rejected)
     return sum(strip_rejected_thinking(message, rejected) for message in api_messages)
 
 

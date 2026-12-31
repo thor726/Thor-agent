@@ -447,12 +447,18 @@ def _recover_format_errors(
     # repair: drop reasoning_details only.
     if classified.reason == FailoverReason.thinking_signature and not _retry.thinking_sig_retry_attempted:
         _retry.thinking_sig_retry_attempted = True
-        from agent.anthropic_thinking_replay import remember_rejected_thinking, tracks_rejected_thinking
+        from agent.anthropic_thinking_replay import (
+            record_rejected_thinking, remember_rejected_thinking, tracks_rejected_thinking,
+        )
 
         if tracks_rejected_thinking(agent):
             removed = remember_rejected_thinking(agent, api_messages)
             detail = "suppressed rejected Anthropic replay blocks"
         else:
+            # This route keeps its one-request repair below, but the
+            # retirement is still recorded: the blocks are proven invalid,
+            # and a later signed route must not replay them.
+            record_rejected_thinking(agent, api_messages)
             removed = 0
             for message in api_messages:
                 if isinstance(message, dict) and "reasoning_details" in message:

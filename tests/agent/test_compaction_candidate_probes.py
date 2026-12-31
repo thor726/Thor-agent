@@ -599,13 +599,9 @@ def test_thinking_retirement_merges_across_clients_on_rotation():
     assert rejected_thinking_fingerprints(store, "child") == {fp_parent, fp_child}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a thinking-signature rejection on a non-signed route strips "
-           "the retry copy but records no retirement, so a later signed "
-           "route replays the same rejected blocks",
-)
 def test_thinking_retirement_is_recorded_whatever_route_compacts():
+    """A signature rejection on a non-signed route records the retirement,
+    so a later signed route does not replay the same rejected blocks."""
     from agent.anthropic_thinking_replay import rejected_thinking_fingerprints
     from agent.turn_recovery import _recover_format_errors
 
@@ -746,3 +742,25 @@ def test_transcript_spool_is_separated_per_profile(tmp_path):
     assert paths[0] is not None and paths[1] is not None
     assert paths[0].parent == tmp_path / "profile-a" / "pending_messages"
     assert paths[1].parent == tmp_path / "profile-b" / "pending_messages"
+
+
+def test_thinking_retirement_merges_other_client_on_record():
+    """Recording a retirement merges fingerprints another client persisted
+    for the same session instead of overwriting them with the in-memory set."""
+    from agent.anthropic_thinking_replay import (
+        _fingerprint, record_rejected_thinking, rejected_thinking_fingerprints,
+    )
+
+    store = _ThinkingStore()
+    fp_other = _fingerprint({"type": "thinking", "thinking": "b", "signature": "sig-b"})
+    store.rows[("s9", "_anthropic_rejected_thinking")] = [fp_other]
+    fp_mine = _fingerprint({"type": "thinking", "thinking": "a", "signature": "sig-a"})
+    agent = SimpleNamespace(
+        session_id="s9", _session_db=store, context_compressor=SimpleNamespace(),
+        _anthropic_rejected_thinking=("s9", {fp_mine}),
+    )
+    block = {"type": "thinking", "thinking": "c", "signature": "sig-c"}
+    record_rejected_thinking(agent, [{"role": "assistant", "reasoning_details": [block]}])
+
+    fp_new = _fingerprint(block)
+    assert rejected_thinking_fingerprints(store, "s9") == {fp_other, fp_mine, fp_new}
