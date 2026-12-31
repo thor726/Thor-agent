@@ -1105,19 +1105,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
             (session_id, _scrub_surrogates(display_kind)))
 
     def _display_dedupe_key(self, row) -> tuple[Any, ...]:
-        """Historical display identity, including normalized live content from user handoff carriers.
-
-        A user row with a ``message_uid`` is identified by that uid alone: a
-        compaction restatement re-emits the same logical message under a new
-        timestamp (and possibly a replay header), so a content/timestamp key
-        would show it once per compaction generation. The uid carrier is the
-        identity; the newest/active copy still wins as representative and the
-        first copy still sets the display position.
-        """
-        if row["role"] == "user":
-            uid = row["message_uid"] if "message_uid" in row.keys() else None
-            if isinstance(uid, str) and uid:
-                return ("user-uid", uid)
+        """Historical display identity, including normalized live content from user handoff carriers."""
         dedupe_content = row["content"]
         if row["role"] == "user":
             handoff, live_view = split_user_originated_turn({
@@ -1143,12 +1131,16 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
         """The display identity both display reads give *row*, scanning rows in ``id`` order.
 
         A compaction carrier keeps its message's ``message_uid`` but not its content (the prior tail
-        wrapped around the summary), so it is a copy of the first row with that uid: shown once."""
-        uid = row["message_uid"]
+        wrapped around the summary), so it is a copy of the first row with that uid: shown once. The
+        same holds for a restated user row: compaction re-emits the same logical message under a new
+        timestamp (and possibly a replay header), so a content/timestamp key alone would show it once
+        per generation. Folding onto the FIRST copy's content identity (rather than keying by uid
+        alone) keeps copies that lost their uid deduped by content as before."""
+        uid = row["message_uid"] if "message_uid" in row.keys() else None
         if not uid:
             return key
-        if row["_compressed_summary"]:
-            return first_by_uid.get(uid, key)
+        if row["_compressed_summary"] or row["role"] == "user":
+            return first_by_uid.setdefault(uid, key)
         first_by_uid.setdefault(uid, key)
         return key
 

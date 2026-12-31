@@ -3798,6 +3798,15 @@ Summary generation was unavailable, so this is a best-effort deterministic fallb
         # Strict-redact inputs that bypass _serialize_for_summary (focus string, prior summary).
         if focus_topic:
             focus_topic = _redact_compaction_text(focus_topic)
+            # A restated request is not quoted into the dispatch as focus:
+            # drop focus lines carrying it whole; an empty focus is no focus.
+            scrubbed = self._scrub_restated_texts(focus_topic)
+            if scrubbed != focus_topic:
+                lines = [line for line in scrubbed.splitlines()
+                         if "[restated after the handoff]" not in line]
+                focus_topic = "\n".join(lines).strip()
+                if focus_topic in ("", "Recent user focus:"):
+                    focus_topic = None
         if self._previous_summary:
             self._previous_summary = self._scrub_restated_texts(
                 _redact_compaction_text(self._previous_summary))
@@ -4261,24 +4270,19 @@ Write only the summary body. Do not include any preamble or prefix."""
     def _derive_auto_focus_topic(cls, messages: list[dict[str, Any]]) -> Optional[str]:
         """Infer a compact focus hint from the most recent real user turns.
 
-        The in-flight request is restated after the handoff, so it is not
-        quoted into the summary dispatch as a focus topic either; the same
-        holds for a restatement row an earlier compaction left behind.
+        A restatement row an earlier compaction left behind is not a new
+        focus candidate. The in-flight request itself is filtered at summary
+        dispatch time (``_scrub_restated_texts`` on the focus topic), where
+        the restatement plan is known; deriving focus alone cannot tell a
+        restated task from one that survives in the tail.
         """
-        inflight = cls._find_inflight_user_task(messages)
-        inflight_uid = inflight.get("message_uid") if isinstance(inflight, dict) else None
-        inflight_text = _restated_request_text(inflight.get("content")) if isinstance(inflight, dict) else ""
         candidates: list[str] = []
         for msg in reversed(messages):
             # display_kind notices are operational traffic, not user intent.
             if msg.get("role") != "user" or cls._is_synthetic_compression_user_turn(msg) or msg.get("display_kind"):
                 continue
-            if msg is inflight or (inflight_uid and msg.get("message_uid") == inflight_uid):
-                continue
             text_raw = _content_text_for_contains(msg.get("content")).strip()
             if text_raw.startswith(_INFLIGHT_TASK_REPLAY_HEADER):
-                continue
-            if inflight_text and _restated_request_text(msg.get("content")) == inflight_text:
                 continue
             text = _redact_compaction_text(_typed_user_text(_content_text_for_contains(msg.get("content"))).strip())
             if not text:
