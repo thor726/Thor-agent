@@ -295,6 +295,16 @@ async def settle_viewer_close(authority, session_id):
     # Every await below can let a viewer reattach (attach drops the pending close) or another
     # settler run, so the close is re-checked after each one.
     if await asyncio.to_thread(_busy, authority, session_id, target):
+        # A person's own close ends a Stop's queue hold: the queued rows run as they
+        # would have without it, then the drain's idle point completes the close.
+        # An orphan reap (nobody closed it) leaves the hold parked for their return.
+        held = getattr(authority, 'held_queues', set())
+        if close.reason not in ORPHAN_REASONS and session_id in held:
+            held.discard(session_id)
+            from gateway.session_contract import SessionRef
+            ref = SessionRef(authority.profile_id, session_id)
+            authority._publish_pending(ref)
+            authority._schedule(ref)
         return  # the drain's next idle point completes it
     idle_stamp = live.event_stream.execution  # each claim stamps a new one (``_stamp_claim``)
     row = await asyncio.to_thread(authority.db.get_session, target)

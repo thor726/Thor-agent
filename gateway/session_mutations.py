@@ -426,6 +426,8 @@ def retire_live_sessions(authority, session_ids, *, require_fence=False):
     from tools.async_delegation import allow_for_session
     from gateway.session_vault_prompt import release_unlocks
     for sid in session_ids:
+        # A deleted session's Stop hold goes with it: a re-minted id starts unheld.
+        getattr(authority, 'held_queues', set()).discard(sid)
         # A closed session's refusal of new delegations (session_viewer_close) goes with its live state.
         allow_for_session((authority.profile_id, sid))
         # So do the password managers it unlocked: this path never reaches the viewer-close settle.

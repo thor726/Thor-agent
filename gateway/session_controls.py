@@ -825,7 +825,8 @@ class AuthorityConnection:
         await continue_if_inbox(self, ref)  # a finished inbox run becomes this client's chat, once
         # The interactive WS is the one surface a restart's after-turn wait admits (#139041).
         receipt = await self.authority.submit(self.actor, submission,
-                                              queue_while_restarting=self._operator is True)
+                                              queue_while_restarting=self._operator is True,
+                                              release_queue_hold=True)
         return asdict(receipt)
 
     def _voice_stop_key(self, ref, params):

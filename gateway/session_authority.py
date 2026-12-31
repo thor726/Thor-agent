@@ -765,7 +765,7 @@ class SessionAuthority:
         return results
 
     async def submit(self, actor: SessionActor, request: Submission, *, _authorize_write=None, queue_while_restarting=False,
-                     _replay_guard=None, _kanban_card=None):
+                     _replay_guard=None, _kanban_card=None, release_queue_hold=False):
         """``queue_while_restarting``: the caller is an interactive client attached to a restart's
         after-turn wait, which commits the input queued for the next owner. Machine callers (a2a,
         kanban, hosted rooms) keep the plain ``runtime_draining`` refusal and retry against the next
@@ -773,7 +773,12 @@ class SessionAuthority:
 
         ``_kanban_card`` is the Kanban dispatcher's trusted producer marker (``session_kanban.run_task``
         only): committed as ``kanban_card_v1``, it lets a card attempt lost across an owner restart
-        settle interrupted (#134889 KB-8). Never a payload field: a client cannot supply it."""
+        settle interrupted (#134889 KB-8). Never a payload field: a client cannot supply it.
+
+        ``release_queue_hold``: a person's own ``prompt.submit`` ends a Stop's queue hold
+        once its admission commits. Machine producers (a2a, kanban, hosted rooms), native
+        and automation input, and a queued row's edit never pass it, so none of them
+        silently releases a hold the person set."""
         self.authorize(actor, request.ref, 'session:submit')
         async with self.sessions[request.ref.session_id].mutation_lock:
             # Deletion can retire this session while the caller waits on its writer.
@@ -782,10 +787,11 @@ class SessionAuthority:
             with capture_lease():  # captured bytes are held from capture until commit or refusal
                 return await self._submit(actor, request, _authorize_write=_authorize_write,
                                           queue_only=queue_while_restarting is True, _replay_guard=_replay_guard,
-                                          _kanban_card=_kanban_card)
+                                          _kanban_card=_kanban_card,
+                                          release_queue_hold=release_queue_hold is True)
 
     async def _submit(self, actor, request, *, _authorize_write=None, queue_only=False, _replay_guard=None,
-                      _kanban_card=None):
+                      _kanban_card=None, release_queue_hold=False):
         self._require_admission_open(queue_only=queue_only)
         if (request.intent != 'queue' or not {'text'} <= set(request.payload) <= {
                 'text', 'attachments', 'finite', 'unattended', 'surface', 'voice_context', 'interrupted',
@@ -828,8 +834,14 @@ class SessionAuthority:
             except Exception:
                 self._release_refused_capture(request, payload)
                 raise
+        def admitted(row):
+            if release_queue_hold:
+                # Committed: the hold ends before the pending fanout, so no frame reports
+                # this person's new input queued behind a hold it just released.
+                self.held_queues.discard(request.ref.session_id)
+            return self._admitted(request.ref, None, row)
         from gateway.session_runtime_workers import tracked_write
-        return await tracked_write(self, admit, then=partial(self._admitted, request.ref, None), ordered=True,
+        return await tracked_write(self, admit, then=admitted, ordered=True,
                                    after=partial(self._schedule_admitted, request.ref))
 
     def _release_refused_capture(self, request, payload):

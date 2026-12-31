@@ -55,6 +55,9 @@ def retire_idle(authority, session_id, live, target):
         return False
     del authority.sessions[session_id]
     authority.launch_sources.pop(session_id, None)  # a cache: re-read from the row on demand
+    # Retirement only lands on an idle FIFO (``_busy`` above), so a Stop hold left here
+    # parks nothing; it must not outlive the live entry and park a later restore's queue.
+    getattr(authority, 'held_queues', set()).discard(session_id)
     authority.retired_routes[session_id] = live.route
     if live.source.platform == Platform.LOCAL:
         authority.retired_local.add(session_id)
