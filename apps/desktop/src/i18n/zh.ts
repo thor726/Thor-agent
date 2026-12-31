@@ -32,6 +32,7 @@ import { zhSharedMetrics } from './zh_shared_metrics'
 import { zhThemePicker } from './zh_theme_picker'
 import { zhUpdateChannel } from './zh_update_channel'
 import { zhUpdateWait } from './zh_update_wait'
+import { zhVersionHistory } from './zh_version_history'
 
 export const zhOverrides = {
   githubPrLink: {
@@ -4442,7 +4443,8 @@ export const zhOverrides = {
       sentTitle: '已发送到对话',
       sentMessage: count => `已将 ${count} 条日志添加到输入框`
     },
-    web: zhPreviewWeb
+    web: zhPreviewWeb,
+    versionHistory: zhVersionHistory
   },
 
   interfaceMode: {

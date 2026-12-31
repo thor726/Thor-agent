@@ -1,4 +1,5 @@
 import type { TranslationOverrides } from './define-locale'
+import { zhHantVersionHistory } from './zh-hant_version_history'
 
 export const zhHantArtifacts = {
   artifacts: {
@@ -168,6 +169,7 @@ export const zhHantArtifacts = {
       vaultFillFailed: '無法填入登入資訊',
       vaultLoadFailed: '無法載入已儲存的登入資訊',
       vaultPageNotReady: '頁面仍在載入。載入完成後請再試一次。'
-    }
+    },
+    versionHistory: zhHantVersionHistory
   }
 } satisfies Pick<TranslationOverrides, 'artifacts' | 'artifactCard' | 'artifactPreview' | 'preview'>
