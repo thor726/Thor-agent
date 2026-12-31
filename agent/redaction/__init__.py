@@ -3,6 +3,7 @@
 ``agent/redact.py`` stays the public entry point (``redact_sensitive_text`` and friends); its
 older flat ``agent/redact_*.py`` siblings stay until touched. New redaction topics live here:
 
+- ``quoted_authorization``: masks Authorization values in JSON/HAR header dumps.
 - ``array_params``: masks ``token[]=v`` / ``filter[api_key]=v`` query parameters in the strict URL pass.
 - ``field_dumps``: masks ``field password = "…"`` style labelled dumps and YAML config fields.
 - ``as_read``: also checks lines holding control codes as a person reads them.
