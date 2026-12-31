@@ -26,6 +26,7 @@ from utils import fsync_directory
 logger = logging.getLogger(__name__)
 
 _API_IMAGE_NAME = re.compile(r'api_[0-9a-f]{32}\.(png|jpg|gif|webp)')
+_TOOL_IMAGE_NAME = re.compile(r'tool_[0-9a-f]{32}\.(png|jpg|gif|webp)')
 _SHA256_NAME = re.compile(r'[0-9a-f]{64}')
 
 
@@ -528,10 +529,12 @@ def sweep_settled_media(db, *, now=None):
 
 
 def collect_unheld_api_images(db):
-    """Collect retained API images no admission holds any more: deleting a chat retires its
+    """Collect retained API/tool images no owner holds any more: deleting a chat retires its
     admissions and erases their references, so those bytes have no owner left. Only the exact
-    name ``commit_api_images`` gives (``api_<sha256[:32]><ext>`` under its own digest) is a
-    candidate; retained hosted documents are held by prompt text, never by a media reference.
+    names ``commit_api_images``/``commit_tool_images`` give (``api_<sha256[:32]><ext>`` /
+    ``tool_<sha256[:32]><ext>`` under their own digest) are candidates; a tool image still
+    named by a transcript row's hint is held by that row (``release_unheld_media`` history
+    check), and retained hosted documents are held by prompt text, never by a media reference.
 
     Candidates are enumerated from the ACTIVE home's media root while ownership is decided by
     ``db``: a sweep whose database belongs to another profile would see every image here as
@@ -543,9 +546,13 @@ def collect_unheld_api_images(db):
         return 0
     root = _media_root()
     try:
+        candidates = (
+            path for pattern in ('*/api_*', '*/tool_*')
+            for path in (root.glob(pattern) if root.is_dir() else ()))
         return release_unheld_media(db, [
-            {'path': str(path), 'sha256': path.parent.name} for path in (root.glob('*/api_*') if root.is_dir() else ())
-            if _API_IMAGE_NAME.fullmatch(path.name) and path.name[4:36] == path.parent.name[:32]])
+            {'path': str(path), 'sha256': path.parent.name} for path in candidates
+            if (_API_IMAGE_NAME.fullmatch(path.name) and path.name[4:36] == path.parent.name[:32])
+            or (_TOOL_IMAGE_NAME.fullmatch(path.name) and path.name[5:37] == path.parent.name[:32])])
     except sqlite3.DatabaseError:
         # Callers run after a committed delete or during startup recovery: neither may fail on it.
         # ``DatabaseError`` also covers a corrupt store, not only ``OperationalError`` (locked, limits).
