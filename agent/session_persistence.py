@@ -47,6 +47,8 @@ _EPHEMERAL_SCAFFOLDING_FLAGS = (
 )
 
 _IMAGE_PART_TYPES = {"image", "image_url", "input_image"}
+_SCREENSHOT_MARKER_RE = re.compile(r"^\[screenshot(?: detail=(?:low|high|auto))?\]$")
+_SHA256_RE = re.compile(r"[0-9a-f]{64}")
 # Reasoning/codex fields are role-gated (assistant-only) inside _insert_message_rows.
 _ROW_REASONING_KEYS = ("reasoning", "reasoning_content", "reasoning_details", "codex_reasoning_items", "codex_message_items")
 _PERSIST_AFTER_ADMISSION_INTERRUPT = "_persist_after_admission_interrupt"
@@ -152,6 +154,32 @@ def _image_marker(part: dict) -> str:
     url = part.get("image_url")
     detail = part.get("detail") or (url.get("detail") if isinstance(url, dict) else None)
     return f"[screenshot detail={detail}]" if detail in ("low", "high", "auto") else "[screenshot]"
+
+
+def _with_tool_image_hints(msg: dict, durable: Any) -> Any:
+    """Durable tool content plus one ``[Tool image attached at: <path>]`` line per committed
+    image ref (``_tool_image_refs``, written by trusted code in ``agent.tool_executor``), so a
+    DB-rebuilt history can replay the exact embedded bytes (``agent.image_replay``) and the
+    transcript row owns the retained bytes for media GC. Written only when the refs are
+    well-formed and pair 1:1 with the ``[screenshot]`` markers already in the durable text --
+    a marker the tool's own text planted breaks the pairing and no hint is written."""
+    refs = msg.get("_tool_image_refs")
+    if not isinstance(durable, str) or not isinstance(refs, list) or not refs:
+        return durable
+    paths = []
+    for ref in refs:
+        if not isinstance(ref, dict):
+            return durable
+        path, digest = ref.get("path"), ref.get("sha256")
+        if (not isinstance(path, str) or not path or "\n" in path or "\r" in path
+                or not isinstance(digest, str) or not _SHA256_RE.fullmatch(digest)):
+            return durable
+        paths.append(path)
+    markers = sum(1 for line in durable.split("\n") if _SCREENSHOT_MARKER_RE.match(line))
+    if markers != len(paths):
+        return durable
+    hints = "\n".join(f"[Tool image attached at: {path}]" for path in paths)
+    return f"{durable}\n{hints}" if durable else hints
 
 
 def _persist_lock(agent):
@@ -261,9 +289,12 @@ def _db_flush_row(agent, msg: dict, is_current_turn_user: bool) -> dict[str, Any
         and sanitize_context(content).strip() != content.strip()
     ):
         api_content = content
+    durable = _durable_content(content)
+    if role == "tool":
+        durable = _with_tool_image_hints(msg, durable)
     # Key order is the divert-JSONL wire order (divert_session_transcript_jsonl).
     row = {
-        "role": role, "content": _durable_content(content),
+        "role": role, "content": durable,
         "tool_name": msg.get("tool_name") or (msg.get("name") if role == "tool" else None),
         "tool_calls": msg["tool_calls"] if isinstance(msg.get("tool_calls"), list) else None,
         "tool_call_id": msg.get("tool_call_id"), "effect_disposition": msg.get("effect_disposition"),

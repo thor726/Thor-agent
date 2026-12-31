@@ -1083,6 +1083,27 @@ def _emit_tool_complete_and_risk(agent, ref: _ToolCallRef, result, risk_metadata
         )
 
 
+def _attach_tool_image_refs(tool_message: dict, content: Any) -> None:
+    """Commit a tool result's embedded image bytes to the retained media store and carry the
+    refs on the message (``_tool_image_refs``, persistence-only) so the durable row can name
+    them and a DB-rebuilt history can replay the pixels. Fail-open: any failure leaves the
+    tool result exactly as it was, with no refs."""
+    if not isinstance(content, list):
+        return
+    image_parts = [part for part in content
+                   if isinstance(part, dict) and part.get("type") in ("image", "image_url", "input_image")]
+    if not image_parts:
+        return
+    try:
+        from gateway.session_api_media import commit_tool_images
+        refs = commit_tool_images(content)
+    except Exception as exc:
+        logging.debug("tool image commit failed; result keeps no replay refs: %s", exc)
+        return
+    if len(refs) == len(image_parts):
+        tool_message["_tool_image_refs"] = refs
+
+
 def _commit_tool_result(
     agent,
     messages: list,
@@ -1167,6 +1188,7 @@ def _commit_tool_result(
     # string-safe fallback so a rejected image result never poisons history.
     _tool_content = agent._tool_result_content_for_active_model(function_name, persisted_result)
     tool_message = make_tool_result_message(function_name, _tool_content, tool_call_id, effect_disposition=effect_disposition)
+    _attach_tool_image_refs(tool_message, _tool_content)
     # A plugin that went live during this turn, and late LSP verdicts on this session's earlier edits,
     # are told on this new row (outside any untrusted-data wrapper).
     lsp_deferred.forward_to_agent(agent)

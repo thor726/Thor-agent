@@ -1,4 +1,5 @@
-"""API image parts become committed media references that outlive the transient turn."""
+"""Inline image parts (API admissions, tool results) become committed media references that
+outlive the transient turn."""
 import base64
 import hashlib
 import os
@@ -7,6 +8,13 @@ from pathlib import Path
 _MIME_EXT = {'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp'}
 # Same per-admission count as ``prompt.submit`` attachments (``session_ingress_media._ATTACHMENT_LIMIT``).
 _IMAGE_LIMIT = 10
+# Tool-result embeds are resized before they ride history (the vision embed budget), but a
+# computer_use capture can be far larger; hard caps bound what one tool result may retain.
+# Over a cap the caller fails open (no refs, no replay), the tool result itself is untouched.
+_TOOL_IMAGE_LIMIT = 10
+_TOOL_IMAGE_MAX_BYTES = 16 * 1024 * 1024
+_TOOL_IMAGE_TOTAL_MAX_BYTES = 32 * 1024 * 1024
+_IMAGE_PART_TYPES = {'image', 'image_url', 'input_image'}
 
 
 def _data_url_bytes(url):
@@ -27,12 +35,27 @@ def _image_urls(content):
             yield (part.get('image_url') or {}).get('url', '')
 
 
+def _stage_and_capture(images, prefix):
+    """Stage ``(mime, bytes)`` pairs under deterministic ``<prefix><sha256[:32]>.<ext>`` names
+    (same bytes -> same path) and commit them as immutable retained media."""
+    from gateway.platforms.base import get_image_cache_dir
+    from gateway.session_ingress_media import capture_native_media
+    staged = []
+    for mime, data in images:
+        path = Path(get_image_cache_dir()).resolve() / (prefix + hashlib.sha256(data).hexdigest()[:32] + _MIME_EXT[mime])
+        if not path.exists():
+            temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
+            temporary.write_bytes(data)
+            os.replace(temporary, path)
+        staged.append(path)
+    return capture_native_media(staged)
+
+
 def commit_api_images(content):
     """Stage every inline ``data:`` image deterministically (same bytes -> same path, so an
     exact retry keeps its admission digest) and commit the bytes as immutable media."""
-    from gateway.platforms.base import get_image_cache_dir
     from gateway.platforms.base import get_inbound_media_max_bytes
-    from gateway.session_ingress_media import capture_native_media, sniff_image_mime
+    from gateway.session_ingress_media import sniff_image_mime
     from persistence.sqlite.state.runtime import RuntimeStoreError
     # The bytes decide the committed type: SDKs often label JPEG bytes ``data:image/png`` and
     # main forwarded those to the provider; only bytes that are no supported image are refused.
@@ -44,15 +67,39 @@ def commit_api_images(content):
     if (len(images) > _IMAGE_LIMIT or (limit and sum(len(data) for _, data in images) > limit)
             or any(mime is None for mime, _ in images)):
         raise RuntimeStoreError('invalid_params')
-    staged = []
-    for mime, data in images:
-        path = Path(get_image_cache_dir()).resolve() / ('api_' + hashlib.sha256(data).hexdigest()[:32] + _MIME_EXT[mime])
-        if not path.exists():
-            temporary = path.with_name(f'{path.name}.{os.getpid()}.tmp')
-            temporary.write_bytes(data)
-            os.replace(temporary, path)
-        staged.append(path)
-    return capture_native_media(staged)
+    return _stage_and_capture(images, 'api_')
+
+
+def commit_tool_images(content):
+    """Commit the exact embedded bytes of a tool result's image parts as retained media
+    (``tool_<sha256[:32]>.<ext>``), so a history rebuilt from the session DB can replay the
+    same pixels (``agent.image_replay``). All-or-nothing: every image part must be a
+    committable ``data:`` URL within the caps, else ``RuntimeStoreError`` and the caller
+    keeps no refs at all -- a partial set could never pair 1:1 with the durable markers."""
+    from gateway.platforms.base import get_inbound_media_max_bytes
+    from gateway.session_ingress_media import sniff_image_mime
+    from persistence.sqlite.state.runtime import RuntimeStoreError
+    if not isinstance(content, list):
+        raise RuntimeStoreError('invalid_params')
+    urls = []
+    for part in content:
+        if isinstance(part, dict) and part.get('type') in _IMAGE_PART_TYPES:
+            image_url = part.get('image_url')
+            urls.append(image_url.get('url', '') if isinstance(image_url, dict) else '')
+    decoded = [_data_url_bytes(url) for url in urls]
+    if any(item is None for item in decoded):
+        raise RuntimeStoreError('invalid_params')
+    # The bytes decide the committed type, as in ``commit_api_images``.
+    images = [(sniff_image_mime(data), data) for _, data in decoded]
+    # The inbound cap bounds the whole batch when configured; the hard total applies either way
+    # (``capture_native_media`` re-checks the inbound cap while committing).
+    limit = max(0, get_inbound_media_max_bytes())
+    total_cap = min(limit, _TOOL_IMAGE_TOTAL_MAX_BYTES) if limit else _TOOL_IMAGE_TOTAL_MAX_BYTES
+    if (len(images) > _TOOL_IMAGE_LIMIT or any(mime is None for mime, _ in images)
+            or any(len(data) > _TOOL_IMAGE_MAX_BYTES for _, data in images)
+            or sum(len(data) for _, data in images) > total_cap):
+        raise RuntimeStoreError('invalid_params')
+    return _stage_and_capture(images, 'tool_')
 
 
 def restore_api_images(content, media):
