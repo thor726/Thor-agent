@@ -118,6 +118,88 @@ def excuse_starved_phase_smoke(required: list[str], needs: dict, *,
     return [job for job in required if job != "smoke-darwin-arm64"]
 
 
+# The canary gate jobs a starved macOS leg may excuse. The classifier job
+# only reads the run's jobs list, so its own failure never blocks a smoke
+# that passed; it only matters when its verdict is the excuse.
+CLASSIFY_DARWIN_SMOKE = "classify-darwin-smoke"
+_STARVED_RESULTS = ("skipped", "abandoned", "cancelled")
+
+
+def _needs_result(needs: dict, name: str) -> str | None:
+    row = needs.get(name)
+    return row.get("result") if isinstance(row, dict) else None
+
+
+def _needs_output(needs: dict, name: str, key: str) -> str | None:
+    row = needs.get(name)
+    outputs = row.get("outputs") if isinstance(row, dict) else None
+    return outputs.get(key) if isinstance(outputs, dict) else None
+
+
+def _warn_starved(message: str, *, warn: bool) -> None:
+    if not warn:
+        return
+    print(f"::warning::{message}")
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as handle:
+            handle.write(f"> **Warning:** {message}\n")
+
+
+def excuse_canary_starved_jobs(required: list[str], needs: dict, *,
+                               excuse_build_starved: bool = True,
+                               warn: bool = True) -> list[str]:
+    """Drop the canary gate jobs a proven-starved macOS leg never ran.
+
+    The stable phase result already excuses a starved darwin smoke; the
+    canary gate (builds-table, publish-canary) read every need strictly, so
+    a starved macOS pool reddened the whole run even when Windows and
+    Termux published fine. Two shapes, both fail-closed:
+
+    - Build starved (the build result job proved the leg never got a
+      runner): no macOS artifact exists, so the smoke and the macOS feed
+      publish are excused only in their exact skipped shapes. The canary
+      head itself does not advance — publish-canary stays skipped because
+      there is no macOS package to put in its manifest.
+    - Smoke starved (the build passed, the classifier proved the smoke
+      legs never ran, e.g. dmg passed and zip starved): the smoke is
+      excused only when the macOS feed really published, so the canary
+      ships the built macOS bytes without a native smoke, with a warning.
+
+    Anything else — a smoke that ran and failed, a feed that did not
+    publish, a missing verdict — keeps the strict list. The renderer
+    passes ``excuse_build_starved=False``: a build-starved tag page stays
+    incomplete and never advances the channel download page.
+    """
+    excused: set[str] = set()
+    smoke = _needs_result(needs, "smoke-darwin-arm64")
+    build_starved = (_needs_result(needs, "build-darwin-arm64") == "success"
+                     and _needs_output(needs, "build-darwin-arm64",
+                                       "darwin-arm64-starved") == "true")
+    smoke_starved = (_needs_result(needs, CLASSIFY_DARWIN_SMOKE) == "success"
+                     and _needs_output(needs, CLASSIFY_DARWIN_SMOKE,
+                                       "smoke-starved") == "true")
+    if excuse_build_starved and build_starved:
+        if smoke in _STARVED_RESULTS and _needs_result(needs, "publish-darwin-updater") == "skipped":
+            excused.update({"smoke-darwin-arm64", "publish-darwin-updater",
+                            CLASSIFY_DARWIN_SMOKE})
+            _warn_starved(
+                "the macOS build starved (no runner): the canary ships without "
+                "a macOS artifact and its head does not advance; Windows and "
+                "Termux still publish", warn=warn)
+    elif smoke_starved and not build_starved:
+        if (smoke in _STARVED_RESULTS
+                and _needs_result(needs, "build-darwin-arm64") == "success"
+                and _needs_result(needs, "publish-darwin-updater") == "success"):
+            excused.update({"smoke-darwin-arm64"})
+            _warn_starved(
+                "the macOS smoke starved (no runner): the canary ships the "
+                "built macOS artifact without a native smoke", warn=warn)
+    elif smoke == "success":
+        excused.add(CLASSIFY_DARWIN_SMOKE)
+    return [job for job in required if job not in excused]
+
+
 def main() -> None:
     """Emit one `<group>=true|false` line per group, and `all-jobs`, for `$GITHUB_OUTPUT`."""
     selected = parse_jobs(os.environ.get("JOBS"))

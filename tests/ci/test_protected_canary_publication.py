@@ -203,7 +203,14 @@ def test_published_canary_workflow_advances_only_after_every_gate(canary, releas
     publisher = canary_job()
     script = step_script(publisher, "Publish the admitted canary and advance its protected head")
     before = dict(release_transport.store)
+    jobs = workflow_jobs()
+    # The read-only starvation classifier is advisory when the smoke passed:
+    # its failure alone never blocks the head (job_groups covers the excuse).
+    classifier = next(name for name in publisher["needs"]
+                      if "smoke-starved" in (jobs[name].get("outputs") or {}))
     for job in publisher["needs"]:
+        if job == classifier:
+            continue
         for outcome in ("failure", "skipped", "cancelled", None):
             needs = json.loads(env["RELEASE_NEEDS"])
             if outcome is None:

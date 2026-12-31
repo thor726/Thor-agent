@@ -7,8 +7,8 @@ import pytest
 
 from scripts.releases import pages
 from tests.ci.desktop_release_roles import (
-    CANARY_TAG, DOWNLOADABLE_DISPATCHES, admitted, gate, needs_of, selection_gates, tag_summary, termux_builder,
-    updater_publishers,
+    CANARY_TAG, DOWNLOADABLE_DISPATCHES, admitted, canary_publisher, gate, needs_of, selection_gates,
+    smoke_callers, tag_summary, termux_builder, updater_publishers,
 )
 from tests.ci.test_commit_build_staging import shell_step
 from tests.ci.test_desktop_release_tag_admission import _workflow
@@ -107,3 +107,40 @@ def test_admitted_failure_publishes_tag_info_without_promoting_channel(tmp_path,
             "RELEASE_NEEDS": json.dumps(needs),
         })
         assert (checked.returncode == 0) is (state == "success"), checked.stdout + checked.stderr
+
+
+def test_canary_starved_macos_gates_publish_feed_and_head_but_not_a_starved_build():
+    jobs = _workflow()["jobs"]
+    inputs = DOWNLOADABLE_DISPATCHES["tag"]
+    darwin_feed = jobs[updater_publishers(jobs)["darwin"]]
+    canary = jobs[canary_publisher(jobs)]
+    smoke = smoke_callers(jobs)["darwin-arm64"]
+    classifier = next(name for name in needs_of(darwin_feed)
+                      if "smoke-starved" in (jobs[name].get("outputs") or {}))
+    build = next(name for name in needs_of(darwin_feed)
+                 if "darwin-arm64-starved" in (jobs[name].get("outputs") or {}))
+
+    def shaped(job, *, smoke_result, smoke_starved, build_starved):
+        needs = admitted(needs_of(job))
+        needs[smoke]["result"] = smoke_result
+        needs[classifier] = {"result": "success",
+                             "outputs": {"smoke-starved": smoke_starved}}
+        needs[build] = {"result": "success",
+                        "outputs": {"darwin-arm64-starved": build_starved}}
+        return gate(job["if"], inputs, needs)
+
+    for job in (darwin_feed, canary):
+        # Smoke passed: both publish, classifier verdict irrelevant.
+        assert shaped(job, smoke_result="success", smoke_starved="false",
+                      build_starved="false"), job["name"]
+        # Smoke starved with proof: feed and head still publish.
+        assert shaped(job, smoke_result="abandoned", smoke_starved="true",
+                      build_starved="false"), job["name"]
+        # No proof, or a smoke that ran and failed: neither publishes.
+        assert not shaped(job, smoke_result="abandoned", smoke_starved="false",
+                          build_starved="false"), job["name"]
+        assert not shaped(job, smoke_result="failure", smoke_starved="true",
+                          build_starved="false"), job["name"]
+        # Build starved: no macOS artifact, feed and head stay unpublished.
+        assert not shaped(job, smoke_result="skipped", smoke_starved="true",
+                          build_starved="true"), job["name"]

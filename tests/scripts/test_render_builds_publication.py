@@ -181,3 +181,33 @@ def test_attempt_archive_objects_are_listed_by_their_plain_version(monkeypatch):
 def test_channel_order_boundaries(current, tag, allowed):
     page = rbt.render_page(current, {}, 'https://cdn.example') if current and current != 'garbage' else current
     assert rbt.supersedes(page, tag) is allowed
+
+
+def test_incomplete_release_jobs_excuses_only_a_proven_starved_smoke():
+    def needs(**overrides):
+        rows = {name: {"result": "success", "outputs": {}} for name in (
+            "validate", "build-darwin-arm64", "smoke-darwin-arm64",
+            "publish-darwin-updater", "classify-darwin-smoke")}
+        rows["build-darwin-arm64"]["outputs"] = {"darwin-arm64-starved": "false"}
+        rows["classify-darwin-smoke"]["outputs"] = {"smoke-starved": "false"}
+        for name, row in overrides.items():
+            rows[name] = {**rows[name], **row}
+        return json.dumps(rows)
+
+    # Smoke starved, feed published: complete, the channel page may advance.
+    assert rbt.incomplete_release_jobs(needs(**{
+        "smoke-darwin-arm64": {"result": "abandoned"},
+        "classify-darwin-smoke": {"outputs": {"smoke-starved": "true"}},
+    })) == []
+    # Build starved: no macOS artifact, the tag stays incomplete.
+    incomplete = rbt.incomplete_release_jobs(needs(**{
+        "build-darwin-arm64": {"outputs": {"darwin-arm64-starved": "true"}},
+        "smoke-darwin-arm64": {"result": "skipped"},
+        "publish-darwin-updater": {"result": "skipped"},
+    }))
+    assert incomplete == ["publish-darwin-updater (skipped)",
+                          "smoke-darwin-arm64 (skipped)"]
+    # Unproven smoke failure stays incomplete.
+    assert rbt.incomplete_release_jobs(needs(**{
+        "smoke-darwin-arm64": {"result": "failure"},
+    })) == ["smoke-darwin-arm64 (failure)"]

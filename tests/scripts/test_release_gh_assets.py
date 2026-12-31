@@ -1580,3 +1580,62 @@ def test_put_splits_an_object_over_the_asset_cap_and_download_reassembles(tmp_pa
     gh_assets.download(key, target, expected_size=len(payload),
                        expected_sha256=hashlib.sha256(payload).hexdigest(), runner=gh)
     assert target.read_bytes() == payload
+
+
+class TransientListingGh:
+    """Fake `gh` whose by-tag asset listing drops the connection, then
+    succeeds — the Windows bundle assembly died on "unexpected EOF"
+    listing assets and the identical retry worked."""
+
+    def __init__(self, data, failures=2, error="unexpected EOF"):
+        self.data = data
+        self.failures = failures
+        self.error = error
+        self.listings = 0
+
+    def __call__(self, args, capture_output=True, text=True):
+        assert args[0] == "gh"
+        cmd = args[1:]
+        if cmd[:1] == ["api"]:
+            self.listings += 1
+            if self.listings <= self.failures:
+                return subprocess.CompletedProcess(
+                    args, 1, "", f'Get "https://api.github.com/repos/o/r/releases/tags/ci-archive": {self.error}')
+            assets = [{"id": 424242, "name": "upstream__sha256__aaaa", "size": len(self.data),
+                       "digest": "sha256:" + hashlib.sha256(self.data).hexdigest()}]
+            return subprocess.CompletedProcess(args, 0, json.dumps(assets), "")
+        raise AssertionError(f"unexpected gh call: {cmd}")
+
+
+def test_asset_listing_retries_transient_connection_drop(tmp_path, monkeypatch):
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = TransientListingGh(b"pinned bytes", failures=2)
+    delays = []
+    info = gh_assets.asset_info("upstream/sha256/aaaa", runner=gh, sleep=delays.append)
+    assert info == {"size": 12, "sha256": hashlib.sha256(b"pinned bytes").hexdigest()}
+    assert gh.listings == 3
+    assert len(delays) == 2
+    assert 2.0 <= delays[0] <= 4.0
+    assert 5.0 <= delays[1] <= 7.0
+
+
+def test_asset_listing_transient_drop_still_fails_after_bounded_retries(tmp_path, monkeypatch):
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = TransientListingGh(b"pinned bytes", failures=99,
+                            error="read tcp: connection reset by peer")
+    delays = []
+    with pytest.raises(gh_assets.ArchiveError, match="connection reset"):
+        gh_assets.asset_info("upstream/sha256/aaaa", runner=gh, sleep=delays.append)
+    assert gh.listings == 4
+    assert len(delays) == 3
+
+
+def test_asset_listing_does_not_retry_permanent_failure(tmp_path, monkeypatch):
+    monkeypatch.setenv("THOR_ARCHIVE_RELEASE", "ci-archive")
+    gh = TransientListingGh(b"pinned bytes", failures=99,
+                            error="HTTP 401: Bad credentials")
+    delays = []
+    with pytest.raises(gh_assets.ArchiveError, match="401"):
+        gh_assets.asset_info("upstream/sha256/aaaa", runner=gh, sleep=delays.append)
+    assert gh.listings == 1
+    assert delays == []

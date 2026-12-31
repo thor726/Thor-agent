@@ -1793,29 +1793,95 @@ jobs:
                 '--version', version])
           PY
 
+      - name: Publish the Pages host changes
+        shell: bash
+        run: python -m scripts.releases.pages publish --message "win32 publish canary updater feed" --push
+  classify-darwin-smoke:
+    name: Classify the macOS smoke starvation
+    # The canary twin of the stable phase result's smoke classification:
+    # publish-darwin-updater, builds-table and publish-canary gate on this
+    # verdict, so it must land before all three. Read-only (no environment):
+    # it only lists this run's jobs. A fetch failure or a blocked/unknown
+    # verdict writes smoke-starved=false and every downstream gate stays
+    # strict — the excuse needs proof, never an absence of it.
+    needs: [validate, build-darwin-arm64, smoke-darwin-arm64]
+    if: >-
+      always() && inputs.build_commit == '' && inputs.channel == ''
+      && inputs.upload_release == true && inputs.release-phase == ''
+      && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
+      && needs.validate.outputs.darwin-arm64 == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SMOKE_RESULT: ${{ needs.smoke-darwin-arm64.result }}
+    outputs:
+      smoke-starved: ${{ steps.classify.outputs.smoke-starved }}
+    steps:
+      - name: Check out the starvation classifier
+        uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a  # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts/ci/macos_starved.py
+          sparse-checkout-cone-mode: false
+      - name: Classify the macOS smoke from the run's jobs
+        id: classify
+        shell: bash
+        run: |
+          if [ "$SMOKE_RESULT" = "success" ]; then
+            echo "smoke-starved=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          fetch() {
+            local attempt
+            for attempt in 1 2 3; do
+              if gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs?per_page=100" \
+                  --paginate --jq '.jobs[] | {name, conclusion, steps: (.steps // [] | length)}'; then
+                return 0
+              fi
+              sleep "$((30 * attempt))"
+            done
+            return 1
+          }
+          jobs="$(fetch)" || { echo "::warning::could not list the run's jobs; the canary gate stays strict"; echo "smoke-starved=false" >> "$GITHUB_OUTPUT"; exit 0; }
+          printf '%s' "$jobs" | python3 scripts/ci/macos_starved.py --mode smoke \
+            --jobs - --output-name smoke-starved --output-value starved || true
+          grep -q '^smoke-starved=' "$GITHUB_OUTPUT" || echo "smoke-starved=false" >> "$GITHUB_OUTPUT"
+          if grep -q '^smoke-starved=true$' "$GITHUB_OUTPUT"; then
+            echo "> **Warning:** the macOS smoke starved (no runner); the canary ships the built macOS artifact without a native smoke." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   # ── macOS updater channel (REAL) ───────────────────────────────────────────
   # Turns the arm64 feed yml (arm64-stable-mac.yml / arm64-canary-mac.yml)
   # into releases/darwin/<channel>/<channel>-mac.yml via
   # scripts/releases/pages.py finalize. The binaries were staged by the build
   # leg (releases/tag/<tag>/); the feed POINTER is written here, last, only
-  # after the darwin leg and its smoke are green — a failed leg can never
-  # publish the channel. The concurrency group is scoped to the channel so two
+  # after the darwin leg is green and its smoke passed or proved starved
+  # (classify-darwin-smoke) — a failed leg can never publish the channel,
+  # and a starved build has no artifact to point the feed at. The concurrency
+  # group is scoped to the channel so two
   # dispatches for the same channel serialize their feed writes (pages-release
   # finalize also refuses backward publication); stable and canary still
   # publish in parallel by design (distinct feed files).
-      - name: Publish the Pages host changes
-        shell: bash
-        run: python -m scripts.releases.pages publish --message "win32 publish canary updater feed" --push
   publish-darwin-updater:
     name: Publish the macOS updater feed
-    needs: [validate, build-darwin-arm64, smoke-darwin-arm64]
+    needs: [validate, build-darwin-arm64, smoke-darwin-arm64, classify-darwin-smoke]
     if: >-
       !cancelled() && inputs.build_commit == '' && inputs.channel == '' && inputs.upload_release == true
       && inputs.release-phase == ''
       && needs.validate.outputs.darwin-arm64 == 'true'
       && needs.validate.result == 'success' && needs.validate.outputs.sha != ''
       && needs.build-darwin-arm64.result == 'success'
-      && needs.smoke-darwin-arm64.result == 'success'
+      && needs.build-darwin-arm64.outputs.darwin-arm64-starved != 'true'
+      && (needs.smoke-darwin-arm64.result == 'success'
+        || ((needs.smoke-darwin-arm64.result == 'skipped'
+            || needs.smoke-darwin-arm64.result == 'abandoned'
+            || needs.smoke-darwin-arm64.result == 'cancelled')
+          && needs.classify-darwin-smoke.result == 'success'
+          && needs.classify-darwin-smoke.outputs.smoke-starved == 'true'))
     runs-on: ubuntu-latest
     environment: release-publishing
     timeout-minutes: 15
@@ -2314,6 +2380,7 @@ jobs:
         smoke-win32-x64,
         publish-win32-updater,
         publish-darwin-updater,
+        classify-darwin-smoke,
         termux-deb
       ]
     # Failed builds still get a per-tag diagnostic page. The renderer only
@@ -2350,16 +2417,18 @@ jobs:
             --tag "$THOR_PAYLOAD_TAG" --repo "$GITHUB_REPOSITORY" --run-url "$RUN_URL"
 
       # publish-canary consumes this job's result. Publish diagnostics first,
-      # then retain the original all-needs-success release gate.
+      # then retain the all-needs-success release gate, excusing only the
+      # macOS jobs a proven-starved pool never ran (job_groups).
       - name: Preserve release success gate
         env:
           RELEASE_NEEDS: ${{ toJSON(needs) }}
         run: |
           python3 - <<'PY'
           import json, os
+          from scripts.releases.job_groups import excuse_canary_starved_jobs
           from scripts.releases.stable import require_success
           needs = json.loads(os.environ['RELEASE_NEEDS'])
-          require_success(needs, list(needs))
+          require_success(needs, excuse_canary_starved_jobs(list(needs), needs))
           PY
 
       - name: Publish the Pages host changes
@@ -2651,7 +2720,8 @@ jobs:
         smoke-win32-arm64,
         smoke-win32-x64,
         publish-win32-updater,
-        publish-darwin-updater
+        publish-darwin-updater,
+        classify-darwin-smoke
       ]
     if: |
       always()
@@ -2664,10 +2734,16 @@ jobs:
       && needs.validate.outputs.linux-x64 == 'true' && needs.validate.outputs.linux-arm64 == 'true'
       && needs.build-win32-x64.result == 'success' && needs.build-win32-arm64.result == 'success'
       && needs.build-darwin-arm64.result == 'success'
+      && needs.build-darwin-arm64.outputs.darwin-arm64-starved != 'true'
       && needs.build-linux-x64.result == 'success' && needs.build-linux-arm64.result == 'success'
       && needs.builds-table.result == 'success'
       && needs.assemble-win32-bundle.result == 'success'
-      && needs.smoke-darwin-arm64.result == 'success'
+      && (needs.smoke-darwin-arm64.result == 'success'
+        || ((needs.smoke-darwin-arm64.result == 'skipped'
+            || needs.smoke-darwin-arm64.result == 'abandoned'
+            || needs.smoke-darwin-arm64.result == 'cancelled')
+          && needs.classify-darwin-smoke.result == 'success'
+          && needs.classify-darwin-smoke.outputs.smoke-starved == 'true'))
       && needs.smoke-win32-arm64.result == 'success' && needs.smoke-win32-x64.result == 'success'
       && needs.publish-win32-updater.result == 'success'
       && needs.publish-darwin-updater.result == 'success'

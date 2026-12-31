@@ -2,7 +2,8 @@
 import pytest
 
 from scripts.releases.job_groups import (
-    ALL_JOBS, JOB_GROUPS, excuse_starved_phase_smoke, parse_jobs, phase_jobs, selects_all,
+    ALL_JOBS, JOB_GROUPS, excuse_canary_starved_jobs, excuse_starved_phase_smoke,
+    parse_jobs, phase_jobs, selects_all,
 )
 
 
@@ -124,3 +125,78 @@ def test_admission_emits_all_jobs_only_for_a_full_selection(monkeypatch, capsys,
     lines = dict(line.split("=", 1) for line in capsys.readouterr().out.splitlines())
     assert lines["all-jobs"] == expected
     assert set(lines) == {*job_groups.JOB_GROUPS, "all-jobs"}
+
+
+def _canary_needs(**overrides):
+    needs = {name: {"result": "success", "outputs": {}} for name in (
+        "validate", "build-darwin-arm64", "smoke-darwin-arm64",
+        "publish-darwin-updater", "classify-darwin-smoke", "termux-deb")}
+    needs["build-darwin-arm64"]["outputs"] = {"darwin-arm64-starved": "false"}
+    needs["classify-darwin-smoke"]["outputs"] = {"smoke-starved": "false"}
+    for name, row in overrides.items():
+        needs[name] = {**needs[name], **row}
+    return needs
+
+
+def test_excuse_canary_starved_jobs_smoke_starved_needs_the_feed_published():
+    required = list(_canary_needs())
+    # dmg passed, zip starved: the smoke call reports abandoned, the
+    # classifier proves starvation, and the feed published the built bytes.
+    starved = _canary_needs(**{
+        "smoke-darwin-arm64": {"result": "abandoned"},
+        "classify-darwin-smoke": {"outputs": {"smoke-starved": "true"}},
+    })
+    assert excuse_canary_starved_jobs(required, starved) == [
+        job for job in required if job != "smoke-darwin-arm64"]
+    # Without the classifier's proof, or with the feed unpublished, strict.
+    unproven = _canary_needs(**{"smoke-darwin-arm64": {"result": "abandoned"}})
+    assert excuse_canary_starved_jobs(required, unproven) == required
+    unpublished = _canary_needs(**{
+        "smoke-darwin-arm64": {"result": "cancelled"},
+        "publish-darwin-updater": {"result": "skipped"},
+        "classify-darwin-smoke": {"outputs": {"smoke-starved": "true"}},
+    })
+    assert excuse_canary_starved_jobs(required, unpublished) == required
+    # A smoke that ran and failed is never excused, verdict or not.
+    failed = _canary_needs(**{
+        "smoke-darwin-arm64": {"result": "failure"},
+        "classify-darwin-smoke": {"outputs": {"smoke-starved": "true"}},
+    })
+    assert excuse_canary_starved_jobs(required, failed) == required
+
+
+def test_excuse_canary_starved_jobs_build_starved_excuses_smoke_and_feed():
+    required = list(_canary_needs())
+    # The build leg never got a runner: smoke and feed skip, and the gate
+    # excuses exactly those two (plus the read-only classifier).
+    starved = _canary_needs(**{
+        "build-darwin-arm64": {"outputs": {"darwin-arm64-starved": "true"}},
+        "smoke-darwin-arm64": {"result": "skipped"},
+        "publish-darwin-updater": {"result": "skipped"},
+    })
+    assert excuse_canary_starved_jobs(required, starved) == [
+        "validate", "build-darwin-arm64", "termux-deb"]
+    # The renderer keeps a build-starved tag incomplete: no macOS artifact
+    # exists, so the channel download page must not advance.
+    assert excuse_canary_starved_jobs(
+        required, starved, excuse_build_starved=False, warn=False) == required
+    # Any other shape stays strict: a feed that ran, a smoke that failed.
+    for override in ({"publish-darwin-updater": {"result": "failure"}},
+                     {"smoke-darwin-arm64": {"result": "failure"}}):
+        shaped = _canary_needs(**{
+            "build-darwin-arm64": {"outputs": {"darwin-arm64-starved": "true"}},
+            "smoke-darwin-arm64": {"result": "skipped"},
+            "publish-darwin-updater": {"result": "skipped"},
+            **override,
+        })
+        assert excuse_canary_starved_jobs(required, shaped) == required, override
+
+
+def test_excuse_canary_starved_jobs_classifier_failure_never_blocks_a_passed_smoke():
+    required = list(_canary_needs())
+    needs = _canary_needs(**{"classify-darwin-smoke": {"result": "failure"}})
+    assert excuse_canary_starved_jobs(required, needs) == [
+        job for job in required if job != "classify-darwin-smoke"]
+    # Everything green: only the classifier is droppable, nothing else moves.
+    assert excuse_canary_starved_jobs(required, _canary_needs()) == [
+        job for job in required if job != "classify-darwin-smoke"]

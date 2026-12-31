@@ -178,20 +178,45 @@ def _assets(tag: str, runner: Runner,
         return dict(cached)
 
 
+# A dropped connection on the read-only listing (the Windows bundle
+# assembly died on "unexpected EOF" listing assets, then the identical
+# retry succeeded): retry a bounded number of times with a short backoff.
+# Permanent failures (404, auth) never match these and still raise at once.
+_TRANSIENT_LISTING_MARKERS = (
+    "unexpected eof", "connection reset", "connection refused",
+    "connection closed", "server closed idle connection", "broken pipe",
+    "tls handshake timeout", "i/o timeout", "connection timed out",
+)
+_TRANSIENT_LISTING_BACKOFF_SECONDS = (2.0, 5.0, 10.0)
+
+
+def _is_transient_listing_error(error: ArchiveError) -> bool:
+    text = str(error).lower()
+    return any(marker in text for marker in _TRANSIENT_LISTING_MARKERS)
+
+
 def _list_assets(tag: str, runner: Runner,
                  sleep: Callable[[float], None] = time.sleep) -> dict[str, dict]:
     """List release assets, waiting out a rate limit like the other calls.
 
     rc.7-v0.23.6 (run 46449070764): the 403 could strike the listing
     itself — the first API call put() makes — and the old code raised
-    ArchiveError immediately, before any upload retry could run.
+    ArchiveError immediately, before any upload retry could run. A
+    transient connection drop on this read-only listing retries the same
+    bounded way; it can never duplicate a write.
     """
     for attempt in range(4):
         try:
             return _list_assets_once(tag, runner)
         except ArchiveError as error:
-            if _is_rate_limit_error(error) and attempt < 3:
+            if attempt >= 3:
+                raise
+            if _is_rate_limit_error(error):
                 _rate_limit_delay(runner, attempt, sleep)
+                continue
+            if _is_transient_listing_error(error):
+                sleep(_TRANSIENT_LISTING_BACKOFF_SECONDS[attempt]
+                      + random.uniform(0.0, 2.0))
                 continue
             raise
 

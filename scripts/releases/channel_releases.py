@@ -14,7 +14,7 @@ from thor_cli.release_channels import (
     ChannelError, build_prefix, canonical_json, validate_identity,
 )
 from scripts.bundles.channel_artifacts import assemble
-from scripts.releases import handoff, lanes as lane_set, pages, stable
+from scripts.releases import handoff, job_groups, lanes as lane_set, pages, stable
 from scripts.releases.desktop_targets import MANIFEST_PLATFORM, MANIFEST_TARGETS, NATIVE_LEGS, TARGETS
 from scripts.releases.channels import ChannelPublisher, channel_store
 from scripts.releases.progress import log
@@ -25,7 +25,8 @@ CANARY_NEEDS = ("validate", "build-win32-x64", "build-win32-arm64",
                 "build-linux-x64", "build-linux-arm64", "builds-table",
                 "assemble-win32-bundle", "smoke-darwin-arm64",
                 "smoke-win32-arm64", "smoke-win32-x64",
-                "publish-win32-updater", "publish-darwin-updater")
+                "publish-win32-updater", "publish-darwin-updater",
+                job_groups.CLASSIFY_DARWIN_SMOKE)
 
 
 def select_channel(publisher: ChannelPublisher, policy: str) -> str:
@@ -170,7 +171,11 @@ def admit_transaction(policy: str, env: dict, *, require_published: bool = False
         raise ChannelError("Invalid protected release policy")
     if env.get("GITHUB_WORKFLOW_REF") != expected:
         raise ChannelError("Protected publication requires its existing release workflow")
-    stable.require_success(json.loads(env.get("RELEASE_NEEDS", "{}")), list(required))
+    needs = json.loads(env.get("RELEASE_NEEDS", "{}"))
+    # A proven-starved macOS smoke does not block the canary head when the
+    # feed published; every other need stays strict (job_groups).
+    stable.require_success(
+        needs, job_groups.excuse_canary_starved_jobs(list(required), needs))
     commit = require_commit(env.get("RELEASE_COMMIT"))
     expected_object = require_commit(env.get("RELEASE_TAG_OBJECT"))
     try:

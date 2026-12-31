@@ -53,7 +53,7 @@ from urllib.parse import quote
 # Direct-script invocation starts with scripts/, not the repository root.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.releases import handoff, pages, semver, stable, versioning
+from scripts.releases import handoff, job_groups, pages, semver, stable, versioning
 from scripts.releases.desktop_targets import TARGETS as DESKTOP_TARGETS
 
 MARKER = "<!-- THOR_BUILDS_TABLE -->"
@@ -348,8 +348,13 @@ def incomplete_release_jobs(release_needs_json: str | None) -> list[str]:
         needs = json.loads(release_needs_json)
         if not isinstance(needs, dict) or not needs:
             raise ValueError("missing workflow results")
+        # A proven-starved macOS smoke whose feed published is complete;
+        # a starved build is not (no macOS artifact), so its page stays
+        # incomplete and the channel page does not advance.
+        required = job_groups.excuse_canary_starved_jobs(
+            list(needs), needs, excuse_build_starved=False, warn=False)
         return [f"{name} ({info.get('result', 'unknown')})" for name, info in sorted(needs.items())
-                if info.get("result") != "success"]
+                if name in required and info.get("result") != "success"]
     except (ValueError, TypeError, AttributeError):
         return ["workflow results unavailable"]
 

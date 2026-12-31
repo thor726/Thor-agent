@@ -104,15 +104,19 @@ def termux_builder(jobs: dict) -> str:
 def updater_publishers(jobs: dict) -> dict[str, str]:
     """platform -> the job that publishes that platform's updater feed.
 
-    It is the job gated on exactly that platform's smokes; channel publication
-    and summaries need every platform's smoke.
+    It is the job gated on exactly that platform's smokes and writing under
+    the release-publishing environment; channel publication and summaries
+    need every platform's smoke, and the read-only starvation classifier
+    needs the darwin smoke without publishing anything.
     """
     smokes = smoke_callers(jobs)
     publishers = {}
     for platform in PLATFORMS:
         own = {smokes[f"{platform}-{arch}"] for arch in PLATFORM_ARCHES[platform]}
         publishers[platform] = _only(
-            [name for name, job in jobs.items() if set(needs_of(job)) & set(smokes.values()) == own],
+            [name for name, job in jobs.items()
+             if set(needs_of(job)) & set(smokes.values()) == own
+             and job.get("environment") == "release-publishing"],
             f"{platform} updater publisher")
     return publishers
 
