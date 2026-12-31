@@ -22,6 +22,7 @@ from agent.redact_connstr import _KV_CONNSTR_GATE_RE, _redact_kv_connection_stri
 from agent.redact_control_split import mask_control_split_tokens, mask_prefix_matches
 from agent.redact_db_url import _DSN_PW_PLACEHOLDER_RE, _is_userinfo_placeholder, redact_db_url_query_passwords
 from agent.redact_discord import _redact_discord_tokens
+from agent.redaction.array_params import mask_array_params
 from agent.redaction.as_read import as_read
 from agent.redaction.field_dumps import redact_labelled_fields
 from agent.redact_credential_stores import (
@@ -774,7 +775,7 @@ _URL_USERINFO_RE = re.compile(r"(https?|wss?|ftp)://([^/\s:@]+):([^/\s@]+)@")
 # separately for classification. Values stop at ``&``/``;`` (both valid). An apostrophe
 # followed by a token character is part of the value (``?token=abc'tail``); one followed by
 # anything else closes a quoted URL (``'…?token=abc')``, ``',``, ``'.strip()``) and stays.
-_STRICT_URL_PARAM_RE = re.compile(r"([?#&;])([A-Za-z0-9_.~+%\-]+)=([^#&;\s\"'<>]*(?:'[A-Za-z0-9_~+%\-][^#&;\s\"'<>]*)*)")
+_STRICT_URL_PARAM_RE = re.compile(r"([?#&;])([A-Za-z0-9_.~+%\-]+)=([^#&;\s\"'<>]*(?:'[A-Za-z0-9_~+%\-][^#&;\s\"'<>]*)*+)")
 
 # Userinfo in absolute and network-path (``//user:pass@host``) references; the
 # authority stops at path/query/fragment delimiters. Anchored on the mandatory
@@ -1237,6 +1238,7 @@ def _redact_strict_url_credentials(text: str) -> str:
     text = _STRICT_URL_PARAM_RE.sub(
         lambda m: f"{m.group(1)}{m.group(2)}=***"
         if _is_sensitive_url_param(m.group(2)) else m.group(0), text)
+    text = mask_array_params(text, _is_sensitive_url_param)
     return _STRICT_URL_USERINFO_RE.sub("//***:***@", text)
 
 
