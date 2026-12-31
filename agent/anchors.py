@@ -31,11 +31,27 @@ def _file_matches(text: str) -> Iterator[re.Match[str]]:
 # (SHAs, ids, error strings) cannot be paraphrased away; also a session_search map.
 _LEAN_ANCHOR_HEADING = "## Anchor Index (mechanically extracted, exact)"
 _LEAN_ANCHOR_BUDGET_CHARS = 7_000
+# Snake_case config keys: bare long keys (two or more underscores, e.g.
+# ``context_hard_ceiling_seconds``) anywhere, plus one-underscore keys only in
+# config-key contexts — backticked, dotted (``compression.checkpoint_required``),
+# or assigned (``micro_compact: true`` / ``prepare_ahead = false``) — so ordinary
+# prose and short identifiers do not flood the index. The captured group is the key.
+_CONFIG_KEY = re.compile(
+    r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`"
+    r"|\b[a-z][a-z0-9_]*\.([a-z][a-z0-9]*(?:_[a-z0-9]+)+)\b"
+    r"|(?<![\w.])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)[ \t]*[:=]"
+    r"|\b([a-z][a-z0-9]*(?:_[a-z0-9]+){2,6})\b"
+)
+# Delegation ids minted by the delegate tooling: ``deleg_<8 hex>`` (async batch,
+# optionally suffixed ``-<n>`` per unit) and ``subagent-<n>-<8 hex>`` child ids.
+_DELEGATION_ID = re.compile(r"\b(?:deleg_[0-9a-f]{8}(?:-\d+)?|subagent-\d+-[0-9a-f]{8})\b")
 _ANCHOR_PATTERNS: list[tuple[str, re.Pattern[str], int]] = [
     ("PRs/issues", re.compile(r"#\d{3,6}\b"), 120),
     ("commits", re.compile(r"\b[0-9a-f]{9,40}\b"), 40),
     ("branches", re.compile(r"\b(?:fix|feat|docs|refactor|chore|salvage|ent)/[A-Za-z0-9._/-]{3,60}"), 40),
     ("files", _FILE, 80),
+    ("delegations", _DELEGATION_ID, 40),
+    ("config keys", _CONFIG_KEY, 40),
     ("errors", re.compile(r"\b(?:[A-Z][a-zA-Z]*Error|Exception|ENOSPC|EACCES|SIGKILL|Traceback)\b[^\n]{0,90}"), 40),
     ("handles", re.compile(r"@[A-Za-z0-9-]{3,30}\b"), 40),
     ("urls", re.compile(r"https?://[^\s)\"']{10,110}"), 30),
@@ -51,17 +67,26 @@ def build_anchor_index(text: str) -> str:
     used = 0
     for label, pattern, cap in _ANCHOR_PATTERNS:
         counts: dict[str, int] = {}
+        rank: dict[str, int] = {}
         last_seen: dict[str, int] = {}
         matches = _file_matches(text) if pattern is _FILE else pattern.finditer(text)
         for n, m in enumerate(matches):
-            val = m.group(0).strip().rstrip(".,;:")
+            # Patterns with capture groups (config keys) anchor the captured key,
+            # not the surrounding backticks / dotted prefix / assignment syntax.
+            val = next((g for g in m.groups() if g), m.group(0)).strip().rstrip(".,;:")
             if val.lower() in _ANCHOR_NOISE:
                 continue
             counts[val] = counts.get(val, 0) + 1
+            # A config key in a config-key context (backticked / dotted / assigned,
+            # capture groups 1-3) outranks bare long snake_case identifiers (group 4),
+            # so a flood of code identifiers cannot evict the keys under discussion.
+            # Displayed counts stay literal; only ranking is weighted.
+            contextual = pattern is _CONFIG_KEY and m.group(4) is None
+            rank[val] = rank.get(val, 0) + (4 if contextual else 1)
             last_seen[val] = n
         if not counts:
             continue
-        ranked = sorted(counts, key=lambda v: (-counts[v], -last_seen[v]))[:cap]
+        ranked = sorted(counts, key=lambda v: (-rank[v], -last_seen[v]))[:cap]
         line = f"{label}: " + ", ".join(f"{v}(x{counts[v]})" if counts[v] > 1 else v for v in ranked)
         if used + len(line) > _LEAN_ANCHOR_BUDGET_CHARS:
             break
