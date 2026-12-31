@@ -11,6 +11,7 @@ import json
 import os
 import tempfile
 import shutil
+import sys
 
 import pytest
 
@@ -57,6 +58,110 @@ def test_normalize_enabled_coerces_values():
     assert wa._normalize_enabled("off") is False
     assert wa._normalize_enabled("garbage") is False
     assert wa._normalize_enabled(None) is False
+    # YAML reads a bare 1 / 0 as a number, not as the string.
+    assert wa._normalize_enabled(1) is True
+    assert wa._normalize_enabled(0) is False
+    assert wa._normalize_enabled(2) is False
+
+
+_BROKEN_YAML = "\nmodel: [unclosed\n"
+
+
+@pytest.mark.parametrize("config, held", [
+    ("skills:\n  write_approval: true" + _BROKEN_YAML, True),
+    ("skills: {'write_approval': on}" + _BROKEN_YAML, True),
+    ("skills:\n  write_approval: 1" + _BROKEN_YAML, True),
+    ("skills:\n  write_approval: true\n", True),
+    # A file that cannot turn the gate on keeps skill writes working while it is broken.
+    ("skills:\n  write_approval:   false" + _BROKEN_YAML, False),
+    ("skills:\n  creation_nudge_interval: 15" + _BROKEN_YAML, False),
+])
+def test_unparseable_config_that_may_turn_the_gate_on_holds_the_write(thor_home, config, held):
+    from tools import write_approval as wa
+    from tools.skill_manager_tool import skill_manage
+    with open(os.path.join(thor_home, "config.yaml"), "w", encoding="utf-8") as f:
+        f.write(config)
+    content = "---\nname: gate-probe\ndescription: Use when probing. Probe.\n---\n# Probe\n"
+    r = json.loads(skill_manage(action="create", name="gate-probe", content=content))
+    assert r["success"] is True
+    assert bool(r.get("staged")) is held
+    assert wa.pending_count("skills") == int(held)
+    saved = [n for _, _, names in os.walk(os.path.join(thor_home, "skills")) for n in names if n == "SKILL.md"]
+    assert bool(saved) is not held
+
+
+def test_config_loader_error_holds_the_memory_write(thor_home, monkeypatch):
+    from tools.memory_tool import memory_tool, MemoryStore
+    store = MemoryStore(); store.load_from_disk()
+
+    def boom():
+        raise OSError("config unreadable")
+    monkeypatch.setattr("thor_cli.config.load_config", boom)
+    r = json.loads(memory_tool("add", "memory", "hold me", store=store))
+    assert r.get("staged") is True
+    assert "hold me" not in json.dumps(store._entries_for("memory"))
+
+
+@pytest.mark.parametrize("tail, held", [("", False), (_BROKEN_YAML, True)], ids=["healthy", "broken"])
+def test_process_that_outlived_an_update_honours_a_readable_config(thor_home, monkeypatch, tail, held):
+    """The loaded approval_context may predate ``setting_unverifiable``; only a broken config needs it."""
+    from tools import approval_context, write_approval as wa
+    from tools.memory_tool import memory_tool, MemoryStore
+    monkeypatch.delattr(approval_context, "setting_unverifiable")
+    with open(os.path.join(thor_home, "config.yaml"), "w", encoding="utf-8") as f:
+        f.write("memory:\n  write_approval: false\nskills:\n  write_approval: false\n" + tail)
+    store = MemoryStore(); store.load_from_disk()
+    r = json.loads(memory_tool("add", "memory", "save me", store=store))
+    assert bool(r.get("staged")) is held
+    assert ("save me" in json.dumps(store._entries_for("memory"))) is not held
+    assert wa.write_approval_enabled("skills") is held
+
+
+@pytest.mark.parametrize("failure", ["unparseable", "loader raises"])
+@pytest.mark.parametrize("managed, memory_held, skills_held", [
+    ("memory:\n  write_approval: false\n", False, True),
+    ("memory:\n  write_approval: true\n", True, True),
+    ("memory:\n  write_approval:\n", True, True),  # no value pins nothing
+    ("memory: [unclosed\n", True, True),
+    (None, True, True),
+])
+def test_managed_value_decides_when_the_user_config_is_broken(
+        thor_home, tmp_path, monkeypatch, failure, managed, memory_held, skills_held):
+    from tools import write_approval as wa
+    from tools.memory_tool import memory_tool, MemoryStore
+    if managed is None:  # the managed lookup itself fails
+        monkeypatch.delattr("thor_cli.managed_scope")
+        monkeypatch.setitem(sys.modules, "thor_cli.managed_scope", None)
+    else:
+        (tmp_path / "config.yaml").write_text(managed, encoding="utf-8")
+        monkeypatch.setenv("THOR_MANAGED_DIR", str(tmp_path))
+    with open(os.path.join(thor_home, "config.yaml"), "w", encoding="utf-8") as f:
+        f.write("memory:\n  write_approval: true" + _BROKEN_YAML)
+    store = MemoryStore(); store.load_from_disk()
+    if failure == "loader raises":
+        def boom():
+            raise OSError("config unreadable")
+        monkeypatch.setattr("thor_cli.config.load_config", boom)
+    r = json.loads(memory_tool("add", "memory", "save me", store=store))
+    assert bool(r.get("staged")) is memory_held
+    assert ("save me" in json.dumps(store._entries_for("memory"))) is not memory_held
+    assert wa.write_approval_enabled("skills") is skills_held
+
+
+def test_deny_floor_still_reads_the_raw_file_behind_a_last_known_good(thor_home):
+    """Generalising the unverifiable check must not weaken the deny floor: a
+    last-known-good without deny rules does not vouch for a broken file that
+    may declare them, and one carrying deny rules still vouches."""
+    from thor_cli.config_read_errors import FailedConfigRead
+    from tools.approval_context import _deny_rules_unverifiable
+    with open(os.path.join(thor_home, "config.yaml"), "w", encoding="utf-8") as f:
+        f.write("approvals:\n  deny: ['git push --force*']" + _BROKEN_YAML)
+    lkg = FailedConfigRead({"approvals": {}}, error=ValueError("bad yaml"), fallback="last-known-good")
+    assert _deny_rules_unverifiable(lkg) is True
+    vouched = FailedConfigRead(
+        {"approvals": {"deny": ["git push --force*"]}}, error=ValueError("bad yaml"),
+        fallback="last-known-good")
+    assert _deny_rules_unverifiable(vouched) is False
 
 # ---------------------------------------------------------------------------
 # Memory gate

@@ -316,16 +316,28 @@ _DENY_KEY_RE = re.compile(r"""(?<![\w-])["']?deny["']?\s*:""")
 
 
 def _deny_rules_unverifiable(config) -> bool:
-    """True when *config* cannot vouch for ``approvals.deny``: the loader served
-    defaults for a config.yaml it could not read or parse whose text may declare
-    rules. A file that cannot declare rules stays usable; one that cannot be
-    read at all, or a non-file backend, cannot be ruled out."""
+    """True when *config* cannot vouch for ``approvals.deny``. Those rules are
+    documented as never bypassable, so a lost list must not read as an empty one.
+    A last-known-good fallback that still carries deny rules can vouch for them;
+    any other failed read is judged by the raw file text, as before."""
     from thor_cli.config_read_errors import FailedConfigRead
     if not isinstance(config, FailedConfigRead):
         return False
-    # A last-known-good fallback that still carries deny rules can vouch for them.
     approvals = config.get("approvals") or {}
     if isinstance(approvals, dict) and approvals.get("deny"):
+        return False
+    return setting_unverifiable(config, _DENY_KEY_RE)
+
+
+def setting_unverifiable(config, declared) -> bool:
+    """True when *config* (one loader result) cannot say whether the operator set
+    what *declared* matches in raw YAML: the loader served a fallback for a
+    config.yaml it could not read or parse whose text may declare it. A file that
+    cannot declare it stays usable; one that cannot be read at all, or a non-file
+    backend, cannot be ruled out. Callers that trust a last-known-good value
+    check ``config.fallback`` themselves before asking."""
+    from thor_cli.config_read_errors import FailedConfigRead
+    if not isinstance(config, FailedConfigRead):
         return False
     try:
         from thor_cli.config_backend import get_config_backend
@@ -335,7 +347,7 @@ def _deny_rules_unverifiable(config) -> bool:
         text = get_config_path().read_text(encoding="utf-8-sig", errors="replace")  # config-reader: ok — only raw text survives a failed parse
     except Exception:
         return True
-    return "\x00" in text or _DENY_KEY_RE.search(text) is not None
+    return "\x00" in text or declared.search(text) is not None
 
 
 def _get_approval_mode() -> str:
