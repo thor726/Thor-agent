@@ -110,7 +110,7 @@ async def test_rotation_child_carries_conversation_state_and_checkpoint_provider
                         lambda name, say=None: loads.append(name) or provider)
     config = {'compression': {'in_place': False, 'checkpoint_required': 'yes'},
               'memory': {'provider': 'parity-checkpoint'}}
-    authority, owner, ref, db, summarized, evicted = _harness(tmp_path, monkeypatch, config)
+    _authority, owner, ref, db, summarized, evicted = _harness(tmp_path, monkeypatch, config)
     sid = ref.session_id
     try:
         db.set_session_title(sid, 'Parity title')
@@ -174,7 +174,7 @@ async def test_preview_allowed_under_checkpoint_required_without_loading_provide
     monkeypatch.setattr('agent.agent_init_memory_provider.resolve_memory_provider',
                         lambda name, say=None: loads.append(name))
     config = {'compression': {'checkpoint_required': 'yes'}, 'memory': {'provider': 'parity-checkpoint'}}
-    authority, owner, ref, db, summarized, evicted = _harness(tmp_path, monkeypatch, config)
+    _authority, owner, ref, db, summarized, _evicted = _harness(tmp_path, monkeypatch, config)
     try:
         before = db.get_session(ref.session_id)
         reply = await _mutate(owner, ref, db, {'preview': True}, request_id='preview')
@@ -193,7 +193,7 @@ async def test_checkpoint_refusal_is_uniform_when_provider_cannot_load(tmp_path,
     monkeypatch.setattr('agent.agent_init_memory_provider.resolve_memory_provider',
                         lambda name, say=None: None)
     config = {'compression': {'checkpoint_required': 'yes'}, 'memory': {'provider': 'parity-checkpoint'}}
-    authority, owner, ref, db, summarized, evicted = _harness(tmp_path, monkeypatch, config)
+    _authority, owner, ref, db, summarized, _evicted = _harness(tmp_path, monkeypatch, config)
     try:
         before = db.get_session(ref.session_id)
         reply = await _mutate(owner, ref, db, {})
@@ -230,7 +230,7 @@ async def test_resident_memory_switches_at_boundary_without_session_end(tmp_path
                         lambda name, say=None: loads.append(name))
     resident = SimpleNamespace(_memory_manager=Manager())
     config = {'compression': {'in_place': False}, 'memory': {'provider': 'parity-checkpoint'}}
-    authority, owner, ref, db, summarized, evicted = _harness(
+    _authority, owner, ref, db, summarized, evicted = _harness(
         tmp_path, monkeypatch, config, resident=resident)
     try:
         reply = await _mutate(owner, ref, db, {})
