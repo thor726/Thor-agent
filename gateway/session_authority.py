@@ -163,6 +163,11 @@ class SessionAuthority:
         # Stops accepted for a running generation whose agent does not exist yet
         # (first-turn construction); consumed by adopt_agent, keyed session -> generation.
         self.pending_stops = {}
+        # Sessions whose queued FIFO a person's Stop held (``session.interrupt`` with
+        # ``hold_queue``): the drain claims no successor until ``prompt.resume_queue`` or
+        # their next ``prompt.submit`` releases it. Process-local like ``pending_stops``:
+        # an owner restart drops the hold and the durable rows run as they would have.
+        self.held_queues = set()
         # session -> (generation, reason): a gateway restart/shutdown Stop latched before that
         # generation's managed worker existed; its pre-bootstrap result carries the cause (GW-22).
         self.pending_stop_causes = {}
@@ -410,7 +415,8 @@ class SessionAuthority:
                 history, target = (), self.unless_deleted(ref, lambda: transcript_target(self, ref))
             snapshot = SubscriptionSnapshot(subscription, handle, epoch, sequence, history,
                                         tuple(self._pending_receipt(r) for r in pending_rows(self, ref)), prompts,
-                                        transcript_target=target)
+                                        transcript_target=target,
+                                        queue_held=ref.session_id in self.held_queues)
         from gateway.session_viewer_close import cancel_persisted_close
         await asyncio.to_thread(cancel_persisted_close, self, ref.session_id)  # the viewer cancels it
         from gateway.session_deferred_pick import reask_on_attach
@@ -487,6 +493,7 @@ class SessionAuthority:
             # prepared mutation must present.
             live.event_stream.publish(ref.session_id, {
                 'stored_session_id': ref.session_id, 'pending': pending, 'authority_epoch': self.epoch,
+                'queue_held': ref.session_id in self.held_queues,
                 'desktop_protocol': CANONICAL_GATEWAY_PROTOCOL,
                 'running': handle.execution_state == 'running',
                 'execution_generation': handle.execution_generation,
@@ -997,11 +1004,17 @@ class SessionAuthority:
         self._schedule(ref)
         return self._receipt(row)
 
-    async def interrupt(self, actor, ref, generation):
+    async def interrupt(self, actor, ref, generation, hold_queue=False):
         self.authorize(actor, ref, 'session:control')
         handle = self._handle(ref)
         if handle.execution_generation != generation:
             raise RuntimeStoreError('stale_generation')
+        if hold_queue is True:
+            # Before the agent is stopped: the settling turn's drain must already see the
+            # hold, or it claims the queued successor the Stop meant to park. An interrupt
+            # without it (send-now, cancel) neither sets nor clears an existing hold.
+            self.held_queues.add(ref.session_id)
+            self._publish_pending(ref)
         live, agent = self.sessions[ref.session_id], None
         if handle.execution_state == 'running':
             # Latches are written under the lock adopt_agent takes on the executor thread, BEFORE the
@@ -1156,6 +1169,8 @@ class SessionAuthority:
             if any(row['status'] == 'unknown' for row in pending):
                 raise RuntimeStoreError('unknown_execution')
             first = next((row for row in pending if row['status'] == 'queued'), None)
+            if first is not None and ref.session_id in self.held_queues:
+                return 'queue_held', first
             from gateway.config import Platform
             if live.source.platform == Platform.LOCAL:
                 # A reasoning command or a model pick made while the previous turn ran lands here, at the
@@ -1229,12 +1244,22 @@ class SessionAuthority:
             # The row these checks validated, never whichever is first when the write runs: a
             # cancellation commits from a worker thread and can advance the FIFO at any point.
             row = await tracked_write(self, partial(claim_session_input, self.db, epoch=self.epoch,
-                                                    session_id=ref.session_id, _guard=self._admission_gate(),
+                                                    session_id=ref.session_id,
+                                                    _guard=self._admission_gate(
+                                                        self._queue_hold_guard(ref) if first is not None else None),
                                                     head=first['admission_id'] if first is not None else None),
                                       then=partial(self._stamp_claim, ref, live))
             # Input scheduled while this claim's transaction ran may postdate its read: re-read
             # instead of letting the drain exit idle over a committed admission.
             return (False if row is None and live.rescan else row), first
+
+    def _queue_hold_guard(self, ref):
+        """The claim transaction's own hold check: a Stop that landed while this claim's
+        preflight ran still parks the head, instead of the claim committing under it."""
+        def guard(conn):
+            if ref.session_id in self.held_queues:
+                raise RuntimeStoreError('queue_held')
+        return guard
 
     def _stamp_claim(self, ref, live, row):
         """The claim's execution stamp, in the same tracked task as its commit: no observer (or
@@ -1307,6 +1332,8 @@ class SessionAuthority:
                 try:
                     row, first = await self._claim_next(ref, live)
                 except RuntimeStoreError as exc:
+                    if exc.reason == 'queue_held':
+                        return 'queue_held', None
                     if exc.reason == 'unknown_execution':
                         # An automation turn nobody is waiting on settles interrupted (GW-10); only a
                         # person's lost turn keeps the FIFO paused for them to resolve.
@@ -1404,6 +1431,10 @@ class SessionAuthority:
             if claimed is None:
                 return
             row, first = claimed
+            if row == 'queue_held':
+                if ref.session_id in self.held_queues:
+                    return  # parked by a Stop; resume_queue / the next submit reschedules
+                continue  # released while this claim read: claim the head now
             if row is False:
                 continue
             if row is None and first is not None:

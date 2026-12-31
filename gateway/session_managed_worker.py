@@ -365,12 +365,20 @@ class ManagedWorker:
             self.process.stderr.close()
 
 
-def interrupt_managed(authority, actor, ref, generation):
+def interrupt_managed(authority, actor, ref, generation, hold_queue=False):
     worker = getattr(authority, '_managed_workers', {}).get(ref.session_id)
     if worker is None:
         return False
     authority.authorize(actor, ref, 'session:control')
     authority.check_approval_generation(ref.session_id, generation)
+    if hold_queue is True:
+        # The same authority FIFO parks behind the worker's turn, as a local Stop's does:
+        # hold before the stop lands, so the settling drain claims no successor.
+        held = getattr(authority, 'held_queues', None)
+        if held is None:
+            held = authority.held_queues = set()
+        held.add(ref.session_id)
+        authority._publish_pending(ref)
     worker.control({'type': 'stop'})
     return True
 
