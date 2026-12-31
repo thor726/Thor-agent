@@ -908,6 +908,11 @@ def _compile_prefix_sub_matcher(patterns: list) -> re.Pattern[str]:
 
 _PREFIX_RE = _compile_prefix_matcher(_PREFIX_PATTERNS)
 _PREFIX_SUB_RE = _compile_prefix_sub_matcher(_PREFIX_PATTERNS)
+
+
+def contains_secret_prefix(text: str) -> bool:
+    """Match built-in and registered token patterns without returning matched values."""
+    return _PREFIX_RE.search(text) is not None
 # A real key body has a 16+ char run with no separator mixing two of lower/upper/digit;
 # ``sk-prod-deployment-01`` and ``fc-feature-flags-v2`` do not.
 _LONG_ALNUM_RUN_RE = re.compile(r"[A-Za-z0-9]{16,}+")

@@ -8,6 +8,7 @@ older flat ``agent/redact_*.py`` siblings stay until touched. New redaction topi
 - ``field_dumps``: masks ``field password = "…"`` style labelled dumps and YAML config fields.
 - ``as_read``: also checks lines holding control codes as a person reads them.
 - ``cut``: moves a cut in long text off a secret, so no part of one is left at the cut.
+- ``review_copy``: the flagged command as the smart-approval reviewer reads it.
 
 Import the topic module directly; this package re-exports nothing.
 """
