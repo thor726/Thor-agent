@@ -103,6 +103,18 @@ def run_preflight_compression(
             max_compression_attempts,
         )
 
+    def _fit_over_threshold() -> bool:
+        # Fit admission for a provider-proven overflow: the rebuilt request
+        # fits the window while sitting over the compaction threshold. A
+        # request under the threshold that the provider still rejected means
+        # the local window/estimate model is wrong for this route; sending
+        # the same shape on estimate alone would only re-overflow, so the
+        # deferred/exhausted verdict stands.
+        _threshold = int(getattr(compressor, "threshold_tokens", 0) or 0)
+        return request_exceeds_model_window(agent, request_pressure_tokens) is False and (
+            _threshold <= 0 or request_pressure_tokens > _threshold
+        )
+
     _eligible = (
         agent.compression_enabled
         and len(v.messages) > 1
@@ -218,7 +230,7 @@ def run_preflight_compression(
         # summary route recovers. Only a request that does not fit defers: the provider
         # proved that shape cannot be sent and the compressor is unavailable, so let
         # the next user turn retry after cooldown.
-        if request_exceeds_model_window(agent, request_pressure_tokens) is False:
+        if _fit_over_threshold():
             return _done("fallthrough")
         agent._persist_session(v.messages, v.conversation_history)
         return _done("return", _compression_deferred_result(
@@ -228,7 +240,7 @@ def run_preflight_compression(
         # All recovery passes consumed: a rebuilt request that fits the window is
         # sent (over threshold is not over the window); one that does not fit fails
         # closed — llama.cpp may silently truncate an oversized retry.
-        if request_exceeds_model_window(agent, request_pressure_tokens) is False:
+        if _fit_over_threshold():
             return _done("fallthrough")
         return _done("return", _exhausted_result())
     elif _eligible and not defer_preflight(request_pressure_tokens) and _compression_cooldown:

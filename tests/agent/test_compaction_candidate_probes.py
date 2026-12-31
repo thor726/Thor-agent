@@ -450,6 +450,87 @@ def test_large_paste_that_fits_window_does_not_reset_session():
     assert not (verdict.result or {}).get("compression_exhausted")
 
 
+def test_provider_measured_overflow_is_not_admitted_on_local_estimate():
+    """The server measured this request over the limit; compression could not
+    shrink it. The local estimate fitting must not re-send the same shape --
+    the exhausted/auto-reset contract is the honest outcome."""
+    messages = [
+        {"role": "user", "content": "earlier ask"},
+        {"role": "assistant", "content": "earlier answer"},
+        {"role": "user", "content": "book the dentist"},
+    ]
+    agent = SimpleNamespace(
+        context_compressor=SimpleNamespace(context_length=200_000,
+                                           threshold_tokens=100_000),
+        model="m", session_id="s1", base_url="https://api.example.com/v1",
+        provider="custom", api_mode="chat_completions", max_tokens=4096,
+        tools=None, log_prefix="",
+        _compress_context=lambda msgs, system, **_k: (msgs, system),
+        _persist_session=lambda *_a: None, _flush_status_buffer=lambda: None,
+        _vprint=lambda *_a, **_k: None, _buffer_vprint=lambda *_a, **_k: None,
+        _buffer_diagnostic_status=lambda *_a: None,
+    )
+    verdict = recover_from_overflow(
+        agent, Exception("prompt is too long"),
+        SimpleNamespace(reason=FailoverReason.context_overflow), TurnRetryState(),
+        status_code=400,
+        error_msg="prompt is too long: 233153 tokens > 200000 maximum",
+        wrapped_output_cap_budget=None, messages=messages, api_messages=messages,
+        system_message="sys", active_system_prompt="sys",
+        conversation_history=None, approx_tokens=233_153, compression_attempts=0,
+        max_compression_attempts=3, api_call_count=1, effective_task_id="task",
+    )
+    assert verdict.action == "return"
+    assert (verdict.result or {}).get("compression_exhausted") is True
+
+
+def test_under_threshold_rejection_is_not_admitted_on_local_estimate():
+    """Numberless provider rejection of a request the local model calls
+    comfortably sendable (under the compaction threshold, fits the window):
+    the local window/estimate model is wrong for this route, compression
+    cannot shrink it, so the exhausted/auto-reset contract stands instead
+    of re-sending the same shape."""
+    messages = [
+        {"role": "user", "content": "MKBIG " + "lorem ipsum " * 2000},
+    ]
+    agent = SimpleNamespace(
+        context_compressor=SimpleNamespace(context_length=65_536,
+                                           threshold_tokens=32_768),
+        model="m", session_id="s1", base_url="https://api.example.com/v1",
+        provider="custom", api_mode="chat_completions", max_tokens=4096,
+        tools=None, log_prefix="",
+        _compress_context=lambda msgs, system, **_k: (msgs, system),
+        _persist_session=lambda *_a: None, _flush_status_buffer=lambda: None,
+        _vprint=lambda *_a, **_k: None, _buffer_vprint=lambda *_a, **_k: None,
+        _buffer_diagnostic_status=lambda *_a: None,
+    )
+    verdict = recover_from_overflow(
+        agent, Exception("context length exceeded"),
+        SimpleNamespace(reason=FailoverReason.context_overflow), TurnRetryState(),
+        status_code=400,
+        error_msg="This model's maximum context length was exceeded. "
+                  "Please reduce the length of the messages.",
+        wrapped_output_cap_budget=None, messages=messages, api_messages=messages,
+        system_message="sys", active_system_prompt="sys",
+        conversation_history=None, approx_tokens=6_000, compression_attempts=0,
+        max_compression_attempts=3, api_call_count=1, effective_task_id="task",
+    )
+    assert verdict.action == "return"
+    assert (verdict.result or {}).get("compression_exhausted") is True
+
+
+def test_overflow_cooldown_under_threshold_still_defers():
+    """Provider-proven overflow under the compaction threshold: fit on the
+    local estimate does not override the provider's rejection, so the
+    cooldown deferral stands."""
+    labels: list = []
+    agent = _gate_agent(labels, cooldown={"remaining_seconds": 60.0})
+    verdict = _preflight(agent, pressure=50_000, provider_overflow=True)
+
+    assert verdict.action == "return"
+    assert (verdict.result or {}).get("compression_deferred")
+
+
 def test_overflow_fit_admission_is_one_shot_and_session_bound():
     """The admission overflow recovery grants is consumed by the forced
     preflight re-check: the fitting request is sent without a second summary

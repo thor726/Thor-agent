@@ -538,6 +538,23 @@ def _adopt_provider_context_limit(st: _Recovery, error_msg: str, old_ctx: int) -
     return None
 
 
+def _provider_measured_over_window(error_msg: str) -> bool:
+    """True when the provider quoted its own measurement of THIS request over the
+    limit ("prompt is too long: 233153 tokens > 200000 maximum", Gemini's
+    "input token count is N but model only supports up to M"). The server's
+    count beats the local rough estimate, so a locally-fitting rebuilt request
+    that compression did not shrink must not be re-sent on estimate alone."""
+    msg = error_msg or ""
+    for pattern in (
+        r"(\d{4,})\s*(?:tokens?\s*)?>\s*(\d{4,})",
+        r"input token count is\s*(\d{4,}).{0,80}?up to\s*(\d{4,})",
+    ):
+        m = re.search(pattern, msg, re.IGNORECASE)
+        if m and int(m.group(1)) > int(m.group(2)):
+            return True
+    return False
+
+
 def _recover_context_length(st: _Recovery, _retry: TurnRetryState, error_msg: str) -> OverflowVerdict:
     """Context-length error. Two shapes: "prompt too long" = INPUT overflows the window
     (shrink context_length + compress); "max_tokens too large" = input fits but
@@ -633,7 +650,22 @@ def _recover_context_length(st: _Recovery, _retry: TurnRetryState, error_msg: st
         )
     except Exception:
         rebuilt_tokens = None
-    if request_exceeds_model_window(agent, rebuilt_tokens) is False:
+    # ...unless the provider already rejected a shape the local model calls
+    # comfortably sendable: measured over the limit in its own count, or
+    # sitting under the compaction threshold yet still rejected. Either way
+    # the local window/estimate model is wrong for this route, compression
+    # did not shrink the request, and re-sending the same shape would only
+    # re-overflow (or end deferred under the summary cooldown) instead of
+    # reaching the exhausted/auto-reset contract. The paste case this
+    # admission exists for sits over the threshold: over threshold is not
+    # over the window.
+    _threshold = int(getattr(agent.context_compressor, "threshold_tokens", 0) or 0)
+    _over_threshold = _threshold <= 0 or (
+        isinstance(rebuilt_tokens, int) and rebuilt_tokens > _threshold
+    )
+    if request_exceeds_model_window(agent, rebuilt_tokens) is False and (
+        shrank or (_over_threshold and not _provider_measured_over_window(error_msg))
+    ):
         stopped = restart_after_compression(
             agent, _retry, messages=st.messages, conversation_history=st.conversation_history,
             api_call_count=st.api_call_count,
