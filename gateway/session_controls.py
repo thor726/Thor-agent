@@ -755,7 +755,7 @@ class AuthorityConnection:
                 'replay_epoch': snapshot.replay_epoch, 'last_sequence': snapshot.last_sequence,
                 'subscription_id': snapshot.subscription_id, 'revision': snapshot.handle.revision,
                 'execution_generation': snapshot.handle.execution_generation,
-                'pending': [asdict(r) for r in snapshot.pending], 'queue_held': snapshot.queue_held,
+                'pending': [asdict(r) for r in snapshot.pending], 'queue_held': getattr(snapshot, 'queue_held', False),
                 'prompts': list(snapshot.prompts), 'info': info,
                 'pending_connection': pending_connection(self.authority, ref.session_id),
                 # Still-waiting server→client requests: the event ring cannot say "still open".
