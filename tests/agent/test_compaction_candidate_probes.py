@@ -572,11 +572,6 @@ def test_plugin_engine_trigger_refusal_does_not_kill_the_turn():
 # secondary: durable count, background history, per-profile spool
 # --------------------------------------------------------------------------
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="compression_count is in-process only: a fresh compressor "
-           "bound to a session that already compacted reports zero",
-)
 def test_compression_count_survives_a_restart(tmp_path):
     from persistence.sqlite.state.session_db import SessionDB
 

@@ -51,7 +51,8 @@ CONTEXT_ROUTE_MODEL_CONFIG_KEY = "_context_route"
 
 #: The ``model_config`` keys a worker may patch (``patch_session_sidecars`` and a compaction's ``model_config_patch``).
 SIDECAR_KEYS = frozenset({"_usage_anchor", "_context_route", "_proactive_prune_rearm_tokens",
-                          "_proactive_prune_cold_credit", "_anthropic_rejected_thinking", "_worktrees"})
+                          "_proactive_prune_cold_credit", "_anthropic_rejected_thinking", "_worktrees",
+                          "_compression_count"})
 
 #: The ``model_config`` keys the worker's constructor upsert accepts.
 WORKER_CONSTRUCTOR_CONFIG_KEYS = frozenset({"max_iterations", "max_tokens", "reasoning_config", "yolo_mode"})
@@ -69,3 +70,4 @@ def row_annotations(messages: Sequence[Mapping[str, Any]]) -> list[dict[str, Any
 
 PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY = "_proactive_prune_rearm_tokens"
 PROACTIVE_PRUNE_COLD_CREDIT_MODEL_CONFIG_KEY = "_proactive_prune_cold_credit"
+COMPRESSION_COUNT_MODEL_CONFIG_KEY = "_compression_count"

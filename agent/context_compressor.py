@@ -332,6 +332,10 @@ _DB_PERSISTED_MARKER = "_db_persisted"
 # they don't duplicate live copies in recall; never persisted (unknown column).
 _COMPACTION_TAIL_MARKER = "_compaction_tail"
 PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY = "_proactive_prune_rearm_tokens"
+# Durable compression_count: a model_config sidecar like the prune runway above, so a
+# fresh compressor bound to a resumed session reports the compactions already done
+# instead of restarting at zero. No schema change; older builds ignore the key.
+COMPRESSION_COUNT_MODEL_CONFIG_KEY = "_compression_count"
 
 _NO_USER_TASK_SENTINEL = "None. This session contains no user-authored turns."
 COMPRESSION_CONTINUATION_USER_CONTENT = (
@@ -2315,6 +2319,7 @@ class ContextCompressor(
         """Bind the current session row so durable cooldowns can round-trip."""
         if self.prepared_compaction is not None and (session_id or "") != self._session_id:
             self.prepared_compaction.discard("session rebind")
+        _previous_session_id, _previous_count = self._session_id, self.compression_count
         self._session_db = session_db
         self._session_id = session_id or ""
         self._summary_failure_cooldown_until = 0.0
@@ -2323,6 +2328,7 @@ class ContextCompressor(
         self._consecutive_timeout_failures = self._consecutive_truncation_failures = self._fallback_compression_streak = 0
         self._consecutive_overload_aborts = 0
         self._ineffective_compression_count = self._prellm_skip_count = 0
+        self.compression_count = 0
         self._anti_thrash_recovery_deadline = self._structural_no_op_backoff_until = self._fallback_probe_at = 0.0
         self._reset_proactive_prune_rearm()
         self.get_active_compression_failure_cooldown()
@@ -2332,6 +2338,12 @@ class ContextCompressor(
         self._load_fallback_probe_at()
         self._load_consecutive_overload_aborts()
         self._load_proactive_prune_rearm_tokens()
+        self._load_compression_count()
+        if session_id and session_id == _previous_session_id:
+            # A same-session rebind keeps an unpersisted in-memory count (a gateway
+            # seed, a native boundary) the durable row has not caught up with yet;
+            # a different session never inherits the previous one's count.
+            self.compression_count = max(self.compression_count, _previous_count)
 
     def on_session_start(self, session_id: str, **kwargs) -> None:
         """Bind session-scoped compression state for a new or resumed session."""
@@ -2343,10 +2355,13 @@ class ContextCompressor(
         previous_ineffective_count = self._ineffective_compression_count
         previous_overload_aborts = self._consecutive_overload_aborts
         previous_probe_at = self._fallback_probe_at
+        previous_compression_count = self.compression_count
         if boundary_reason == "compression" and old_session_id:
             # Parent row carries the streak/strike state across the rotation.
-            def _parent(method: str, label: str, current: int) -> int:
-                found, value = self._durable_read(method, label, int, 0, session_db=session_db, session_id=old_session_id)
+            def _parent(method: str, label: str, current: int, *args) -> int:
+                found, value = self._durable_read(
+                    method, label, int, 0, *args, session_db=session_db, session_id=old_session_id,
+                )
                 return value if found and value is not None else current
 
             previous_fallback_streak = _parent(
@@ -2358,6 +2373,10 @@ class ContextCompressor(
             previous_overload_aborts = _parent(
                 "get_compression_overload_streak", "compression parent overload streak", previous_overload_aborts,
             )
+            previous_compression_count = max(previous_compression_count, _parent(
+                "get_session_model_config_value", "compression parent count", previous_compression_count,
+                COMPRESSION_COUNT_MODEL_CONFIG_KEY, 0,
+            ))
         self.bind_session_state(session_db, session_id)
         if boundary_reason == "compression":
             # Rotation creates a fresh child row first; carry the streak until boundary bookkeeping persists it.
@@ -2372,6 +2391,12 @@ class ContextCompressor(
             if self._consecutive_overload_aborts != previous_overload_aborts:
                 self._consecutive_overload_aborts = previous_overload_aborts
                 self._persist_consecutive_overload_aborts()
+            # The count is conversation-cumulative: the child inherits the parent's
+            # total (the boundary that minted it already incremented the parent row),
+            # persisted onto the child so a later restart resumes from it.
+            if self.compression_count < previous_compression_count:
+                self.compression_count = previous_compression_count
+                self._persist_compression_count()
 
     def _durable_read(
         self, method: str, label: str, coerce, default, *args,
@@ -2424,6 +2449,19 @@ class ContextCompressor(
         self._load_durable(
             "_proactive_prune_rearm_tokens", "get_session_model_config_value", "proactive prune runway",
             int, 0, PROACTIVE_PRUNE_REARM_MODEL_CONFIG_KEY, 0,
+        )
+
+    def _load_compression_count(self) -> None:
+        """Restore the durable compaction count for a resumed session."""
+        self._load_durable(
+            "compression_count", "get_session_model_config_value", "compression count",
+            int, 0, COMPRESSION_COUNT_MODEL_CONFIG_KEY, 0,
+        )
+
+    def _persist_compression_count(self) -> None:
+        self._durable_write(
+            "patch_session_model_config", "compression count",
+            {COMPRESSION_COUNT_MODEL_CONFIG_KEY: max(0, int(self.compression_count))},
         )
 
     def _clear_durable_proactive_prune_rearm(self) -> None:
@@ -5196,6 +5234,7 @@ Write only the summary body. Do not include any preamble or prefix."""
         spared = _pending_tool_round(compressed) if spare_pending_images else range(0)
         compressed = self._reappend_inflight_user_task(compressed, self._find_inflight_user_task(messages))
         self.compression_count += 1
+        self._persist_compression_count()
         # Replace historical image payloads with placeholders; multi-MB base64 blobs otherwise
         # exceed body limits.
         # Replace image parts in all compressed messages before the newest image-bearing user turn with a

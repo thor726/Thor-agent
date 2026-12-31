@@ -118,7 +118,8 @@ async def test_rotation_child_carries_conversation_state_and_checkpoint_provider
         db.patch_session_model_config(sid, {
             'max_iterations': 42, 'reasoning_config': {'effort': 'high'}, 'max_tokens': 1234,
             'provider': 'frozen-provider', 'yolo_mode': True,
-            '_anthropic_rejected_thinking': ['fingerprint-1'], '_usage_anchor': {'tokens': 9}})
+            '_anthropic_rejected_thinking': ['fingerprint-1'], '_usage_anchor': {'tokens': 9},
+            '_compression_count': 2})
         db.set_meta(f'goal:{sid}', GoalState(goal='ship it').to_json())
         db.set_meta(f'heartbeat:{sid}', HeartbeatState(prompt='ping', interval_seconds=60).to_json())
         db.set_meta(f'loop:{sid}', LoopState(prompt='tick').to_json())
@@ -143,6 +144,8 @@ async def test_rotation_child_carries_conversation_state_and_checkpoint_provider
         assert model_config['yolo_mode'] is True
         assert model_config['_anthropic_rejected_thinking'] == ['fingerprint-1']
         assert '_usage_anchor' not in model_config  # per-segment state stays behind
+        # Conversation-cumulative count: carried from the parent, plus this boundary.
+        assert model_config['_compression_count'] == 3
         assert db.get_session(sid)['end_reason'] == 'compression'
 
         for family, state_type, field, value in (

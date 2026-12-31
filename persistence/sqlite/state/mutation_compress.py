@@ -21,7 +21,7 @@ from persistence.sqlite.state.mutation_prepared import validate_prepared
 # as they do there; conversation keys are carried by the publish body itself.
 _CARRIED_MODEL_CONFIG_KEYS = (
     'max_iterations', 'reasoning_config', 'max_tokens', 'provider',
-    'yolo_mode', '_anthropic_rejected_thinking',
+    'yolo_mode', '_anthropic_rejected_thinking', '_compression_count',
 )
 
 
@@ -43,6 +43,31 @@ def _parent_carry(conn, target):
     return row['prompt'], carried
 
 
+def _count_value(config):
+    value = config.get('_compression_count')
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def _bump_compression_count(conn, session_id):
+    """One more committed compaction on *session_id*'s row, in this transaction.
+
+    The mutation door summarises on a fresh, unbound compressor, so nothing else
+    increments the durable count for it; doing it here keeps the count atomic
+    with the commit (an exact retry never re-publishes, so it never re-counts).
+    """
+    row = conn.execute('SELECT model_config FROM sessions WHERE id = ?', (session_id,)).fetchone()
+    if row is None:
+        return
+    try:
+        config = json.loads(row['model_config'] or '{}')
+    except (TypeError, ValueError):
+        config = {}
+    if not isinstance(config, dict):
+        config = {}
+    config['_compression_count'] = _count_value(config) + 1
+    conn.execute('UPDATE sessions SET model_config = ? WHERE id = ?', (json.dumps(config), session_id))
+
+
 def publish_compress(db, conn, session_id, snapshot, prepared):
     """Publish *prepared* against an already-validated *snapshot* in this transaction."""
     policy = snapshot['receipt']['policy']
@@ -54,13 +79,15 @@ def publish_compress(db, conn, session_id, snapshot, prepared):
     if prepared['in_place']:
         child = target
         archive_on_connection(db, conn, target, prepared['messages'])
+        _bump_compression_count(conn, target)
         affected = {session_id, target}
     else:
         child = uuid.uuid4().hex
         system_prompt, carried = _parent_carry(conn, target)
         publish_on_connection(db, conn, parent_session_id=target, child_session_id=child,
             source=policy['source'], model=policy['model'], messages=prepared['messages'],
-            model_config={**carried, '_compressed_from': target},
+            model_config={**carried, '_compressed_from': target,
+                          '_compression_count': _count_value(carried) + 1},
             system_prompt=system_prompt, cwd=policy['cwd'], require_compression_lease=False)
         # The conversation's name moves to the live segment, as an automatic
         # rotation's does. The physical target holds it; a name still on the

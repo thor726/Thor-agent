@@ -411,6 +411,13 @@ def _restore_compressor_attempt_state(
             _rollback_durable_cooldown(compressor, snapshot, durable_cooldown_authoritative, durable_cooldown_state)
         for name, value in restored.items():
             setattr(compressor, name, value)
+        if "compression_count" in restored:
+            # The increment persisted at finalize; a pre-commit cancel that rolls
+            # the in-memory count back must roll the durable copy back with it.
+            _persist_count = getattr(compressor, "_persist_compression_count", None)
+            if callable(_persist_count):
+                with contextlib.suppress(Exception):
+                    _persist_count()
 
 
 def _capture_authoritative_cooldown_under_lease(
