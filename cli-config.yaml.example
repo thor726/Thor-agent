@@ -818,6 +818,23 @@ compression:
   # summarization on a short idle thread. Example: 1800 = compact after 30 min idle.
   idle_compact_after_seconds: 0
 
+  # Inactivity budget for in-agent compress_context (loop, /compress, preflight):
+  # streamed summary tokens extend the wait; only a silent worker is cut off.
+  # Floored at the auxiliary compression request timeout (min 300s). 0 = disable
+  # the wrapper. Default 120.
+  context_timeout_seconds: 120
+
+  # Absolute cap on the *pre-commit* in-agent compress_context wait (summary/stream
+  # phase) even while tokens stream; clamped >= context_timeout_seconds. Time the
+  # server spends reading the prompt does not count toward it. A started SessionDB
+  # commit is never abandoned; overruns are logged and surfaced. Default 600.
+  context_total_ceiling_seconds: 600
+
+  # Opt-in outer limit counted from the moment compaction is requested: prompt
+  # reading cannot push it back, and lease waits/preparation spend it too.
+  # 0 = off (default). Gateway hygiene keeps its own ceiling.
+  context_hard_ceiling_seconds: 0
+
   # Gateway session-hygiene turn-hold budget (default: 10). Max seconds an
   # arriving user turn is held while a still-streaming hygiene summary
   # finishes. Distinct from hygiene_timeout_seconds (compressor inactivity
@@ -1285,6 +1302,8 @@ agent:
   #                                         # compress_context (0 = disable)
   #   context_total_ceiling_seconds: 600    # absolute cap on the pre-commit
   #                                         # wait even while tokens stream
+  #   context_hard_ceiling_seconds: 0       # opt-in outer limit from the request;
+  #                                         # prompt reading cannot push it back
 
   # Graceful drain timeout for gateway stop/restart (seconds).
   # Default 0 = no drain: a restart interrupts in-flight agents immediately,

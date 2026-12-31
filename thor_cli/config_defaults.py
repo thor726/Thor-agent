@@ -651,6 +651,12 @@ DEFAULT_CONFIG = {
         # commit is never abandoned: past the ceiling it is logged (WARNING, then ERROR) and
         # surfaced on the warning channel while the host keeps waiting.
         "context_total_ceiling_seconds": 600,
+        # Opt-in outer limit counted from the moment compaction is requested: prompt
+        # reading cannot push it back (unlike context_total_ceiling_seconds), and lease
+        # waits/preparation spend it too. 0 = off (default). Only the in-agent
+        # compress_context wrapper applies it; callers that pass their own commit fence
+        # (gateway hygiene) keep their own ceiling.
+        "context_hard_ceiling_seconds": 0,
         # Non-system head messages always kept verbatim, in ADDITION to the (always protected)
         # system prompt. 0 = pin nothing but system prompt + summary + tail.
         "protect_first_n": 3,
