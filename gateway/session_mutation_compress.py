@@ -42,11 +42,11 @@ async def prepare_compress(authority, live, payload, prepared):
     policy = restore_policy(snapshot['receipt']['policy'])
     config = policy.config(authority)
     options = config.get('compression') or {}
-    if options.get('checkpoint_required'):
-        raise RuntimeStoreError('compression_checkpoint_required')
-    model, runtime = authority.runner._resolve_session_agent_runtime(source=live.source, session_key=live.route)
-    if runtime.get('api_mode') == 'codex_app_server':
-        raise RuntimeStoreError('runtime_coordination_required')
+    if not isinstance(options, dict):
+        options = {}
+    # Parsed like agent init and the hygiene/slash doors, so a truthy non-bool
+    # (``checkpoint_required: "yes"``) arms the same fail-closed gate everywhere.
+    checkpoint_required = is_truthy_value(options.get('checkpoint_required'), default=False)
     history = authority.db.get_messages_as_conversation(snapshot['target'])
     messages = [m for m in history if m.get('role') in {'user', 'assistant', 'tool'}]
     head, tail = messages, []
@@ -56,43 +56,75 @@ async def prepare_compress(authority, live, payload, prepared):
             head = messages
     if request.preview:
         # Read-only: the report is the whole result; the caller commits nothing.
+        # A preview takes no checkpoint and loads no provider, so it stays allowed
+        # while checkpoint_required is armed, before any runtime is resolved.
         report = summarize_compress_preview(messages, request.partial, request.keep_last, request.focus_topic,
                                             estimate_request_tokens_rough(messages))
         return {'status': 'preview', 'lines': report['lines'], 'head_count': report['head_count'],
                 'tail_count': report['tail_count'], 'message_count': report['total']}
-    # The session's resident agent owns its memory providers; give them the same pre-compress
-    # turn (and the same best-effort contract) the in-process compressor does. No resident agent
-    # (cold session, or a managed worker that runs out of process) means no provider to call.
+    model, runtime = authority.runner._resolve_session_agent_runtime(source=live.source, session_key=live.route)
+    if runtime.get('api_mode') == 'codex_app_server':
+        if checkpoint_required:
+            raise _checkpoint_refusal(
+                'compression.checkpoint_required is incompatible with the codex_app_server API mode: '
+                'the codex agent compacts its own thread without a truthful pre-compression transcript '
+                'boundary, so a required pre-compress checkpoint cannot be guaranteed. Disable '
+                'compression.checkpoint_required or use a non-app-server API mode.')
+        raise RuntimeStoreError('runtime_coordination_required')
+    # The session's resident agent owns its memory providers; give them the same
+    # pre-compress turn the in-process compressor does. A cold session (no resident
+    # agent, or a managed worker that runs out of process) loads the configured
+    # provider for this boundary instead, like the hygiene/slash doors load one so
+    # a required checkpoint can actually be taken rather than refused outright.
     cached_agent = getattr(authority.runner, '_cached_agent_for', None)
     resident = cached_agent(live.route) if callable(cached_agent) else None
 
     def summarize():
-        with policy_scope(policy, authority=authority):
+        from gateway.run import _profile_runtime_scope
+        # The owning profile's scope, as a turn runs: a memory provider loaded
+        # here binds to that home, and its hooks refuse any other caller profile.
+        with _profile_runtime_scope(Path(authority.profile_id)), policy_scope(policy, authority=authority):
             from agent.conversation_compression import _pre_compress_memory_context
-            memory_context = _pre_compress_memory_context(resident, head, False) if resident is not None else ''
-            engine = _plugin_engine(authority, policy, config, model, runtime, resident, snapshot['target'])
-            if engine is not None:
+            from agent.conversation_compression_checkpoint import CompressionCheckpointUnavailable
+            memory_owner = _memory_owner(authority, policy, config, live, resident, snapshot['target'])
+            try:
                 try:
-                    return _engine_compress(engine, head, tail, messages, request, memory_context), engine
-                except BaseException:
-                    if resident is None:
-                        _end_engine(engine, snapshot['target'], messages)
-                    raise
-            compressor = ContextCompressor(model, base_url=runtime.get('base_url') or '',
+                    memory_context = _pre_compress_memory_context(memory_owner.holder, head, checkpoint_required)
+                except CompressionCheckpointUnavailable as exc:
+                    # One refusal copy at every gateway door: the checkpoint gate's
+                    # own blocked text, under the mutation wire reason.
+                    raise _checkpoint_refusal(str(exc)) from exc
+                engine = _plugin_engine(authority, policy, config, model, runtime, resident, snapshot['target'])
+                if engine is not None:
+                    try:
+                        return _engine_compress(engine, head, tail, messages, request, memory_context), engine, memory_owner
+                    except BaseException:
+                        if resident is None:
+                            _end_engine(engine, snapshot['target'], messages)
+                        raise
+                compressor = ContextCompressor(model, base_url=runtime.get('base_url') or '',
                 api_key=runtime.get('api_key') or '', provider=runtime.get('provider') or '',
-                api_mode=runtime.get('api_mode') or '', quiet_mode=True, abort_on_summary_failure=True,
-                protect_first_n=options.get('protect_first_n', 3), protect_last_n=options.get('protect_last_n', 20),
-                min_tail_user_messages=max(1, _parse_config_int(options.get('min_tail_user_messages', 1), 1)),
-                custom_providers=config.get('custom_providers'))
-            compressed = compressor.compress(json.loads(json.dumps(head)), force=True,
-                                               focus_topic=request.focus_topic, memory_context=memory_context)
-            if not any(m.get('_compressed_summary') for m in compressed):
-                return None, compressor
-            return rejoin_compressed_head_and_tail(compressed, tail), compressor
-    compressed, compressor = await asyncio.to_thread(summarize)
+                    api_mode=runtime.get('api_mode') or '', quiet_mode=True, abort_on_summary_failure=True,
+                    protect_first_n=options.get('protect_first_n', 3), protect_last_n=options.get('protect_last_n', 20),
+                    min_tail_user_messages=max(1, _parse_config_int(options.get('min_tail_user_messages', 1), 1)),
+                    custom_providers=config.get('custom_providers'))
+                compressed = compressor.compress(json.loads(json.dumps(head)), force=True,
+                                                   focus_topic=request.focus_topic, memory_context=memory_context)
+                if not any(m.get('_compressed_summary') for m in compressed):
+                    return None, compressor, memory_owner
+                return rejoin_compressed_head_and_tail(compressed, tail), compressor, memory_owner
+            except BaseException:
+                # A provider loaded for this boundary alone does not outlive a
+                # failed preparation; the resident agent's manager is untouched.
+                if memory_owner.owned:
+                    _shutdown_memory(memory_owner.manager)
+                raise
+    compressed, compressor, memory_owner = await asyncio.to_thread(summarize)
     # The same report every native /compress prints ("Compressed: N → M messages").
     from agent.manual_compression_feedback import summarize_manual_compression
     if compressed is None:
+        if memory_owner.owned:
+            await asyncio.to_thread(_shutdown_memory, memory_owner.manager)
         if resident is None and not isinstance(compressor, ContextCompressor):
             await asyncio.to_thread(_end_engine, compressor, snapshot['target'], messages)
         # Nothing removable (a short session keeps every message): main's read-only
@@ -113,7 +145,104 @@ async def prepare_compress(authority, live, payload, prepared):
                                    _gateway_session_key=live.route,
                                    owned=resident is None and not isinstance(compressor, ContextCompressor))
     return dict(prepared, messages=compressed, summary=summary, post_compaction=hook, engine_owner=engine_owner,
+                memory_owner=memory_owner,
                 in_place=is_truthy_value(options.get('in_place'), default=True))
+
+def _checkpoint_refusal(detail):
+    """The uniform checkpoint refusal: the gate's blocked copy under the wire reason."""
+    return RuntimeStoreError('compression_checkpoint_required', detail=detail)
+
+
+def _memory_owner(authority, policy, config, live, resident, target):
+    """Who answers ``on_pre_compress`` / ``on_session_switch`` for this boundary.
+
+    A resident agent's manager is borrowed (``owned=False``: eviction releases it,
+    this path never shuts it down). A cold session loads the configured provider
+    the way agent init does, bound to the physical target, and owns it: the caller
+    shuts it down after the boundary switch, a no-op, or a failed preparation.
+    Safe/ignore-rules sessions load nothing, as their turns run without a provider;
+    a core/no provider also loads nothing, and the checkpoint gate then refuses
+    with its uniform copy instead of compacting uncheckpointed.
+    """
+    if resident is not None:
+        return SimpleNamespace(holder=resident, manager=getattr(resident, '_memory_manager', None), owned=False)
+    manager = _load_memory_manager(authority, policy, config, live, target)
+    holder = SimpleNamespace(_memory_manager=manager, _persist_disabled=False,
+                             _session_db=authority.db, session_id=target)
+    return SimpleNamespace(holder=holder, manager=manager, owned=manager is not None)
+
+
+def _load_memory_manager(authority, policy, config, live, target):
+    """The configured external memory provider, initialized for *target*, or None."""
+    if policy.safe_mode or policy.ignore_rules:
+        return None
+    try:
+        from agent.agent_init_memory_provider import resolve_memory_provider
+        from agent.memory_manager import MemoryManager
+        from agent.memory_provider import is_core_memory_provider
+        from tools.memory_tool import get_builtin_memory_config
+        name = get_builtin_memory_config(config).get('provider', '')
+        if is_core_memory_provider(name):
+            return None
+        provider = resolve_memory_provider(name)
+        if provider is None:
+            return None
+        manager = MemoryManager()
+        manager.add_provider(provider)
+        if not manager.providers or not manager.initialize_for_agent(
+                **_memory_init_kwargs(authority, policy, live, target)):
+            _shutdown_memory(manager)
+            return None
+        return manager
+    except Exception:  # health: allow BLE001 -- agent init's contract: a broken provider must not break the session
+        logger.warning('memory provider load for mutation compress failed', exc_info=True)
+        return None
+
+
+def _memory_init_kwargs(authority, policy, live, target):
+    """``MemoryProvider.initialize`` kwargs for a cold boundary, mirroring agent init's."""
+    platform = _platform(live.source)
+    kwargs = {
+        'session_id': target,
+        'platform': platform,
+        # The authority's profile home is the provider's bound home, matching
+        # the scope the boundary hooks run under, never the ambient process home.
+        'thor_home': str(authority.profile_id),
+        'agent_context': platform if platform in ('cron', 'subagent') else 'primary',
+        'gateway_session_key': live.route,
+        'cwd': policy.cwd,
+    }
+    source = live.source
+    for field in ('user_id', 'user_id_alt', 'user_name', 'chat_id', 'chat_name', 'chat_type', 'thread_id'):
+        value = getattr(source, field, None)
+        if value:
+            kwargs[field] = value
+    try:
+        row = authority.db.get_session(target) or {}
+        count = int(row.get('message_count') or 0)
+        kwargs['message_count'] = count
+        kwargs['resumed'] = count > 0
+        if row.get('title'):
+            kwargs['session_title'] = row['title']
+            if row.get('title_source'):
+                kwargs['session_title_source'] = row['title_source']
+    except Exception:  # health: allow BLE001 -- title/count are provider hints, never a gate
+        logger.debug('memory provider init hints unavailable', exc_info=True)
+    try:
+        from thor_cli.profiles import get_active_profile_name
+        kwargs['agent_identity'] = get_active_profile_name()
+        kwargs['agent_workspace'] = 'thor'
+    except Exception:  # health: allow BLE001 -- profile identity is a provider hint
+        logger.debug('memory provider profile identity unavailable', exc_info=True)
+    return kwargs
+
+
+def _shutdown_memory(manager):
+    try:
+        manager.shutdown_all()
+    except Exception:  # health: allow BLE001 -- releasing a one-off provider must not fail /compress
+        logger.warning('memory provider shutdown failed', exc_info=True)
+
 
 
 def _engine_compress(engine, head, tail, messages, request, memory_context):
@@ -202,25 +331,38 @@ def _platform(source):
     return getattr(platform, 'value', platform) or 'cli'
 
 
-async def finish_compress_engine(authority, prepared, result):
+async def finish_compress_boundary(authority, prepared, result):
     """After the receipt transaction: a committed ``/compress`` (``result``) gets the agent path's
-    post-commit notification, the engine's compression boundary plus the relay/metrics segment
-    hand-off. A cold session's engine was built for this compression only, so it gets the session
-    end a resident agent's boundary eviction gives, committed or not. An exact retry (no
-    ``engine_owner``) notifies nothing."""
+    post-commit notifications, the engine's compression boundary plus the memory providers'
+    ``on_session_switch(reason="compression")`` (the conversation continues; the resident
+    agent's eviction afterwards is a plain release, not a session end). A cold session's
+    engine/provider were built for this compression only, so they are ended/shut down here,
+    committed or not. An exact retry (no owners in ``prepared``) notifies nothing."""
     from agent.conversation_compression import _notify_context_engine_compression_complete
     from gateway.run import _async_profile_runtime_scope
     owner = (prepared or {}).get('engine_owner')
-    if owner is None or (result is None and not owner.owned):
+    memory = (prepared or {}).get('memory_owner')
+    if owner is None and memory is None:
+        return
+    if result is None and not (owner is not None and owner.owned) and not (memory is not None and memory.owned):
         return
 
     def notify():
-        if result is not None:
+        if result is not None and owner is not None:
             _notify_context_engine_compression_complete(owner, new_session_id=result['target_session_id'],
                                                         old_session_id=result['previous_target_session_id'])
-        if owner.owned:
+        if result is not None and memory is not None and memory.manager is not None:
+            try:
+                memory.manager.on_session_switch(
+                    result['target_session_id'], parent_session_id=result['previous_target_session_id'],
+                    reset=False, reason='compression')
+            except Exception:  # health: allow BLE001 -- committed; a provider failure must not fail the reply
+                logger.warning('memory provider on_session_switch (compression) failed', exc_info=True)
+        if owner is not None and owner.owned:
             target = result['target_session_id'] if result is not None else prepared['snapshot']['target']
             _end_engine(owner.context_compressor, target, prepared['messages'])
+        if memory is not None and memory.owned:
+            _shutdown_memory(memory.manager)
     try:
         async with _async_profile_runtime_scope(Path(authority.profile_id)):
             await asyncio.to_thread(notify)

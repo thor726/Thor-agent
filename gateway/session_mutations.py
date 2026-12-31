@@ -272,10 +272,11 @@ async def write_mutation(authority, ref, params, editor_servers, *, principal_id
                 result = await asyncio.to_thread(commit)
             finally:
                 if operation == 'compress':
-                    # Before the projection's boundary eviction ends the resident agent's engine
-                    # session; a refused commit only releases a one-off engine.
-                    from gateway.session_mutation_compress import finish_compress_engine
-                    await finish_compress_engine(authority, prepared, result if applied else None)
+                    # Before the projection evicts the resident agent: the boundary
+                    # switch (engine + memory providers) lands first; a refused
+                    # commit only releases one-off engine/provider instances.
+                    from gateway.session_mutation_compress import finish_compress_boundary
+                    await finish_compress_boundary(authority, prepared, result if applied else None)
         try:
             await _project_result(authority, ref, live, params, result, editor_servers, applied=applied)
         finally:
@@ -363,8 +364,14 @@ def _project_committed(authority, ref, operation, result):
     if operation in {'reset', 'compress'}:
         from gateway.session_local_recovery import restore_local_session
         restore_local_session(authority, ref.session_id)
-        # A session boundary, not a resource evict: memory providers get on_session_end first.
-        evict = getattr(authority.runner, '_evict_cached_agent_at_boundary', None) or authority.runner._evict_cached_agent
+        if operation == 'reset':
+            # A session boundary, not a resource evict: memory providers get on_session_end first.
+            evict = getattr(authority.runner, '_evict_cached_agent_at_boundary', None) or authority.runner._evict_cached_agent
+        else:
+            # Compression continues the conversation: providers already got
+            # on_session_switch(reason="compression") at the boundary, so the
+            # resident agent is plain-evicted for its rebuild, not session-ended.
+            evict = authority.runner._evict_cached_agent
         evict(authority.sessions[ref.session_id].route)
         # Publish the prepared entry, not just its target ID, so fresh-reset and
         # per-session counters match cold recovery in this process too.
