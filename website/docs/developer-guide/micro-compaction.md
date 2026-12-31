@@ -193,6 +193,10 @@ compression:
 With `micro_compact` unset or `false` Thor behaves exactly as it always has:
 batch-only compaction. Everything else about compression is unchanged.
 
+:::warning `checkpoint_required` forces micro-compaction off
+With `compression.checkpoint_required: true`, micro-compaction is forced off even when `micro_compact: true` is set — its post-turn path has no memory-provider checkpoint hook, so the fail-closed checkpoint gate cannot be honoured there. Thor logs a warning at agent init when both are set. Batch compaction (which does checkpoint) still runs.
+:::
+
 `micro_compact_every_n_turns` is the knob that matters most after the on/off
 switch, because it sets how often you pay the cache break described below. At
 `1` a pass runs after every completed turn: the most aggressive reclaim, and

@@ -1105,13 +1105,17 @@ All compression settings live in `config.yaml` (no environment variables).
 ```yaml
 compression:
   enabled: true                                     # Toggle compression on/off
+  checkpoint_required: false                        # Fail closed unless a memory provider checkpoints first — see below (forces micro-compaction off)
   progress_notices: false                           # Opt-in: deliver routine compression progress notices to chat platforms — see below
   threshold: 0.50                                   # Compress at this % of context limit
   threshold_tokens: null                            # Absolute token cap (optional) — takes lower of ratio vs absolute
-  target_ratio: 0.20                                # Fraction of threshold to preserve as recent tail
+  target_ratio: 0.20                                # Legacy tail fraction of threshold (lean tail_mode uses its clamped 2.5% instead)
   tail_mode: lean                                   # Tail retention: "lean" (default — clamped 2.5% tail, 10K-25K, never above 20% of the window, with a detailed session log + anchor index + session_search recovery pointers in the summary, all from ONE auxiliary summarizer call; ~3x fewer retained tokens after compaction) or "legacy" (0.20×threshold verbatim tail)
   protect_last_n: 20                                # Min recent messages to keep uncompressed
-  protect_first_n: 3                                # Non-system head messages pinned across compactions (0 = pin nothing)
+  min_tail_user_messages: 1                         # Real user messages guaranteed to survive in the tail
+  protect_first_n: 3                                # Non-system head messages protected on the first compaction (0 = pin nothing; decays after)
+  max_attempts: 3                                   # Compression retry rounds before a turn gives up (1-10)
+  abort_on_summary_failure: false                   # Abort instead of the deterministic fallback summary when summarization fails
   in_place: true                                    # Compact on the same session id (no rotation) — see below
   idle_compact_after_seconds: 0                     # Opt-in idle compaction (0 = disabled) — see below
   prepare_ahead: false                              # Opt-in: prepare the next summary in the background — see below
@@ -1126,6 +1130,15 @@ compression:
   proactive_prune_tokens: 0                         # Opt-in tokens trigger for the no-LLM tool-result prune (0 = off; see below)
   proactive_prune_min_result_chars: 8000            # Prune's summarize pass only touches tool results larger than this (clamped >= 200)
   proactive_prune_min_reclaim_tokens: 4096          # Prune only commits when it reclaims at least this many tokens (0 = commit any)
+  micro_compact: false                              # Opt-in rolling micro-compaction — see developer guide (forced off by checkpoint_required)
+  micro_compact_every_n_turns: 1                    # Micro-compaction cadence in completed turns
+  micro_compact_defrag_threshold_tokens: 2000       # Rolling micro summary size that triggers a defrag re-summarize
+  codex_gpt55_autoraise: true                       # Raise the trigger to 85% for gpt-5.4/5.5/5.6 + Astra on Codex OAuth
+  codex_gpt55_autoraise_notice: true                # Show the one-time autoraise notice
+  codex_app_server_auto: native                     # Codex app-server thread compaction: native | thor | off
+  codex_responses_native: false                     # Opt-in OpenAI server-side compaction (eligible models/routes only)
+  codex_responses_compact_threshold: null           # Server compaction trigger (null = follow the local trigger)
+  model_thresholds: {}                              # Per-model threshold overrides (substring match, longest wins)
 
 # The summarization model/provider is configured under auxiliary:
 auxiliary:
@@ -1161,7 +1174,13 @@ The value is the **first rung** of an escalating ladder, not a fixed interval: c
 
 `compression.context_hard_ceiling_seconds` (default `0` = off) is an opt-in outer limit on the in-agent `compress_context` wait, counted from the moment compaction is requested. Unlike `context_total_ceiling_seconds`, time a server spends reading the prompt does **not** push it back, and lease waits and preparation spend it too — set it when you need a hard wall-clock bound on a compaction attempt even on a slow local model. It stays active even when `context_timeout_seconds: 0` disables the inactivity watchdog. Gateway session hygiene passes its own commit fence and keeps its own ceiling (`hygiene_total_ceiling_seconds`), so this key does not bound the hygiene path. Non-positive or invalid values are treated as off.
 
-`protect_first_n` controls how many **non-system** head messages are pinned across every compaction. Default `3` — the opening user/assistant exchange survives every summarizer pass so the original goal stays visible. On long-running rolling-compaction sessions where the opening turn is no longer relevant, set `protect_first_n: 0` to pin nothing but the system prompt + summary + tail. The system prompt itself is always preserved regardless of this setting.
+`protect_first_n` (default `3`, configurable — not hardcoded) controls how many **non-system** head messages are protected verbatim on the first compaction, so the opening exchange and original goal stay visible. The protection **decays to 0 after the first compaction** so early turns do not fossilize across repeated compactions; from then on only the system prompt (always preserved), the summary, and the tail are pinned. Set `protect_first_n: 0` to pin nothing but the system prompt + summary + tail from the start.
+
+`compression.checkpoint_required` (default `false`) fails closed before lossy compaction unless an active memory provider confirms checkpoint compatibility and completes the checkpoint. While it is on, post-turn **micro-compaction is forced off** (its path has no checkpoint hook), the proactive prune is suppressed, native server-side compaction is suppressed, and the codex app-server API mode is refused at agent init. Only enable it with a checkpoint-capable provider configured.
+
+`compression.max_attempts` (default `3`, validated to 1–10) is how many compression retry rounds a turn gets before it gives up with "max compression attempts reached". `compression.abort_on_summary_failure` (default `false`) decides what a failed summary means: by default Thor commits a deterministic fallback summary (old tool results pruned, a static handoff in place of the summarised middle) and the conversation continues; with `true`, a non-terminal summary failure aborts compaction and preserves the transcript unchanged until `/compress` or `/new`. Terminal failures (access/quota, network, truncated or empty summary) always abort regardless of this setting.
+
+`compression.micro_compact` (default `false`) enables rolling micro-compaction, with `micro_compact_every_n_turns` as its cadence and `micro_compact_defrag_threshold_tokens` as the rolling-summary defrag threshold — see the micro-compaction developer guide. Remember `checkpoint_required: true` forces it off. The `codex_*` keys and `model_thresholds` are covered in the context-compression developer guide.
 
 `in_place` (default `true`) controls what happens to the session identity when compaction fires. When `true`, compaction rewrites the message list and rebuilds the system prompt **without rotating the session id** — the conversation keeps one durable id for its whole life (no `parent_session_id` chain, no `name #2` / `#3` renumbering in session lists). Compaction is non-destructive: the live context is compacted, but the pre-compaction turns are soft-archived under the same id (marked inactive/compacted) — still searchable via `session_search` and recoverable, not deleted. Hooks see the mode via the `in_place` field on the `session:compress` event. Set `in_place: false` to restore the legacy behavior where each compaction rotates to a new session id linked to the old one.
 
@@ -1231,8 +1250,8 @@ auxiliary:
     no_progress_timeout: 180   # tolerate a 3-minute silent gap on a long reasoning summary
 ```
 
-:::warning Summary model context length requirement
-The summary model **must** have a context window at least as large as your main agent model's. The compressor sends the full middle section of the conversation to the summary model — if that model's context window is smaller than the main model's, the summarization call will fail with a context length error. When this happens, the middle turns are **dropped without a summary**, losing conversation context silently. If you override the model, verify its context length meets or exceeds your main model's.
+:::warning Summary model context length
+The summary model does **not** need a context window as large as your main model's. A feasibility probe compares the auxiliary compression model's window with the compression trigger: if the summary model is smaller, Thor auto-lowers the session's trigger to fit it and tells you (the summary input is also bounded and evenly sampled, never the unbounded full middle). An auxiliary window below Thor's minimum context length is still rejected outright. If a summary call nevertheless fails, the middle is not silently dropped without a summary: non-terminal failures commit a deterministic fallback summary (unless `compression.abort_on_summary_failure: true`), and terminal failures abort compaction with the transcript preserved. A larger summary model still helps quality — it keeps the trigger where you configured it instead of auto-lowering it.
 :::
 
 ## Gateway Turn Lease Timeout

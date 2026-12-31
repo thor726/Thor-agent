@@ -619,13 +619,22 @@ Thor 自动压缩长对话以保持在模型的上下文窗口内。压缩摘要
 ```yaml
 compression:
   enabled: true                                     # 开启/关闭压缩
+  checkpoint_required: false                        # 除非记忆提供方先完成检查点否则失败关闭（会强制关闭 micro 压缩）
   threshold: 0.50                                   # 在上下文限制的此百分比时压缩
-  target_ratio: 0.20                                # 保留为最近尾部的阈值分数
-  tail_mode: legacy                                 # 尾部保留策略："legacy"（0.20×窗口的逐字尾部）或 "lean"（截取 2.5% 窗口、10K-25K 上下限的精简尾部，摘要中附带分块摘录、锚点索引与 session_search 恢复指引 — 压缩后保留 token 约减少 3 倍）
+  target_ratio: 0.20                                # legacy 尾部分数（lean 模式使用截取后的 2.5%）
+  tail_mode: lean                                   # 尾部保留策略："lean"（默认，截取 2.5% 窗口、10K-25K 上下限，摘要中附带锚点索引与 session_search 恢复指引）或 "legacy"（0.20×阈值的逐字尾部）
   protect_last_n: 20                                # 保持未压缩的最少最近消息数
+  min_tail_user_messages: 1                         # 保证在尾部存活的真实用户消息数
+  protect_first_n: 3                                # 首次压缩时保护的非系统头部消息数（0 = 不固定；之后衰减）
+  max_attempts: 3                                   # 一轮放弃前的压缩重试轮数（1-10）
+  abort_on_summary_failure: false                   # 摘要失败时中止，而非提交确定性回退摘要
   hygiene_hard_message_limit: 5000                  # Gateway 安全阀 —— 见下文
   context_timeout_seconds: 120                      # Agent 侧 compress_context 无进展超时（秒）—— 见下文
   context_total_ceiling_seconds: 600                # Agent 侧 compress_context 预提交等待上限（秒；已开始的 SessionDB 提交不会被放弃，超限会记录日志并告警）
+  context_hard_ceiling_seconds: 0                   # 可选外层上限，从压缩请求时刻起算（0 = 关闭）—— 见下文
+  micro_compact: false                              # 可选滚动 micro 压缩（checkpoint_required 会强制关闭）
+  micro_compact_every_n_turns: 1                    # Micro 压缩节奏（已完成轮数）
+  micro_compact_defrag_threshold_tokens: 2000       # 滚动摘要触发碎片整理重摘要的大小
 
 # 摘要模型/provider 在 auxiliary: 下配置：
 auxiliary:
@@ -644,6 +653,10 @@ auxiliary:
 `context_timeout_seconds`（默认 `120`）是 agent 侧 `compress_context`（对话循环、预检压缩、手动 `/compress`）的**无进展超时**，语义与 gateway 会话预压缩（session hygiene）的 inactivity 预算相同：摘要模型仍在流式出 token 时会延长等待；仅当完全无输出时才跳过压缩并保留原消息。设为 `0` 可关闭。Gateway 会话预压缩仍使用自己的 `hygiene_timeout_seconds`，不会被双重包装。
 
 `context_total_ceiling_seconds`（默认 `600`）限制即使仍有 token 推进时的 agent 侧**预提交**等待时间（摘要 / 流式阶段），并会被钳制为至少等于 `context_timeout_seconds`。确切保证：**摘要阶段受该上限约束；提交阶段若超出上限则记录日志并向用户告警。**一旦 worker 已进入 compression commit fence 且 SessionDB 变更正在进行，提交绝不会被中途放弃（那会导致 transcript 分叉），但等待不再是静默的：若提交超过上限，Thor 会记录超时（WARNING，重复时升级为 ERROR），通过用户可见的警告通道发送一次性提醒，并以有界增量继续等待直到提交完成。
+
+`compression.context_hard_ceiling_seconds`（默认 `0` = 关闭）是 agent 侧 `compress_context` 等待的可选外层上限，从压缩请求时刻起算。与 `context_total_ceiling_seconds` 不同，服务器读取提示词的时间**不会**将其推迟，租约等待与准备工作也会消耗它。即使 `context_timeout_seconds: 0` 关闭了无进展看门狗，它仍然生效。Gateway 会话清理使用自己的上限（`hygiene_total_ceiling_seconds`），不受此键约束。非正数或无效值视为关闭。
+
+`protect_first_n`（默认 `3`，可配置，并非硬编码）控制首次压缩时逐字保护的**非系统**头部消息数；首次压缩后该保护**衰减为 0**，避免早期轮次化石化，之后只固定系统提示词（始终保留）、摘要与尾部。`compression.checkpoint_required: true` 时，post-turn **micro 压缩会被强制关闭**（其路径没有检查点钩子）。`compression.max_attempts`（默认 `3`，范围 1–10）是一轮放弃前的重试轮数；`compression.abort_on_summary_failure`（默认 `false`）决定非终局摘要失败时是提交确定性回退摘要（默认）还是中止并保留 transcript，终局失败始终中止。
 
 :::tip Gateway 热重载压缩和上下文长度
 从最近的版本开始，在运行中的 gateway 上编辑 `config.yaml` 中的 `model.context_length` 或任何 `compression.*` 键将在下一条消息时生效 —— 无需 gateway 重启、`/reset` 或会话轮换。缓存的 agent 签名包含这些键，因此 gateway 在检测到更改时会透明地重建 agent。API 密钥和工具/技能配置仍需要通常的重载路径。
@@ -686,8 +699,8 @@ auxiliary:
 | `thor` / `openrouter` / 等 | 未设置 | 强制使用该 provider，使用其认证 |
 | 任意 | 已设置 | 直接使用自定义端点（忽略 provider） |
 
-:::warning 摘要模型上下文长度要求
-摘要模型**必须**具有至少与您的主 agent 模型一样大的上下文窗口。压缩器将对话的完整中间部分发送给摘要模型 —— 如果该模型的上下文窗口小于主模型的，摘要调用将因上下文长度错误而失败。发生这种情况时，中间轮次将**在没有摘要的情况下被丢弃**，静默丢失对话上下文。如果您覆盖模型，请验证其上下文长度满足或超过您的主模型。
+:::warning 摘要模型上下文长度
+摘要模型**不需要**与主模型一样大的上下文窗口。可行性探针会将辅助压缩模型的窗口与压缩触发点比较：若摘要模型更小，Thor 会自动降低本会话的触发点以适配它并告知您（摘要输入也有上限并均匀采样，绝非无界的完整中间部分）。辅助窗口低于 Thor 的最小上下文长度时仍会被直接拒绝。若摘要调用仍然失败，中间轮次不会在没有摘要的情况下被静默丢弃：非终局失败会提交确定性回退摘要（除非 `compression.abort_on_summary_failure: true`），终局失败则中止压缩并保留 transcript。更大的摘要模型仍有助于质量——它能让触发点保持在您配置的位置，而不是被自动降低。
 :::
 
 ## 会话卡死监视器（Session Stall Watchdog）

@@ -308,6 +308,12 @@ compression:
   codex_responses_compact_threshold: null  # Server compaction trigger; only used when codex_responses_native: true
   in_place: true             # Compact on the same session id, no rotation (default: true)
   prepare_ahead: false       # Opt-in: prepare the next summary in the background (default: false)
+  checkpoint_required: false # Fail closed unless a memory provider checkpoints (forces micro off)
+  max_attempts: 3            # Retry rounds before a turn gives up (1-10)
+  abort_on_summary_failure: false # Abort instead of the deterministic fallback summary
+  context_timeout_seconds: 120        # In-agent compress inactivity budget (0 = disable)
+  context_total_ceiling_seconds: 600  # Pre-commit wait cap; prompt reading does not count
+  context_hard_ceiling_seconds: 0     # Opt-in outer limit from the request (0 = off)
 
 # Summarization model/provider configured under auxiliary:
 auxiliary:
@@ -325,10 +331,10 @@ auxiliary:
 | `threshold_tokens` | `null` | int or `null` | Optional absolute cap on the trigger: when set, compaction fires at the lower of the ratio trigger and this count. `null` = ratio-only |
 | `model_thresholds` | `{}` | map | Per-model overrides of `threshold`. Keys are substring-matched against the model name (longest match wins); `"<provider>:<substring>"` keys apply only on that provider. The small-context floor still applies on top (see below) |
 | `target_ratio` | `0.20` | 0.10-0.80 | Controls tail protection token budget: `threshold_tokens × target_ratio` (legacy mode only — `lean` uses its own clamp) |
-| `tail_mode` | `lean` | `lean`, `legacy` | Tail retention policy. `legacy` keeps a `target_ratio`-sized verbatim tail (~100K+ tokens on big-window models). `lean` keeps a clamped tail of `2.5% × context window` (10K floor, 25K cap) and instead carries continuity in the summary: a detailed identifier-preserving session log (produced by the same single summary request — lean compaction makes exactly one auxiliary LLM call per attempt), a mechanically extracted anchor index (PR numbers, SHAs, paths, error strings — regex, never paraphrased), every real user message quoted verbatim (newest-first budget), and a `session_search` recovery pointer so the agent can re-access anything summarized away. Oversized regions are evenly sampled into the summarizer input (with explicit elision markers) rather than triggering extra calls. Result on 500K-token real sessions: ~49K retained vs ~162K, with higher recall when paired with recovery (see `evals/compaction/results/`). Old tool results inside the lean tail are demoted to one-line stubs carrying a recovery pointer |
+| `tail_mode` | `lean` | `lean`, `legacy` | Tail retention policy. `legacy` keeps a `target_ratio`-sized verbatim tail (~100K+ tokens on big-window models). `lean` keeps a clamped tail of `2.5% × context window` (10K floor, 25K cap) and instead carries continuity in the summary: a detailed identifier-preserving session log (produced by the same single summary request — lean compaction makes exactly one auxiliary LLM call per attempt), a mechanically extracted anchor index (PR numbers, SHAs, paths, error strings, snake_case config keys, delegation ids — regex, never paraphrased), every real user message quoted verbatim (newest-first budget), and a `session_search` recovery pointer so the agent can re-access anything summarized away. Oversized regions are evenly sampled into the summarizer input (with explicit elision markers) rather than triggering extra calls. Result on 500K-token real sessions: ~49K retained vs ~162K, with higher recall when paired with recovery (see `evals/compaction/results/`). Old tool results inside the lean tail are demoted to one-line stubs carrying a recovery pointer |
 | `protect_last_n` | `20` | ≥1 | Minimum number of recent messages always preserved |
 | `min_tail_user_messages` | `1` | ≥1 | Minimum number of REAL (actionable) user messages guaranteed to survive in the uncompressed tail. `1` = the existing single last-user anchor (behavior-preserving default). Raise to e.g. `3` to keep the last 3 real user turns verbatim even when bulky tool outputs fill the tail token budget. Blank platform echoes, compaction handoffs, and synthetic continuation rows never count toward N. The guarantee wins over the tail token budget — the tail may exceed the budget when the anchor pulls the cut back |
-| `protect_first_n` | `3` | (hardcoded) | System prompt + first exchange always preserved |
+| `protect_first_n` | `3` | ≥0 | Non-system head messages protected verbatim on the first compaction (configurable; decays to 0 after it so early turns don't fossilize). The system prompt is always preserved. `0` pins nothing but system + summary + tail |
 | `idle_compact_after_seconds` | `0` | ≥0 seconds | Opt-in: compact up front when a session resumes after this many seconds idle (0 = disabled). Skips when context ≤ threshold × target_ratio; honors cooldown/anti-thrash/lock guards |
 | `codex_gpt55_autoraise` | `true` | bool | Raise the trigger to 85% for gpt-5.4/5.5/5.6 and gpt-6 Astra on the ChatGPT Codex OAuth route (see below). Set `false` to keep the global `threshold` |
 | `codex_gpt55_autoraise_notice` | `true` | bool | Show the one-time Codex gpt-5.5 autoraise notice. Set `false` to keep the 85% autoraise but suppress the banner |
@@ -337,6 +343,12 @@ auxiliary:
 | `codex_responses_compact_threshold` | `null` | `null` or positive integer | Server-side compaction trigger, read **only when `codex_responses_native: true`** — it never changes when local compression fires; the local trigger is `threshold` (ratio) capped by `threshold_tokens`. `null` follows the resolved local compression trigger with an 8,192 token safety margin. A positive integer remains absolute and only clamps downward when required. Invalid values use automatic behavior. Automatic mode falls back to `200000` when no usable local trigger exists |
 | `in_place` | `true` | bool | Compact on the same session id instead of rotating to a new one (see below) |
 | `prepare_ahead` | `false` | bool | Opt-in: near the trigger, write the next summary in the background and splice it at the next automatic compaction when it still covers the same messages (see below) |
+| `checkpoint_required` | `false` | bool | Fail closed before lossy compaction unless a memory provider checkpoints first; forces micro-compaction off and suppresses proactive prune / native compaction while armed |
+| `max_attempts` | `3` | 1-10 | Compression retry rounds before a turn gives up |
+| `abort_on_summary_failure` | `false` | bool | `false` commits the deterministic fallback summary on non-terminal summary failure; `true` aborts and preserves the transcript. Terminal failures always abort |
+| `context_timeout_seconds` | `120` | ≥0 seconds | In-agent `compress_context` inactivity budget (0 disables the wrapper; floored at the aux compression timeout) |
+| `context_total_ceiling_seconds` | `600` | >0 seconds | Pre-commit wait cap even while tokens stream; prompt-reading time does not count toward it |
+| `context_hard_ceiling_seconds` | `0` | ≥0 seconds | Opt-in outer limit counted from the compaction request; prompt reading cannot push it back (0 = off; gateway hygiene keeps its own ceiling) |
 
 ### In-place compaction (single stable session id)
 
@@ -542,9 +554,9 @@ cannot preserve strict native first ordering.
 
 ```
 context_length       = 200,000
-threshold_tokens     = 200,000 × 0.50 = 100,000
-tail_token_budget    = 100,000 × 0.20 = 20,000
-max_summary_tokens   = min(200,000 × 0.05, 12,000) = 10,000
+threshold_tokens     = 200,000 × 0.75 = 150,000   (0.50 default floored to 0.75 below 512K windows)
+tail_token_budget    = clamp(200,000 × 0.025, 10,000, 25,000) = 10,000   (lean default)
+max_summary_tokens   = min(200,000 × 0.05, 10,000) = 10,000
 ```
 
 :::note Threshold is derived from the MAIN model's context window
@@ -620,7 +632,7 @@ to find the parent assistant message, keeping groups intact.
 ### Phase 3: Generate Structured Summary
 
 :::warning Summary model context length
-The summary model must have a context window **at least as large** as the main agent model's. The entire middle section is sent to the summary model in a single `call_llm(task="compression")` call. If the summary model's context is smaller, the API returns a context-length error — `_generate_summary()` catches it, logs a warning, and returns `None`. The compressor then drops the middle turns **without a summary**, silently losing conversation context. This is the most common cause of degraded compaction quality.
+The summary model does **not** need a window as large as the main model's. The feasibility probe (`check_compression_model_feasibility`) compares the auxiliary window with the trigger and auto-lowers the session trigger to fit a smaller summariser, with a user-visible notice; the summary input itself is bounded (160K chars) and evenly sampled with elision markers, plus the anchor index and verbatim user messages, in a single `call_llm(task="compression")` call per attempt. An auxiliary window below the minimum context length is rejected outright. If a summary call still fails, the middle is not silently dropped: non-terminal failures commit the deterministic fallback summary (unless `compression.abort_on_summary_failure: true`), and terminal failures (access/quota, network, truncated/empty) abort with the transcript preserved. A too-small summary model degrades quality mainly by auto-lowering the trigger — compaction fires earlier than configured — not by losing the summary.
 :::
 
 The middle turns are summarized using the auxiliary LLM with a structured
@@ -657,7 +669,7 @@ template:
 Summary budget scales with the amount of content being compressed:
 - Formula: `content_tokens × 0.20` (the `_SUMMARY_RATIO` constant)
 - Minimum: 2,000 tokens
-- Maximum: `min(context_length × 0.05, 12,000)` tokens
+- Maximum: `min(context_length × 0.05, 10,000)` tokens (the 10K summary ceiling)
 
 ### Phase 4: Assemble Compressed Messages
 

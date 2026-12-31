@@ -18,8 +18,6 @@
   "attachments.storage",
   "bot_mode.turn_wait_seconds",
   "browser.allow_unsafe_evaluate",
-  "compression.abort_on_summary_failure",
-  "compression.max_attempts",
   "computer_use.ax_max_elements",
   "computer_use.capture_after_mode",
   "computer_use.max_image_dimension",

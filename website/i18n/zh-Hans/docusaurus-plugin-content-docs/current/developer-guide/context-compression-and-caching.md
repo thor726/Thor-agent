@@ -80,7 +80,14 @@ compression:
   enabled: true              # Enable/disable compression (default: true)
   threshold: 0.50            # Fraction of context window (default: 0.50 = 50%)
   target_ratio: 0.20         # How much of threshold to keep as tail (default: 0.20)
-  tail_mode: legacy          # 尾部保留策略：legacy | lean（默认 legacy）
+  tail_mode: lean            # 尾部保留策略：lean（默认）| legacy
+  protect_first_n: 3         # 首次压缩时逐字保护的非系统头部消息数（可配置，之后衰减为 0）
+  checkpoint_required: false # 除非记忆提供方先完成检查点否则失败关闭（会强制关闭 micro 压缩）
+  max_attempts: 3            # 一轮放弃前的压缩重试轮数（1-10）
+  abort_on_summary_failure: false # 摘要失败时中止，而非提交确定性回退摘要
+  context_timeout_seconds: 120        # Agent 侧 compress 无进展预算（0 = 关闭）
+  context_total_ceiling_seconds: 600  # 预提交等待上限；提示词读取时间不计入
+  context_hard_ceiling_seconds: 0     # 可选外层上限，从请求时刻起算（0 = 关闭）
   protect_last_n: 20         # Minimum protected tail messages (default: 20)
 
 # Summarization model/provider configured under auxiliary:
@@ -97,17 +104,21 @@ auxiliary:
 |-----------|---------|-------|-------------|
 | `threshold` | `0.50` | 0.0-1.0 | 当 prompt token 数 ≥ `threshold × context_length` 时触发压缩 |
 | `target_ratio` | `0.20` | 0.10-0.80 | 控制尾部保护 token 预算：`threshold_tokens × target_ratio` |
-| `tail_mode` | `legacy` | `legacy`、`lean` | 尾部保留策略。`legacy` 保留 `target_ratio` 大小的逐字尾部（大窗口模型约 100K+ token）。`lean` 保留截取后的尾部（窗口的 2.5%，下限 10K、上限 25K），并将连续性移入摘要：压缩区域的分块保标识符摘录、机械提取的锚点索引（PR 编号、SHA、路径、报错文本 — 正则提取，绝不改写）、逐字引用的全部真实用户消息，以及 `session_search` 恢复指引。在 500K token 的真实会话上：保留约 49K（对比 162K）。压缩边界会多出数次摘要模型调用。lean 尾部中较旧的工具输出会降级为带恢复指引的单行占位 |
+| `tail_mode` | `lean` | `lean`、`legacy` | 尾部保留策略。`legacy` 保留 `target_ratio` 大小的逐字尾部（大窗口模型约 100K+ token）。`lean` 保留截取后的尾部（窗口的 2.5%，下限 10K、上限 25K），并将连续性移入摘要：压缩区域的分块保标识符摘录、机械提取的锚点索引（PR 编号、SHA、路径、报错文本 — 正则提取，绝不改写）、逐字引用的全部真实用户消息，以及 `session_search` 恢复指引。在 500K token 的真实会话上：保留约 49K（对比 162K）。压缩边界会多出数次摘要模型调用。lean 尾部中较旧的工具输出会降级为带恢复指引的单行占位 |
 | `protect_last_n` | `20` | ≥1 | 始终保留的最近消息最小数量 |
-| `protect_first_n` | `3` | （硬编码）| 系统提示词 + 首次交互始终保留 |
+| `protect_first_n` | `3` | ≥0 | 首次压缩时逐字保护的非系统头部消息数（可配置，并非硬编码；首次压缩后衰减为 0，避免早期轮次化石化）。系统提示词始终保留。`0` 表示只保留系统提示词 + 摘要 + 尾部 |
+| `checkpoint_required` | `false` | bool | 除非记忆提供方先完成检查点否则在有损压缩前失败关闭；启用时会强制关闭 micro 压缩 |
+| `max_attempts` | `3` | 1-10 | 一轮放弃前的压缩重试轮数 |
+| `abort_on_summary_failure` | `false` | bool | `false` 时非终局摘要失败提交确定性回退摘要；`true` 时中止并保留 transcript。终局失败始终中止 |
+| `context_hard_ceiling_seconds` | `0` | ≥0 秒 | 可选外层上限，从压缩请求时刻起算，提示词读取无法将其推迟（0 = 关闭；gateway hygiene 使用自己的上限） |
 
 ### 计算值（200K 上下文模型，默认参数）
 
 ```
 context_length       = 200,000
-threshold_tokens     = 200,000 × 0.50 = 100,000
-tail_token_budget    = 100,000 × 0.20 = 20,000
-max_summary_tokens   = min(200,000 × 0.05, 12,000) = 10,000
+threshold_tokens     = 200,000 × 0.75 = 150,000   （0.50 默认值在 512K 以下窗口被下限抬升为 0.75）
+tail_token_budget    = clamp(200,000 × 0.025, 10,000, 25,000) = 10,000   （lean 默认）
+max_summary_tokens   = min(200,000 × 0.05, 10,000) = 10,000
 ```
 
 
@@ -144,7 +155,7 @@ max_summary_tokens   = min(200,000 × 0.05, 12,000) = 10,000
 ### 阶段 3：生成结构化摘要
 
 :::warning 摘要模型上下文长度
-摘要模型的上下文窗口必须**至少与主 agent 模型一样大**。整个中间部分通过单次 `call_llm(task="compression")` 调用发送给摘要模型。如果摘要模型的上下文更小，API 将返回上下文长度错误——`_generate_summary()` 会捕获该错误，记录警告并返回 `None`。压缩器随后会**在没有摘要的情况下丢弃中间轮次**，静默丢失对话上下文。这是压缩质量下降最常见的原因。
+摘要模型**不需要**与主模型一样大的窗口。可行性探针（`check_compression_model_feasibility`）会将辅助模型的窗口与压缩触发点比较：若摘要模型更小，Thor 会自动降低本会话的触发点以适配它，并向用户发出提示；摘要输入本身也有上限（160K 字符）并均匀采样，附带锚点索引与逐字用户消息，每次尝试只发出单次 `call_llm(task="compression")` 调用。辅助窗口低于最小上下文长度时仍会被直接拒绝。若摘要调用仍然失败，中间部分不会被静默丢弃：非终局失败会提交确定性回退摘要（除非 `compression.abort_on_summary_failure: true`），终局失败（访问/配额、网络、截断/空摘要）则中止压缩并保留 transcript。摘要模型太小的主要代价是触发点被自动降低、压缩比配置更早发生，而不是丢失摘要。
 :::
 
 中间轮次使用辅助 LLM 以结构化模板进行摘要：
@@ -180,7 +191,7 @@ max_summary_tokens   = min(200,000 × 0.05, 12,000) = 10,000
 摘要预算随被压缩内容的量动态调整：
 - 公式：`content_tokens × 0.20`（`_SUMMARY_RATIO` 常量）
 - 最小值：2,000 token
-- 最大值：`min(context_length × 0.05, 12,000)` token
+- 最大值：`min(context_length × 0.05, 10,000)` token（10K 摘要上限）
 
 ### 阶段 4：组装压缩后的消息
 

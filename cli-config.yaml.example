@@ -679,9 +679,12 @@ tool_loop_guardrails:
 # 5. Summarizes middle turns using a fast/cheap model
 # 6. Inserts summary as a user message, continues conversation seamlessly
 #
-# Post-compression tail budget is target_ratio × threshold × context_length:
-#   200K context, threshold 0.50, ratio 0.20 → 20K tokens of recent tail preserved
-#   1M   context, threshold 0.50, ratio 0.20 → 100K tokens of recent tail preserved
+# Post-compression tail budget (default tail_mode: lean) is a clamped 2.5% of
+# the window (10K floor / 25K cap):
+#   200K context → 10K tokens of recent tail preserved (the floor)
+#   1M   context → 25K tokens of recent tail preserved (the cap)
+# Legacy tail_mode instead keeps target_ratio × threshold × context_length
+# (200K context, threshold 0.50, ratio 0.20 → 20K; 1M → 100K).
 #
 compression:
   # Enable automatic context compression (default: true)
@@ -730,7 +733,7 @@ compression:
   # points — e.g. a 1M-context model can compress later (0.30) while a 128K
   # model needs to compress earlier (0.60). The small-context floor (75% for
   # <512K models) still applies on top of per-model overrides.
-  # model_thresholds:
+  model_thresholds: {}
   #   "glm-5.2": 0.40
   #   "claude-sonnet": 0.35
   #   "gpt-5": 0.30
@@ -739,15 +742,25 @@ compression:
   # When set, compression fires at the LOWER of the ratio-based threshold and this
   # absolute token count. Clamped to the model's context length at apply-time, so a
   # cap above the window is a no-op. Survives model switches and fallback activations.
-  # threshold_tokens: 200000
+  threshold_tokens: null  # e.g. 200000
 
   # Existing Codex gpt-5.5 behavior: raise Thor' compaction trigger to 85%
   # for the ChatGPT Codex OAuth route. Set false to opt back down to threshold.
   codex_gpt55_autoraise: true
 
+  # Show the one-time autoraise banner; false keeps the autoraise, hides the notice.
+  codex_gpt55_autoraise_notice: true
+
+  # Tail retention policy (default: lean). lean keeps a clamped 2.5%-of-window
+  # verbatim tail (10K floor / 25K cap) and carries continuity in the summary
+  # (session log, anchor index, verbatim user messages, session_search pointers).
+  # legacy keeps a target_ratio-sized verbatim tail (~100K+ on big windows).
+  tail_mode: lean
+
   # Fraction of the threshold to preserve as recent tail (default: 0.20 = 20%)
   # e.g. 20% of 50% threshold = 10% of total context kept as recent messages.
-  # Summary output is separately capped at 12K tokens (Gemini output limit).
+  # Summary output is separately capped at 10K tokens (min(5% of window, 10K)).
+  # target_ratio only sizes the tail in legacy tail_mode; lean ignores it.
   # Range: 0.10 - 0.80
   target_ratio: 0.20
 
@@ -798,15 +811,37 @@ compression:
 
   # Number of non-system messages to protect at the head of the transcript, in
   # ADDITION to the system prompt (which is always implicitly protected).
-  # Head messages are NEVER summarized — they survive every compression
-  # indefinitely. This gives stable early context for short/medium sessions,
-  # but in long-running sessions that rely on rolling compaction the pinned
-  # opening turns may not match how you want the session framed over time.
-  # Set to 0 to preserve ONLY the system prompt (plus the rolling summary
-  # and recent tail) — the cleanest configuration for long-running sessions.
-  # Default 3 preserves the system prompt plus the first three non-system
-  # head messages, matching the pre-feature behaviour.
+  # Configurable (not hardcoded): the protected head survives the FIRST
+  # compression verbatim, then the protection decays to 0 so early turns do
+  # not fossilize across repeated compactions. Set to 0 to preserve ONLY the
+  # system prompt (plus the rolling summary and recent tail) from the start.
+  # Default 3.
   protect_first_n: 3
+
+  # When true, a non-terminal summary failure (aux error / non-JSON / timeout)
+  # aborts compression and preserves the transcript instead of committing the
+  # deterministic fallback summary; the session freezes at its size until
+  # /compress or /new. Terminal failures always abort. Default false.
+  abort_on_summary_failure: false
+
+  # Compact on the same session id without rotating it (default: true).
+  # Pre-compaction turns are soft-archived under the same id and stay
+  # session_search-able. False restores legacy rotating compaction.
+  in_place: true
+
+  # Opt-in: write the next summary in the background near the trigger and
+  # splice it at the next automatic compaction when it still covers the same
+  # messages. Default false.
+  prepare_ahead: false
+
+  # Opt-in rolling micro-compaction: after each turn, fold the oldest
+  # un-absorbed exchange into a rolling summary. Off by default because every
+  # pass rewrites sent history and breaks the prompt-cache prefix every turn.
+  # NOTE: checkpoint_required: true forces micro-compaction off (no checkpoint
+  # hook in its path). See website/docs/developer-guide/micro-compaction.md.
+  micro_compact: false
+  micro_compact_every_n_turns: 1
+  micro_compact_defrag_threshold_tokens: 2000
 
   # Idle compaction (default: 0 = disabled). When > 0, a session that resumes
   # after at least this many seconds of inactivity compacts its accumulated
@@ -834,6 +869,22 @@ compression:
   # reading cannot push it back, and lease waits/preparation spend it too.
   # 0 = off (default). Gateway hygiene keeps its own ceiling.
   context_hard_ceiling_seconds: 0
+
+  # Gateway session-hygiene force-compress threshold, by message count
+  # (safety valve when token usage never arrives). Default 5000.
+  hygiene_hard_message_limit: 5000
+
+  # Max seconds gateway hygiene waits WITHOUT forward progress (inactivity
+  # budget; streaming tokens extend it). Default 30.
+  hygiene_timeout_seconds: 30
+
+  # Absolute cap on the hygiene wait even while tokens move; clamped >=
+  # hygiene_timeout_seconds. Default 600.
+  hygiene_total_ceiling_seconds: 600
+
+  # First rung of the hygiene-failure cooldown ladder (x1/x3/x9, capped 1h).
+  # Default 300.
+  hygiene_failure_cooldown_seconds: 300
 
   # Gateway session-hygiene turn-hold budget (default: 10). Max seconds an
   # arriving user turn is held while a still-streaming hygiene summary
