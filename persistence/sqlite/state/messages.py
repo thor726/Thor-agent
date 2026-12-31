@@ -287,7 +287,7 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
             "role": role, "content": encoded_content, "timestamp": message_timestamp,
             "tool_call_id": msg.get("tool_call_id"), "tool_calls": encoded_tool_calls,
             "tool_name": encoded_tool_name, "display_kind": msg.get("display_kind"),
-            "display_metadata": display_metadata,
+            "display_metadata": display_metadata, "message_uid": message_uid_or_none(msg),
         }
         return (session_id, role, encoded_content, msg.get("tool_call_id"),
             encoded_tool_calls, encoded_tool_name,
@@ -1105,7 +1105,19 @@ class SessionMessagesMixin(SessionDetachedResultsMixin, SessionTodoResultMixin, 
             (session_id, _scrub_surrogates(display_kind)))
 
     def _display_dedupe_key(self, row) -> tuple[Any, ...]:
-        """Historical display identity, including normalized live content from user handoff carriers."""
+        """Historical display identity, including normalized live content from user handoff carriers.
+
+        A user row with a ``message_uid`` is identified by that uid alone: a
+        compaction restatement re-emits the same logical message under a new
+        timestamp (and possibly a replay header), so a content/timestamp key
+        would show it once per compaction generation. The uid carrier is the
+        identity; the newest/active copy still wins as representative and the
+        first copy still sets the display position.
+        """
+        if row["role"] == "user":
+            uid = row["message_uid"] if "message_uid" in row.keys() else None
+            if isinstance(uid, str) and uid:
+                return ("user-uid", uid)
         dedupe_content = row["content"]
         if row["role"] == "user":
             handoff, live_view = split_user_originated_turn({

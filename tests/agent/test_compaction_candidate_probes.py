@@ -367,12 +367,9 @@ def test_restatement_carries_every_steer_correction():
 # restored history, large paste, thinking, plugin engine
 # --------------------------------------------------------------------------
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="restored/display history shows a restated user message once "
-           "per compaction generation instead of once per message uid",
-)
 def test_restored_history_shows_each_user_message_once(tmp_path):
+    """Restored/display history shows a restated user message once per
+    message uid, not once per compaction generation."""
     from agent.message_metadata import mark_inflight_restatement
     from persistence.sqlite.state.session_db import SessionDB
 
