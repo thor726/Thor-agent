@@ -17,6 +17,7 @@ from agent.context_engine import automatic_compaction_status_message
 from agent.conversation_compression import (
     PRE_API_COMPRESSION_STATUS_TEMPLATE, _reset_read_dedup_caches, compression_blocked_transiently,
     compression_skipped_due_to_lock, context_compression_timed_out, conversation_history_after_compression,
+    request_exceeds_model_window,
 )
 from agent.conversation_compression_feasibility import ensure_compression_feasibility_checked
 from agent.turn_context import _review_fork_first_request_pending
@@ -191,15 +192,24 @@ def run_preflight_compression(
                 return _done("break")
             return _done("continue")
     elif provider_overflow_preflight and _compression_cooldown:
-        # Provider proved the request cannot fit and the compressor is unavailable:
-        # don't resend; let the next user turn retry after cooldown.
+        # Fit is checked before the cooldown verdict: a rebuilt request that fits the
+        # window (plus the output reservation) is sent even though it sits over the
+        # compaction threshold — deferring it would park a sendable turn until the
+        # summary route recovers. Only a request that does not fit defers: the provider
+        # proved that shape cannot be sent and the compressor is unavailable, so let
+        # the next user turn retry after cooldown.
+        if request_exceeds_model_window(agent, request_pressure_tokens) is False:
+            return _done("fallthrough")
         agent._persist_session(v.messages, v.conversation_history)
         return _done("return", _compression_deferred_result(
             agent, v.messages, v.api_call_count, reason="transient_block"
         ))
     elif provider_overflow_preflight and v.compression_attempts >= max_compression_attempts:
-        # All recovery passes consumed and still over threshold: fail closed —
-        # llama.cpp may silently truncate an oversized retry.
+        # All recovery passes consumed: a rebuilt request that fits the window is
+        # sent (over threshold is not over the window); one that does not fit fails
+        # closed — llama.cpp may silently truncate an oversized retry.
+        if request_exceeds_model_window(agent, request_pressure_tokens) is False:
+            return _done("fallthrough")
         return _done("return", _exhausted_result())
     elif _eligible and not defer_preflight(request_pressure_tokens) and _compression_cooldown:
         # Summary-LLM cooldown blocks compression: deduped warning only when over

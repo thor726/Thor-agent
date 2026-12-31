@@ -140,11 +140,11 @@ _GATE_MESSAGES = [
 ]
 
 
-def _preflight(agent, *, pressure: int, provider_overflow: bool):
+def _preflight(agent, *, pressure: int, provider_overflow: bool, compression_attempts: int = 0):
     verdict = PreflightGateVerdict(
         action="fallthrough", pending_moa_prepared_request=None,
         messages=list(_GATE_MESSAGES), active_system_prompt="sys",
-        conversation_history=None, api_call_count=1, compression_attempts=0,
+        conversation_history=None, api_call_count=1, compression_attempts=compression_attempts,
         final_response=None, failed=False, _turn_exit_reason=None,
         _compression_timeout_exhausted=False, _preflight_compression_blocked=False,
         _provider_overflow_recovery_pending=provider_overflow,
@@ -187,12 +187,6 @@ def test_post_tool_pressure_compacts_inline_exactly_once():
     assert verdict.compression_attempts == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="overflow recovery under a summary-failure cooldown defers even "
-           "when the rebuilt request fits the window; fit must be checked "
-           "before the cooldown verdict",
-)
 def test_overflow_cooldown_checks_fit_before_deferring():
     """Provider-proven overflow, cooldown armed, but the rebuilt request
     (120k) fits the window (200k) while sitting over the compaction
@@ -203,6 +197,42 @@ def test_overflow_cooldown_checks_fit_before_deferring():
 
     assert verdict.action == "fallthrough"
     assert not (verdict.result or {}).get("compression_deferred")
+
+
+def test_overflow_cooldown_defers_when_rebuilt_request_does_not_fit():
+    """The fit check is not a blanket admission: over the window, the cooldown
+    deferral stands (fail-closed, never resend a proven-oversized request)."""
+    labels: list = []
+    agent = _gate_agent(labels, cooldown={"remaining_seconds": 60.0})
+    verdict = _preflight(agent, pressure=210_000, provider_overflow=True)
+
+    assert verdict.action == "return"
+    assert (verdict.result or {}).get("compression_deferred")
+
+
+def test_overflow_cooldown_fit_counts_the_output_reservation():
+    """120k of input against a 200k window does not fit once a 90k output
+    reservation rides the same window, so the turn still defers."""
+    labels: list = []
+    agent = _gate_agent(labels, cooldown={"remaining_seconds": 60.0})
+    agent.max_tokens = 90_000
+    verdict = _preflight(agent, pressure=120_000, provider_overflow=True)
+
+    assert verdict.action == "return"
+    assert (verdict.result or {}).get("compression_deferred")
+
+
+def test_overflow_attempts_exhausted_sends_a_fitting_request():
+    """Recovery passes spent, but the rebuilt request fits the window: send it
+    instead of ending compression-exhausted (the gateway auto-reset path)."""
+    labels: list = []
+    agent = _gate_agent(labels)
+    verdict = _preflight(
+        agent, pressure=120_000, provider_overflow=True, compression_attempts=3,
+    )
+
+    assert verdict.action == "fallthrough"
+    assert not (verdict.result or {}).get("compression_exhausted")
 
 
 # --------------------------------------------------------------------------

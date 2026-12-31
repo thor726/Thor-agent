@@ -909,15 +909,29 @@ def _prior_timeout_failures(agent: Any) -> int:
 
 
 def request_exceeds_model_window(agent: Any, request_tokens: Any) -> Optional[bool]:
-    """Whether a ~``request_tokens`` request cannot be sent at all (above the model's context window).
-    ``None`` when either side is unknown (no compressor / unresolvable window / no estimate), so callers
-    keep their conservative default instead of treating "unknown" as "fits"."""
-    window = getattr(getattr(agent, "context_compressor", None), "context_length", None)
+    """Whether a ~``request_tokens`` request cannot be sent at all: the input plus the output
+    reservation (the compressor's ``max_tokens``, which already carries a provider's implicit
+    reservation, else the agent's) exceeds the model's context window. A one-shot ephemeral
+    output cap replaces the reservation for the next send, so it wins when armed. ``None`` when
+    either side is unknown (no compressor / unresolvable window / no estimate), so callers keep
+    their conservative default instead of treating "unknown" as "fits". This is the one fit
+    verdict every admission site shares: over the compaction threshold is not over the window."""
+    compressor = getattr(agent, "context_compressor", None)
+    window = getattr(compressor, "context_length", None)
     if isinstance(window, bool) or not isinstance(window, int) or window <= 0:
         return None
     if isinstance(request_tokens, bool) or not isinstance(request_tokens, int):
         return None
-    return request_tokens > window
+    reserve = 0
+    for candidate in (
+        getattr(agent, "_ephemeral_max_output_tokens", None),
+        getattr(compressor, "max_tokens", None),
+        getattr(agent, "max_tokens", None),
+    ):
+        if isinstance(candidate, int) and not isinstance(candidate, bool) and candidate > 0:
+            reserve = candidate
+            break
+    return request_tokens + reserve > window
 
 
 def _retry_compression_on_fallback_chain(
