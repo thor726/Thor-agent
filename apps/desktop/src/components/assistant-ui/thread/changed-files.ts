@@ -13,6 +13,10 @@ import { type ToolResultMetadata, toolResultRecord } from '@/lib/tool-result-met
 
 export interface ChangedFile {
   added: number
+  /** Path on the chat's disk: the tool's resolved path when it reported one, else `path`. */
+  diskPath: string
+  /** An edit ran on another machine (`device`), so the path is not the chat's own file. */
+  elsewhere?: true
   /** Basename, for the row label. */
   name: string
   /** Path exactly as the tool reported it (absolute or repo-relative). */
@@ -50,20 +54,34 @@ export function deriveChangedFiles(parts: readonly unknown[]): ChangedFile[] {
       continue
     }
 
-    const path = fileEditPath(parseMaybeObject(part.args), result)
+    const args = parseMaybeObject(part.args)
+    const path = fileEditPath(args, result)
 
     if (!path) {
       continue
     }
 
     const stats = countDiffLineStats(diff)
+    const elsewhere = typeof args.device === 'string' && args.device !== '' && args.device !== 'agent'
     const existing = byPath.get(path)
 
     if (existing) {
       existing.added += stats.added
       existing.removed += stats.removed
+
+      if (elsewhere) {
+        existing.elsewhere = true
+      }
     } else {
-      byPath.set(path, { added: stats.added, name: fileEditBasename(path), path, removed: stats.removed })
+      const resolved = result.resolved_path
+      byPath.set(path, {
+        added: stats.added,
+        diskPath: typeof resolved === 'string' && resolved ? resolved : path,
+        ...(elsewhere && { elsewhere: true as const }),
+        name: fileEditBasename(path),
+        path,
+        removed: stats.removed
+      })
     }
   }
 

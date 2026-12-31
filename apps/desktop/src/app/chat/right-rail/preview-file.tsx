@@ -18,6 +18,7 @@ import { THOR_PATHS_MIME } from '@/app/chat/hooks/use-composer-actions'
 import { RichCodeBlock } from '@/components/assistant-ui/embeds'
 import { CodeEditor } from '@/components/chat/code-editor'
 import { FileDiffPanel } from '@/components/chat/diff-lines'
+import { FileHistoryButton } from '@/components/chat/file-history-button'
 import { chunkTextLines, useFixedRowWindow } from '@/components/chat/fixed-row-window'
 import { LazyShiki as ShikiHighlighter } from '@/components/chat/shiki-highlighter'
 import { PageLoader } from '@/components/page-loader'
@@ -50,6 +51,7 @@ import {
 import { previewTargetFromMarkdownHref } from '@/lib/preview-targets'
 import { cn } from '@/lib/utils'
 import { getFileRenameSeq, wasFilePathRenamedSince, withFileSaveLock } from '@/store/file-actions'
+import { openFileHistory } from '@/store/file-history'
 import {
   isPreviewTargetRetargeted,
   isRenamedPreviewTarget,
@@ -207,7 +209,7 @@ function fileEditScopeKey() {
   return JSON.stringify([desktopFsCacheKey(), getApiRequestConnection()])
 }
 
-function filePathForTarget(target: PreviewTarget) {
+export function filePathForTarget(target: PreviewTarget) {
   if (target.path) {
     return target.path
   }
@@ -1317,6 +1319,10 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
       <PreviewEmptyState
         body={binary ? t.preview.binaryBody(target.label) : t.preview.largeBody(target.label, formatBytes(size))}
         primaryAction={{ label: t.preview.previewAnyway, onClick: () => setForcePreview(true) }}
+        secondaryAction={{
+          label: t.preview.versionHistory.title,
+          onClick: () => openFileHistory({ path: filePath, storedId: sessionId })
+        }}
         title={binary ? t.preview.binaryTitle : t.preview.largeTitle}
         tone="warning"
       />
@@ -1325,7 +1331,12 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
 
   if (isImage && state.dataUrl) {
     return (
-      <div className="flex h-full w-full items-center justify-center overflow-auto bg-transparent p-4">
+      <div className="relative flex h-full w-full items-center justify-center overflow-auto bg-transparent p-4">
+        <FileHistoryButton
+          className="absolute right-3 top-3 z-10 size-7 bg-background/80 backdrop-blur"
+          filePath={filePath}
+          sessionId={sessionId}
+        />
         <img
           alt={target.label}
           className="max-h-full max-w-full rounded-lg object-contain shadow-sm"
@@ -1338,10 +1349,17 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
 
   if (isPdf && state.dataUrl && pdfUrl) {
     return (
-      <div className="h-full w-full overflow-hidden bg-transparent">
+      <div className="flex h-full w-full flex-col overflow-hidden bg-transparent">
+        {/* A PDF's own toolbar owns its corners, so the file's buttons sit in a header. */}
+        <PreviewModeSwitcher
+          active="rendered"
+          modes={[]}
+          onSelect={() => {}}
+          trailing={<FileHistoryButton filePath={filePath} sessionId={sessionId} />}
+        />
         <iframe
           aria-label={target.label}
-          className="h-full w-full border-0 bg-white"
+          className="min-h-0 w-full flex-1 border-0 bg-white"
           src={pdfUrl}
           title={target.label}
         />
@@ -1403,18 +1421,21 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
           modes={modes}
           onSelect={selectMode}
           trailing={
-            canEdit ? (
-              <Tip label={`${t.preview.edit} (e)`}>
-                <button
-                  className="flex items-center gap-1 text-[0.625rem] font-bold text-muted-foreground underline-offset-4 transition-colors hover:text-foreground"
-                  onClick={beginEdit}
-                  type="button"
-                >
-                  <Pencil className="size-3" />
-                  {t.preview.edit}
-                </button>
-              </Tip>
-            ) : null
+            <>
+              <FileHistoryButton filePath={filePath} sessionId={sessionId} />
+              {canEdit && (
+                <Tip label={`${t.preview.edit} (e)`}>
+                  <button
+                    className="flex items-center gap-1 text-[0.625rem] font-bold text-muted-foreground underline-offset-4 transition-colors hover:text-foreground"
+                    onClick={beginEdit}
+                    type="button"
+                  >
+                    <Pencil className="size-3" />
+                    {t.preview.edit}
+                  </button>
+                </Tip>
+              )}
+            </>
           }
         />
         <div className="min-h-0 flex-1 overflow-auto">
