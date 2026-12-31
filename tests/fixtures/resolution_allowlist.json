@@ -456,6 +456,11 @@
     "kind": "bare_which"
   },
   {
+    "path": "agent/checkpoints/file_versions.py",
+    "symbol": "CheckpointedFile._git",
+    "kind": "bare_which"
+  },
+  {
     "path": "agent/checkpoints/manager.py",
     "symbol": "_init_store",
     "kind": "bare_which"
