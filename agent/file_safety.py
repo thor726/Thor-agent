@@ -463,6 +463,14 @@ def write_approval_key(path: str) -> Optional[str]:
 _BLOCKED_PROJECT_ENV_BASENAMES: set[str] = {
     ".env", ".env.local", ".env.development", ".env.production", ".env.test", ".env.staging", ".envrc",
 }
+# Copies of a ``.env`` hold the same secrets: ``.env.bak*`` (thor_cli.post_update writes
+# ``.env.bak-<stamp>``), the Docker migration's ``.env.pre-docker-migrate.<stamp>``
+# (scripts/docker_config_migrate.py via thor_cli.config_backups), and the usual editor /
+# hand-made backup suffixes. Templates (``.env.example`` and friends) stay readable.
+_ENV_COPY_RE = re.compile(
+    r"\.env(?:\.(?:local|development|production|test|staging))?"
+    r"\.(?:bak.*|backup.*|pre-docker-migrate\..+|old|orig|save|swp|swo)|\.env~",
+    re.DOTALL)
 
 _DID_SUFFIX = (
     " (Defense-in-depth — not a security boundary; the terminal tool can still bypass.)"
@@ -531,14 +539,17 @@ def is_blocked_device_path(path: str) -> bool:
 
 
 def is_project_env_basename(name: str) -> bool:
-    """True if ``name`` is a secret-bearing project env filename.
+    """True if ``name`` is a secret-bearing project env filename or a backup copy of ``.env``.
 
     Shared by the read guard (:func:`get_read_block_error`, which blocks reading
     these anywhere on disk) and the media-delivery denylist
     (``gateway/platforms/base.validate_media_delivery_path``) so the delivery /
-    exfil side can't drift from the read side. Case-insensitive basename match.
+    exfil side can't drift from the read side. Case-insensitive basename match, by full
+    Unicode case folding: ``.lower()`` keeps ``ſ``, which APFS folds to ``s``, so
+    ``.env.ſtaging`` opens ``.env.staging``.
     """
-    return name.lower() in _BLOCKED_PROJECT_ENV_BASENAMES
+    folded = name.casefold()
+    return folded in _BLOCKED_PROJECT_ENV_BASENAMES or _ENV_COPY_RE.fullmatch(folded) is not None
 
 
 def get_read_block_error(path: str) -> Optional[str]:
@@ -548,7 +559,7 @@ def get_read_block_error(path: str) -> Optional[str]:
     ``/proc/<pid>/environ``; the literal path and the one it resolves to), internal skill-hub
     caches (prompt-injection carriers), credential stores under THOR_HOME, every profile home and
     the global root (exact files, plus anything under ``mcp-tokens/``, ``browser-profile/``,
-    ``vault/`` and ``webapp/``), and project-local ``.env`` files anywhere on disk (``.env.example`` is the documented-shape substitute).
+    ``vault/`` and ``webapp/``), and project-local ``.env`` files and their backup copies anywhere on disk (``.env.example`` is the documented-shape substitute).
 
     Callers that resolve relative paths against a non-process cwd (e.g.
     ``TERMINAL_CWD``) MUST pass an absolute path: ``resolve()`` here anchors at
@@ -592,7 +603,7 @@ def get_read_block_error(path: str) -> Optional[str]:
                     break
             if reason:
                 break
-        if reason is None and resolved.name.lower() in _BLOCKED_PROJECT_ENV_BASENAMES:
+        if reason is None and is_project_env_basename(resolved.name):
             reason = (
                 "is a secret-bearing environment file and cannot be read to prevent credential "
                 "leakage. If you need to check the file structure, read .env.example instead." + _DID_SUFFIX

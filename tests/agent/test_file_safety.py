@@ -54,6 +54,34 @@ class TestEnvFileReadBlocking:
         assert "environment file" in error.lower()
 
 
+    def test_env_backup_copies_thor_writes_are_blocked(self, tmp_path, monkeypatch):
+        """The copies Thor's own migrations leave behind hold the same secrets as ``.env``."""
+        from thor_cli.config_backups import backup_config
+        from thor_cli.post_update import _backup_existing
+
+        monkeypatch.setenv("THOR_HOME", str(tmp_path))
+        env = tmp_path / ".env"
+        env.write_text("FAKE_KEY=tok-TEST\n", encoding="utf-8")
+        copies = [_backup_existing((env,))[env], backup_config(env, "pre-docker-migrate")]
+        for copy in copies:
+            assert copy is not None and copy != env and copy.is_file()
+            assert "environment file" in (get_read_block_error(str(copy)) or ""), copy
+
+    @pytest.mark.parametrize("basename", [
+        ".env.bak", ".ENV.BAK-20261214T122529Z", ".env.bak-20261214T122529Z.1",
+        ".env.pre-docker-migrate.20261214-122529", ".env.local.bak", ".env.backup",
+        ".env.old", ".env.orig", ".env~",
+    ])
+    def test_env_backup_names_are_blocked_anywhere(self, basename):
+        assert get_read_block_error(f"/tmp/project/{basename}") is not None
+
+    @pytest.mark.parametrize("basename", [
+        ".env.example", ".env.sample", ".env.template", ".env.dist",
+        "env.bak", "notes.env.bak.md", ".env.example.bak",
+    ])
+    def test_env_templates_and_lookalikes_stay_readable(self, basename):
+        assert get_read_block_error(f"/tmp/project/{basename}") is None
+
     def test_allowed_env_example(self):
         """"The .env.example file is explicitly allowed — it's documentation, not a secret."""
         error = get_read_block_error("/tmp/project/.env.example")

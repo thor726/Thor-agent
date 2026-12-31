@@ -1229,6 +1229,9 @@ class TestTerminalOutputRedaction:
         assert _command_reads_secret_file("cat '.env'")
         # Case-insensitive basename (macOS/Windows filesystems)
         assert _command_reads_secret_file("cat .ENV")
+        # The backup copies of .env that read_file refuses
+        assert _command_reads_secret_file("cat ~/.thor/.env.bak-20261214T122529Z")
+        assert _command_reads_secret_file("cat .env.pre-docker-migrate.20261214-122529")
 
     def test_command_reads_secret_file_excludes_templates(self):
         from agent.redact import _command_reads_secret_file
