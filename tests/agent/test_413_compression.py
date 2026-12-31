@@ -475,7 +475,7 @@ class TestPreflightCompression:
             patch("agent.conversation_compression.estimate_request_tokens_rough", return_value=42),
         ):
             compressed, new_system_prompt = agent._compress_context(
-                [{"role": "user", "content": "hello"}],
+                [{"role": "user", "content": "hello " + "x" * 4000} for _ in range(6)],
                 "system prompt",
                 approx_tokens=1234,
             )
@@ -486,7 +486,7 @@ class TestPreflightCompression:
         # summary-first before the next API call).
         assert compressed == [
             {"role": "user", "content": f"{SUMMARY_PREFIX}\nPrevious conversation"},
-            {"role": "user", "content": "hello", _DB_PERSISTED_MARKER: True},
+            {"role": "user", "content": "hello " + "x" * 4000, _DB_PERSISTED_MARKER: True},
         ]
         # Post-#98426 the commit boundary ALWAYS runs the live builder;
         # its output differs from the cached prompt here, so the rebuilt
@@ -521,7 +521,10 @@ class TestPreflightCompression:
             patch.object(agent, "_build_system_prompt", return_value="new system prompt"),
             patch("agent.conversation_compression.estimate_request_tokens_rough", return_value=42),
         ):
-            agent._compress_context([{"role": "user", "content": "hello"}], "system prompt", approx_tokens=1234)
+            agent._compress_context(
+                [{"role": "user", "content": "hello " + "x" * 4000} for _ in range(6)],
+                "system prompt", approx_tokens=1234,
+            )
 
         assert events[:2] == [("lifecycle", COMPACTION_STATUS), ("probe", "feasibility")]
         assert events[-1] == ("compacted", COMPACTION_DONE_STATUS)
