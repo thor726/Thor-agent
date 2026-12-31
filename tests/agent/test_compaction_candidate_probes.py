@@ -239,12 +239,9 @@ def test_overflow_attempts_exhausted_sends_a_fitting_request():
 # compressor window: protected head, skill restatement, in-flight, steer
 # --------------------------------------------------------------------------
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="a protected head that alone exceeds the window is returned "
-           "whole; it must be pruned down to fit instead",
-)
 def test_protected_head_larger_than_window_is_pruned_to_fit():
+    """A protected head that alone exceeds the window is pruned to fit,
+    not returned whole."""
     comp = _compressor(config_context_length=4_000, protect_first_n=3)
     messages = [
         {"role": "system", "content": "SYS " + "s " * 6000},
@@ -745,3 +742,50 @@ def test_thinking_retirement_merges_other_client_on_record():
 
     fp_new = _fingerprint(block)
     assert rejected_thinking_fingerprints(store, "s9") == {fp_other, fp_mine, fp_new}
+
+
+def test_restatement_walks_back_past_interim_reply_to_task_and_steer():
+    """A steer delivered after an interim assistant reply still belongs to
+    the original task: both are restated once, task first."""
+    comp = _compressor(protect_first_n=1)
+    steer = steer_user_row("STEER_LATE use green")
+    steer["message_uid"] = "uid-steer-late"
+    messages = [
+        {"role": "system", "content": "sys"},
+        {"role": "user", "content": "TASK_ORIGINAL build it", "message_uid": "uid-task-late"},
+    ] + _tool_rounds(0, 8) + [
+        {"role": "assistant", "content": "Interim reply: halfway there."},
+        steer,
+    ] + _tool_rounds(8, 16)
+
+    compressed, dispatches = _compress(comp, messages)
+    text = _texts(compressed)
+
+    assert text.count("TASK_ORIGINAL build it") == 1
+    assert text.count("STEER_LATE use green") == 1
+    assert text.index("TASK_ORIGINAL") < text.index("STEER_LATE")
+    assert json.dumps(dispatches).count("STEER_LATE") == 0
+
+
+def test_restatement_presence_is_whole_request_not_substring():
+    """A carrier quoting part of the request does not suppress restating
+    the whole request; an exact whole restatement is not duplicated."""
+    from agent.context_compressor import _INFLIGHT_TASK_REPLAY_HEADER, _SUMMARY_END_MARKER
+
+    comp = _compressor()
+    task = "WHOLE_REQUEST build the entire widget carefully"
+    carrier = {
+        "role": "user", "_compressed_summary": True,
+        "content": "summary quoting WHOLE_REQUEST build the entire\n\n"
+                   + _SUMMARY_END_MARKER + "\n\nWHOLE_REQUEST build the entire",
+    }
+    entry = {"kind": "task", "row": {"role": "user", "content": task,
+                                     "message_uid": "uid-whole"},
+             "text": task, "source": {"role": "user", "content": task,
+                                      "message_uid": "uid-whole"}}
+    out = comp._reappend_restatements([dict(carrier)], [entry])
+    assert _texts(out).count(task) == 1
+    assert _INFLIGHT_TASK_REPLAY_HEADER in _texts(out)
+
+    again = comp._reappend_restatements(out, [entry])
+    assert _texts(again).count(task) == 1

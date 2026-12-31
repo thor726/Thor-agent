@@ -5429,6 +5429,111 @@ Write only the summary body. Do not include any preamble or prefix."""
         # Rewritten content: drop the stale api_content sidecar so replay can't resend pre-merge bytes.
         drop_stale_api_content(msg)
 
+
+    def _prune_to_fit_window(self, compressed: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Shrink an assembled transcript that still exceeds the window.
+
+        Compaction must never return a result larger than the model window:
+        a protected head, a bridged tail row or the summary itself can each
+        exceed it alone. The archive (soft-archive / rotation parent) keeps
+        every original byte-exact and recoverable; this only elides the
+        active-context copy, largest text first, keeping row structure,
+        tool-call groups and arguments, the summary end marker, any
+        restatement after it, pruned-skill markers, and the last
+        user/assistant anchors present. Tool-image hints are stripped with
+        their (already stripped) images, never left to resurrect them.
+        """
+        limit = getattr(self, "context_length", 0) or 0
+        if not limit or estimate_messages_tokens_rough(compressed) <= limit:
+            return compressed
+
+        def segments():
+            """(length, shrink_to) for each elidable text segment."""
+            out = []
+            for msg in compressed:
+                if not isinstance(msg, dict):
+                    continue
+                content = msg.get("content")
+                if isinstance(content, str):
+                    if msg.get("role") == "tool" and not _tool_content_has_images(content):
+                        content = _without_tool_image_hints(content)
+                        if content != msg.get("content"):
+                            msg["content"] = content
+                            drop_stale_api_content(msg)
+                    if _SUMMARY_END_MARKER in content and self._is_context_summary_message(msg):
+                        head, sep, tail = content.partition(_SUMMARY_END_MARKER)
+                        def shrink_head(new_len, msg=msg, head=head, sep=sep, tail=tail):
+                            markers = _extract_pruned_skill_names(head)
+                            shrunk = elide_middle(head, max(0, new_len * 2 // 3),
+                                                  max(0, new_len - new_len * 2 // 3))
+                            for name in markers:
+                                marker = _skill_pruned_marker(name)
+                                if marker not in shrunk:
+                                    shrunk += "\n" + marker
+                            msg["content"] = shrunk + sep + tail
+                            drop_stale_api_content(msg)
+                        out.append((len(head), shrink_head, 1))
+                    else:
+                        def shrink_text(new_len, msg=msg, content=content):
+                            msg["content"] = elide_middle(
+                                content, max(0, new_len * 2 // 3),
+                                max(0, new_len - new_len * 2 // 3))
+                            drop_stale_api_content(msg)
+                        out.append((len(content), shrink_text, 0))
+                elif isinstance(content, list):
+                    for part in content:
+                        if isinstance(part, dict) and isinstance(part.get("text"), str):
+                            text = part["text"]
+                            def shrink_part(new_len, msg=msg, part=part, text=text):
+                                part["text"] = elide_middle(
+                                    text, max(0, new_len * 2 // 3),
+                                    max(0, new_len - new_len * 2 // 3))
+                                drop_stale_api_content(msg)
+                            out.append((len(text), shrink_part, 0))
+            return out
+
+        for min_len in (240, 80, 24):
+            for _ in range(200):
+                excess = estimate_messages_tokens_rough(compressed) - limit
+                if excess <= 0:
+                    return compressed
+                # Elision markers add ~110 chars, so a segment shrunk to the
+                # floor still measures above it; the allowance keeps the
+                # loop from re-shrinking the same segment forever.
+                candidates = [(n, fn, prio) for n, fn, prio in segments()
+                              if n > min_len + 160]
+                if not candidates:
+                    break
+                # The handoff summary is elided only once every other row
+                # is already at the floor: it is the continuity record.
+                non_carrier = [c for c in candidates if c[2] == 0]
+                length, shrink, _prio = max(non_carrier or candidates, key=lambda item: item[0])
+                needed_chars = int(excess * CHARS_PER_TOKEN * 1.1) + 64
+                shrink(max(min_len, length - needed_chars))
+        if estimate_messages_tokens_rough(compressed) <= limit:
+            return compressed
+        # Last resort: drop oldest non-anchor rows (never system, summary,
+        # restatement/steer, or the last user/assistant anchors), then let
+        # the tool-pair sanitizer repair any group the drop orphaned.
+        last_user = _last_index_with_role(compressed, "user")
+        last_assistant = _last_index_with_role(compressed, "assistant")
+        idx = 0
+        while estimate_messages_tokens_rough(compressed) > limit and idx < len(compressed):
+            msg = compressed[idx]
+            protected = (
+                not isinstance(msg, dict) or msg.get("role") in ("system", "tool")
+                or self._is_context_summary_message(msg)
+                or msg.get("display_kind") == STEER_DISPLAY_KIND
+                or idx in (last_user, last_assistant)
+            )
+            if protected:
+                idx += 1
+                continue
+            del compressed[idx]
+            last_user = _last_index_with_role(compressed, "user")
+            last_assistant = _last_index_with_role(compressed, "assistant")
+        return self._sanitize_tool_pairs(compressed)
+
     def _finalize_compressed(
         self, compressed: list[dict[str, Any]], messages: list[dict[str, Any]], n_messages: int,
         spare_pending_images: bool, pruned_count: int = 0,
@@ -5455,6 +5560,7 @@ Write only the summary body. Do not include any preamble or prefix."""
         # payloads forever, which can push every subsequent API request past the provider's body-size limit
         # and wedge the session. Port of Kilo-Org/kilocode#9434.
         compressed = _strip_historical_media(compressed, spared=spared)
+        compressed = self._prune_to_fit_window(compressed)
 
         # Like-for-like savings: current_tokens includes system prompt/tool schemas, new_estimate is
         # messages-only; comparing them fakes ~96% savings and kills the anti-thrashing guard.

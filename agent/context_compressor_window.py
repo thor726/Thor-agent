@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import Any, Optional
 
 from agent.context_compressor_tail import tail_cut_progress_floor
+from agent.model_metadata import estimate_messages_tokens_rough
 from agent.prepared_compaction import PreparedCompaction, PreparedSummary
 
 
@@ -59,6 +60,17 @@ class CompactionWindowMixin:
     def _compress_window(self, messages: list[dict[str, Any]]) -> tuple[int, int]:
         """Return ``(compress_start, compress_end)`` for the summarizable middle."""
         compress_start = self._align_boundary_forward(messages, self._protect_head_size(messages))
+        # A protected head that alone exceeds the window cannot be returned
+        # whole: its rows join the summary window instead (the archive keeps
+        # them byte-exact), leaving only the system row protected. The cut
+        # moves to a row boundary before the head rows, so no tool-call
+        # group is split.
+        if compress_start > 0 and getattr(self, "context_length", 0) and (
+            estimate_messages_tokens_rough(messages[:compress_start]) > self.context_length
+        ):
+            system_head = 1 if messages and messages[0].get("role") == "system" else 0
+            if compress_start > system_head:
+                compress_start = self._align_boundary_forward(messages, system_head)
         compress_end = self._find_tail_cut_by_tokens(messages, compress_start)
         # A role collision can merge the summary into the first tail row; keep an actionable user
         # event out of that slot by retaining an older assistant/tool bridge. The bridge never moves
