@@ -1417,19 +1417,48 @@ def _tool_content_has_images(content: Any) -> bool:
     return _content_has_images(_tool_result_parts(content))
 
 
+# Durable tool-image hint (agent.session_persistence): names retained bytes a DB-rebuilt
+# history may replay (agent.image_replay). Stripping the image must strip the hint too, or
+# compaction's deliberate removal would be undone by the next replay.
+_TOOL_IMAGE_HINT_RE = re.compile(r"^\[Tool image attached at: .+\]$")
+
+
+def _without_tool_image_hints(content: Any) -> Any:
+    """``content`` (string or part list) with tool-image hint lines removed from its text."""
+    if isinstance(content, str):
+        return "\n".join(line for line in content.split("\n") if not _TOOL_IMAGE_HINT_RE.match(line))
+    if isinstance(content, list):
+        return [
+            {**part, "text": _without_tool_image_hints(part["text"])}
+            if isinstance(part, dict) and part.get("type") == "text" and isinstance(part.get("text"), str)
+            else part
+            for part in content
+        ]
+    return content
+
+
 def _strip_images_from_tool_msg(msg: dict[str, Any]) -> Optional[dict[str, Any]]:
     """Copy of a tool message with image payloads replaced (stale ``api_content`` dropped); ``None`` if nothing to strip."""
     content = msg.get("content")
     if isinstance(content, dict) and content.get("_multimodal"):
-        summary = content.get("text_summary") or "[screenshot removed to save context]"
-        return _rewritten(msg, f"[screenshot removed] {str(summary)[:200]}")
+        summary = _without_tool_image_hints(str(content.get("text_summary") or "[screenshot removed to save context]"))
+        return _rewritten(msg, f"[screenshot removed] {summary[:200]}")
     stripped = _replace_image_parts(content, "[screenshot removed to save context]")
-    return None if stripped is None else _rewritten(msg, stripped)
+    if stripped is not None:
+        return _rewritten(msg, _without_tool_image_hints(stripped))
+    # No image parts left (a DB-rebuilt string row, or refs outliving their parts): the
+    # replay hint/refs are still strippable, and leaving them would resurrect the image.
+    cleaned = _without_tool_image_hints(content)
+    if cleaned != content or "_tool_image_refs" in msg:
+        return _rewritten(msg, cleaned)
+    return None
 
 
 def _rewritten(msg: dict[str, Any], content: Any) -> dict[str, Any]:
-    """Copy of ``msg`` carrying ``content``; drops the stale ``api_content`` sidecar so replay can't resend it."""
+    """Copy of ``msg`` carrying ``content``; drops the stale ``api_content`` sidecar so replay can't resend it,
+    and the committed tool-image refs, which no longer pair with the rewritten content."""
     new_msg = {**msg, "content": content}
+    new_msg.pop("_tool_image_refs", None)
     drop_stale_api_content(new_msg)
     return new_msg
 
@@ -1588,10 +1617,10 @@ def _strip_historical_media(messages: list[dict[str, Any]], spared: range = rang
         if not isinstance(msg, dict) or not _is_stale(i, msg):
             return None
         content = msg.get("content")
-        # Native multimodal envelope: route through the tool-message stripper
-        # (collapses to text summary, drops stale api_content sidecar).
-        if msg.get("role") == "tool" and isinstance(content, dict) and content.get("_multimodal"):
-            return _strip_images_from_tool_msg(msg) if _tool_content_has_images(content) else None
+        # Tool rows route through the tool-message stripper (envelope collapses to text
+        # summary; a DB-rebuilt string row loses its replay hint/refs with the image).
+        if msg.get("role") == "tool":
+            return _strip_images_from_tool_msg(msg)
         return _rewritten(msg, _strip_images_from_content(content)) if _content_has_images(content) else None
 
     result = [(_stripped(i, msg), msg) for i, msg in enumerate(messages)]
