@@ -332,7 +332,8 @@ _CFG_ANCHORED_RE = re.compile(
 # stays backtrackable (see _CFG_DOTTED_RE).
 _YAML_CFG_NAMES = (
     r"(?:api[ _.\-]?key|token|secret|passwd|password|credential"
-    r"|client[ _.\-]?key[ _.\-]?data|(?:private|signing|encryption|master|hmac)[ _.\-]?key)"
+    r"|client[ _.\-]?key[ _.\-]?data|(?:private|signing|encryption|master|hmac)[ _.\-]?key"
+    r"|key[ _.\-]?material|bearer|(?:secret|private|signing|encryption|encrypt|master|hmac|symmetric)[A-Za-z]*key)"
 )
 _YAML_ASSIGN_RE = re.compile(
     rf"(^[ \t]*+{_LINE_NUMBER_GUTTER}[A-Za-z0-9_.\-]*{_YAML_CFG_NAMES}[A-Za-z0-9_.\-]*+)(:[ \t]*+)"
@@ -486,7 +487,11 @@ def _should_redact_assignment(key: str, value: str, *, check_keyword: bool) -> b
     # literal under a secret-named key corrupts the config view the agent copies back (#142574).
     if value.lower() in _CONFIG_LITERAL_VALUES:
         return False
-    if check_keyword and not _key_has_secret_keyword(key):
+    # A docs placeholder (``<your secret>``, ``<key>``) names what belongs there; it holds no secret.
+    if _CONFIG_PLACEHOLDER_VALUE_RE.fullmatch(value):
+        return False
+    if check_keyword and not (_key_has_secret_keyword(key) or _is_respelt_credential_field(key)
+                              or _is_qualified_key_name(key.strip("\"'"))):
         return False
     # A shell rc's ``SSH_AUTH_SOCK=$HOME/.ssh/agent.sock`` is configuration the agent must keep
     # readable; only password-class keys mask a path/variable reference.
@@ -498,15 +503,26 @@ def _should_redact_assignment(key: str, value: str, *, check_keyword: bool) -> b
         # value is treated as configuration.
         if value[0] == "$" or not any(_OPAQUE_PATH_SEGMENT_RE.fullmatch(seg) for seg in value.split("/")):
             return False
+    # Metadata about a credential, and the HTML ``accesskey`` attribute, are not credentials:
+    # ``bearerFormat``, ``keyMaterialType``, ``button_accesskey`` stay readable unless the value
+    # itself looks opaque. A secret-qualified ``secret_accesskey`` still masks below.
+    words = _key_name_words(key.strip("\"'"))
+    if words and not _looks_like_opaque_credential(value) and (
+            ("bearer" in words and words[-1] != "bearer")
+            or (words[:2] == ["key", "material"] and len(words) > 2)
+            or (words[-1] == "accesskey" and not _is_qualified_key_name(key.strip("\"'")))):
+        return False
     # ``signing_key`` / ``privateKey`` are credentials at any length, the same policy
     # is_secret_field_name applies to mappings, so JSON text and dicts agree.
     return (password_key or _has_word_bounded_keyword(key, _STRONG_KEY_KEYWORD_RE)
             or _is_glued_credential_env(key)
+            or (_is_respelt_credential_field(key) and not _CONFIG_PLACEHOLDER_VALUE_RE.fullmatch(value))
             or (_is_qualified_key_name(key) and not _CONFIG_PLACEHOLDER_VALUE_RE.fullmatch(value))
             or _looks_like_opaque_credential(value))
 
 
-# JSON field patterns: "apiKey": "value", "token": "value", etc.
+# JSON field patterns: "apiKey": "value", "token": "value", etc. An escaped quote belongs to the value
+# when a JSON delimiter follows the real closing quote; a lone trailing backslash still ends at its quote.
 # ``key``-suffixed credential names (``aws_secret_access_key``, ``SECRET_KEY``,
 # ``privateKey``, ``signing_key``) and kubeconfig's ``client-key-data`` (a base64 PEM).
 # The bare word ``key`` stays out: it names cache keys and model limits. A qualifier
@@ -517,10 +533,10 @@ _KEY_QUALIFIED_NAME = (
 )
 _JSON_KEY_NAMES = (
     r"(?:api_?[Kk]ey|token|secret|password|pgpassword|mysql_pwd|sshpass|access_token|refresh_token|auth_token|bearer"
-    r"|secret_value|raw_secret|secret_input|key_material|client[_.\-]?key[_.\-]?data"
+    r"|secret_value|raw_secret|secret_input|key[_.\-]?material|client[_.\-]?key[_.\-]?data"
     rf"|{_KEY_QUALIFIED_NAME})"
 )
-_JSON_FIELD_RE = re.compile(rf'("{_JSON_KEY_NAMES}")\s*:\s*"([^"]+)"', re.IGNORECASE)
+_JSON_FIELD_RE = re.compile(rf'("{_JSON_KEY_NAMES}")\s*:\s*"((?:[^"\\]|\\.)++(?="\s*(?:[,}}\]]|$))|[^"]+)"', re.IGNORECASE)
 # The same field inside a JSON-encoded string (``{"output": "{\\"api_key\\": \\"…\\"}"}``): every tool result
 # that wraps a config dump in JSON escapes the quotes, so the rule above never saw the value (#115104).
 # The backreference keeps the key's and value's escape depth equal.
@@ -584,6 +600,7 @@ _PYTHON_REPR_CREDENTIAL_SUFFIXES = (
     "passwd",
     "credential",
     "credentials",
+    "bearer",
 )
 _PYTHON_REPR_FIELD_RE = re.compile(
     r"'(?P<key>[A-Za-z_][A-Za-z0-9_]*)'(?P<sep>\s*:\s*)"
@@ -1047,7 +1064,7 @@ def _redact_private_key_blocks(text: str) -> str:
 
 
 def _is_python_repr_secret_key(key: str) -> bool:
-    """Return True for exact secret keys or credential-suffixed key names."""
+    """True for an exact secret key, however its words are joined (``secretValue``), or a credential-suffixed name."""
     folded = key.casefold()
     if folded in _PYTHON_REPR_SECRET_KEYS:
         return True
@@ -1065,7 +1082,17 @@ def _is_python_repr_secret_key(key: str) -> bool:
     # ``aws_secret_access_key``, ``SECRET_KEY``, ``privateKey``, ``signing_key``,
     # ``encryption_key``, ``master_key``, ``hmac_key``. A bare ``key``, ``public_key``,
     # ``hotkey`` and ``key_id`` stay untouched — they name cache keys, limits and ids.
-    return _is_qualified_key_name(key)
+    return "_".join(_key_name_words(key)) in _PYTHON_REPR_SECRET_KEYS or _is_qualified_key_name(key)
+
+
+def _is_respelt_credential_field(key: str) -> bool:
+    """A credential field spelt other than snake_case (``secretValue``, ``keyMaterial``,
+    ``secret.input``) or ending in ``bearer`` (``x_bearer``, ``authBearer``): the assignment
+    passes' keyword evidence, so JSON/YAML text and mappings agree on these names."""
+    name = key.strip("\\\"'")
+    words = _key_name_words(name)
+    return (("_".join(words) in _PYTHON_REPR_SECRET_KEYS and name.casefold() not in _PYTHON_REPR_SECRET_KEYS)
+            or (len(words) > 1 and words[-1] == "bearer"))
 
 
 # A qualified key masks short values too, except a sample or switch that cannot be the
@@ -1095,8 +1122,9 @@ def _is_qualified_key_name(key: str) -> bool:
     never a value safe to print in a chat approval card.
     """
     words = _key_name_words(key)
-    if len(words) < 2 or words[-1] != "key":
-        return False
+    if words and words[-1] != "key":  # glued: ``privatekey``, ``secret_accesskey``; a bare ``accesskey`` is an HTML attribute
+        return words[-1].endswith("key") and any(
+            q in words[-1] or (words[-1] == "accesskey" and q in words) for q in _KEY_SECRET_QUALIFIERS if q != "access")
     return any(w in _KEY_SECRET_QUALIFIERS for w in words[:-1])
 
 
@@ -1307,7 +1335,8 @@ def _json_affixed_key_secret(key: str, value: str) -> bool:
     """Whether ``"key": "value"`` holds a credential under an affixed secret-word key (#147240)."""
     if _JSON_KEY_NAMES_FULL_RE.fullmatch(key):  # the closed-list pass already decided this field
         return False
-    if not (_has_word_bounded_keyword(key, _YAML_CFG_WORD_RE) or _has_password_keyword(key)):
+    if not (_has_word_bounded_keyword(key, _YAML_CFG_WORD_RE) or _has_password_keyword(key)
+            or _is_respelt_credential_field(key) or _is_qualified_key_name(key)):
         return False
     if _DSN_PW_PLACEHOLDER_RE.fullmatch(value) or not _should_redact_assignment(key, value, check_keyword=True):
         return False
