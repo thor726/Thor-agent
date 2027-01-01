@@ -150,3 +150,31 @@ def test_real_transport_probe_reads_head_and_range(tmp_path):
     transport = bundle_host.HuggingFaceTransport(token="", opener=opener)
     assert transport.probe(url) == {"size": 123, "sha256": sha256, "range_ok": True}
     assert bundle_host.verify_public(url, 123, sha256, transport=transport) == url
+
+
+def test_real_transport_probe_ignores_cdn_etag_after_redirect():
+    # urllib follows the resolver 302 to the CDN: X-Linked-* headers are
+    # gone and the plain ETag is the Xet hash, not the LFS sha256. The
+    # probe must fall back to paths-info at the pinned revision instead of
+    # reporting the Xet hash as a sha256 mismatch (canary 2027-01-01).
+    revision = "d" * 40
+    url = bundle_host.hosted_url(PATH, revision)
+    sha256 = "e" * 64
+    xet_hash = "f" * 64
+
+    def opener(request, timeout=None):
+        if request.method == "HEAD":
+            return _Response(b"", {"ETag": f'"{xet_hash}"',
+                                   "Content-Length": "123",
+                                   "Accept-Ranges": "bytes"})
+        if f"/paths-info/{revision}" in request.full_url:
+            return _Response(json.dumps(
+                [{"path": PATH, "size": 123,
+                  "lfs": {"oid": sha256, "size": 123},
+                  "xetHash": xet_hash}]).encode())
+        assert request.headers.get("Range") == "bytes=0-0"
+        return _Response(b"x", {"Content-Range": "bytes 0-0/123"}, status=206)
+
+    transport = bundle_host.HuggingFaceTransport(token="", opener=opener)
+    assert transport.probe(url) == {"size": 123, "sha256": sha256, "range_ok": True}
+    assert bundle_host.verify_public(url, 123, sha256, transport=transport) == url

@@ -218,7 +218,12 @@ class HuggingFaceTransport:
         if status != 200:
             raise BundleHostError(f"Hosted bundle HEAD returned HTTP {status}: {url}")
         size = headers.get("x-linked-size") or headers.get("content-length")
-        etag = (headers.get("x-linked-etag") or headers.get("etag") or "").strip().strip('"')
+        # Only X-Linked-Etag carries the LFS sha256. urllib follows the
+        # resolver redirect to the CDN, whose plain ETag is the Xet hash --
+        # also 64 hex, but not the receipt sha256 -- so it must never be
+        # trusted here; without X-Linked-Etag the paths-info fallback below
+        # reads the pinned revision's lfs oid instead.
+        etag = (headers.get("x-linked-etag") or "").strip().strip('"')
         sha256 = etag.removeprefix("W/").strip('"') if _SHA256.fullmatch(
             etag.removeprefix("W/").strip('"')) else None
         if sha256 is None:
