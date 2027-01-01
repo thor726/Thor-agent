@@ -10,9 +10,14 @@ still land on the intended region::
 """
 
 import bisect
+import logging
 import re
 from difflib import SequenceMatcher
 from typing import Callable, Iterable, Optional
+
+from tools.patch_masks import ShownLines
+
+logger = logging.getLogger(__name__)
 
 Span = tuple[int, int]
 
@@ -340,16 +345,17 @@ def _matched_regions(content: str, matches: list[Span]) -> str:
     return "".join(content[start:end] for start, end in matches)
 
 
-def _format_match_locations(content: str, matches: list[Span], cap: int = 5) -> str:
-    """Render up to ``cap`` match positions as 'L<line>: <snippet>' rows."""
+def _format_match_locations(content: str, matches: list[Span], cap: int = 5,
+                            path: str = "") -> str:
+    """Render up to ``cap`` match positions as 'L<line>: <snippet>' rows,
+    secrets hidden the way ``read_file`` hides them in ``path`` and before
+    the snippet is cut (a cut first could leave part of a secret showing)."""
     rows = []
-    for start, _end in matches[:cap]:
-        line_no = content.count("\n", 0, start) + 1
-        line_start = content.rfind("\n", 0, start) + 1
-        line_end = content.find("\n", line_start)
-        if line_end == -1:
-            line_end = len(content)
-        snippet = content[line_start:line_end].strip()
+    line_numbers = [content.count("\n", 0, start) + 1 for start, _end in matches[:cap]]
+    shown = ShownLines(content.split("\n"), path, content).some(
+        number - 1 for number in line_numbers)
+    for line_no in line_numbers:
+        snippet = shown[line_no - 1].strip()
         if len(snippet) > 80:
             snippet = snippet[:77] + "..."
         rows.append(f"  L{line_no}: {snippet}")
@@ -361,12 +367,15 @@ def _format_match_locations(content: str, matches: list[Span], cap: int = 5) -> 
 
 def fuzzy_find_and_replace(content: str, old_string: str, new_string: str,
                            replace_all: bool = False, *,
-                           correction_notes: Optional[list[str]] = None) -> tuple[str, int, Optional[str], Optional[str]]:
+                           correction_notes: Optional[list[str]] = None,
+                           path: str = "") -> tuple[str, int, Optional[str], Optional[str]]:
     """Find and replace via the strategy chain.
 
     Returns ``(new_content, match_count, strategy_name, error)``; on failure
     ``(content, 0, None, error)``. Successful escape corrections append their
     explanation to ``correction_notes`` when supplied by a tool caller.
+    ``path`` is the file the content came from: it decides what ``read_file``
+    hides in it, so an error quoting its lines hides the same.
     """
     if not old_string:
         # Actionable recovery text: a terse "cannot be empty" leaves the model
@@ -398,12 +407,12 @@ def fuzzy_find_and_replace(content: str, old_string: str, new_string: str,
     # gutter paste, a single numbered line included, is stripped BEFORE any similarity
     # strategy sees it: a `41|` prefix barely moves per-line similarity, so context_aware
     # would accept the raw paste and write the prefixes into the file.
-    result = _run_strategy_chain(content, old_string, new_string, replace_all, _PRECISE_STRATEGIES)
+    result = _run_strategy_chain(content, old_string, new_string, replace_all, _PRECISE_STRATEGIES, path=path)
     stripped = None if result else _gutter_stripped_old(content, old_string)
     if result is None and stripped is not None:
-        result = _gutter_recovery(content, *stripped, new_string, replace_all, correction_notes)
+        result = _gutter_recovery(content, *stripped, new_string, replace_all, correction_notes, path)
     elif result is None:
-        result = _run_strategy_chain(content, old_string, new_string, replace_all, _SIMILARITY_TIER)
+        result = _run_strategy_chain(content, old_string, new_string, replace_all, _SIMILARITY_TIER, path=path)
     if result is None:
         _note_edit_match(None, "no_match")
         return content, 0, None, "Could not find a match for old_string in the file" + (
@@ -414,7 +423,8 @@ def fuzzy_find_and_replace(content: str, old_string: str, new_string: str,
 
 
 def _run_strategy_chain(content: str, old_string: str, new_string: str, replace_all: bool,
-                        strategies: list[tuple[str, Callable[[str, str], list[Span]]]]) -> Optional[tuple]:
+                        strategies: list[tuple[str, Callable[[str, str], list[Span]]]],
+                        path: str = "") -> Optional[tuple]:
     """Apply the first strategy in ``strategies`` that matches; None when none does."""
     for strategy_name, strategy_fn in strategies:
         matches = strategy_fn(content, old_string)
@@ -423,11 +433,15 @@ def _run_strategy_chain(content: str, old_string: str, new_string: str, replace_
 
         if len(matches) > 1 and not replace_all:
             _note_edit_match(None, "ambiguous")
-            locations = _format_match_locations(content, matches)
+            try:
+                locations = f" Matches:\n{_format_match_locations(content, matches, path=path)}"
+            except Exception:  # the lines could not be cleared of secrets: the count alone has to do
+                logger.exception("patch: could not hide secrets in the list of matches")
+                locations = ""
             return content, 0, None, (
                 f"Found {len(matches)} matches for old_string. "
-                f"Provide more context to make it unique, or use replace_all=True. "
-                f"Matches:\n{locations}")
+                f"Provide more context to make it unique, or use replace_all=True."
+                f"{locations}")
         if replace_all and len(matches) > 1 and strategy_name in SIMILARITY_STRATEGIES:
             _note_edit_match(None, "ambiguous")
             return content, 0, None, (
@@ -512,7 +526,8 @@ def _gutter_stripped_old(content: str, old_string: str) -> Optional[tuple[str, l
 
 
 def _gutter_recovery(content: str, stripped_old: str, strategies: list, new_string: str,
-                     replace_all: bool, correction_notes: Optional[list[str]]) -> Optional[tuple]:
+                     replace_all: bool, correction_notes: Optional[list[str]],
+                     path: str = "") -> Optional[tuple]:
     """Match a gutter-stripped old_string; None when no precise strategy matches.
 
     Only the exact/normalizing strategies may match the stripped text: a similarity
@@ -528,7 +543,7 @@ def _gutter_recovery(content: str, stripped_old: str, strategies: list, new_stri
         stripped_new = new_string
     if stripped_old == stripped_new:
         return content, 0, None, IDENTICAL_STRINGS_ERROR
-    result = _run_strategy_chain(content, stripped_old, stripped_new, replace_all, strategies)
+    result = _run_strategy_chain(content, stripped_old, stripped_new, replace_all, strategies, path=path)
     if result and result[3] is None and correction_notes is not None:
         correction_notes.append(GUTTER_STRIPPED_NOTE)
     return result
@@ -767,8 +782,11 @@ def _visualize_whitespace(line: str) -> str:
     return prefix.replace("\t", "→").replace(" ", "·") + stripped
 
 
-def find_closest_lines(old_string: str, content: str, context_lines: int = 2, max_results: int = 3) -> str:
-    """Numbered snippets of the lines most similar to old_string's anchor line, or ''."""
+def find_closest_lines(old_string: str, content: str, context_lines: int = 2, max_results: int = 3,
+                       path: str = "") -> str:
+    """Numbered snippets of the lines most similar to old_string's anchor line, or ''. The lines
+    are found in the real text and shown as ``read_file`` shows ``path``; raises when their
+    secrets cannot be hidden."""
     if not old_string or not content:
         return ""
     old_lines = old_string.splitlines()
@@ -788,6 +806,7 @@ def find_closest_lines(old_string: str, content: str, context_lines: int = 2, ma
 
     parts = []
     seen_ranges = set()
+    shown = ShownLines(content_lines, path, content)
     for _, line_idx in top:
         start = max(0, line_idx - context_lines)
         end = min(len(content_lines), line_idx + len(old_lines) + context_lines)
@@ -795,26 +814,36 @@ def find_closest_lines(old_string: str, content: str, context_lines: int = 2, ma
             continue
         seen_ranges.add((start, end))
         parts.append("\n".join(
-            f"{start + j + 1:4d}| {content_lines[start + j]}" for j in range(end - start)))
+            f"{start + j + 1:4d}| {line}" for j, line in enumerate(shown.run(start, end))))
     result = "\n---\n".join(parts)
 
     # Whitespace-shaped miss: best line equals the anchor once stripped. Show
     # both with visible leading whitespace so the model copies the file's.
     best_line = content_lines[top[0][1]]
     if best_line.strip() == anchor and best_line != old_lines[0]:
+        at = top[0][1]
+        first = max(0, at - context_lines)
+        file_line = shown.run(first, min(len(content_lines), at + len(old_lines) + context_lines))[at - first]
+        sent = old_lines[0]
+        if file_line != best_line:  # the same text but for its ends: what one hides, the other hides
+            sent = sent[:len(sent) - len(sent.lstrip())] + file_line.strip()
         result += (
             "\n\nWhitespace difference detected (→ = tab, · = space):\n"
-            f"  file has: {_visualize_whitespace(best_line)}\n"
-            f"  you sent: {_visualize_whitespace(old_lines[0])}\n"
+            f"  file has: {_visualize_whitespace(file_line)}\n"
+            f"  you sent: {_visualize_whitespace(sent)}\n"
             "Use the exact whitespace shown in 'file has'.")
     return result
 
 
 def format_no_match_hint(error: Optional[str], match_count: int,
-                         old_string: str, content: str) -> str:
+                         old_string: str, content: str, path: str = "") -> str:
     """'\\n\\nDid you mean...' snippet for plain no-match errors only, else '' (ambiguous /
     escape-drift / identical errors also have ``match_count == 0`` but a hint would mislead)."""
     if match_count != 0 or not error or not error.startswith("Could not find"):
         return ""
-    hint = find_closest_lines(old_string, content)
+    try:
+        hint = find_closest_lines(old_string, content, path=path)
+    except Exception:  # the plain error stays; a hint whose secrets could not be hidden is never shown
+        logger.exception("patch: could not build the no-match hint")
+        return ""
     return "\n\nDid you mean one of these sections?\n" + hint if hint else ""

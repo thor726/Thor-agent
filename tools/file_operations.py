@@ -32,6 +32,7 @@ from tools.file_operations_common import (
     normalize_search_pagination)
 from tools.file_operations_lint import LINTERS_INPROC, LintMixin, _FAIL_CLOSED_INPROC_EXTS
 from tools.file_operations_search import SearchMixin
+from tools.patch_masks import shown_diff
 from tools import file_operations_native as _native_io
 
 logger = logging.getLogger(__name__)
@@ -664,9 +665,9 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         return head_result.exit_code == 0 and _has_bom(head_result.stdout)
 
     def _unified_diff(self, old_content: str, new_content: str, filename: str) -> str:
-        return ''.join(difflib.unified_diff(
+        return shown_diff(
             old_content.splitlines(keepends=True), new_content.splitlines(keepends=True),
-            fromfile=f"a/{filename}", tofile=f"b/{filename}"))
+            fromfile=f"a/{filename}", tofile=f"b/{filename}", path=filename)
 
     # --- READ ---------------------------------------------------------------
 
@@ -1622,7 +1623,7 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
                     "performed; do not re-send this patch."))
         err_msg = error or f"Could not find match for old_string in {path}"
         try:
-            err_msg += format_no_match_hint(err_msg, match_count, old_string, content)
+            err_msg += format_no_match_hint(err_msg, match_count, old_string, content, path)
         except Exception:
             pass
         return PatchResult(error=err_msg)
@@ -1669,7 +1670,8 @@ class ShellFileOperations(LintMixin, SearchMixin, FileOperations):
         from tools.fuzzy_match import boundary_note, fuzzy_find_and_replace
         correction_notes = []
         new_content, match_count, strategy, error = fuzzy_find_and_replace(
-            content, old_string, new_string, replace_all, correction_notes=correction_notes)
+            content, old_string, new_string, replace_all, correction_notes=correction_notes,
+            path=path)
         if error or match_count == 0:
             return self._no_match_result(path, content, old_string, new_string, match_count, error)
         # Models send bare-LF old/new strings; normalize the substituted region to

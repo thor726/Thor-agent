@@ -4,9 +4,9 @@
 ``parse_v4a_patch(text) -> (ops, error)`` and ``apply_v4a_operations(ops, file_ops)``."""
 
 import contextlib
-import difflib
 import inspect
 import ntpath
+import os
 import posixpath
 import re
 from dataclasses import dataclass, field
@@ -17,6 +17,7 @@ if TYPE_CHECKING:  # annotations only; the real import is per-call in apply_v4a_
     from tools.file_operations_common import PatchResult
 
 from tools.file_operations_common import PatchResult
+from tools.patch_masks import shown_diff, shown_new_lines
 
 
 class OperationType(Enum):
@@ -134,11 +135,11 @@ def _split_hunk(hunk: Hunk) -> tuple[list[str], list[str]]:
             [l.content for l in hunk.lines if l.prefix != '-'])
 
 
-def _no_match_hint(error: Optional[str], search_pattern: str, content: str) -> str:
+def _no_match_hint(error: Optional[str], search_pattern: str, content: str, path: str) -> str:
     """Best-effort 'Did you mean...' suffix; never lets a hint failure mask the real error."""
     with contextlib.suppress(Exception):
         from tools.fuzzy_match import format_no_match_hint
-        return format_no_match_hint(error, 0, search_pattern, content)
+        return format_no_match_hint(error, 0, search_pattern, content, path)
     return ""
 
 
@@ -252,7 +253,8 @@ def _validate_operations(operations: list[PatchOperation], file_ops: Any) -> lis
                 continue
             search_pattern, replacement = '\n'.join(search_lines), '\n'.join(replace_lines)
             new_simulated, count, _strategy, match_error = fuzzy_find_and_replace(
-                simulated, search_pattern, replacement, replace_all=False)
+                simulated, search_pattern, replacement, replace_all=False,
+                path=_overlay_key(op.file_path, file_ops))
             if count:
                 simulated = new_simulated
             elif not is_already_applied(simulated or "", search_pattern, replacement):
@@ -261,7 +263,8 @@ def _validate_operations(operations: list[PatchOperation], file_ops: Any) -> lis
                 errors.append(
                     f"{op.file_path}: hunk {hunk_index} {label} not found"
                     + (f" — {match_error}" if match_error else "")
-                    + _no_match_hint(match_error, search_pattern, simulated))
+                    + _no_match_hint(match_error, search_pattern, simulated,
+                                     _overlay_key(op.file_path, file_ops)))
         pending_content[_overlay_key(op.file_path, file_ops)] = simulated
 
     def _remove(path: str) -> None:
@@ -343,11 +346,13 @@ def _written(result: Any, diff: str, path: str, read_sha256: Optional[str]) -> A
     return ApplyResult(True, diff, getattr(result, "lsp_diagnostics", None), getattr(result, "lint", None), write)
 
 
-def _unified_diff(path: str, old: str, new: Optional[str]) -> str:
-    """Unified diff ``a/path`` -> ``b/path`` (``new=None`` = deletion, ``/dev/null``)."""
-    return ''.join(difflib.unified_diff(
+def _unified_diff(path: str, old: str, new: Optional[str], resolved: str) -> str:
+    """Unified diff ``a/path`` -> ``b/path`` (``new=None`` = deletion, ``/dev/null``),
+    secrets hidden as ``read_file`` hides them in ``resolved``."""
+    return shown_diff(
         old.splitlines(keepends=True), [] if new is None else new.splitlines(keepends=True),
-        fromfile=f"a/{path}", tofile="/dev/null" if new is None else f"b/{path}"))
+        fromfile=f"a/{path}", tofile="/dev/null" if new is None else f"b/{path}",
+        path=resolved)
 
 
 def apply_v4a_operations(operations: list[PatchOperation], file_ops: Any) -> PatchResult:
@@ -425,8 +430,26 @@ def _apply_add(op: PatchOperation, file_ops: Any) -> ApplyResult:
         return _fail(f"{op.file_path}: could not confirm the path is free — {read_back.error}")
     content_lines = [line.content for hunk in op.hunks for line in hunk.lines if line.prefix == '+']
     result = file_ops.write_file(op.file_path, '\n'.join(content_lines))
-    diff = f"--- /dev/null\n+++ b/{op.file_path}\n" + '\n'.join(f"+{line}" for line in content_lines)
+    shown = shown_new_lines(content_lines, _overlay_key(op.file_path, file_ops))
+    diff = f"--- /dev/null\n+++ b/{op.file_path}\n" + '\n'.join(f"+{line}" for line in shown)
     return _written(result, diff, op.file_path, "")
+
+
+def _read_path(path: str, file_ops: Any) -> str:
+    """The path ``read_file`` judges ``path`` by: on this host a link counts
+    as its target (a Delete header names the entry, so a link to a ``.env``
+    would otherwise be judged by the link's own name). A remote backend's
+    paths are not this host's, so they are judged as written."""
+    key = _overlay_key(path, file_ops)
+    env = getattr(file_ops, "env", None)
+    if env is not None:
+        try:
+            from tools.environments.base import env_uses_host_filesystem
+        except Exception:
+            return key
+        if not env_uses_host_filesystem(env):
+            return key
+    return os.path.realpath(key)
 
 
 def _apply_delete(op: PatchOperation, file_ops: Any) -> ApplyResult:
@@ -435,8 +458,9 @@ def _apply_delete(op: PatchOperation, file_ops: Any) -> ApplyResult:
     too_large = getattr(read_result, "_too_large", False)  # exists, just past the read cap: no diff
     if read_result.error and not too_large:
         return _fail(f"Cannot delete {op.file_path}: file not found")
+    resolved = _read_path(op.file_path, file_ops)  # before the delete: a link's target is gone with it
     result = file_ops.delete_file(op.file_path)
-    diff = (None if too_large else _unified_diff(op.file_path, read_result.content, None)) \
+    diff = (None if too_large else _unified_diff(op.file_path, read_result.content, None, resolved)) \
         or f"# Deleted: {op.file_path}"
     return _fail(result.error) if result.error else ApplyResult(True, diff)
 
@@ -490,7 +514,8 @@ def _apply_update(op: PatchOperation, file_ops: Any) -> ApplyResult:
                 return _fail(err)
             continue
         new_content, count, strategy, error = fuzzy_find_and_replace(
-            new_content, search_pattern, replacement, replace_all=False, correction_notes=notes)
+            new_content, search_pattern, replacement, replace_all=False, correction_notes=notes,
+            path=_overlay_key(op.file_path, file_ops))
         if not (error and count == 0):
             if count > 0:
                 strategies.append(strategy)
@@ -502,7 +527,7 @@ def _apply_update(op: PatchOperation, file_ops: Any) -> ApplyResult:
             window_end = min(len(new_content), hint_pos + 2000)
             window_new, count, strategy, error = fuzzy_find_and_replace(
                 new_content[window_start:window_end], search_pattern, replacement, replace_all=False,
-                correction_notes=notes)
+                correction_notes=notes, path=_overlay_key(op.file_path, file_ops))
             if count > 0:
                 strategies.append(strategy)
                 new_content = new_content[:window_start] + window_new + new_content[window_end:]
@@ -511,12 +536,15 @@ def _apply_update(op: PatchOperation, file_ops: Any) -> ApplyResult:
             # Mirror validation's already-applied skip, else the two phases disagree and fail here.
             if is_already_applied(new_content, search_pattern, replacement):
                 continue
-            hint = _no_match_hint(error, search_pattern, new_content)
+            hint = _no_match_hint(error, search_pattern, new_content,
+                                  _overlay_key(op.file_path, file_ops))
             return _fail(f"Could not apply hunk: {error}" + hint)
     # Pass pre_content to skip a redundant re-read inside write_file when supported.
     extra = {"pre_content": current_content} if _write_file_accepts_pre_content(file_ops) else {}
     write_result = file_ops.write_file(op.file_path, new_content, **extra)
-    result = _written(write_result, _unified_diff(op.file_path, current_content, new_content),
+    result = _written(write_result,
+                      _unified_diff(op.file_path, current_content, new_content,
+                                    _overlay_key(op.file_path, file_ops)),
                       op.file_path, getattr(read_result, "_content_sha256", None))
     if not result.ok:
         return result
