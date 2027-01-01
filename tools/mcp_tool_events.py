@@ -448,11 +448,10 @@ def _make_events_handler(op: str, label: str, rpc, *, needs_name: bool = True, n
     """Like ``mcp_tool_handlers._make_utility_handler``, with ``name`` required and an optional consent gate."""
     def _factory(server_name: str, tool_timeout: float):
         def _handler(args: dict, **kwargs) -> str:
-            from tools import mcp_tool_discovery as _discovery  # lazy: import cycle
-            from tools import mcp_tool_handlers as _handlers
-            server = _discovery._get_connected_server_for_call(server_name)
-            if not server or not server.session:
-                return tool_error(f"MCP server '{server_name}' is not connected")
+            from tools import mcp_tool_handlers as _handlers  # lazy: import cycle
+            server, error = _handlers._acquire_call_server(server_name, tool_timeout)
+            if error is not None:
+                return error
             if needs_name and not isinstance(args.get("name"), str):
                 return tool_error("Missing required parameter 'name'")
             if args.get("arguments") is not None and not isinstance(args["arguments"], dict):

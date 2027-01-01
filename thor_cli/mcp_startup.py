@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sys
 import threading
+import time
 from contextlib import contextmanager, nullcontext
 from contextvars import copy_context
 from typing import Dict, Iterator, Optional, Set
@@ -257,18 +258,50 @@ def start_deferred_mcp_discovery_now() -> None:
     timer.function()
 
 
-def wait_for_mcp_discovery(timeout: float | None = None, *, single_query: bool = False) -> None:
-    """Wait for background MCP discovery before the first tool snapshot.
+# A start waits at most this long for a server whose tools nobody knows yet (it never
+# connected, so nothing is saved). Healthy ones answer well under a second; a longer
+# discovery timeout the user configured wins.
+_UNKNOWN_SERVER_WAIT_MAX_S = 5.0
 
-    ``join`` returns the instant discovery completes, so this only blocks for a still-pending
-    server's real connect time. ``single_query`` uses ``mcp_single_query_discovery_timeout``
-    (15s vs 1.5s) because one-shot sessions have no second turn to recover.
+
+def _unknown_wait_limit(timeout: float | None, *, single_query: bool = False) -> float:
+    limit = _resolve_discovery_timeout(timeout, single_query=single_query)
+    if timeout is not None:
+        return limit
+    key = "mcp_single_query_discovery_timeout" if single_query else "mcp_discovery_timeout"
+    try:
+        from thor_cli.config import read_raw_config
+        if key in (read_raw_config() or {}):
+            return limit  # the user configured a longer wait; it wins
+    except Exception:
+        pass
+    return min(limit, _UNKNOWN_SERVER_WAIT_MAX_S)
+
+
+def wait_for_mcp_discovery(timeout: float | None = None, *, single_query: bool = False) -> None:
+    """Before the first tool snapshot: register the tools each server had last time, then
+    wait for background discovery only while a server without saved tools has neither
+    answered nor failed. A server whose tools are saved never holds up the start; it
+    connects beside the chat, and a chat that starts without a still-unknown server gets
+    it on reload or in a new chat. ``single_query`` uses
+    ``mcp_single_query_discovery_timeout`` because one-shot sessions have no second turn.
     """
     start_deferred_mcp_discovery_now()
     thread = _current_home_thread()
     if thread is None or not thread.is_alive():
         return
-    thread.join(timeout=_resolve_discovery_timeout(timeout, single_query=single_query))
+    try:
+        from tools.mcp_tool_discovery import mcp_servers_unanswered, offer_saved_tools
+        waiting = offer_saved_tools(_mcp_server_filter)
+    except Exception:
+        waiting = None
+    if waiting is None:
+        thread.join(timeout=_unknown_wait_limit(timeout, single_query=single_query))
+        return
+    deadline = time.monotonic() + _unknown_wait_limit(timeout, single_query=single_query)
+    while waiting and thread.is_alive() and time.monotonic() < deadline:
+        thread.join(timeout=0.05)
+        waiting = mcp_servers_unanswered(waiting)
 
 
 def _current_home_thread() -> Optional[threading.Thread]:

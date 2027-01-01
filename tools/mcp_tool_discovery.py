@@ -292,20 +292,32 @@ def _ensure_lazy_server_connected(server_name: str) -> bool:
                        server_name, _note_connect_failure(server_name, exc), _stderr_tail_note(server_name))
         return False
     _note_connect_success(server_name)
+    _settle_saved_tools(server_name)
     with _core._lock:
+        server = _core._servers.get(key)
+    return server is not None and server.session is not None
+
+
+def _settle_saved_tools(server_name: str) -> None:
+    """After a live connect, drop the saved-tools registration: tools the live server no
+    longer serves are deregistered (new chats get the live list; a call to a vanished tool
+    from an open chat then says the tool is gone instead of failing mysteriously)."""
+    with _core._lock:
+        key = _resolve_server_key(server_name)
+        _core._saved_tool_server_keys.discard(key)
+        if key not in _core._lazy_server_configs:
+            return
         _core._lazy_server_configs.pop(key, None)
         stale_fingerprint = _core._lazy_server_fingerprints.pop(key, None)
         cached_names = _core._lazy_server_tool_names.pop(key, None) or []
         server = _core._servers.get(key)
         live_names = set(getattr(server, "_registered_tool_names", []) or [])
-    # The cached manifest may advertise tools the live server no longer serves.
     phantom_names = [n for n in cached_names if n not in live_names]
     if phantom_names:
         for tool_name in phantom_names:
             _registration._deregister_mcp_tool_all_scopes(key, tool_name)
         logger.info("MCP server '%s': deregistered %d phantom cached tool(s) not served live (stale schema-cache "
                     "fingerprint %s): %s", server_name, len(phantom_names), stale_fingerprint, ", ".join(phantom_names))
-    return server is not None and server.session is not None
 
 
 def _get_connected_server_for_call(server_name: str) -> Optional[_core.MCPServerTask]:
@@ -319,6 +331,12 @@ def _get_connected_server_for_call(server_name: str) -> Optional[_core.MCPServer
         key = _resolve_server_key(server_name)
         server = _core._servers.get(key)
         is_lazy = key in _core._lazy_server_configs
+        saved = key in _core._saved_tool_server_keys
+    if saved and (server is None or server.session is None):
+        # Saved tools were offered while an eager connect is owed/under way: never block
+        # this call on the full connect bound. The acquire path waits briefly for the
+        # first connection and fails fast when the server is down.
+        return server
     if is_lazy and (server is None or server.session is None):
         _ensure_lazy_server_connected(server_name)
     elif server is not None and server.session is None and server._is_recycled_stdio():
@@ -357,6 +375,7 @@ async def _discover_and_register_server(name: str, config: dict) -> list[str]:
     _adopt_server(name, server)
     registered_names = _registration._register_server_tools(name, server, config)
     server._registered_tool_names = list(registered_names)
+    _settle_saved_tools(name)
     logger.info("MCP server '%s' (%s): registered %d tool(s): %s", name,
                 "HTTP" if "url" in config else "stdio", len(registered_names), ", ".join(registered_names))
     return registered_names
@@ -378,7 +397,8 @@ def _select_new_servers(servers: dict[str, dict]) -> dict[str, dict]:
         new_servers = {
             k: v for k, v in servers.items()
             if keys[k] not in _core._servers and keys[k] not in _core._server_connecting
-            and keys[k] not in _core._lazy_server_configs
+            and (keys[k] not in _core._lazy_server_configs
+                 or keys[k] in _core._saved_tool_server_keys)
             and mcp_server_enabled(v) and not _connect_cooldown_active(k)}
         stale_cached = [_core._servers[keys[k]] for k, v in servers.items()
                         if keys[k] in _core._servers and mcp_server_enabled(v)
@@ -405,11 +425,12 @@ def _select_new_servers(servers: dict[str, dict]) -> dict[str, dict]:
 
 
 def _register_lazy_from_cache(new_servers: dict[str, dict]) -> tuple[dict[str, dict], int, int]:
-    """Register ``lazy: true`` servers from a valid schema-cache entry without connecting
-    (missing/stale entry or failed registration -> eager). Returns (eager servers, lazy tool
-    count, lazy server count)."""
-    # A missing or stale cache entry falls back to the normal eager connect below (which write-through
-    # refreshes the cache for next time). See #56832.
+    """Register saved tools from a valid schema-cache entry before anything waits on a
+    connect, so a server that connected before never holds up a chat, run or job while it
+    reconnects. ``lazy: true`` servers then stay unspawned until first use; every other
+    server still connects eagerly in this pass to refresh the list (its saved registration
+    is settled on success, kept on failure so calls fail fast instead of tool-less).
+    Returns (eager servers, lazy tool count, lazy server count)."""
     eager_servers: dict[str, dict] = dict(new_servers)
     lazy_registered = 0
     lazy_server_count = 0
@@ -418,24 +439,143 @@ def _register_lazy_from_cache(new_servers: dict[str, dict]) -> tuple[dict[str, d
     except Exception:  # pragma: no cover - cache module missing
         return eager_servers, 0, 0
     for name, cfg in new_servers.items():
-        if not _resolve_server_lazy(name, cfg):
+        lazy = _resolve_server_lazy(name, cfg)
+        with _core._lock:
+            already = _server_key(name) in _core._lazy_server_configs
+        if already:
+            if lazy:
+                with _core._lock:
+                    _core._server_connecting.discard(_server_key(name))
+                eager_servers.pop(name, None)
             continue
         entry = get_cached_entry(name, config_fingerprint(cfg))
         if not entry:
             continue
-        with _core._lock:
-            _core._server_connecting.discard(_server_key(name))
         try:
             names = _registration._register_from_cache_sync(name, cfg, entry)
         except Exception as exc:
-            logger.warning("Failed lazy MCP registration for '%s': %s", name, exc)
-            with _core._lock:
-                _core._server_connecting.add(_server_key(name))
+            logger.warning("Failed saved-tools registration for '%s': %s", name, exc)
             continue
-        eager_servers.pop(name, None)
-        lazy_registered += len(names)
-        lazy_server_count += 1
+        if not names and _server_key(name) not in _core._lazy_server_configs:
+            continue  # registration produced nothing and recorded no known state
+        if lazy:
+            with _core._lock:
+                _core._server_connecting.discard(_server_key(name))
+            eager_servers.pop(name, None)
+            lazy_registered += len(names)
+            lazy_server_count += 1
+        else:
+            with _core._lock:
+                _core._saved_tool_server_keys.add(_server_key(name))
+            logger.info("MCP server '%s': registered %d saved tool(s) while it connects",
+                        name, len(names))
     return eager_servers, lazy_registered, lazy_server_count
+
+
+_offer_saved_tools_lock = threading.Lock()
+
+
+def offer_saved_tools(allowed_mcp_names: Optional[list[str]] = None) -> list[str]:
+    """Register every enabled server's saved tools now, without connecting anything, and
+    return the enabled servers still to answer: no live session, no saved tools, and no
+    recorded failure yet. Those are the only servers a start may wait for. Saved tools go
+    when their server is removed, disabled or changed in the config (fingerprint)."""
+    with _offer_saved_tools_lock:
+        with _owner_secret_scope():
+            servers = _config._load_mcp_config() or {}
+        if allowed_mcp_names is not None:
+            allowed = {str(n) for n in allowed_mcp_names}
+            servers = {n: c for n, c in servers.items() if n in allowed}
+        enabled = {n: c for n, c in servers.items() if mcp_server_enabled(c)}
+        scope = _core._mcp_registry_scope()
+        # Drop saved registrations whose server left the enabled config in this scope.
+        with _core._lock:
+            stale = [key for key in _core._lazy_server_configs
+                     if _key_scope(key) == scope and _key_name(key) not in enabled]
+        for key in stale:
+            _forget_lazy_server(key)
+        try:
+            from tools.mcp_schema_cache import config_fingerprint, get_cached_entry
+        except Exception:  # pragma: no cover - cache module missing
+            get_cached_entry = None
+        unknown: list[str] = []
+        for name, cfg in enabled.items():
+            key = _resolve_server_key(name, scope, current=False)
+            with _core._lock:
+                server = _core._servers.get(key)
+                live = server is not None and server.session is not None
+                registered = key in _core._lazy_server_configs
+                fingerprint = _core._lazy_server_fingerprints.get(key)
+                connecting = key in _core._server_connecting
+                failed = key in _core._server_connect_errors
+            if live:
+                continue
+            if registered and get_cached_entry is not None and fingerprint != config_fingerprint(cfg):
+                _forget_lazy_server(key)  # config changed: the saved list is not this server's
+                registered = False
+            if not registered and get_cached_entry is not None:
+                entry = get_cached_entry(name, config_fingerprint(cfg))
+                if entry:
+                    try:
+                        names = _registration._register_from_cache_sync(name, cfg, entry)
+                    except Exception as exc:
+                        logger.warning("Failed saved-tools registration for '%s': %s", name, exc)
+                        names = []
+                    if names or key in _core._lazy_server_configs:
+                        registered = True
+                        if not _resolve_server_lazy(name, cfg):
+                            with _core._lock:
+                                _core._saved_tool_server_keys.add(key)
+            if not registered and (connecting or (not failed and not _connect_cooldown_active(name))):
+                unknown.append(name)
+        return unknown
+
+
+def mcp_servers_unanswered(names: list[str]) -> list[str]:
+    """Subset of *names* still to answer: no live session, no saved tools, no failure yet."""
+    scope = _core._mcp_registry_scope()
+    waiting = []
+    for name in names:
+        key = _resolve_server_key(name, scope, current=False)
+        with _core._lock:
+            server = _core._servers.get(key)
+            if server is not None and server.session is not None:
+                continue
+            if key in _core._lazy_server_configs:
+                continue
+            if key in _core._server_connect_errors and key not in _core._server_connecting:
+                continue
+        waiting.append(name)
+    return waiting
+
+
+def _wait_for_connecting_server(server_name: str, *, timeout: float):
+    """Wait briefly for a first connection under way to publish its server. When saved
+    tools were offered but nobody is connecting yet, start that connect in the background
+    first. Returns the server (session or not) or None."""
+    with _core._lock:
+        key = _resolve_server_key(server_name)
+        server = _core._servers.get(key)
+        connecting = key in _core._server_connecting
+        saved = key in _core._saved_tool_server_keys
+    if server is not None:
+        return server
+    if not connecting and not saved:
+        return None
+    if not connecting and saved and not _connect_cooldown_active(server_name):
+        threading.Thread(target=_ensure_lazy_server_connected, args=(server_name,),
+                         name=f"mcp-first-connect-{server_name}", daemon=True).start()
+    iterations = max(1, int(max(float(timeout), 0.0) / 0.05))
+    for i in range(iterations):
+        with _core._lock:
+            server = _core._servers.get(_resolve_server_key(server_name))
+            connecting = _resolve_server_key(server_name) in _core._server_connecting
+        if server is not None and (server.session is not None or not connecting):
+            return server
+        if i < iterations - 1:
+            time.sleep(0.05)
+    with _core._lock:
+        return _core._servers.get(_resolve_server_key(server_name))
 
 
 async def _discover_all(new_servers: dict[str, dict]) -> None:
@@ -809,6 +949,7 @@ def _forget_lazy_server(key) -> None:
     """Drop a schema-cache (lazy) registration whose config entry is gone: its cached tools would
     otherwise stay callable and spawn the server on first use."""
     with _core._lock:
+        _core._saved_tool_server_keys.discard(key)
         _core._lazy_server_configs.pop(key, None)
         _core._lazy_server_fingerprints.pop(key, None)
         cached_names = _core._lazy_server_tool_names.pop(key, None) or []

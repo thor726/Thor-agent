@@ -274,6 +274,9 @@ class MCPServerTransportMixin:
         await self._discover_tools()
         self._ready.set()
         self._ever_connected = True
+        self._down = False
+        self._user_reconnect_requested = False
+        self._call_reconnect_interactive = False
         _core._reset_server_error(self.name)
         # Session is live again: clear any breaker state from a prior outage so the first call after
         # recovery isn't gated on a stale consecutive-failure count (#16788).
@@ -543,7 +546,8 @@ class MCPServerTransportMixin:
             raise
 
     def _sse_transport(self, url: str, headers: dict, connect_timeout: float,
-                       ssl_verify, client_cert, oauth_auth, strict_cfg_headers: bool):
+                       ssl_verify, client_cert, oauth_auth, strict_cfg_headers: bool,
+                       host_accept_timeout: float | None = None):
         """``sse_client`` context manager for ``transport: sse`` entries."""
         if strict_cfg_headers:  # fail closed: SSE cannot enforce the redirect boundary
             raise ValueError(f"MCP server '{self.name}': strict_redirect_headers is "
@@ -563,6 +567,9 @@ class MCPServerTransportMixin:
         _httpx_mod = _core.sdk_httpx()
         def _sse_client_factory(headers=None, timeout=None, auth=None):
             inner_transport = _httpx_mod.AsyncHTTPTransport(verify=ssl_verify, **_present(cert=client_cert))
+            if host_accept_timeout is not None:
+                base = timeout if isinstance(timeout, (int, float)) else float(connect_timeout)
+                timeout = _httpx_mod.Timeout(base, connect=float(host_accept_timeout), read=300.0)
             return _httpx_mod.AsyncClient(
                 follow_redirects=True,
                 timeout=timeout if timeout is not None else _httpx_mod.Timeout(30.0, read=300.0),
@@ -574,7 +581,8 @@ class MCPServerTransportMixin:
 
     def _streamable_http_transport(self, url: str, headers: dict, connect_timeout: float,
                                    ssl_verify, client_cert, oauth_auth,
-                                   strict_cfg_headers: bool, configured_header_names: set):
+                                   strict_cfg_headers: bool, configured_header_names: set,
+                                   host_accept_timeout: float | None = None):
         """Streamable HTTP context manager: mcp >= 1.24.0 gets a caller-owned httpx client; on the
         deprecated API (mcp < 1.24.0) the SDK owns the client."""
         if not _core._MCP_NEW_HTTP:
@@ -592,7 +600,10 @@ class MCPServerTransportMixin:
         # verify/cert live on the inner transport: a custom transport= makes client-level TLS kwargs
         # inert — and suppresses httpx's own proxy auto-detection, hence the explicit mounts=.
         inner_transport = httpx.AsyncHTTPTransport(verify=ssl_verify, **_present(cert=client_cert))
-        client_kwargs: dict = {"follow_redirects": True, "timeout": httpx.Timeout(float(connect_timeout), read=300.0),
+        client_kwargs: dict = {"follow_redirects": True,
+                               "timeout": httpx.Timeout(float(connect_timeout), read=300.0,
+                                                        **({"connect": float(host_accept_timeout)}
+                                                           if host_accept_timeout is not None else {})),
                                **({"headers": headers} if headers else {}),
                                "event_hooks": {"response": [_make_http_rejection_recorder(self._http_rejection)]},
                                "transport": _make_mcp_body_cap_transport(httpx, inner_transport),
@@ -634,16 +645,26 @@ class MCPServerTransportMixin:
         if not any(key.lower() == "mcp-protocol-version" for key in headers):
             headers["mcp-protocol-version"] = _core.LATEST_HANDSHAKE_VERSION
         connect_timeout = config.get("connect_timeout", _core._DEFAULT_CONNECT_TIMEOUT)
+        # A reconnect gives the host 5s to accept the connection, not the 60s first-connect
+        # bound: a down host must not hold a call (or a background retry) for a minute. Only
+        # the TCP/TLS accept phase is capped — handshake, sign-in and reads keep their time,
+        # and a connect_timeout the user configured wins outright.
+        host_accept = None
+        if self._ever_connected and "connect_timeout" not in config:
+            host_accept = min(5.0, float(connect_timeout))
         common = (url, headers, connect_timeout, config.get("ssl_verify", True), _resolve_client_cert(self.name, config),
                   self._build_oauth_auth(url, config), bool(config.get("strict_redirect_headers")))
         if config.get("transport") == "sse":
-            return await self._serve_transport(self._sse_transport(*common), "SSE", float(connect_timeout))
+            return await self._serve_transport(
+                self._sse_transport(*common, host_accept_timeout=host_accept), "SSE", float(connect_timeout))
         if self._sse_fallback:
             # A prior connect already proved this server SSE-only: skip the doomed Streamable
             # HTTP attempt on reconnects instead of flapping into the retry budget.
             logger.info("MCP server '%s': using latched SSE fallback transport", self.name)
-            return await self._serve_transport(self._sse_transport(*common), "SSE", float(connect_timeout))
-        transport = self._streamable_http_transport(*common, configured_header_names)
+            return await self._serve_transport(
+                self._sse_transport(*common, host_accept_timeout=host_accept), "SSE", float(connect_timeout))
+        transport = self._streamable_http_transport(*common, configured_header_names,
+                                                    host_accept_timeout=host_accept)
         label = "HTTP" if _core._MCP_NEW_HTTP else "legacy HTTP"
         try:
             return await self._serve_transport(transport, label, float(connect_timeout))

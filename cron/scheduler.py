@@ -1827,15 +1827,14 @@ def _init_cron_mcp_tools(job_id: str) -> None:
     """Register MCP servers for the agent's tool registry. Idempotent across ticks; non-fatal so a
     broken MCP server never kills a working job."""
     try:
-        # Initialize MCP servers so configured mcp_servers are available to the agent's tool registry before
-        # AIAgent is constructed. Without this, cron jobs never saw any MCP tools — only the gateway / CLI
-        # paths called discover_mcp_tools() at startup. Idempotent: subsequent ticks short-circuit on
-        # already-connected servers inside register_mcp_servers(). Non-fatal on failure: a broken MCP server
-        # shouldn't kill an otherwise-working cron job. See #4219.
-        from tools.mcp_tool_discovery import discover_mcp_tools
-        _mcp_tools = discover_mcp_tools()
-        if _mcp_tools:
-            logger.info("Job '%s': %d MCP tool(s) available", job_id, len(_mcp_tools))
+        # Register MCP tools before AIAgent is constructed, without letting a slow or down
+        # server hold up the job: saved tools register at once, only a server that never
+        # connected is waited for (5s at most), and the rest connect beside the job.
+        # Idempotent across ticks; non-fatal so a broken MCP server never kills a working
+        # job. See #4219.
+        from thor_cli.mcp_startup import ensure_mcp_discovery_before_agent_build
+        ensure_mcp_discovery_before_agent_build(
+            logger=logger, timeout=5.0, thread_name="cron-mcp-discovery")
     except Exception as _mcp_exc:
         logger.warning("Job '%s': MCP initialization failed (non-fatal): %s", job_id, _mcp_exc)
 

@@ -132,8 +132,14 @@ class MCPServerRunMixin:
                     if self._rpc_lock.locked() or any(not t.done() for t in self._inflight_tasks):
                         continue
                     try:
-                        async with self._rpc_lock:
-                            await self._keepalive_probe()
+                        # The idle check is unattended: it must never open a sign-in.
+                        # A silent token refresh still runs; if the sign-in is gone the
+                        # probe fails, the reconnect below also runs unattended, and the
+                        # next call tells the user to run `thor mcp login <server>`.
+                        from tools.mcp_oauth import suppress_interactive_oauth
+                        with suppress_interactive_oauth():
+                            async with self._rpc_lock:
+                                await self._keepalive_probe()
                     except Exception as exc:
                         root = _errors._unwrap_exception_group(exc)
                         logger.warning("MCP server '%s' keepalive failed, triggering reconnect (state: connected → "
@@ -200,6 +206,11 @@ class MCPServerRunMixin:
         # immediately.
         self._was_parked = True
         self._park_reason = revival_reason
+        self._down = True
+        # Parking spends any sign-in permission: the timed self-probe that follows is
+        # unattended, and a later user-requested reconnect grants its own permission.
+        self._user_reconnect_requested = False
+        self._call_reconnect_interactive = False
         self._deregister_tools()
         self._reconnect_event.clear()
         paused = False
@@ -222,15 +233,10 @@ class MCPServerRunMixin:
                     "self-probe until it is re-enabled", self.name)
                 paused = True
                 continue
-            # Nobody asked for this revival: a self-probe must never open a browser OAuth flow. The
-            # OAuth provider runs inside THIS task (the SDK's auth flow sits in the transport), so a
-            # task-local ContextVar reaches it; it stays set for the task's life — every later
-            # revival of a once-parked server is unattended too. Left interactive, an expired
-            # refresh token opened a new authorize tab every _PARKED_RETRY_INTERVAL, all night.
-            if outcome == "self-probe":
-                from tools.mcp_oauth import _oauth_interactive_enabled
-
-                _oauth_interactive_enabled.set(False)
+            # A self-probe revival is unattended and must never open a browser OAuth flow;
+            # run() applies that per attempt from the permission flags (parking spent them,
+            # an explicit user reconnect re-grants). Left interactive, an expired refresh
+            # token opened a new authorize tab every _PARKED_RETRY_INTERVAL, all night.
             logger.debug(
                 "MCP server '%s': attempting revival %s (%s); rebuilding transport.",
                 self.name,
@@ -352,6 +358,16 @@ class MCPServerRunMixin:
                         if scope_token is not None:
                             from agent.secret_scope import reset_secret_scope
                             reset_secret_scope(scope_token)
+                if rebuild and (self._ever_connected or self._was_parked):
+                    # Every reconnect attempt decides its own sign-in permission: only a
+                    # user-requested reconnect or one a waiting call asked for may open a
+                    # browser. Background drops, idle-check reconnects and timed retries
+                    # run unattended (silent refresh still works). The first connect and
+                    # its initial retries keep the caller's context, which discovery
+                    # already suppresses where nobody can answer a browser.
+                    from tools.mcp_oauth import _oauth_interactive_enabled
+                    _oauth_interactive_enabled.set(
+                        bool(self._user_reconnect_requested or self._call_reconnect_interactive))
                 rebuild = True
                 self._auth_park = None
                 run_transport = self._run_http if self._is_http() else self._run_stdio
@@ -445,6 +461,13 @@ class MCPServerRunMixin:
         # Unwrap anyio TaskGroup wrappers: the group's str() hides the root cause.
         root = _errors._unwrap_exception_group(exc)
         failure_class = _errors._classify_mcp_failure(root)
+        # A failed attempt marks the server down until a session is established again,
+        # and spends a waiting call's sign-in permission: retries on a timer after the
+        # call gave up are unattended. A user-requested reconnect keeps its permission
+        # until it connects or parks.
+        self._down = True
+        self._connect_failure_seq = getattr(self, "_connect_failure_seq", 0) + 1
+        self._call_reconnect_interactive = False
         if self._is_recycled_stdio():
             logger.warning("MCP server '%s': lazy reconnect after stdio recycle failed, marking unavailable "
                            "while retrying: %s: %s", self.name, type(root).__name__, root)

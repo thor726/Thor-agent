@@ -456,7 +456,9 @@ def _register_server_tools(name: str, server: "MCPServerTask", config: dict) -> 
         name, _resolve_name_collisions(name, candidates),
         check_fn=_make_check_fn(name), scope=lambda: _core._server_registry_scope(key), lazy=False, key=key,
         execution_timeout=config.get("timeout"))
-    if registered and not (_core._server_registry_scope(key) or '').startswith('editor-session:'):
+    if not (_core._server_registry_scope(key) or '').startswith('editor-session:'):
+        # Even an empty list is saved: a server with no tools is known, not unknown, so
+        # the next start does not wait for it.
         _write_schema_cache(name, server, config, should_register)
     return registered
 
@@ -613,6 +615,9 @@ def _register_connected_into_current_scope(servers: dict) -> int:
         with _core._lock:
             _core._server_tool_scopes.setdefault(key, set()).add(scope)
         _record_scope_trust(name, config, scope)
+        # A profile that shares another profile's connection gets a saved list of its
+        # own, so its next start does not wait for a server it has already seen.
+        _write_schema_cache(name, server, config, _make_tool_filter(name, config))
         if registry.get_tool_names_for_toolset(f"mcp-{name}"):
             continue
         candidates = _tool_candidates(name, server._tools, _make_tool_filter(name, config), server.tool_timeout)
@@ -647,7 +652,7 @@ def _register_from_cache_sync(name: str, config: dict, entry: dict) -> list[str]
     registered = _register_candidates(
         name, candidates, check_fn=_make_check_fn(name), scope=_core._mcp_registry_scope, lazy=True,
         execution_timeout=config.get("timeout"))
-    if registered:
+    if registered or not candidates:
         with _core._lock:
             key = _server_key(name)
             _core._lazy_server_configs[key] = dict(config)

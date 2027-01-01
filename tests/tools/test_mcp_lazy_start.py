@@ -97,16 +97,21 @@ class TestLazyMcpRegistration:
 
         mock_run.assert_called_once()
 
-    def test_non_lazy_server_never_touches_cache(self):
+    def test_non_lazy_server_registers_saved_tools_then_connects(self):
+        # Saved tools register before anything waits, so a server that connected before
+        # never holds up a start; the eager connect still runs to refresh the list.
         config = {"playwright": {"command": "npx", "args": []}}
         with patch("tools.mcp_tool._MCP_AVAILABLE", True), \
-             patch("tools.mcp_schema_cache.get_cached_entry") as mock_get, \
+             patch("tools.mcp_schema_cache.config_fingerprint", return_value="abc"), \
+             patch("tools.mcp_schema_cache.get_cached_entry", return_value=_fake_cache_entry()), \
+             patch("tools.mcp_tool_registration._register_from_cache_sync",
+                   return_value=["mcp_playwright_browser_navigate"]) as mock_register, \
              patch("tools.mcp_tool_loop._ensure_mcp_loop"), \
              patch("tools.mcp_tool_loop._run_on_mcp_loop") as mock_run:
 
             _mcp_discovery.register_mcp_servers(config)
 
-        mock_get.assert_not_called()
+        mock_register.assert_called_once()
         mock_run.assert_called_once()
 
     def test_lazy_server_not_reregistered_on_second_pass(self):

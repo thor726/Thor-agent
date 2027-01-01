@@ -421,6 +421,19 @@ class MCPServerTask(MCPServerRunMixin, MCPServerTransportMixin, MCPServerHealthM
         # that flaps right after the handshake keeps getting charged and still reaches the park instead of
         # hot-cycling respawns forever.
         self._session_proven: bool = False
+        # Down = a call found it unreachable or a connect attempt failed, until a session
+        # is established again. Guessing from transport type / failure counts made calls
+        # fail fast during a healthy server's deliberate reconnect. ``_connect_failure_seq``
+        # counts failed attempts so a waiting call can stop at the next failure instead of
+        # riding out its whole wait for a server that keeps refusing.
+        self._down: bool = False
+        self._connect_failure_seq: int = 0
+        # Interactive sign-in permission for reconnects: only a reconnect the user asked
+        # for, or one a waiting tool call requested for its own retry, may open a browser.
+        # Unattended reconnects (background, idle check, timed retry) run with it off; a
+        # silent token refresh still works either way.
+        self._user_reconnect_requested: bool = False
+        self._call_reconnect_interactive: bool = False
         # Never cleared (unlike _ready): separates first-connect from reconnect failures.
         self._ever_connected: bool = False
         # Latched when the Streamable HTTP -> SSE fallback connects: reconnects reuse SSE directly.
@@ -515,6 +528,10 @@ _orphaned_adopters: dict[str, set] = {}
 _lazy_server_configs: dict[Any, dict] = {}
 _lazy_server_fingerprints: dict[Any, str] = {}
 _lazy_server_tool_names: dict[Any, list[str]] = {}
+# Keys whose tools were registered from the saved schema cache while an eager connect is
+# still owed (not ``lazy: true`` opt-in): discovery must still connect them to refresh the
+# list, and a call that finds the connect in flight waits only briefly for it.
+_saved_tool_server_keys: set = set()
 # Task-local claim around ``_connect_server``: discovery retains a recoverable parked task
 # while standalone probes never publish failed servers into module-global ownership.
 _connect_server_claim: contextvars.ContextVar[Optional[Callable[[MCPServerTask], None]]] = (

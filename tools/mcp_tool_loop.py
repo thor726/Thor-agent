@@ -142,13 +142,24 @@ def _run_on_mcp_loop(coro_or_factory, timeout: float = 30):
                 return future.result()
 
 
-def _signal_reconnect(server: Any) -> bool:
+def _signal_reconnect(server: Any, *, user_requested: bool = False, call_waiting: bool = False) -> bool:
     """Ask a server task to rebuild its transport, thread-safely: the event lives on the MCP loop,
     so set via ``call_soon_threadsafe`` when it runs (direct ``.set()`` otherwise). False when the
-    server has no reconnect machinery."""
+    server has no reconnect machinery.
+
+    Only a reconnect the user asked for (``user_requested``) or one a tool call is waiting on
+    for its own retry (``call_waiting``) may open an interactive sign-in. A reconnect nobody
+    waits for must never open a browser for a call that already failed; it runs with
+    interactive sign-in off (a silent token refresh still works) and the next call tells the
+    user to run ``thor mcp login <server>``. Asking without either flag never revokes a
+    permission a concurrent user request already granted."""
     event = getattr(server, "_reconnect_event", None)
     if event is None:
         return False
+    if user_requested:
+        server._user_reconnect_requested = True
+    if call_waiting:
+        server._call_reconnect_interactive = True
     loop = _core._mcp_loop
     if isinstance(event, asyncio.Event) and loop is not None and loop.is_running():
         loop.call_soon_threadsafe(event.set)
@@ -157,19 +168,33 @@ def _signal_reconnect(server: Any) -> bool:
     return True
 
 
-def reconnect_mcp_server(server_name: str) -> bool:
-    """Ask a currently-live MCP server to rebuild after external re-auth."""
+def reconnect_mcp_server(server_name: str, *, user_requested: bool = True) -> bool:
+    """Ask a currently-live MCP server to rebuild after external re-auth. Every caller is a
+    user action (picker refresh, a finished login flow, a connect the user started), so the
+    rebuild keeps its interactive sign-in unless a caller says otherwise."""
     from tools.mcp_tool_scope import _resolve_server_key
     with _core._lock:
         server = _core._servers.get(_resolve_server_key(server_name))
-    return server is not None and _signal_reconnect(server)
+    return server is not None and _signal_reconnect(server, user_requested=user_requested)
 
 
-def _wait_for_server_session_ready(srv: Any, *, old_session: Any = None, timeout: float = 15.0) -> bool:
+def _failure_seq(srv: Any) -> int:
+    seq = getattr(srv, "_connect_failure_seq", 0)
+    return seq if isinstance(seq, int) else 0
+
+
+def _wait_for_server_session_ready(srv: Any, *, old_session: Any = None, timeout: float = 15.0,
+                                   max_failed_attempts: Optional[int] = None) -> bool:
     """Poll until the server exposes a usable, ready session (during a reconnect ``srv.session`` is
     briefly None or stale; retrying blindly burns breaker strikes). With ``old_session`` the observed
-    session must differ. Iteration-bounded, not deadline-bounded: tests freeze ``time.monotonic``."""
+    session must differ. Iteration-bounded, not deadline-bounded: tests freeze ``time.monotonic``.
+
+    ``max_failed_attempts`` ends the wait early once that many connect attempts have failed
+    since the wait began: a server that keeps refusing connections is not coming back within
+    the wait, so the call fails at the failed attempt instead of riding out the whole timeout.
+    A session another call rebuilt meanwhile still wins over a late refusal."""
     iterations = max(1, int(max(float(timeout), 0.0) / 0.25))
+    failures_at_start = _failure_seq(srv)
     for i in range(iterations):
         session = getattr(srv, "session", None)
         ready = getattr(srv, "_ready", None)
@@ -179,12 +204,16 @@ def _wait_for_server_session_ready(srv: Any, *, old_session: Any = None, timeout
             is_ready = True
         if session is not None and session is not old_session and is_ready:
             return True
+        if (max_failed_attempts is not None
+                and _failure_seq(srv) - failures_at_start >= max_failed_attempts):
+            return False
         if i < iterations - 1:
             time.sleep(0.25)
     return False
 
 
-def _signal_reconnect_and_wait(server_name: str, srv: Any, *, op_description: str, timeout: float = 15.0) -> bool:
+def _signal_reconnect_and_wait(server_name: str, srv: Any, *, op_description: str, timeout: float = 15.0,
+                               max_failed_attempts: Optional[int] = 2) -> bool:
     """Request a transport rebuild and wait for the fresh session. ``_ready`` is cleared on the loop
     BEFORE ``_reconnect_event`` is set, else the readiness poll returns at once on the dead session."""
     loop = _core._mcp_loop
@@ -198,10 +227,15 @@ def _signal_reconnect_and_wait(server_name: str, srv: Any, *, op_description: st
         if hasattr(reconnect_event, "set"):
             reconnect_event.set()
 
+    # A call is waiting on this rebuild for its own retry, so it may open a sign-in; the
+    # permission is spent when the attempt fails (timed retries after the call gave up run
+    # unattended) and never revokes a concurrent user-requested reconnect's permission.
+    srv._call_reconnect_interactive = True
     old_session = getattr(srv, "session", None)
     logger.info("MCP server '%s': %s requesting transport reconnect", server_name, op_description)
     loop.call_soon_threadsafe(_request_reconnect)
-    return _wait_for_server_session_ready(srv, old_session=old_session, timeout=timeout)
+    return _wait_for_server_session_ready(srv, old_session=old_session, timeout=timeout,
+                                          max_failed_attempts=max_failed_attempts)
 
 
 def _ensure_mcp_loop():
