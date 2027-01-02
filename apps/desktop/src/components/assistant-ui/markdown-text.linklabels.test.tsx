@@ -81,9 +81,7 @@ describe('MarkdownLink authored labels', () => {
   })
 
   it('shortens a bare GitHub pull-request URL to PR #N', () => {
-    render(
-      <MarkdownTextContent isRunning={false} text="See https://github.com/NousResearch/thor-agent/pull/164443" />
-    )
+    render(<MarkdownTextContent isRunning={false} text="See https://github.com/NousResearch/thor-agent/pull/164443" />)
 
     expect(screen.getByRole('link').textContent).toBe('PR #164443')
   })
@@ -105,9 +103,7 @@ describe('MarkdownLink authored labels', () => {
   })
 
   it('shortens a bare Linear issue URL to its identifier', () => {
-    render(
-      <MarkdownTextContent isRunning={false} text="See https://linear.app/thor/issue/HADESK-455/link-previews" />
-    )
+    render(<MarkdownTextContent isRunning={false} text="See https://linear.app/thor/issue/HADESK-455/link-previews" />)
 
     expect(screen.getByRole('link').textContent).toBe('HADESK-455')
   })

@@ -287,7 +287,7 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     expect(screen.queryByRole('button', { name: TRANSLATIONS.en.skills.openAgentSettings })).toBeNull()
   })
 
-  it('hands off to the agent\'s settings from Skills, where its switches are', async () => {
+  it("hands off to the agent's settings from Skills, where its switches are", async () => {
     await act(async () => {
       render(
         <QueryClientProvider client={queryClient}>
@@ -321,7 +321,7 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
       })
     }
 
-    it('the agent\'s settings page lists only what is installed: no library, no way to install', async () => {
+    it("the agent's settings page lists only what is installed: no library, no way to install", async () => {
       await pinned({ fixedMode: 'plugins', installedPluginsOnly: true })
 
       await screen.findByRole('link', { name: 'Browse the plugin catalog' })
@@ -339,7 +339,7 @@ describe('CapabilitiesView tabs', { timeout: 60_000 }, () => {
     })
   })
 
-  it('holds the Connectors controls until another machine\'s roster says which profile serves the agent', async () => {
+  it("holds the Connectors controls until another machine's roster says which profile serves the agent", async () => {
     ;(window as { thorDesktop?: unknown }).thorDesktop = {
       connections: {
         list: vi.fn().mockResolvedValue({
@@ -1253,9 +1253,9 @@ describe('Thor Market two-row header (HADESK-336)', { timeout: 60_000 }, () => {
     expect(within(toolsRow).getByRole('button', { name: 'Show more' })).toBeTruthy()
     // Plugins sorts too, beside Filters; the `···` menu is the row's last control, after the scope.
     const sort = within(toolsRow).getByRole('button', { name: 'Sort by' })
-    expect(within(toolsRow).getByRole('button', { name: 'Filters' }).parentElement?.nextElementSibling?.contains(sort)).toBe(
-      true
-    )
+    expect(
+      within(toolsRow).getByRole('button', { name: 'Filters' }).parentElement?.nextElementSibling?.contains(sort)
+    ).toBe(true)
     const trailing = toolsRow.querySelector<HTMLElement>('[data-slot="page-sticky-row-secondary-trailing"]')!
     expect(trailing.contains(within(toolsRow).getByRole('button', { name: 'Show more' }))).toBe(true)
     expect(toolsRow.querySelector('.portal-page-sticky-controls-secondary')?.lastElementChild).toBe(trailing)

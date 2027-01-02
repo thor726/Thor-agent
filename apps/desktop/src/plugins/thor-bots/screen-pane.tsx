@@ -12,16 +12,7 @@
  * attaches is bounded to a few rapid retries before the error state.
  */
 
-import {
-  Button,
-  Codicon,
-  EmptyState,
-  GlyphSpinner,
-  host,
-  onBrowserZoomSettled,
-  Tip,
-  useValue
-} from '@thor/plugin-sdk'
+import { Button, Codicon, EmptyState, GlyphSpinner, host, onBrowserZoomSettled, Tip, useValue } from '@thor/plugin-sdk'
 import type { RpcEvent } from '@thor/plugin-sdk'
 import { useCallback, useEffect, useRef, useState } from 'react'
 

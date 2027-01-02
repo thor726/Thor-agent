@@ -85,8 +85,7 @@ const TONE_STYLES: Record<EmptyStateTone, { cube: string; primary: string }> = {
   },
   warning: {
     cube: 'text-ds-warning/70',
-    primary:
-      'border-ds-warning/40 bg-ds-warning/10 text-ds-warning hover:bg-ds-warning/15'
+    primary: 'border-ds-warning/40 bg-ds-warning/10 text-ds-warning hover:bg-ds-warning/15'
   }
 }
 
@@ -770,8 +769,17 @@ async function runCoordinatedFileSave(options: {
   saveTarget: PreviewTarget
   sessionId?: string
 }): Promise<{ kind: 'conflict' } | { kind: 'saved'; writtenDraft: string }> {
-  const { baseline, draftRef, filePath, filePathRef, force, saveScope, saveScopeChangedMessage, saveTarget, sessionId } =
-    options
+  const {
+    baseline,
+    draftRef,
+    filePath,
+    filePathRef,
+    force,
+    saveScope,
+    saveScopeChangedMessage,
+    saveTarget,
+    sessionId
+  } = options
 
   const saveRouteKey = desktopFsRequestRouteKey({ sessionScope: { sessionId } })
   const startFileRenameSeq = getFileRenameSeq()
@@ -814,7 +822,10 @@ async function runCoordinatedFileSave(options: {
           return { kind: 'conflict' }
         }
       } catch (error) {
-        if (error instanceof FileRenamedDuringSaveError || (error instanceof Error && error.message === saveScopeChangedMessage)) {
+        if (
+          error instanceof FileRenamedDuringSaveError ||
+          (error instanceof Error && error.message === saveScopeChangedMessage)
+        ) {
           throw error
         }
         // Couldn't re-read for the check — fall through after re-checking owner and rename state.
@@ -869,7 +880,14 @@ function useInPlaceRenameReset(
   }, [filePath, reloadKey])
 }
 
-export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered, reloadKey, sessionId, target }: {
+export function LocalFilePreview({
+  autoReloadKey = 0,
+  onClose,
+  onSelectRendered,
+  reloadKey,
+  sessionId,
+  target
+}: {
   autoReloadKey?: number
   onClose?: () => void
   onSelectRendered?: () => void
@@ -916,7 +934,16 @@ export function LocalFilePreview({ autoReloadKey = 0, onClose, onSelectRendered,
   const isImage = target.previewKind === 'image'
   const isPdf = target.previewKind === 'pdf'
 
-  useLocalFileAutoRefresh(autoReloadKey, filePath, sessionId, editingRef, baselineRef, setConflict, setSelfReload, readTextPreview)
+  useLocalFileAutoRefresh(
+    autoReloadKey,
+    filePath,
+    sessionId,
+    editingRef,
+    baselineRef,
+    setConflict,
+    setSelfReload,
+    readTextPreview
+  )
 
   useInPlaceRenameReset(
     filePath,

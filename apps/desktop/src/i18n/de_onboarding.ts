@@ -4,8 +4,7 @@ export const deOnboarding: TranslationOverrides['onboarding'] = {
   headerTitle: 'Thor Agent für Sie einrichten',
   headerDesc:
     'Verbinden Sie einen Modell-Anbieter, um mit dem Chatten zu beginnen. Die meisten Optionen brauchen nur einen Klick.',
-  preparingInstall:
-    'Thor schließt die Installation ab. Das dauert beim ersten Start normalerweise unter einer Minute.',
+  preparingInstall: 'Thor schließt die Installation ab. Das dauert beim ersten Start normalerweise unter einer Minute.',
   starting: 'Thor wird gestartet…',
   setupSlowTitle: 'Die Einrichtung dauert länger als üblich.',
   setupSlowBody: 'Thor wird im Hintergrund noch gestartet.',
@@ -79,7 +78,8 @@ export const deOnboarding: TranslationOverrides['onboarding'] = {
   signInWith: provider => `Mit ${provider} anmelden`,
   openedBrowser: provider => `Wir haben ${provider} in Ihrem Browser geöffnet.`,
   authorizeThere: 'Autorisieren Sie Thor dort.',
-  copyAuthCode: 'Falls der Browser nicht automatisch hierher zurückkehrt, kopieren Sie den Autorisierungscode oder die vollständige Callback-URL aus der Adressleiste des Browsers und fügen Sie sie unten ein.',
+  copyAuthCode:
+    'Falls der Browser nicht automatisch hierher zurückkehrt, kopieren Sie den Autorisierungscode oder die vollständige Callback-URL aus der Adressleiste des Browsers und fügen Sie sie unten ein.',
   pasteAuthCode: 'Autorisierungscode oder Callback-URL einfügen',
   reopenAuthPage: 'Autorisierungsseite erneut öffnen',
   waitingAuthorize: 'Warten auf Ihre Autorisierung…',

@@ -351,8 +351,7 @@ const es: CloudMachinesCopy = {
     internal_error: 'Thor Cloud tuvo un error. Inténtalo de nuevo.',
     invalid_agent_id: 'Thor Cloud no conoce esta máquina. Actualiza la lista.',
     migration_in_progress: 'Esta máquina se está trasladando. Inténtalo de nuevo en unos minutos.',
-    not_connectable:
-      'Esta máquina aún no está lista para conectarse. Actualiza la lista cuando termine de iniciarse.',
+    not_connectable: 'Esta máquina aún no está lista para conectarse. Actualiza la lista cuando termine de iniciarse.',
     not_startable: 'Esta máquina no se puede iniciar en su estado actual. Actualiza la lista para ver su estado.',
     org_access_denied:
       'Ya no tienes acceso a este equipo. Vuelve a iniciar sesión en Thor Labs con una cuenta que pertenezca a él.',
@@ -467,7 +466,8 @@ const fr: CloudMachinesCopy = {
     rate_limited: 'Trop de requêtes vers Thor Cloud. Patientez un instant, puis réessayez.',
     temporarily_unavailable: 'Thor Cloud est momentanément indisponible. Réessayez dans un instant.',
     unknown: 'Un problème est survenu. Réessayez.',
-    unknown_account: 'Cette machine appartient à un compte Thor Labs auquel Thor n’est plus connecté. Actualisez la liste.'
+    unknown_account:
+      'Cette machine appartient à un compte Thor Labs auquel Thor n’est plus connecté. Actualisez la liste.'
   }
 }
 
@@ -560,7 +560,8 @@ const ja: CloudMachinesCopy = {
     rate_limited: 'Thor Cloud へのリクエストが多すぎます。少し待ってから、もう一度お試しください。',
     temporarily_unavailable: 'Thor Cloud は一時的に利用できません。少し待ってからお試しください。',
     unknown: '問題が発生しました。もう一度お試しください。',
-    unknown_account: 'このマシンは、Thor がサインインしていない Thor Labs アカウントのものです。一覧を更新してください。'
+    unknown_account:
+      'このマシンは、Thor がサインインしていない Thor Labs アカウントのものです。一覧を更新してください。'
   }
 }
 
@@ -693,7 +694,8 @@ const zhHant: CloudMachinesCopy = {
   rowTeam: team => `Thor Cloud · ${team}`,
   removeAutoDesc: (label, team) =>
     `「${label}」將從此應用程式中斷連線，Thor 在列出 ${team} 的機器時不會自動重新加入它。你可以隨時在 Thor Cloud 中重新連線。`,
-  removeAutoLegacyDesc: (label, team) => `「${label}」會從此應用程式中移除，但 Thor 下次列出 ${team} 的機器時會再次加入。`,
+  removeAutoLegacyDesc: (label, team) =>
+    `「${label}」會從此應用程式中移除，但 Thor 下次列出 ${team} 的機器時會再次加入。`,
   page: {
     savedTitle: '已儲存的 Cloud 機器',
     savedDesc: '你手動儲存的機器。使用其中一台不會變更預設設定。',
@@ -737,8 +739,7 @@ const zhHant: CloudMachinesCopy = {
 const ru: CloudMachinesCopy = {
   title: 'Thor Cloud',
   desc: 'Машины, которые ваш аккаунт Thor Labs запускает в Thor Cloud. Каждая сохраняется здесь вместе со своими агентами, как только будет готова.',
-  editorSignedIn:
-    'Ваши машины Thor Cloud сохраняются автоматически и показаны в разделе Thor Cloud на этой странице.',
+  editorSignedIn: 'Ваши машины Thor Cloud сохраняются автоматически и показаны в разделе Thor Cloud на этой странице.',
   accountProvider: 'Собственный вход Thor Labs этого Thor',
   accountMenu: team => `Параметры аккаунта: ${team}`,
   refresh: 'Обновить',

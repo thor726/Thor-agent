@@ -36,7 +36,7 @@ export const enRedesign: RedesignOverlay = {
   firstRun: {
     intro: {
       greeting: "Hi, I'm your agent."
-    },
+    }
   },
   connectors: {
     disclaimer: 'Connecting is optional. Only authorize the apps you want the agent to use.',
@@ -145,7 +145,7 @@ export const enRedesign: RedesignOverlay = {
         '/export packages an agent from the machine running Thor, which is not this computer. Run `thor profile export` on that machine.',
       importRemote:
         '/import installs an agent on the machine running Thor, which is not this computer. Run `thor profile import <archive>` on that machine.',
-      checkpointsDisabled: 'Checkpoints are not enabled for this chat (set checkpoints.enabled in config.yaml).',
+      checkpointsDisabled: 'Checkpoints are not enabled for this chat (set checkpoints.enabled in config.yaml).'
     }
   },
   sendDiagnostics: {
@@ -229,7 +229,7 @@ export const enRedesign: RedesignOverlay = {
         'One file with everything: every agent, settings, memory, skills, routines, chat history and keys. Keep it private.',
       replaces: ['Memory', 'Persona', 'Skills', 'Conversations', 'Routines', 'Settings', 'API keys and logins'],
       gatewayDown: agent =>
-        `The files arrived, but ${agent} did not start again, so its bots and routines are not running. Restart it from the Thor Cloud portal, or run \`thor gateway start\` on it.`,
+        `The files arrived, but ${agent} did not start again, so its bots and routines are not running. Restart it from the Thor Cloud portal, or run \`thor gateway start\` on it.`
     },
     vault: {
       otpHint:
@@ -333,7 +333,7 @@ export const enRedesign: RedesignOverlay = {
         },
         restartGateway: 'Restart Thor',
         multiAccount: providers =>
-          `Sign-in through ${providers} can let in more than one account. Everyone who signs in acts as you, with the same chats, memory, agent and terminal. Give each person their own agent or Thor instance.`,
+          `Sign-in through ${providers} can let in more than one account. Everyone who signs in acts as you, with the same chats, memory, agent and terminal. Give each person their own agent or Thor instance.`
       },
       title: 'Machine connection',
       intro:
@@ -452,8 +452,7 @@ export const enRedesign: RedesignOverlay = {
   },
   skills: {
     plugins: {
-      agentBlurb:
-        'Add tools, hooks, and providers to the selected agent. Changes take effect after you restart Thor.',
+      agentBlurb: 'Add tools, hooks, and providers to the selected agent. Changes take effect after you restart Thor.',
       halfDesktopHint: 'this app, same for every agent',
       halfAgentIn: (profile: string) => `Agent: ${profile}`,
       defaultProfile: 'Default agent',
@@ -788,8 +787,7 @@ export const enRedesign: RedesignOverlay = {
     }
   },
   install: {
-    setupChoiceDesc:
-      'Connect this app to a machine already running Thor, or install Thor locally on this computer.',
+    setupChoiceDesc: 'Connect this app to a machine already running Thor, or install Thor locally on this computer.',
     setupChoiceDescLocal: 'Install Thor on this computer, or connect to a machine already running Thor.',
     remoteSetupDesc: 'Enter your machine URL. Thor Desktop will detect whether it needs a token or browser sign-in.',
     remoteUrlTitle: 'Machine URL',

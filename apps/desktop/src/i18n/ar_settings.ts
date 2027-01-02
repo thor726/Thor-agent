@@ -311,9 +311,12 @@ export const arSettings = {
         description: 'ما تخبر به هذه النافذة Thor عن وجودك هنا. يقرّر مكوّن إشعارات الهاتف ما يفعله بذلك.',
         unsupported: 'لا تتأثر إشعارات الهاتف بنشاطك على هذه الواجهة الخلفية.',
         disconnected: 'غير متصل.',
-        watchingComputer: (time: string) => `ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذا الحاسوب. آخر إدخال قبل ${time}.`,
-        watchingWindow: (time: string) => `ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذه النافذة. آخر إدخال قبل ${time}.`,
-        watchingWindowNoInput: 'ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذه النافذة. لم يُرصَد أي إدخال بعد.'
+        watchingComputer: (time: string) =>
+          `ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذا الحاسوب. آخر إدخال قبل ${time}.`,
+        watchingWindow: (time: string) =>
+          `ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذه النافذة. آخر إدخال قبل ${time}.`,
+        watchingWindowNoInput:
+          'ما دامت محادثة مفتوحة في هذه النافذة، يُبلَّغ Thor بآخر مرة استخدمت فيها هذه النافذة. لم يُرصَد أي إدخال بعد.'
       },
       test: 'إرسال إشعار تجريبي',
       testTitle: 'Thor',
@@ -844,8 +847,7 @@ export const arSettings = {
           'اسمح للوكلاء على أجهزتك الأخرى وفي Thor Cloud بتشغيل الأوامر وقراءة الملفات وتعديلها واستخدام التطبيقات على هذا الحاسوب. تظل موافقات الأوامر في Thor سارية.',
         modes: { off: 'إيقاف', ask: 'السؤال في كل مرة', always: 'السماح دائمًا' },
         status: (os, shell) => `${os} · ${shell}`,
-        noGitBash:
-          'يلزم Git for Windows لتشغيل الأوامر هنا. ثبّته من git-scm.com ثم أعد تشغيل Thor.',
+        noGitBash: 'يلزم Git for Windows لتشغيل الأوامر هنا. ثبّته من git-scm.com ثم أعد تشغيل Thor.',
         computerUseOn: 'التحكم في الحاسوب متاح.',
         computerUseOff: 'التحكم في الحاسوب غير مثبّت على هذا الحاسوب.',
         failed: 'تعذر تغيير هذا الإعداد'
@@ -1042,7 +1044,8 @@ export const arSettings = {
       removedMessage: provider => `تمت إزالة ${provider}.`,
       revokeFailedTitle: 'تمت إزالة بيانات الاعتماد المحلية — فشل الإلغاء عن بُعد',
       revokeFailedMessage: provider => `تمت إزالة تسجيل الدخول المحلي إلى ${provider}، لكن فشل إلغاء الوصول عن بُعد.`,
-      revokeFailedMessageWithUrl: (provider, url) => `تمت إزالة تسجيل الدخول المحلي إلى ${provider}، لكن فشل إلغاء الوصول عن بُعد. ألغِ الوصول من ${url}.`,
+      revokeFailedMessageWithUrl: (provider, url) =>
+        `تمت إزالة تسجيل الدخول المحلي إلى ${provider}، لكن فشل إلغاء الوصول عن بُعد. ألغِ الوصول من ${url}.`,
       manageConnections: 'إدارة التطبيقات المرتبطة',
       signOutLocal: 'تسجيل الخروج على هذا الجهاز',
       disconnectAccount: 'فصل الحساب',

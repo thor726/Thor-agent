@@ -20,7 +20,7 @@ afterEach(() => {
 describe('createBrowserFilesBridge', () => {
   it('wires renamePath through POST /api/fs/rename with the active profile', async () => {
     const apiMock = vi.fn(async (_request: ThorApiRequest) => ({ ok: true, path: '/srv/work/renamed.md' }))
-    const api = <T,>(request: ThorApiRequest) => apiMock(request) as Promise<T>
+    const api = <T>(request: ThorApiRequest) => apiMock(request) as Promise<T>
 
     const files = createBrowserFilesBridge({
       api,
@@ -53,7 +53,7 @@ describe('createBrowserFilesBridge', () => {
       return { ok: true, path: '/srv/b.txt' }
     })
 
-    const api = <T,>(request: ThorApiRequest) => apiMock(request) as Promise<T>
+    const api = <T>(request: ThorApiRequest) => apiMock(request) as Promise<T>
 
     const files = createBrowserFilesBridge({
       api,

@@ -25,7 +25,7 @@ export const ruRedesign: RedesignOverlay = {
   firstRun: {
     intro: {
       greeting: 'Привет, я ваш агент.'
-    },
+    }
   },
   common: {
     bots: 'Агенты'
@@ -73,7 +73,7 @@ export const ruRedesign: RedesignOverlay = {
       busy: (command: string) =>
         `чат занят — агент ещё отвечает. Сначала остановите текущий ответ (кнопка «Стоп» или Ctrl+C в терминале), затем выполните /${command}.`,
       busyCompressing: (command: string) =>
-        `чат занят — выполняется /compress; выполните /${command}, когда он завершится.`,
+        `чат занят — выполняется /compress; выполните /${command}, когда он завершится.`
     },
     desktopCommands: {
       configFooter:
@@ -86,7 +86,7 @@ export const ruRedesign: RedesignOverlay = {
         '/export упаковывает агента с подключённого компьютера, а не с этого устройства. Выполните `thor profile export` на подключённом компьютере.',
       importRemote:
         '/import устанавливает агента на подключённый компьютер, а не на это устройство. Выполните `thor profile import <archive>` на подключённом компьютере.',
-      checkpointsDisabled: 'Контрольные точки для этого чата не включены (задайте checkpoints.enabled в config.yaml).',
+      checkpointsDisabled: 'Контрольные точки для этого чата не включены (задайте checkpoints.enabled в config.yaml).'
     }
   },
   keybinds: {
@@ -351,7 +351,7 @@ export const ruRedesign: RedesignOverlay = {
     },
     appliesToNewSessions: name => `${name} применится к новым чатам.`,
     bulkUpdated: count => `Обновлено ${count} ${RU_NOUN(count, 'элемент', 'элемента', 'элементов')} для новых чатов.`,
-    changesApplyNewSessions: 'Изменения применяются к новым чатам.',
+    changesApplyNewSessions: 'Изменения применяются к новым чатам.'
   },
   starmap: {
     emptyDesc: 'По мере того как агент создаёт навыки и память для вашей работы, они появятся здесь.'
@@ -676,8 +676,7 @@ export const ruRedesign: RedesignOverlay = {
       restartBody:
         'Выполняющиеся ответы на этом компьютере остановятся. Через несколько секунд Thor вернётся и переподключится сам.'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: 'Компьютер',
       messagingStopped: 'обмен сообщениями остановлен',
@@ -808,7 +807,7 @@ export const ruRedesign: RedesignOverlay = {
     sessionBusy: 'Чат занят',
     cwdStagedMessage: 'Перезапустите бэкенд desktop, чтобы применить изменения cwd к этому активному чату.',
     sessionExported: 'Чат экспортирован',
-    sessionExportFailed: 'Не удалось экспортировать чат',
+    sessionExportFailed: 'Не удалось экспортировать чат'
   },
   catalog: {
     installDescription: 'Навык будет доступен в новых чатах. Устанавливайте только из источников, которым доверяете.',

@@ -112,10 +112,7 @@ describe('adoptMissingPanes keeps non-left panes out of sessions', () => {
 
   it('still adopts left-placement panes into the sessions group', () => {
     $layoutTree.set(
-      split('row', [
-        group(['sessions', 'bots'], { id: 'grp-sessions' }),
-        group(['workspace'], { id: 'grp-main' })
-      ])
+      split('row', [group(['sessions', 'bots'], { id: 'grp-sessions' }), group(['workspace'], { id: 'grp-main' })])
     )
 
     applyTree(DEFAULT_TREE, 'default')
@@ -134,10 +131,7 @@ describe('adoptMissingPanes keeps non-left panes out of sessions', () => {
       })
     )
     $layoutTree.set(
-      split('row', [
-        group(['sessions', 'files'], { id: 'grp-sessions' }),
-        group(['workspace'], { id: 'grp-main' })
-      ])
+      split('row', [group(['sessions', 'files'], { id: 'grp-sessions' }), group(['workspace'], { id: 'grp-main' })])
     )
 
     adoptContributedPanes()

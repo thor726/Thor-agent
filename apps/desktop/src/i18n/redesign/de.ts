@@ -106,13 +106,13 @@ export const deRedesign: RedesignOverlay = {
         '/import installiert einen Agenten auf dem verbundenen Rechner, und das ist nicht dieser Rechner. Führe `thor profile import <archive>` auf dem verbundenen Rechner aus.',
       historyThor: 'Agent',
       checkpointsDisabled:
-        'Checkpoints sind für diesen Chat nicht aktiviert (checkpoints.enabled in config.yaml setzen).',
+        'Checkpoints sind für diesen Chat nicht aktiviert (checkpoints.enabled in config.yaml setzen).'
     },
     sessionCommands: {
       busy: (command: string) =>
         `Chat beschäftigt — der Agent antwortet noch. Beende zuerst die aktuelle Antwort (Stopp-Taste oder Strg+C im Terminal), dann führe /${command} aus.`,
       busyCompressing: (command: string) =>
-        `Chat beschäftigt — ein /compress läuft; führe /${command} aus, wenn es fertig ist.`,
+        `Chat beschäftigt — ein /compress läuft; führe /${command} aus, wenn es fertig ist.`
     }
   },
   sendDiagnostics: {
@@ -445,7 +445,7 @@ export const deRedesign: RedesignOverlay = {
     },
     appliesToNewSessions: name => `${name} gilt für neue Chats.`,
     bulkUpdated: count => `${count} ${count === 1 ? 'Element' : 'Elemente'} für neue Chats aktualisiert.`,
-    changesApplyNewSessions: 'Änderungen gelten für neue Chats.',
+    changesApplyNewSessions: 'Änderungen gelten für neue Chats.'
   },
   gatewayGroupOpen: {
     lookupFailed: 'Diese Gruppe konnte auf dem Rechner nicht gefunden werden. Versuche es erneut.'
@@ -503,8 +503,7 @@ export const deRedesign: RedesignOverlay = {
     appliedLive: 'Ohne Neustart von Thor angewendet.',
     connectingLive: 'Thor verbindet sich mit den neuen Zugangsdaten.',
     restartNeeded: 'Gespeichert. Starten Sie Thor neu, damit die neuen Einstellungen wirksam werden.',
-    restartFailedManual:
-      'Thor-Neustart fehlgeschlagen – starten Sie Thor manuell neu und prüfen Sie die Thor-Logs.',
+    restartFailedManual: 'Thor-Neustart fehlgeschlagen – starten Sie Thor manuell neu und prüfen Sie die Thor-Logs.',
     relayLink: {
       managedNote: (platform: string) =>
         `Team Gateway übernimmt auf dieser Instanz das Messaging, daher schaltet Thor die direkte ${platform}-Verbindung bei jedem Start ab. Um sie parallel zum Relay zu betreiben, setze GATEWAY_RELAY_ALLOW_DIRECT_PLATFORMS=true in der Umgebung von Thor (eine direkte Verbindung verhindert das Herunterskalieren auf null und kann Nachrichten doppelt zustellen).`
@@ -526,8 +525,7 @@ export const deRedesign: RedesignOverlay = {
     disabledBody:
       'Webhooks funktionieren unabhängig von Chat-Kanälen. Aktivieren Sie sie hier, um eingehende HTTP-Events anzunehmen; Chat-Kanäle werden nur benötigt, wenn ein Abonnement an Telegram, Discord, Slack oder einen anderen Kanal zustellt.',
     restarting: 'Thor wird neu gestartet …',
-    restartNeeded:
-      'Webhooks sind aktiviert, aber Thor braucht vor dem Onlinegehen des Empfängers noch einen Neustart.',
+    restartNeeded: 'Webhooks sind aktiviert, aber Thor braucht vor dem Onlinegehen des Empfängers noch einen Neustart.',
     restartGateway: 'Thor neu starten',
     restartFailed: (detail: string) => `Thor-Neustart fehlgeschlagen${detail}`,
     enabledRestarting: 'Webhooks aktiviert; Thor wird neu gestartet …'
@@ -757,8 +755,7 @@ export const deRedesign: RedesignOverlay = {
     remoteSetupDesc:
       'Geben Sie die URL Ihres Rechners ein. Thor Desktop erkennt, ob ein Token oder eine Browser-Anmeldung nötig ist.',
     remoteUrlTitle: 'Rechner-URL',
-    remoteUrlDesc:
-      'Verwenden Sie die Basis-URL von Thor auf dem Rechner, bei Remote-Rechnern einschließlich https://.',
+    remoteUrlDesc: 'Verwenden Sie die Basis-URL von Thor auf dem Rechner, bei Remote-Rechnern einschließlich https://.',
     probing: 'Authentifizierung des Rechners wird erkannt...',
     probeError: 'Dieser Rechner mit Thor konnte nicht erreicht werden.',
     authNeedsOauth: provider =>
@@ -780,8 +777,7 @@ export const deRedesign: RedesignOverlay = {
       restartBody:
         'Laufende Antworten auf diesem Rechner werden abgebrochen. Thor ist in wenigen Sekunden zurück und verbindet sich selbst neu.'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: 'Rechner',
       gatewayRestarting: 'Thor wird neu gestartet…',
@@ -925,7 +921,7 @@ export const deRedesign: RedesignOverlay = {
     sessionBusy: 'Chat beschäftigt',
     cwdStagedMessage: 'Starten Sie das Desktop-Backend neu, um cwd-Änderungen auf diesen aktiven Chat anzuwenden.',
     sessionExported: 'Chat exportiert',
-    sessionExportFailed: 'Chat konnte nicht exportiert werden',
+    sessionExportFailed: 'Chat konnte nicht exportiert werden'
   },
   tips: {
     items: {

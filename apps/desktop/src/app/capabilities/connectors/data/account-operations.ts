@@ -215,5 +215,4 @@ function refetchOnSettle(operation: AccountOperation): void {
   // The first connect can create the identity the page opened without, so its bundled catalog and
   // empty rules are re-read too.
   invalidateConnectors(operation.scope, 'list', 'accounts', 'catalog', 'policy')
-
 }

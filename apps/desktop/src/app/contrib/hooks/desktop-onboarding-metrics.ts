@@ -78,7 +78,6 @@ export function onboardingTransition(prev: DesktopOnboardingState, next: Desktop
       closeOnboardingStep(step)
     }
   }
-
 }
 
 /** D10: `guide` is reached when onboarding shows and completed when it finishes. */

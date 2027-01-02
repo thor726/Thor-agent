@@ -17,7 +17,9 @@ afterEach(() => {
 
 it("a replaced secondary's late answer is never recorded", () => {
   $connectionsRegistry.set({
-    connections: [{ cloudAccountId: 'acct', cloudMachineId: 'm1', id: 'night-owl', kind: 'remote', label: 'Night owl' }],
+    connections: [
+      { cloudAccountId: 'acct', cloudMachineId: 'm1', id: 'night-owl', kind: 'remote', label: 'Night owl' }
+    ],
     primary: 'local'
   } as never)
   const stopped = new Error('This Thor Cloud machine is stopped. Start it in Thor Cloud, then try again.')

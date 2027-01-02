@@ -40,7 +40,13 @@ const panes = () => {
       data: { placement: 'main', newTab: () => {} },
       render: () => null
     }),
-    registry.register({ area: 'panes', id: 'test-tool', title: 'Tool', data: { placement: 'main' }, render: () => null })
+    registry.register({
+      area: 'panes',
+      id: 'test-tool',
+      title: 'Tool',
+      data: { placement: 'main' },
+      render: () => null
+    })
   ]
 
   return () => act(() => disposers.forEach(dispose => dispose()))
@@ -111,9 +117,9 @@ it('Simple mode: hides the 48px chat bar and keeps only the floating right-sideb
     // The floating band is the window's drag strip; its chip and toggles stay interactive.
     const wrap = container.querySelector<HTMLElement>('[data-slot="portal-simple-panel-toggle"]')!
     expect(wrap.getAttribute('data-window-drag')).toBe('')
-    expect(
-      wrap.querySelector<HTMLElement>('[data-slot="portal-simple-chip-host"]')!.className
-    ).toContain('[-webkit-app-region:no-drag]')
+    expect(wrap.querySelector<HTMLElement>('[data-slot="portal-simple-chip-host"]')!.className).toContain(
+      '[-webkit-app-region:no-drag]'
+    )
 
     for (const toggle of wrap.querySelectorAll('.portal-simple-panel-toggle')) {
       expect(toggle.className).toContain('[-webkit-app-region:no-drag]')
@@ -220,7 +226,11 @@ it('hides the tab bar in Simple mode for plugin-workspace group chat tabs and re
     act(() => setInterfaceMode('advanced'))
     rerender(
       <MemoryRouter>
-        <TreeGroup node={group(['workspace', groupPaneId], { active: groupPaneId, id: 'main' })} parentAxis="column" topEdge />
+        <TreeGroup
+          node={group(['workspace', groupPaneId], { active: groupPaneId, id: 'main' })}
+          parentAxis="column"
+          topEdge
+        />
       </MemoryRouter>
     )
     expect(header(container)?.style.height).toBe('var(--portal-chat-bar-height)')
@@ -419,14 +429,30 @@ it('compact workspace pages with neither headerContent nor PageStickyBar still r
 
 it('Portal CompactTabPicker hides the count for 1 tab and shows a concise count badge for multiple tabs (HADESK-367)', () => {
   const disposers = [
-    registry.register({ area: 'panes', data: { placement: 'main' }, id: 'workspace', render: () => null, title: 'Primary chat' }),
-    registry.register({ area: 'panes', data: { placement: 'main' }, id: 'session-tile:two', render: () => null, title: 'Second chat' })
+    registry.register({
+      area: 'panes',
+      data: { placement: 'main' },
+      id: 'workspace',
+      render: () => null,
+      title: 'Primary chat'
+    }),
+    registry.register({
+      area: 'panes',
+      data: { placement: 'main' },
+      id: 'session-tile:two',
+      render: () => null,
+      title: 'Second chat'
+    })
   ]
 
   const origMatchMedia = window.matchMedia
 
   globalThis.document.documentElement.dataset.thorDesktopHost = 'browser'
-  window.matchMedia = (() => ({ addEventListener: () => {}, matches: true, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  window.matchMedia = (() => ({
+    addEventListener: () => {},
+    matches: true,
+    removeEventListener: () => {}
+  })) as unknown as typeof window.matchMedia
   $shellChoice.set(true)
   $widthClass.set('compact')
   $narrowViewport.set(true)
@@ -441,7 +467,11 @@ it('Portal CompactTabPicker hides the count for 1 tab and shows a concise count 
 
     rerender(
       <MemoryRouter>
-        <TreeGroup node={group(['workspace', 'session-tile:two'], { active: 'workspace', id: 'main' })} parentAxis="column" topEdge />
+        <TreeGroup
+          node={group(['workspace', 'session-tile:two'], { active: 'workspace', id: 'main' })}
+          parentAxis="column"
+          topEdge
+        />
       </MemoryRouter>
     )
     const multiPicker = container.querySelector<HTMLButtonElement>('[data-slot="compact-tab-picker"]')!
@@ -467,7 +497,11 @@ it('Portal CompactTabPicker keeps the full "1 tab" count once a touch window cro
   const origMatchMedia = window.matchMedia
 
   globalThis.document.documentElement.dataset.thorDesktopHost = 'browser'
-  window.matchMedia = (() => ({ addEventListener: () => {}, matches: true, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  window.matchMedia = (() => ({
+    addEventListener: () => {},
+    matches: true,
+    removeEventListener: () => {}
+  })) as unknown as typeof window.matchMedia
   $shellChoice.set(true)
   $widthClass.set('compact')
   $narrowViewport.set(true)
@@ -493,14 +527,30 @@ it('Portal CompactTabPicker keeps the full "1 tab" count once a touch window cro
 
 it('Classic CompactTabPicker keeps its "N tabs" count at compact touch widths (HADESK-367)', () => {
   const disposers = [
-    registry.register({ area: 'panes', data: { placement: 'main' }, id: 'workspace', render: () => null, title: 'Primary chat' }),
-    registry.register({ area: 'panes', data: { placement: 'main' }, id: 'session-tile:two', render: () => null, title: 'Second chat' })
+    registry.register({
+      area: 'panes',
+      data: { placement: 'main' },
+      id: 'workspace',
+      render: () => null,
+      title: 'Primary chat'
+    }),
+    registry.register({
+      area: 'panes',
+      data: { placement: 'main' },
+      id: 'session-tile:two',
+      render: () => null,
+      title: 'Second chat'
+    })
   ]
 
   const origMatchMedia = window.matchMedia
 
   globalThis.document.documentElement.dataset.thorDesktopHost = 'browser'
-  window.matchMedia = (() => ({ addEventListener: () => {}, matches: true, removeEventListener: () => {} })) as unknown as typeof window.matchMedia
+  window.matchMedia = (() => ({
+    addEventListener: () => {},
+    matches: true,
+    removeEventListener: () => {}
+  })) as unknown as typeof window.matchMedia
   $shellChoice.set(false)
   $widthClass.set('compact')
   $narrowViewport.set(true)
@@ -599,7 +649,12 @@ it('does not append a duplicate WCO flex spacer beside Engineer controls on Wind
     // Open side panel touches window end and must not double-offset its header either.
     rerender(
       <MemoryRouter>
-        <TreeGroup node={group([OVERVIEW_PANE_ID, 'test-tool'], { active: OVERVIEW_PANE_ID, id: 'side' })} parentAxis="row" rightEdge topEdge />
+        <TreeGroup
+          node={group([OVERVIEW_PANE_ID, 'test-tool'], { active: OVERVIEW_PANE_ID, id: 'side' })}
+          parentAxis="row"
+          rightEdge
+          topEdge
+        />
       </MemoryRouter>
     )
     const sideZone = container.querySelector<HTMLElement>('[data-tree-group="side"]')!
@@ -685,7 +740,13 @@ it('does not attach right-sidebar controls to a dedicated bottom-row terminal zo
   const dispose = panes()
 
   const disposeTools = registry.registerMany([
-    { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' },
+    {
+      area: 'panes',
+      data: { placement: 'right', uncloseable: true },
+      id: OVERVIEW_PANE_ID,
+      render: () => null,
+      title: 'Overview'
+    },
     { area: 'panes', data: { placement: 'bottom' }, id: 'terminal', render: () => null, title: 'Terminal' }
   ])
 
@@ -721,8 +782,20 @@ it('keeps usePortalZoneHeader stripless state in lockstep with classifyPortalZon
   const dispose = panes()
 
   const disposeExtra = registry.registerMany([
-    { area: 'panes', data: { placement: 'left', uncloseable: true }, id: 'sessions', render: () => null, title: 'Chats' },
-    { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
+    {
+      area: 'panes',
+      data: { placement: 'left', uncloseable: true },
+      id: 'sessions',
+      render: () => null,
+      title: 'Chats'
+    },
+    {
+      area: 'panes',
+      data: { placement: 'right', uncloseable: true },
+      id: OVERVIEW_PANE_ID,
+      render: () => null,
+      title: 'Overview'
+    }
   ])
 
   $shellChoice.set(true)
@@ -789,7 +862,13 @@ it('gives the Simple-mode side panel a "+" that opens a new Browser tab', () => 
   const dispose = panes()
 
   const disposeTools = registry.registerMany([
-    { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
+    {
+      area: 'panes',
+      data: { placement: 'right', uncloseable: true },
+      id: OVERVIEW_PANE_ID,
+      render: () => null,
+      title: 'Overview'
+    }
   ])
 
   $shellChoice.set(true)
@@ -819,7 +898,13 @@ it('keeps the Simple-mode "+" reachable when Overview is the side panel only tab
   const dispose = panes()
 
   const disposeTools = registry.registerMany([
-    { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
+    {
+      area: 'panes',
+      data: { placement: 'right', uncloseable: true },
+      id: OVERVIEW_PANE_ID,
+      render: () => null,
+      title: 'Overview'
+    }
   ])
 
   $shellChoice.set(true)
@@ -858,7 +943,13 @@ it('opens a second Browser from Engineer "+ → Browser" while Overview is the a
   const browserPane = `${PREVIEW_TILE_PREFIX}:${first.id}`
 
   const disposeTools = registry.registerMany([
-    { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' },
+    {
+      area: 'panes',
+      data: { placement: 'right', uncloseable: true },
+      id: OVERVIEW_PANE_ID,
+      render: () => null,
+      title: 'Overview'
+    },
     { area: 'panes', data: { placement: 'right' }, id: browserPane, render: () => null, title: 'Browser' }
   ])
 
@@ -895,7 +986,13 @@ it.each([
   const dispose = panes()
 
   const disposeTools = registry.registerMany([
-    { area: 'panes', data: { placement: 'right', uncloseable: true }, id: OVERVIEW_PANE_ID, render: () => null, title: 'Overview' }
+    {
+      area: 'panes',
+      data: { placement: 'right', uncloseable: true },
+      id: OVERVIEW_PANE_ID,
+      render: () => null,
+      title: 'Overview'
+    }
   ])
 
   $shellChoice.set(true)

@@ -1,5 +1,8 @@
 import { $apiRequestScope } from '@/api/client'
-export interface NewAgentOwner { connectionId?: null | string; profile?: string }
+export interface NewAgentOwner {
+  connectionId?: null | string
+  profile?: string
+}
 import { $activeConnectionId } from '@/store/connections'
 import { machineOrderKey } from '@/store/portal-agent-order'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -10,7 +13,9 @@ import { $activeGatewayProfile } from '@/store/profile'
 export const newAgentTarget = (owner?: NewAgentOwner) => ({
   kind: 'create' as const,
   owner: {
-    connectionId: machineOrderKey(owner?.connectionId ?? $apiRequestScope.get().connectionId ?? $activeConnectionId.get()),
+    connectionId: machineOrderKey(
+      owner?.connectionId ?? $apiRequestScope.get().connectionId ?? $activeConnectionId.get()
+    ),
     profile: owner?.profile ?? $activeGatewayProfile.get()
   }
 })

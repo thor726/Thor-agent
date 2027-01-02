@@ -1,10 +1,5 @@
 import { capabilityScoped, thorApi } from '@/api/client'
-import type {
-  CronJob,
-  CronJobCreatePayload,
-  CronJobUpdates,
-  MessagingPlatformsResponse
-} from '@/thor'
+import type { CronJob, CronJobCreatePayload, CronJobUpdates, MessagingPlatformsResponse } from '@/thor'
 
 export interface AgentSettingsOwner {
   connectionId?: string

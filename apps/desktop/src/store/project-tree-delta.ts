@@ -1,10 +1,7 @@
 /** In-place single-row delta patchers and eviction/count reconciliation for
  *  `$projectTree` (HADESK-357), sibling to `portal-project-delta.ts`. */
 import type { SidebarProjectTree } from '@/app/chat/sidebar/projects/workspace-groups'
-import {
-  changeNoticeConnectionMatches,
-  normalizeChangeProfile
-} from '@/store/change-notice-keys'
+import { changeNoticeConnectionMatches, normalizeChangeProfile } from '@/store/change-notice-keys'
 import { updateProjectTreeForOwner } from '@/store/projects'
 import { sessionMatchesStoredId } from '@/store/session'
 import type { SessionInfo } from '@/thor'
@@ -102,10 +99,7 @@ function applyProjectTotalsDelta(
 
   if (hasCost) {
     const nextCost = nextRow ? rowCostUsd(nextRow) : 0
-    out.totalCostUsd = Math.max(
-      0,
-      Number((project.totalCostUsd! + (nextCost - rowCostUsd(previousRow))).toFixed(8))
-    )
+    out.totalCostUsd = Math.max(0, Number((project.totalCostUsd! + (nextCost - rowCostUsd(previousRow))).toFixed(8)))
   }
 
   return out
@@ -222,8 +216,8 @@ function mapProjectRepos(
 function isProjectNodeTruncated(project: SidebarProjectTree): boolean {
   return Boolean(
     project.hasMore === true ||
-      project.hasMore === null ||
-      (Array.isArray(project.sessionIds) && project.sessionIds.length < project.sessionCount)
+    project.hasMore === null ||
+    (Array.isArray(project.sessionIds) && project.sessionIds.length < project.sessionCount)
   )
 }
 
@@ -332,7 +326,8 @@ function patchProjectTreeNode(
   const nextSessionIds = nextProjectSessionIds(project, updated, explicitClaim)
   const touched = previewChanged || shelf.changed || mapped.changed || claimed
   const needsRefresh = touched && !previousRow && hasFiniteTotals(project)
-  const nextLastActive = bumpedLastActive && touched ? Math.max(project.lastActive ?? 0, bumpedLastActive) : project.lastActive
+  const nextLastActive =
+    bumpedLastActive && touched ? Math.max(project.lastActive ?? 0, bumpedLastActive) : project.lastActive
   const totals = touched ? applyProjectTotalsDelta(project, previousRow, updated) : {}
 
   const changed =

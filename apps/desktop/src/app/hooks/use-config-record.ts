@@ -131,10 +131,7 @@ export const useThorConfigRecord = (profile?: ProfileScope, enabled = true) => {
 // gateway is active when the save happens — the same row its query reads.
 const writeThorConfigCache =
   (keyFor: () => ReturnType<typeof thorConfigKey>) =>
-  (
-    next:
-      ThorConfigRecord | undefined | ((previous: ThorConfigRecord | undefined) => ThorConfigRecord | undefined)
-  ) =>
+  (next: ThorConfigRecord | undefined | ((previous: ThorConfigRecord | undefined) => ThorConfigRecord | undefined)) =>
     void queryClient.setQueryData<ThorConfigRecord>(keyFor(), previous => {
       const record = typeof next === 'function' ? next(previous) : next
 
@@ -147,8 +144,7 @@ const writeThorConfigCache =
     })
 
 export const setThorConfigCache = writeThorConfigCache(() => thorConfigKey())
-export const thorConfigCacheWriter = (profile?: ProfileScope) =>
-  writeThorConfigCache(() => thorConfigKey(profile))
+export const thorConfigCacheWriter = (profile?: ProfileScope) => writeThorConfigCache(() => thorConfigKey(profile))
 
 export const invalidateThorConfig = (profile?: ProfileScope) =>
   queryClient.invalidateQueries({ queryKey: thorConfigKey(profile) })

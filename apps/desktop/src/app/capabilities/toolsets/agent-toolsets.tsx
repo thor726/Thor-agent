@@ -11,11 +11,7 @@ import { type ProfileScope, setToolsetEnabled } from '@/thor'
 import type { ToolsetInfo } from '@/types/thor'
 
 import { asText, toolNames, toolsetDisplayLabel } from '../../settings/helpers'
-import {
-  AgentCapabilityMore,
-  AgentCapabilityRow,
-  AgentCapabilitySection
-} from '../ui/agent-capability'
+import { AgentCapabilityMore, AgentCapabilityRow, AgentCapabilitySection } from '../ui/agent-capability'
 import { useAgentCapabilityCopy } from '../ui/agent-capability-copy'
 import { CapabilitySearch } from '../ui/capability-search'
 

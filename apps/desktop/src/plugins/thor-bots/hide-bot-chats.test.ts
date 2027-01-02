@@ -298,9 +298,7 @@ describe('the title half: each roster bot’s own profile listing', () => {
 
     await runSweep()
 
-    const lists = hostMock.listPersistedSessions.mock.calls as Array<
-      [null | ProfileRoute, { profile: string }]
-    >
+    const lists = hostMock.listPersistedSessions.mock.calls as Array<[null | ProfileRoute, { profile: string }]>
 
     expect(lists).toHaveLength(1)
     expect(lists[0]?.[0]?.connectionId).toBe('remote-b')
@@ -325,9 +323,7 @@ describe('the title half: each roster bot’s own profile listing', () => {
     try {
       await runSweep()
 
-      const lists = hostMock.listPersistedSessions.mock.calls as Array<
-        [null | ProfileRoute, { profile: string }]
-      >
+      const lists = hostMock.listPersistedSessions.mock.calls as Array<[null | ProfileRoute, { profile: string }]>
 
       expect(lists.map(([route, options]) => `${route?.connectionId ?? 'ambient'}:${options.profile}`).sort()).toEqual([
         'remote-b:agent-a',

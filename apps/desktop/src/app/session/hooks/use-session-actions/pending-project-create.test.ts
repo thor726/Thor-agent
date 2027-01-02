@@ -66,9 +66,9 @@ describe('tab create project cleanup', () => {
     armProject()
     vi.mocked(desktopSessionCreateParams).mockRejectedValueOnce(new Error('params failed'))
 
-    await expect(buildNewSessionTileCreate('', null, 'default', { claimPendingProject: true }, null, 'sessions')).rejects.toThrow(
-      'params failed'
-    )
+    await expect(
+      buildNewSessionTileCreate('', null, 'default', { claimPendingProject: true }, null, 'sessions')
+    ).rejects.toThrow('params failed')
     expect($pendingPortalProjectForNewChat.get()).toBeNull()
   })
 

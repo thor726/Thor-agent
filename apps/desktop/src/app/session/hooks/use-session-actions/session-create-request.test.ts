@@ -104,10 +104,7 @@ describe('createGatewaySession', () => {
       data: { fields: { project_id: 'unknown create field' }, reason: 'invalid_params' }
     })
 
-    const gwCanonical = vi
-      .fn()
-      .mockRejectedValueOnce(canonicalUnknown)
-      .mockResolvedValueOnce({ session_id: 's5' })
+    const gwCanonical = vi.fn().mockRejectedValueOnce(canonicalUnknown).mockResolvedValueOnce({ session_id: 's5' })
 
     await expect(
       createGatewaySession(null, withProject, gwCanonical, { onFieldDropped: f => dropped.push(f) })

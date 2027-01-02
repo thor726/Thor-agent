@@ -114,7 +114,6 @@ export function useHostedConnectors(scope: ProfileScope): HostedConnectorsView {
   // read), so rules are asked for once it has rows.
   const listed = (list.data?.connectors.length ?? 0) > 0
 
-
   const policy = useQuery({
     ...read('policy'),
     enabled: listed,

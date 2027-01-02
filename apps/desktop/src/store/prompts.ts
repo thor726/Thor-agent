@@ -308,6 +308,7 @@ const sessionApprovalRevisions = new Map<string, number>()
 // retires the card first wins — the other finds nothing parked and stays silent, so
 // the timeout line and toast are never doubled.
 const approvalExpiryTimers = new Map<string, { expiresAt: number; timer: ReturnType<typeof setTimeout> }>()
+
 const expiryTimerKey = (request: ApprovalRequest): string =>
   `${keyFor(request.sessionId)}\u0000${request.requestId ?? ''}`
 

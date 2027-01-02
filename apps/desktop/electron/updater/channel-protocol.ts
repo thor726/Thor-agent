@@ -453,7 +453,10 @@ function packageEntry(value: unknown): ChannelPackage {
     /^https:\/\/huggingface\.co\/datasets\/[A-Za-z0-9][A-Za-z0-9_.-]*\/[A-Za-z0-9][A-Za-z0-9_.-]*\/resolve\/[a-f0-9]{40}\/[A-Za-z0-9_./+-]+\.msixbundle$/
   )
 
-  if (artifactUrl !== undefined && (platform !== 'win32' || artifactUrl.split('/resolve/')[1].split('/').slice(1).join('/') !== artifactKey)) {
+  if (
+    artifactUrl !== undefined &&
+    (platform !== 'win32' || artifactUrl.split('/resolve/')[1].split('/').slice(1).join('/') !== artifactKey)
+  ) {
     throw new Error('Hosted bundle URL does not name the artifact key')
   }
 

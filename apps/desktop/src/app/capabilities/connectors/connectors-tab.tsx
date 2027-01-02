@@ -136,7 +136,6 @@ export function ConnectorsTab({
 
   const openCard = useMemo(() => cards.find(card => cardKey(card) === openKey) ?? null, [cards, openKey])
 
-
   useOpenFromRoute(cards, profile, setOpenKey, setPendingRename)
 
   const runVerb = (card: ConnectorCardModel) => {
@@ -268,9 +267,7 @@ export function ConnectorsTab({
           notices={notices}
           onAddServer={() => setAddOpen(true)}
           onCloseCard={() => setOpenKey(null)}
-          onConnect={(card, alias) =>
-            connectAccount(card, false, alias === undefined ? undefined : { alias })
-          }
+          onConnect={(card, alias) => connectAccount(card, false, alias === undefined ? undefined : { alias })}
           onDisconnectApp={disconnectApp}
           onGiveUp={opId => void write(connector.giveUp(opId))}
           onOpenCard={card => setOpenKey(cardKey(card))}
@@ -382,7 +379,6 @@ export function ConnectorsTab({
     </div>
   )
 }
-
 
 function useOpenFromRoute(
   cards: readonly ConnectorCardModel[],
