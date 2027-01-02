@@ -5,9 +5,7 @@ import { getSessionMessage } from '@/api/sessions'
 import { parseStoredToolResult } from '@/lib/chat-messages/tool-parts'
 
 export type ToolOutputExpansionEntry =
-  | { status: 'loading' }
-  | { result: unknown; status: 'loaded' }
-  | { error: string; status: 'error' }
+  { status: 'loading' } | { result: unknown; status: 'loaded' } | { error: string; status: 'error' }
 
 const MAX_EXPANDED_ENTRIES = 64
 

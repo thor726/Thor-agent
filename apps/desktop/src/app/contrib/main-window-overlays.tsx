@@ -12,12 +12,7 @@ type MainWindowOverlaysProps = Pick<
 > & { onSelectModel?: (selection: never) => Promise<boolean> }
 
 /** App-level prompts stay available even when the user hides all shell chrome. */
-export function MainWindowOverlays({
-  enabled,
-  profile,
-  requestGateway,
-  onCompleted
-}: MainWindowOverlaysProps) {
+export function MainWindowOverlays({ enabled, profile, requestGateway, onCompleted }: MainWindowOverlaysProps) {
   if (isAuxiliaryWindow()) {
     return null
   }

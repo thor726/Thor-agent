@@ -56,20 +56,26 @@ const KEY_HINT_WIDTH = stringWidth(PROMPT_SUGGESTION_KEY_HINT)
 
 function clipSuggestionCells(text: string, maxCells: number): string {
   const flat = text.replace(/\s+/g, ' ').trim()
+
   if (stringWidth(flat) <= maxCells) {
     return flat
   }
+
   let out = ''
   let used = 0
   const budget = Math.max(0, maxCells - 1)
+
   for (const ch of flat) {
     const w = stringWidth(ch)
+
     if (used + w > budget) {
       break
     }
+
     out += ch
     used += w
   }
+
   return `${out.trimEnd()}…`
 }
 

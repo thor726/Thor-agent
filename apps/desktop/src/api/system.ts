@@ -191,9 +191,10 @@ export function getUpdateActiveWork(owner?: ResolvedOwner): Promise<UpdateActive
     : thorApi<UpdateActiveWorkResponse>({ ...profileScoped(), ...request })
 }
 
-export function cancelThorUpdate(
-  options?: { owner?: ResolvedOwner; actionId?: string }
-): Promise<CancelUpdateResponse> {
+export function cancelThorUpdate(options?: {
+  owner?: ResolvedOwner
+  actionId?: string
+}): Promise<CancelUpdateResponse> {
   const owner = options?.owner
   const actionId = options?.actionId
 

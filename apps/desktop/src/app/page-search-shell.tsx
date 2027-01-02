@@ -310,8 +310,7 @@ export function PageSearchShell({
   searchTrailingAction,
   ...props
 }: PageSearchShellProps) {
-  const redesigned =
-    usePortalShell() && [Boolean(pageTitle), hideHeader, headerless].some(Boolean)
+  const redesigned = usePortalShell() && [Boolean(pageTitle), hideHeader, headerless].some(Boolean)
 
   const search = !searchHidden && onSearchChange && (
     <SearchField
@@ -354,9 +353,7 @@ export function PageSearchShell({
   const singleScroll = redesigned && !headerless
 
   const showStickyBar =
-    singleScroll &&
-    !hideHeader &&
-    [tabs?.length, search, searchTrailingAction, filters, secondaryAction].some(Boolean)
+    singleScroll && !hideHeader && [tabs?.length, search, searchTrailingAction, filters, secondaryAction].some(Boolean)
 
   // HADESK-336: a tab that declares its own tools gets a second row under the tab row. The row is
   // part of the same pinned bar, so the tools stay reachable while the page scrolls.
@@ -375,13 +372,22 @@ export function PageSearchShell({
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== '/' || event.defaultPrevented || event.repeat || event.metaKey || event.ctrlKey || event.altKey) {
+      if (
+        event.key !== '/' ||
+        event.defaultPrevented ||
+        event.repeat ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
         return
       }
 
       if (
         isEditableTarget(event.target) ||
-        document.querySelector('[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [aria-modal="true"]') !== null
+        document.querySelector(
+          '[role="menu"], [role="dialog"], [role="alertdialog"], [role="listbox"], [aria-modal="true"]'
+        ) !== null
       ) {
         return
       }
@@ -445,7 +451,12 @@ export function PageSearchShell({
             <>
               <PageHeaderSentinel ref={setSentinelNode} />
               <PageStickyBar
-                secondary={secondaryControlsRow(showSecondary, secondaryAction, setSecondarySlot, setSecondaryTrailingSlot)}
+                secondary={secondaryControlsRow(
+                  showSecondary,
+                  secondaryAction,
+                  setSecondarySlot,
+                  setSecondaryTrailingSlot
+                )}
                 showTitle={titleCollapsed}
                 tabs={tabStrip}
                 title={pageTitle}

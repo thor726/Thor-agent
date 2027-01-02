@@ -100,7 +100,9 @@ export function overlayInstallScript(source: string, session = ++nextOverlaySess
     `if ((window.__thorAnnotateSession || 0) >= ${session}) return;` +
     `window.__thorAnnotateSession = ${session};` +
     'if (window.__thorAnnotate) window.__thorAnnotate.teardown();' +
-    'var api=' + source + ';window.__thorAnnotate=api;api.install();})()'
+    'var api=' +
+    source +
+    ';window.__thorAnnotate=api;api.install();})()'
   )
 }
 

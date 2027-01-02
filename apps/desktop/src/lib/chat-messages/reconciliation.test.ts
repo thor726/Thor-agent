@@ -618,8 +618,7 @@ it('carries a local full tool result only into the turn that produced it, never 
 
   const toolResult = (message: ChatMessage | undefined) =>
     message?.parts.find(part => part.type === 'tool-call') as
-      | { result?: { output?: string }; resultTruncated?: boolean }
-      | undefined
+      { result?: { output?: string }; resultTruncated?: boolean } | undefined
 
   const assistants = (messages: ChatMessage[]) => messages.filter(message => message.role === 'assistant')
 

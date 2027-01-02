@@ -133,7 +133,8 @@ export class MockApiClient {
  */
 export function installMockApiClient(extraBridge: Partial<Window['thorDesktop']> = {}) {
   const api = vi.fn(<T = unknown>(request: ThorApiRequest): Promise<T> => MockApiClient.dispatch<T>(request))
-  const current = typeof window !== 'undefined' ? (window as { thorDesktop?: Record<string, unknown> }).thorDesktop : undefined
+  const current =
+    typeof window !== 'undefined' ? (window as { thorDesktop?: Record<string, unknown> }).thorDesktop : undefined
 
   Object.defineProperty(window, 'thorDesktop', {
     configurable: true,

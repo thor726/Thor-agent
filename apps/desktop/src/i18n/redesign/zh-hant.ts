@@ -51,8 +51,7 @@ export const zhHantRedesign: RedesignOverlay = {
     sharedProfileWarning:
       '另一個 Thor 安裝實例正在使用此智慧體。兩個實例共用此智慧體的設定和資料，因此變更可能發生衝突。你可以繼續使用，也可以在變更前關閉另一個實例。',
     errors: {
-      gatewayAuthFailed:
-        '此 Thor 不再接受你儲存的登入資訊。請開啟「機器」並重新登入（或貼上新的存取權杖），然後重試。'
+      gatewayAuthFailed: '此 Thor 不再接受你儲存的登入資訊。請開啟「機器」並重新登入（或貼上新的存取權杖），然後重試。'
     },
     voice: {
       couldNotStartSession: '無法啟動語音對話'
@@ -76,12 +75,12 @@ export const zhHantRedesign: RedesignOverlay = {
       importRemote:
         '/import 會在連線的機器上安裝智慧體，而連線的機器不是這台電腦。請在該機器上執行 `thor profile import <archive>`。',
       historyThor: '智慧體',
-      checkpointsDisabled: '此對話未啟用檢查點（在 config.yaml 中設定 checkpoints.enabled）。',
+      checkpointsDisabled: '此對話未啟用檢查點（在 config.yaml 中設定 checkpoints.enabled）。'
     },
     sessionCommands: {
       busy: (command: string) =>
         `對話忙碌中 — 智慧體仍在回覆。請先停止目前回覆（Stop 按鈕，或在終端機中按 Ctrl+C），然後再執行 /${command}。`,
-      busyCompressing: (command: string) => `對話忙碌中 — 正在執行 /compress；完成後再執行 /${command}。`,
+      busyCompressing: (command: string) => `對話忙碌中 — 正在執行 /compress；完成後再執行 /${command}。`
     }
   },
   sendDiagnostics: {
@@ -396,7 +395,7 @@ export const zhHantRedesign: RedesignOverlay = {
     },
     appliesToNewSessions: name => `${name} 將套用至新對話。`,
     bulkUpdated: count => `已為新對話更新 ${count} 項。`,
-    changesApplyNewSessions: '變更將套用至新對話。',
+    changesApplyNewSessions: '變更將套用至新對話。'
   },
   gatewayGroupOpen: {
     lookupFailed: '無法在機器上查找此群組，請重試。'
@@ -716,8 +715,7 @@ export const zhHantRedesign: RedesignOverlay = {
       switchToMachine: '切換到這台機器',
       restartBody: '這台機器上正在執行的回覆會停止。幾秒後它會恢復並自動重新連線。'
     },
-    approvalMode: {
-    },
+    approvalMode: {},
     statusbar: {
       gateway: '機器',
       messagingStopped: '訊息服務已停止',
@@ -895,7 +893,7 @@ export const zhHantRedesign: RedesignOverlay = {
     branchStopCurrent: '分支此對話前請先停止目前回合。',
     cwdStagedMessage: '重新啟動桌面後端後，工作目錄變更才會套用至此作用中對話。',
     sessionExported: '對話已匯出',
-    sessionExportFailed: '無法匯出對話',
+    sessionExportFailed: '無法匯出對話'
   },
   tips: {
     items: {

@@ -42,22 +42,28 @@ it.each([
   ['live', copy.portalWatching, copy.holderAgent, 'working'],
   ['human', copy.portalYouControl, copy.holderYou, 'needs-input'],
   ['other', copy.portalOtherControls, copy.holderViewer, 'needs-input']
-] as const)('shows a running screen (%s): who holds it in a word, and the mark for agent or person', (tone, phrase, holder, mark) => {
-  plugin.tone = tone
-  const { container } = render(<AgentScreenRow agent={OPS} />)
+] as const)(
+  'shows a running screen (%s): who holds it in a word, and the mark for agent or person',
+  (tone, phrase, holder, mark) => {
+    plugin.tone = tone
+    const { container } = render(<AgentScreenRow agent={OPS} />)
 
-  expect(row()?.getAttribute('aria-label')).toBe(`${copy.portalTitle}: ${phrase}`)
-  expect(row()?.textContent).toBe(copy.portalTitle)
-  expect(container.querySelector('.portal-session-meta')?.textContent).toBe(holder)
-  expect(container.querySelector<HTMLElement>('.portal-row-mark')?.dataset.state).toBe(mark)
-})
+    expect(row()?.getAttribute('aria-label')).toBe(`${copy.portalTitle}: ${phrase}`)
+    expect(row()?.textContent).toBe(copy.portalTitle)
+    expect(container.querySelector('.portal-session-meta')?.textContent).toBe(holder)
+    expect(container.querySelector<HTMLElement>('.portal-row-mark')?.dataset.state).toBe(mark)
+  }
+)
 
-it.each(['off', 'missing', 'unknown', 'unsupported', 'unavailable'] as const)('adds no row for a screen that is %s', tone => {
-  plugin.tone = tone
-  render(<AgentScreenRow agent={OPS} />)
+it.each(['off', 'missing', 'unknown', 'unsupported', 'unavailable'] as const)(
+  'adds no row for a screen that is %s',
+  tone => {
+    plugin.tone = tone
+    render(<AgentScreenRow agent={OPS} />)
 
-  expect(row()).toBeNull()
-})
+    expect(row()).toBeNull()
+  }
+)
 
 it('opens that agent’s Screen', async () => {
   plugin.tone = 'live'

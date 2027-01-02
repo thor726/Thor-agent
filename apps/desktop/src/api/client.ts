@@ -1164,10 +1164,7 @@ export function thorApi<T>(request: ThorApiRequest): Promise<T> {
 //   override for `default`: the Nous auth host that mints Thor Cloud passes, so the Cloud sign-in
 //   lands on the same login the mint reads (Electron main's nousAuthHostRequest).
 export type ProfileScope =
-  | undefined
-  | null
-  | string
-  | { authHost?: true; connectionId?: null | string; profile?: null | string }
+  undefined | null | string | { authHost?: true; connectionId?: null | string; profile?: null | string }
 
 export function capabilityScoped(scope?: ProfileScope): {
   authHost?: true

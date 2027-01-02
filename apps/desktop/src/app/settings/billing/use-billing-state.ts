@@ -677,7 +677,10 @@ function buyCreditsRow(billing: BillingStateResponse, b: Translations['settings'
   // this page: the button is the portal door, presets stay as the amounts
   // the portal offers.
   return {
-    action: { label: b.buyCredits.portalAction ?? b.buyCredits.buyButton, url: billing.portal_url ?? FALLBACK_PORTAL_BILLING_URL },
+    action: {
+      label: b.buyCredits.portalAction ?? b.buyCredits.buyButton,
+      url: billing.portal_url ?? FALLBACK_PORTAL_BILLING_URL
+    },
     chips: billing.charge_presets.map(amount => ({ disabled: true, label: formatMoney(amount) })),
     description: b.state.buyCredits.description,
     id: 'buy_credits',

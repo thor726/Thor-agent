@@ -70,8 +70,7 @@ export const esGatewayHost: GatewayHostTranslations = {
       'Permite que los agentes de tus otras máquinas y de Thor Cloud ejecuten comandos, lean y editen archivos y usen apps en este ordenador. Las aprobaciones de comandos de Thor siguen aplicándose.',
     modes: { off: 'Desactivado', ask: 'Preguntar siempre', always: 'Permitir siempre' },
     status: (os, shell) => `${os} · ${shell}`,
-    noGitBash:
-      'Se necesita Git for Windows para ejecutar comandos aquí. Instálalo desde git-scm.com y reinicia Thor.',
+    noGitBash: 'Se necesita Git for Windows para ejecutar comandos aquí. Instálalo desde git-scm.com y reinicia Thor.',
     computerUseOn: 'El uso del ordenador está disponible.',
     computerUseOff: 'El uso del ordenador no está instalado en este ordenador.',
     failed: 'No se pudo cambiar este ajuste'

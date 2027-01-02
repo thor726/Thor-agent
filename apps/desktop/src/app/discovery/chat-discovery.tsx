@@ -25,8 +25,6 @@ export function ChatDiscovery({ primary, routedSessionId }: ChatDiscoveryProps) 
   }
 
   return (
-    <>
-      {updateReady && routedSessionId ? <UpdateReadyNotice /> : <DeveloperViewOffer sessionId={routedSessionId} />}
-    </>
+    <>{updateReady && routedSessionId ? <UpdateReadyNotice /> : <DeveloperViewOffer sessionId={routedSessionId} />}</>
   )
 }

@@ -206,7 +206,9 @@ describe('preview file rename and save coordination', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Overwrite' }))
     await screen.findByRole('button', { name: 'Edit' })
 
-    expect(writes).toEqual([{ content: 'unsaved draft before rename', path: '/workspace/renamed-note.txt', profile: 'default' }])
+    expect(writes).toEqual([
+      { content: 'unsaved draft before rename', path: '/workspace/renamed-note.txt', profile: 'default' }
+    ])
     expect(files.has('/workspace/note.txt')).toBe(false)
     expect(files.get('/workspace/renamed-note.txt')).toBe('unsaved draft before rename')
   })

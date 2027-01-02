@@ -162,7 +162,14 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
     ])
 
     let actions!: Actions
-    render(<Harness onReady={next => { actions = next }} selectedStoredSessionId="shared-id" />)
+    render(
+      <Harness
+        onReady={next => {
+          actions = next
+        }}
+        selectedStoredSessionId="shared-id"
+      />
+    )
 
     await act(async () => {
       await actions.resumeSession('shared-id', true, workOwner)
@@ -181,12 +188,12 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
 
     expect(calls.some(call => call.connectionId === 'mini' && call.method === 'session.activate')).toBe(false)
     expect(
-      calls.some(call => call.connectionId === 'mini' && call.profile === 'research' && call.method === 'session.resume')
+      calls.some(
+        call => call.connectionId === 'mini' && call.profile === 'research' && call.method === 'session.resume'
+      )
     ).toBe(true)
     expect(
-      $messages
-        .get()
-        .flatMap(message => message.parts.filter(part => part.type === 'text').map(part => part.text))
+      $messages.get().flatMap(message => message.parts.filter(part => part.type === 'text').map(part => part.text))
     ).toEqual(['Mini reply'])
   })
 
@@ -206,13 +213,27 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
     } as never)
 
     let actions!: Actions
-    const { rerender } = render(<Harness onReady={next => { actions = next }} selectedStoredSessionId={null} />)
+    const { rerender } = render(
+      <Harness
+        onReady={next => {
+          actions = next
+        }}
+        selectedStoredSessionId={null}
+      />
+    )
 
     await act(async () => {
       await actions.resumeSession('remote-1', true, remoteOwner)
     })
 
-    rerender(<Harness onReady={next => { actions = next }} selectedStoredSessionId="remote-1" />)
+    rerender(
+      <Harness
+        onReady={next => {
+          actions = next
+        }}
+        selectedStoredSessionId="remote-1"
+      />
+    )
     navigateMock.mockClear()
 
     act(() => {
@@ -236,7 +257,14 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
     vi.mocked(deleteSession).mockRejectedValueOnce(new Error('network error'))
 
     let actions!: Actions
-    render(<Harness onReady={next => { actions = next }} selectedStoredSessionId="remote-1" />)
+    render(
+      <Harness
+        onReady={next => {
+          actions = next
+        }}
+        selectedStoredSessionId="remote-1"
+      />
+    )
 
     await act(async () => {
       await actions.removeSession('remote-1')
@@ -290,7 +318,9 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
       <Harness
         initialRuntimeByStored={preseededRuntimeByStored}
         initialStates={preseededStates}
-        onReady={next => { actions = next }}
+        onReady={next => {
+          actions = next
+        }}
         selectedStoredSessionId="shared-id"
       />
     )
@@ -301,12 +331,12 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
 
     expect(calls.some(call => call.connectionId === 'mini' && call.method === 'session.activate')).toBe(false)
     expect(
-      calls.some(call => call.connectionId === 'mini' && call.profile === 'research' && call.method === 'session.resume')
+      calls.some(
+        call => call.connectionId === 'mini' && call.profile === 'research' && call.method === 'session.resume'
+      )
     ).toBe(true)
     expect(
-      $messages
-        .get()
-        .flatMap(message => message.parts.filter(part => part.type === 'text').map(part => part.text))
+      $messages.get().flatMap(message => message.parts.filter(part => part.type === 'text').map(part => part.text))
     ).toEqual(['Mini reply'])
   })
 
@@ -322,7 +352,9 @@ describe('session owner URL lifecycle (A1, A2, A4)', () => {
       <Harness
         initialRuntimeByStored={preseededRuntimeByStored}
         initialStates={preseededStates}
-        onReady={next => { actions = next }}
+        onReady={next => {
+          actions = next
+        }}
         selectedStoredSessionId="legacy-1"
       />
     )

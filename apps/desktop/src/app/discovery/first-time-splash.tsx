@@ -230,9 +230,9 @@ function Style({ onBack, reopened, subtitleId, titleId, titleRef }: StyleProps) 
         <p className="discovery-welcome-lead-line">{copy.footnote}</p>
       </div>
       <div className="discovery-welcome-actions">
-          <Button className="discovery-welcome-action" onClick={() => leave('close', reopened)}>
-            {copy.start}
-          </Button>
+        <Button className="discovery-welcome-action" onClick={() => leave('close', reopened)}>
+          {copy.start}
+        </Button>
         {PORTAL_SHELL_RELEASE_ENABLED && (
           <Button
             className="discovery-welcome-action"

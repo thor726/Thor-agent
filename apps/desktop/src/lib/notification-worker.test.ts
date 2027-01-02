@@ -243,10 +243,7 @@ describe('notification worker', () => {
 
     await worker.click({ focusSessionId: 'stored-1', profile: 'research', tab: 'tab-a' })
 
-    expect([notifier.focused, notifier.messages]).toEqual([
-      1,
-      [{ sessionId: 'stored-1', type: 'thor:focus-session' }]
-    ])
+    expect([notifier.focused, notifier.messages]).toEqual([1, [{ sessionId: 'stored-1', type: 'thor:focus-session' }]])
     expect([other.focused, other.messages]).toEqual([0, []])
     expect(worker.clients.openWindow).not.toHaveBeenCalled()
   })
@@ -292,10 +289,7 @@ describe('notification worker', () => {
     })
 
     expect(worker.clients.get).toHaveBeenCalledWith('client-old-before-reload')
-    expect([reloaded.focused, reloaded.messages]).toEqual([
-      1,
-      [{ sessionId: 'stored-1', type: 'thor:focus-session' }]
-    ])
+    expect([reloaded.focused, reloaded.messages]).toEqual([1, [{ sessionId: 'stored-1', type: 'thor:focus-session' }]])
     expect([unrelated.focused, unrelated.messages]).toEqual([0, []])
     expect(worker.clients.openWindow).not.toHaveBeenCalled()
   })

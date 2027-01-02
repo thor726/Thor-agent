@@ -422,7 +422,7 @@ export function ChatRuntimeBoundary({
   return (
     <ComposerScopeProvider value={composerScope}>
       <TranscriptWindowProvider value={transcriptWindow}>
-          <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
+        <AssistantRuntimeProvider runtime={runtime}>{children}</AssistantRuntimeProvider>
       </TranscriptWindowProvider>
     </ComposerScopeProvider>
   )
@@ -456,15 +456,20 @@ const ChatViewContent = memo(function ChatViewContent({
   requestModelOptionsForOwner,
   onToggleSelectedPin,
   onDeleteSelectedSession,
-  onCancel, onChangeCwd,
-  onAddContextRef, onAddUrl,
+  onCancel,
+  onChangeCwd,
+  onAddContextRef,
+  onAddUrl,
   onAttachImageBlob,
   onAttachDroppedItems,
   onAttachPastedText,
   onBranchInNewChat,
   maxVoiceRecordingSeconds,
   onPasteClipboardImage,
-  onPickFiles, onPickFilesOrPhotos, onPickFolders, onPickImages,
+  onPickFiles,
+  onPickFilesOrPhotos,
+  onPickFolders,
+  onPickImages,
   onRemoveAttachment,
   onSteer,
   onSteerHidden,
@@ -739,7 +744,8 @@ const ChatViewContent = memo(function ChatViewContent({
             onBranchInNewChat={onBranchInNewChat}
             onCancel={haltRun}
             onDismissError={onDismissError}
-            onRestoreToMessage={onRestoreToMessage} onRetryFailedTurn={onReload}
+            onRestoreToMessage={onRestoreToMessage}
+            onRetryFailedTurn={onReload}
             scrollProfile={modelOptionsProfile || activeGatewayProfile}
             sessionId={activeSessionId}
             sessionKey={threadKey}

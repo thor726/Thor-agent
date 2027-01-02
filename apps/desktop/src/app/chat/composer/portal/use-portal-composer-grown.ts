@@ -15,8 +15,7 @@ function wrapThresholdPx(style: CSSStyleDeclaration, lineHeight: number): number
   const borderY = (parseFloat(style.borderTopWidth) || 0) + (parseFloat(style.borderBottomWidth) || 0)
   const minHeight = parseFloat(style.minHeight) || 0
 
-  const minScrollHeight =
-    style.boxSizing === 'content-box' ? minHeight + paddingY : Math.max(0, minHeight - borderY)
+  const minScrollHeight = style.boxSizing === 'content-box' ? minHeight + paddingY : Math.max(0, minHeight - borderY)
 
   return Math.max(
     paddingY + lineHeight * WRAP_LINE_FACTOR,

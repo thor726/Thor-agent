@@ -44,6 +44,7 @@ class FakeInput extends EventEmitter {
 }
 
 const IDLE: ComposerSuggestionInputs = { blocked: false, busy: false, hasDraft: false, sid: 'owner' }
+
 const painted = (composer: Partial<ComposerSuggestionInputs> = {}) =>
   paintedPromptSuggestion($promptSuggestion.get(), { ...IDLE, ...composer })
 
@@ -72,6 +73,7 @@ beforeEach(() => {
 
 afterEach(() => {
   unmount()
+
   unmount = () => {}
   resetPromptSuggestion()
   $backtrackPrime.set(null)

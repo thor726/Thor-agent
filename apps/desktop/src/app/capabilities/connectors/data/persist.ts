@@ -213,7 +213,6 @@ export function startConnectorPersistence(): () => void {
     timer ??= setTimeout(flush, WRITE_DELAY_MS)
   })
 
-
   return () => {
     stopCache()
 

@@ -21,8 +21,7 @@ import {
 
 afterEach(() => {
   document.documentElement.removeAttribute('data-thor-desktop-host')
-  delete (window as Window & { __THOR_AUTH_REQUIRED__?: boolean; __THOR_UI_SURFACE__?: string })
-    .__THOR_AUTH_REQUIRED__
+  delete (window as Window & { __THOR_AUTH_REQUIRED__?: boolean; __THOR_UI_SURFACE__?: string }).__THOR_AUTH_REQUIRED__
   delete (window as Window & { __THOR_UI_SURFACE__?: string }).__THOR_UI_SURFACE__
   vi.restoreAllMocks()
 })

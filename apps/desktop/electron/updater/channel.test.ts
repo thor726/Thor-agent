@@ -685,8 +685,7 @@ test('Windows resolves its numeric native version, publisher and immutable descr
   )
 
   // A hosted URL naming anything but the artifact key is refused.
-  f.manifest.packages[0].artifact.url =
-    `https://huggingface.co/datasets/thoragent29/thor-agent-releases/resolve/${'a'.repeat(40)}/releases/channel-builds/${'b'.repeat(32)}/win32/Thor.msixbundle`
+  f.manifest.packages[0].artifact.url = `https://huggingface.co/datasets/thoragent29/thor-agent-releases/resolve/${'a'.repeat(40)}/releases/channel-builds/${'b'.repeat(32)}/win32/Thor.msixbundle`
   f.publish()
   await expect(
     new ChannelResolver({ build: f.build, platform: 'win32', arch: 'x64', signer: 'CN=Thor Labs' }).resolve()

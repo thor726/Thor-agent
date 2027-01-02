@@ -67,11 +67,7 @@ export function EnteredProjectContent({
 
   const pageTail = useMemo(
     () =>
-      project.pageTail !== undefined
-        ? project.pageTail
-        : effectiveHasMore
-          ? computeProjectPageTail(project)
-          : null,
+      project.pageTail !== undefined ? project.pageTail : effectiveHasMore ? computeProjectPageTail(project) : null,
     [effectiveHasMore, project]
   )
 
@@ -318,11 +314,7 @@ function RepoFlatSection({
   }
 
   if (!showHeader) {
-    return (
-      <>
-        {body}
-      </>
-    )
+    return <>{body}</>
   }
 
   return (

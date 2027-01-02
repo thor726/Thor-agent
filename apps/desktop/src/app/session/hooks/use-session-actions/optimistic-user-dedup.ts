@@ -205,7 +205,9 @@ function optimisticUserCoveredByTruncatedPage(
     return false
   }
 
-  const committedAssistants = nextMessages.filter(candidate => candidate.role === 'assistant' && !isLiveTailRow(candidate))
+  const committedAssistants = nextMessages.filter(
+    candidate => candidate.role === 'assistant' && !isLiveTailRow(candidate)
+  )
 
   return withoutPageTruncatedCoveredPrefix(committedAssistants, turnAssistants) !== null
 }
@@ -288,9 +290,7 @@ export function isInflightUserAlreadyPersisted(params: {
   }
 
   if (latestUserIndex < 0) {
-    const lastCommittedAssistant = messages.findLast(
-      message => message.role === 'assistant' && !isLiveTailRow(message)
-    )
+    const lastCommittedAssistant = messages.findLast(message => message.role === 'assistant' && !isLiveTailRow(message))
 
     return typeof lastCommittedAssistant?.timestamp === 'number' && lastCommittedAssistant.timestamp >= turnStartedAt
   }
@@ -299,7 +299,6 @@ export function isInflightUserAlreadyPersisted(params: {
   // the active turn's original prompt predates it (whether aged off this page
   // or still visible earlier on the page); never append a duplicate inflight row.
   return latestUserRun.some(
-    message =>
-      !isLiveTailRow(message) && typeof message.timestamp === 'number' && message.timestamp >= turnStartedAt
+    message => !isLiveTailRow(message) && typeof message.timestamp === 'number' && message.timestamp >= turnStartedAt
   )
 }

@@ -781,9 +781,7 @@ describe('PortalAgentProjects worktree branch tags (HADESK-531)', () => {
         id: created.project.id,
         label: 'Thor Agent',
         path: projectPath,
-        repos: [
-          { groups: [...groups], id: projectPath, label: 'thor-agent', path: projectPath, sessionCount: count }
-        ],
+        repos: [{ groups: [...groups], id: projectPath, label: 'thor-agent', path: projectPath, sessionCount: count }],
         sessionCount: count
       }
     ])

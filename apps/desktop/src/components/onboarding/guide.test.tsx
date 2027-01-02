@@ -74,7 +74,7 @@ beforeEach(() => {
     requested: false,
     firstRunSkipped: false,
     manual: false,
-    localEndpoint: false,
+    localEndpoint: false
   })
   $guideRecovery.set(null)
   $guideSuspended.set(false)

@@ -35,7 +35,7 @@ const idle: DesktopOnboardingState = {
   requested: false,
   firstRunSkipped: false,
   manual: false,
-  localEndpoint: false,
+  localEndpoint: false
 }
 
 const pendingGateway = (() => new Promise(() => {})) as OnboardingContext['requestGateway']

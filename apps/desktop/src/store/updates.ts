@@ -541,7 +541,13 @@ async function startWithBackendPreflight(
   const preflight = await refreshBackendUpdatePreflight(owner, ownerMode)
   const canProceed = preflight.status === 'unsupported' || (preflight.status === 'ok' && preflight.items.length === 0)
 
-  if (!isCurrentBackendInstallIntent(intentGen) || !canProceed || !$updateOverlayOpen.get() || $updateOverlayTarget.get() !== 'backend' || backendUpdateInFlight) {
+  if (
+    !isCurrentBackendInstallIntent(intentGen) ||
+    !canProceed ||
+    !$updateOverlayOpen.get() ||
+    $updateOverlayTarget.get() !== 'backend' ||
+    backendUpdateInFlight
+  ) {
     return
   }
 
@@ -570,7 +576,14 @@ export function retryBackendUpdatePreflight(): void {
 const backendKnownCurrent = (): boolean => {
   const status = $backendUpdateStatus.get()
 
-  return status !== null && !$backendUpdateChecking.get() && $backendUpdateStatusScope.get() === backendStatusScopeKey() && !status.error && !status.updateAvailable && status.behind === 0
+  return (
+    status !== null &&
+    !$backendUpdateChecking.get() &&
+    $backendUpdateStatusScope.get() === backendStatusScopeKey() &&
+    !status.error &&
+    !status.updateAvailable &&
+    status.behind === 0
+  )
 }
 
 export function startActiveUpdate(target?: UpdateTarget): void {
@@ -1218,7 +1231,11 @@ let backendUpdateOwner: ResolvedOwner | null = null
 let backendUpdateMeta: { connectionId: string | null; ownerMode: BackendUpdateOwnerMode } | null = null
 let backendUpdateCancelWake: (() => void) | null = null
 
-const CANCELLED_RESULT: DesktopUpdateApplyResult = { ok: false, error: 'cancelled', message: 'Backend update cancelled.' }
+const CANCELLED_RESULT: DesktopUpdateApplyResult = {
+  ok: false,
+  error: 'cancelled',
+  message: 'Backend update cancelled.'
+}
 
 function isBackendFollowCancelled(cancelGen: number): boolean {
   return backendWaitCancelGeneration() !== cancelGen
@@ -1316,8 +1333,10 @@ function finishObservedBackendCancel(): DesktopUpdateApplyResult {
 
 type BackendPollStatus = Awaited<ReturnType<typeof getActionStatus>>
 
-const setBackendApplyStage = (stage: 'pull' | 'restart', key: 'updates.applyStatus.pulling' | 'updates.applyStatus.restarting') =>
-  $backendUpdateApply.set({ ...$backendUpdateApply.get(), applying: true, stage, message: translateNow(key) })
+const setBackendApplyStage = (
+  stage: 'pull' | 'restart',
+  key: 'updates.applyStatus.pulling' | 'updates.applyStatus.restarting'
+) => $backendUpdateApply.set({ ...$backendUpdateApply.get(), applying: true, stage, message: translateNow(key) })
 
 async function fetchBackendPoll(ctx: BackendFollowContext): Promise<BackendPollStatus | null> {
   const pinned = explicitOwner(ctx.owner)
@@ -1351,11 +1370,15 @@ async function followBackendUpdate(
   while (Date.now() < deadline) {
     await waitForBackendPollTick(BACKEND_ACTION_POLL_MS)
 
-    if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
+    if (isBackendFollowCancelled(cancelGen)) {
+      return CANCELLED_RESULT
+    }
 
     const polled = await fetchBackendPoll(ctx)
 
-    if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
+    if (isBackendFollowCancelled(cancelGen)) {
+      return CANCELLED_RESULT
+    }
 
     if (polled === null) {
       if (!reconnecting) {
@@ -1376,12 +1399,16 @@ async function followBackendUpdate(
 
     last = polled
 
-    if (last.cancelling) { observedCancel = true }
+    if (last.cancelling) {
+      observedCancel = true
+    }
     ingestBackendActionStatus(last)
     ingestBackendWaitStatus(last)
 
     if (last.running || last.cancelling) {
-      if (last.waiting_for_idle) { deadline = actionDeadline = Date.now() + BACKEND_ACTION_MAX_MS }
+      if (last.waiting_for_idle) {
+        deadline = actionDeadline = Date.now() + BACKEND_ACTION_MAX_MS
+      }
 
       if (reconnecting) {
         reconnecting = false
@@ -1398,16 +1425,24 @@ async function followBackendUpdate(
 
     const outcome = await resolveFinishedBackendPoll(last, ctx, cancelGen)
 
-    if (outcome === 'continue') { continue }
+    if (outcome === 'continue') {
+      continue
+    }
 
-    if (outcome === 'break') { break }
+    if (outcome === 'break') {
+      break
+    }
 
     return outcome
   }
 
-  if (isBackendFollowCancelled(cancelGen)) { return CANCELLED_RESULT }
+  if (isBackendFollowCancelled(cancelGen)) {
+    return CANCELLED_RESULT
+  }
 
-  if (hasObservedBackendCancel(observedCancel, ctx.actionId)) { return finishObservedBackendCancel() }
+  if (hasObservedBackendCancel(observedCancel, ctx.actionId)) {
+    return finishObservedBackendCancel()
+  }
 
   return failBackendApply(
     { shown: translateNow('updates.applyStatus.failed'), result: 'Backend update failed.' },
@@ -1621,7 +1656,11 @@ export async function forceBackendUpdate(): Promise<DesktopUpdateApplyResult> {
     return { ok: false, error: 'preflight-loading' }
   }
 
-  return applyBackendUpdate({ force: true, owner: wait.preflightOwner ?? undefined, ownerMode: wait.preflightOwnerMode })
+  return applyBackendUpdate({
+    force: true,
+    owner: wait.preflightOwner ?? undefined,
+    ownerMode: wait.preflightOwnerMode
+  })
 }
 
 /** Rejoin an already-running backend update after a tab reload or reconnect
@@ -1776,7 +1815,11 @@ async function runEverythingBackendLeg(options?: ApplyEverythingOptions): Promis
     result = await backendUpdateInFlight.catch(() => null)
   } else if (backendLegApplies()) {
     $updateOverlayTarget.set('backend')
-    result = await applyBackendUpdate({ owner: options?.owner, ownerMode: options?.ownerMode, fromEverythingFlow: true }).catch(() => null)
+    result = await applyBackendUpdate({
+      owner: options?.owner,
+      ownerMode: options?.ownerMode,
+      fromEverythingFlow: true
+    }).catch(() => null)
   } else {
     return true
   }
@@ -1798,7 +1841,12 @@ function resolveEverythingBackendTarget(options?: ApplyEverythingOptions): Apply
   const inFlight = !options?.skipCurrentBackend && backendUpdateInFlight ? backendUpdateMeta : null
   const owner = options?.owner ?? (inFlight ? (backendUpdateOwner ?? resolveOwnerNow()) : resolveOwnerNow())
   const ownerMode = options?.ownerMode ?? inFlight?.ownerMode ?? $connection.get()?.mode ?? null
-  const backendConnectionId = options?.backendConnectionId ?? inFlight?.connectionId ?? owner.connectionId ?? $connection.get()?.connectionId ?? null
+  const backendConnectionId =
+    options?.backendConnectionId ??
+    inFlight?.connectionId ??
+    owner.connectionId ??
+    $connection.get()?.connectionId ??
+    null
 
   return { ...options, backendConnectionId, owner, ownerMode }
 }
