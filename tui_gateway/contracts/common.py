@@ -232,6 +232,9 @@ class PendingApproval(OpenModel):
     choices: list[str] | None = None
     tool_name: str | None = None
     file_diff: ApprovalFileDiff | None = None
+    # Absolute deadline (epoch seconds), as on the live ``approval`` request; absent when
+    # the sender owns its own wait.
+    expires_at: float | None = None
 
 
 class MessageReaction(OpenModel):

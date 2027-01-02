@@ -9,6 +9,7 @@ export const jaApproval: Partial<ApprovalCopy> = {
   allowSession: 'このセッションで許可',
   alwaysAllowMenu: '常に許可…',
   jumpToApproval: '承認が必要',
+  expiresIn: remaining => `残り ${remaining} で期限切れ`,
   reject: '拒否',
   alwaysTitle: 'このコマンドを常に許可しますか？',
   alwaysDescription: pattern =>

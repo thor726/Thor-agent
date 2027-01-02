@@ -8,6 +8,7 @@ export const esApproval: Partial<ApprovalCopy> = {
   timedOutSystemLine:
     'Se agotó el tiempo de aprobación: el comando no se ejecutó. Pide a Thor que lo intente de nuevo o sube el límite en Configuración → Seguridad → Tiempo de aprobación.',
   openSafetySettings: 'Abrir configuración de seguridad',
+  expiresIn: remaining => `Caduca en ${remaining}`,
   run: 'Ejecutar',
   command: 'Comando',
   moreOptions: 'Más opciones de aprobación',

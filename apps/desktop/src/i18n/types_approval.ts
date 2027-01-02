@@ -4,6 +4,8 @@ export interface ApprovalCopy {
   reconnect: string
   timedOutSystemLine: string
   openSafetySettings: string
+  /** Countdown on the card, e.g. "Expires in 4:32". */
+  expiresIn: (remaining: string) => string
   run: string
   command: string
   commandDetails: string

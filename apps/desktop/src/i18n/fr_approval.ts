@@ -7,6 +7,7 @@ export const frApproval: Partial<ApprovalCopy> = {
   timedOutSystemLine:
     "Le délai d'approbation a expiré — la commande n'a pas été exécutée. Demandez à Thor de réessayer ou augmentez la limite dans Paramètres → Sécurité → Délai d'approbation.",
   openSafetySettings: 'Ouvrir les paramètres de sécurité',
+  expiresIn: remaining => `Expire dans ${remaining}`,
   run: 'Exécuter',
   command: 'Commande',
   moreOptions: "Plus d'options d'approbation",

@@ -88,6 +88,10 @@ export interface ApprovalRequest extends KeyedPrompt {
   choices?: string[]
   command: string
   description: string
+  /** Absolute deadline (epoch ms) the backend stops waiting at, from the payload's
+   *  `expires_at` (epoch seconds). Absent when the sender owns its own wait (a folder
+   *  or site card): no local timer, the card lives until answered or withdrawn. */
+  expiresAt?: number
   /** What the card asks for; absent means a command (`ApprovalRequestParams.kind`). */
   kind?: ApprovalKind
   requestId?: string
@@ -209,6 +213,15 @@ export function approvalKindFields(raw: Record<string, unknown> | null | undefin
 export const isCommandApproval = (request: Pick<ApprovalRequest, 'kind'>): boolean =>
   !request.kind || request.kind === 'command'
 
+/** The deadline an approval payload carries (`expires_at`, epoch seconds) as epoch ms.
+ *  Anything missing or malformed is no deadline: the card keeps the old behaviour and
+ *  only the backend's withdrawal retires it. */
+export function approvalExpiresAtMs(raw: Record<string, unknown> | null | undefined): number | undefined {
+  const value = raw?.expires_at
+
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value * 1000 : undefined
+}
+
 /** A folder or site request that names no folder or site. It is refused and never parked:
  *  its card would offer Allow for something the user cannot read. */
 export const approvalNamesNothing = (request: Pick<ApprovalRequest, 'kind' | 'target'>): boolean =>
@@ -237,6 +250,7 @@ interface PendingApprovalPayload {
   choices?: unknown
   command?: unknown
   description?: unknown
+  expires_at?: unknown
   file_diff?: unknown
   host?: unknown
   kind?: unknown
@@ -287,6 +301,96 @@ const $approvalStackSizes = atom<Record<string, number>>({})
 let approvalRevision = 0
 const sessionApprovalRevisions = new Map<string, number>()
 
+// One timer per parked card that carries a deadline. The backend withdraws an expired
+// approval with `request.cancel`, but that frame can be lost (socket down, window
+// asleep): the local timer retires exactly that card at its deadline either way, so a
+// stale card never keeps the needs-input badge lit or stays clickable. Whichever path
+// retires the card first wins — the other finds nothing parked and stays silent, so
+// the timeout line and toast are never doubled.
+const approvalExpiryTimers = new Map<string, { expiresAt: number; timer: ReturnType<typeof setTimeout> }>()
+const expiryTimerKey = (request: ApprovalRequest): string =>
+  `${keyFor(request.sessionId)}\u0000${request.requestId ?? ''}`
+
+// The gateway-event handler registers what a local expiry leaves behind (the same
+// system line and toast a backend timeout cancel produces); the store itself imports
+// no UI. Unregistered (no event handled yet), expiry still retires the card.
+let approvalExpiryHandler: ((request: ApprovalRequest) => boolean) | null = null
+
+export function registerApprovalExpiryHandler(handler: ((request: ApprovalRequest) => boolean) | null): void {
+  approvalExpiryHandler = handler
+}
+
+/** Retire the parked card `request` names because its deadline passed (timer, or a
+ *  click that found it expired/closed): drop exactly that card and hand it to the
+ *  registered expiry handler. `absent` when it is no longer parked — a backend
+ *  cancel or an answer got there first and already left its own trace. */
+export function expireParkedApproval(
+  request: Pick<ApprovalRequest, 'requestId' | 'sessionId'>
+): 'absent' | 'dropped' | 'notified' {
+  const queue = $approvalQueues.get()[keyFor(request.sessionId)]
+  const parked = queue?.find(item => item.requestId === request.requestId)
+
+  if (!parked) {
+    return 'absent'
+  }
+
+  approval.clear(request.sessionId, undefined, item => item === parked)
+
+  if (!approvalExpiryHandler) {
+    return 'dropped'
+  }
+
+  try {
+    return approvalExpiryHandler(parked) ? 'notified' : 'dropped'
+  } catch {
+    return 'dropped'
+  }
+}
+
+/** Reconcile the expiry timers with the parked queues after every mutation: a card
+ *  answered, withdrawn or reset loses its timer; a card parked (or re-parked with a
+ *  new deadline) gains one. */
+function syncApprovalExpiryTimers(): void {
+  const wanted = new Map<string, ApprovalRequest>()
+
+  for (const queue of Object.values($approvalQueues.get())) {
+    for (const request of queue) {
+      if (request.expiresAt !== undefined) {
+        wanted.set(expiryTimerKey(request), request)
+      }
+    }
+  }
+
+  for (const [key, entry] of approvalExpiryTimers) {
+    if (wanted.get(key)?.expiresAt !== entry.expiresAt) {
+      clearTimeout(entry.timer)
+      approvalExpiryTimers.delete(key)
+    }
+  }
+
+  for (const [key, request] of wanted) {
+    if (approvalExpiryTimers.has(key) || request.expiresAt === undefined) {
+      continue
+    }
+
+    const expiresAt = request.expiresAt
+    // Clamped: a deadline further out than setTimeout can express re-arms on firing.
+    const delay = Math.min(Math.max(expiresAt - Date.now(), 0), 2_147_483_647)
+
+    const timer = setTimeout(() => {
+      approvalExpiryTimers.delete(key)
+
+      if (Date.now() < expiresAt) {
+        syncApprovalExpiryTimers()
+      } else {
+        expireParkedApproval(request)
+      }
+    }, delay)
+
+    approvalExpiryTimers.set(key, { expiresAt, timer })
+  }
+}
+
 const approval = {
   $all: computed($approvalQueues, queues =>
     Object.fromEntries(Object.entries(queues).map(([key, queue]) => [key, queue[0]]))
@@ -296,6 +400,7 @@ const approval = {
     sessionApprovalRevisions.clear()
     $approvalStackSizes.set({})
     $approvalQueues.set({})
+    syncApprovalExpiryTimers()
   },
   set(request: ApprovalRequest) {
     if (approvalNamesNothing(request)) {
@@ -317,6 +422,7 @@ const approval = {
     }
 
     $approvalQueues.set({ ...queues, [key]: next })
+    syncApprovalExpiryTimers()
   },
   // Drops `requestId` (or every approval) from the session's queue; `drop`
   // picks the entries instead when given.
@@ -361,6 +467,7 @@ const approval = {
 
     if (changed) {
       $approvalQueues.set(next)
+      syncApprovalExpiryTimers()
     }
   }
 }
@@ -413,6 +520,11 @@ export async function receiveApprovalRequest(gateway: ApprovalGateway | null, re
     current.serverRequestId &&
     !request.serverRequestId
   ) {
+    // The live card keeps its routing; it still adopts a deadline only the replay knew.
+    if (current.expiresAt === undefined && request.expiresAt !== undefined) {
+      setApprovalRequest({ ...current, expiresAt: request.expiresAt })
+    }
+
     return
   }
 
@@ -475,16 +587,31 @@ export async function replayPendingApproval(gateway: ApprovalGateway | null, ses
     return
   }
 
-  const ids = new Set(result.approvals.map(pending => pending.request_id))
+  // An entry whose deadline already passed is not parked again as a live card: the
+  // backend is retiring it (or the clocks disagree, and refusing is the safe side).
+  // A copy already on screen expires through the usual path, line and toast included.
+  const now = Date.now()
+
+  const live = result.approvals.filter(pending => {
+    const expiresAt = approvalExpiresAtMs(pending as Record<string, unknown>)
+
+    return expiresAt === undefined || expiresAt > now
+  })
+
+  const ids = new Set(live.map(pending => pending.request_id))
 
   for (const request of previous ?? EMPTY_APPROVALS) {
     if (request.requestId && !ids.has(request.requestId)) {
-      clearApprovalRequest(sessionId, request.requestId)
+      if (request.expiresAt !== undefined && request.expiresAt <= now) {
+        expireParkedApproval(request)
+      } else {
+        clearApprovalRequest(sessionId, request.requestId)
+      }
     }
   }
 
   await Promise.all(
-    result.approvals.map(pending => {
+    live.map(pending => {
       if (typeof pending.request_id !== 'string') {
         return
       }
@@ -496,6 +623,7 @@ export async function replayPendingApproval(gateway: ApprovalGateway | null, ses
           : undefined,
         command: typeof pending.command === 'string' ? pending.command : '',
         description: typeof pending.description === 'string' ? pending.description : 'dangerous command',
+        expiresAt: approvalExpiresAtMs(pending as Record<string, unknown>),
         requestId: pending.request_id,
         sessionId,
         smartDenied: pending.smart_denied === true,
@@ -528,15 +656,43 @@ function isRequestTimeoutError(error: unknown): boolean {
   return error instanceof Error && /request timed out/i.test(error.message)
 }
 
+/** The card's deadline passed before the answer was sent: nothing was sent, and the
+ *  UI shows the timeout line instead of a send failure. */
+export class ApprovalExpiredError extends Error {
+  constructor() {
+    super('approval expired')
+    this.name = 'ApprovalExpiredError'
+  }
+}
+
+/** The backend no longer holds this approval (expired, or answered on another
+ *  surface): the answer did not land, so it must never read as a success. */
+export class ApprovalClosedError extends Error {
+  constructor() {
+    super('approval already closed')
+    this.name = 'ApprovalClosedError'
+  }
+}
+
+export const isApprovalExpiredOrClosedError = (error: unknown): boolean =>
+  error instanceof ApprovalExpiredError || error instanceof ApprovalClosedError
+
 /** `reason`: why the user denied a folder or site card, passed back with the
  *  answer. Command approvals never send one. */
 export async function answerApproval(
   gateway: ApprovalGateway | null,
-  request: Pick<ApprovalRequest, 'requestId' | 'serverRequestId' | 'sessionId'>,
+  request: Pick<ApprovalRequest, 'expiresAt' | 'requestId' | 'serverRequestId' | 'sessionId'>,
   choice: string,
   all = false,
   reason?: string
 ): Promise<void> {
+  // Past the deadline the backend has stopped waiting: refuse locally, send nothing.
+  // The backend stays the authority the other way — a card with no deadline, or one
+  // whose clock runs slow, is settled by the `resolved` count below.
+  if (request.expiresAt !== undefined && Date.now() >= request.expiresAt) {
+    throw new ApprovalExpiredError()
+  }
+
   const why = reason?.trim() ? { reason: reason.trim() } : {}
 
   if (respondToServerRequest(request.serverRequestId, { choice, ...(all ? { all: true } : {}), ...why })) {
@@ -547,36 +703,50 @@ export async function answerApproval(
     throw new Error('Thor gateway is not connected')
   }
 
+  // Without the queue entry's id the RPC can only name the session, so it could
+  // resolve a different, newer approval the user never saw on this card. A card
+  // whose server request already closed and that carries no id cannot be answered
+  // from here — fail closed, as the backend's own card resolve does without an id.
+  if (!request.requestId) {
+    throw new ApprovalClosedError()
+  }
+
   const params = {
     all,
     choice,
     ...why,
-    ...(request.requestId ? { request_id: request.requestId } : {}),
+    request_id: request.requestId,
     session_id: request.sessionId ?? undefined
   }
 
-  try {
-    await requestForOwnedSession(
+  const respond = () =>
+    requestForOwnedSession(
       request.sessionId,
       ambientRequestFor(gateway),
       'approval.respond',
       params,
       APPROVAL_RESPOND_REQUEST_TIMEOUT_MS
     )
+
+  try {
+    const result = await respond()
+
+    // `resolved: 0` on the first attempt means the entry was already gone —
+    // expired or answered elsewhere. The answer did not land; never report it
+    // as sent.
+    if (result && typeof result === 'object' && (result as { resolved?: unknown }).resolved === 0) {
+      throw new ApprovalClosedError()
+    }
   } catch (error) {
     if (!isRequestTimeoutError(error)) {
       throw error
     }
 
     // The deadline fired while the approval may still be pending server-side
-    // (WS stall behind a long LLM stream). Resolve is idempotent: re-send once.
-    await requestForOwnedSession(
-      request.sessionId,
-      ambientRequestFor(gateway),
-      'approval.respond',
-      params,
-      APPROVAL_RESPOND_REQUEST_TIMEOUT_MS
-    )
+    // (WS stall behind a long LLM stream). The retry names the exact queue
+    // entry, so it can only ever re-resolve this approval; its `resolved: 0`
+    // is ambiguous (the first attempt may have landed) and stays a success.
+    await respond()
   }
 }
 

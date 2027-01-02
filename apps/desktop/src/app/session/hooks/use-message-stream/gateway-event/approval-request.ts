@@ -3,6 +3,7 @@ import { dispatchNativeNotification } from '@/store/native-notifications'
 import {
   accessTarget,
   type ApprovalAccessTarget,
+  approvalExpiresAtMs,
   approvalKindFields,
   approvalNamesNothing,
   type ApprovalRequest,
@@ -14,6 +15,7 @@ import {
 } from '@/store/prompts'
 import { rememberServerRequest } from '@/store/server-requests'
 
+import { rememberApprovalExpiryDeps } from './input-requests'
 import { declineIfSessionStopped, type Handler, markNeedsInput, str } from './server-request-context'
 
 /** JSON-RPC "invalid params". */
@@ -48,6 +50,9 @@ export const approval: Handler = ctx => {
       : undefined,
     command,
     description,
+    // The backend's absolute deadline, when the sender stamped one: the store retires
+    // the card at it even if the withdrawal frame never arrives.
+    expiresAt: approvalExpiresAtMs(p),
     // The approval queue's own id — `approval.pending` / `approval.received` / `approval.respond` key on it.
     requestId: str(p.request_id) || undefined,
     serverRequestId: request.id,
@@ -57,6 +62,8 @@ export const approval: Handler = ctx => {
   }
 
   rememberServerRequest(request)
+  // A local expiry leaves the same line and toast as a backend timeout cancel.
+  rememberApprovalExpiryDeps(ctx.deps)
   void receiveApprovalRequest(null, parked).catch(() => undefined)
 
   // A command approval blocks its turn, and the turn lowers the flag again. A folder or site

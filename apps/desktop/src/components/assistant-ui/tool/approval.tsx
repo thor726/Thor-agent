@@ -39,19 +39,22 @@ import { releaseApprovalKey } from '@/lib/keybinds/approval-keys'
 import { cn } from '@/lib/utils'
 import { $gateway } from '@/store/gateway'
 import { reconnectAction } from '@/store/gateway-reconnect'
-import { notifyError } from '@/store/notifications'
+import { notify, notifyError } from '@/store/notifications'
 import {
   accessTarget,
   answerApproval,
   type ApprovalFileDiff,
   type ApprovalRequest,
   clearApprovalRequest,
+  expireParkedApproval,
+  isApprovalExpiredOrClosedError,
   isCommandApproval,
   networkTarget,
   networkTargetName,
   replayPendingApproval,
   sessionApprovalRequests,
-  sessionApprovalStackSize
+  sessionApprovalStackSize,
+  withSpaceRuns
 } from '@/store/prompts'
 import { $showToolActivity } from '@/store/tool-activity'
 import { setToolDisclosureOpen } from '@/store/tool-view'
@@ -211,6 +214,64 @@ async function sendApproval(request: ApprovalRequest, choice: ApprovalChoice, re
   void replayPendingApproval(gateway, request.sessionId).catch(() => undefined)
 }
 
+/** A click that found the approval expired or already closed: retire the card and
+ *  leave the timeout trace, never "Could not send your answer" — nothing was sent,
+ *  and no approval happened. True when the error was that case. */
+function handleApprovalExpiredError(
+  request: ApprovalRequest,
+  error: unknown,
+  copy: ReturnType<typeof useI18n>['t']['assistant']['approval']
+): boolean {
+  if (!isApprovalExpiredOrClosedError(error)) {
+    return false
+  }
+
+  // 'notified' already left the system line and toast; 'absent' means the timer or
+  // a backend cancel retired the card first and left theirs. Only a plain drop
+  // still owes the user the timeout toast.
+  if (expireParkedApproval(request) === 'dropped') {
+    const access = accessTarget(request)
+    const network = networkTarget(request)
+
+    const line = access
+      ? copy.access.timedOut(withSpaceRuns(access.path))
+      : network
+        ? copy.network.timedOut(withSpaceRuns(networkTargetName(network)))
+        : copy.timedOutSystemLine
+
+    notify({ kind: 'warning', message: line })
+  }
+
+  return true
+}
+
+/** Time left on the card's deadline, ticking once a second while the card is the
+ *  one on show. No deadline (the sender owns its wait) is no countdown and never
+ *  locally expired. */
+function useApprovalCountdown(expiresAt: number | undefined, active: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!expiresAt || !active) {
+      return
+    }
+
+    setNow(Date.now())
+    const id = setInterval(() => setNow(Date.now()), 1000)
+
+    return () => clearInterval(id)
+  }, [expiresAt, active])
+
+  if (!expiresAt) {
+    return { expired: false, label: null }
+  }
+
+  const seconds = Math.max(0, Math.ceil((expiresAt - now) / 1000))
+  const label = seconds >= 60 ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}` : `${seconds}s`
+
+  return { expired: expiresAt <= now, label }
+}
+
 export function ApprovalQueue({
   requests,
   total,
@@ -231,7 +292,10 @@ export function ApprovalQueue({
           .depart(() => sendApproval(request, 'deny'))
           .catch(error => {
             releaseApprovalKey()
-            notifyError(error, t.assistant.approval.sendFailed)
+
+            if (!handleApprovalExpiredError(request, error, t.assistant.approval)) {
+              notifyError(error, t.assistant.approval.sendFailed)
+            }
           })
       }}
       surfaceClassName={cn(
@@ -372,12 +436,16 @@ function useApprovalResponder(request: ApprovalRequest, stack: CardStackAction) 
         restoreFocusOrigin()
       } catch (error) {
         releaseApprovalKey()
-        notifyError(error, copy.sendFailed)
+
+        if (!handleApprovalExpiredError(request, error, copy)) {
+          notifyError(error, copy.sendFailed)
+        }
+
         submittingRef.current = false
         setSubmitting(null)
       }
     },
-    [copy.gatewayDisconnected, copy.sendFailed, gateway, request, restoreFocusOrigin, stack]
+    [copy, gateway, request, restoreFocusOrigin, stack]
   )
 
   return { cardRef, rememberFocusOrigin, respond, restoreFocusOrigin, submitting }
@@ -395,7 +463,8 @@ const AccessApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, s
   const [denying, setDenying] = useState(false)
   const denyButtonRef = useRef<HTMLButtonElement | null>(null)
   const present = stack.active
-  const busy = submitting !== null || !present || stack.busy
+  const countdown = useApprovalCountdown(request.expiresAt, present)
+  const busy = submitting !== null || !present || stack.busy || countdown.expired
   const allowAlways = request.choices ? request.choices.includes('always') : request.allowPermanent !== false
 
   // The reason field closes with focus in it: hand focus back to where the user
@@ -423,8 +492,18 @@ const AccessApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, s
       <div className="flex items-center gap-2 px-2.5 pt-2 text-xs text-(--ui-text-secondary)">
         <Codicon name={request.kind === 'network' ? 'globe' : 'folder'} size="0.875rem" />
         <span>{kindCopy.title}</span>
+        {countdown.label && (
+          <span
+            className="ml-auto text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)"
+            data-slot="tool-approval-countdown"
+          >
+            {copy.expiresIn(countdown.label)}
+          </span>
+        )}
         {total > 1 && (
-          <span className="ml-auto text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)">
+          <span
+            className={cn('text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)', !countdown.label && 'ml-auto')}
+          >
             {position} / {total}
           </span>
         )}
@@ -593,7 +672,8 @@ const CommandApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, 
   const [confirmAlways, setConfirmAlways] = useState(false)
 
   const present = stack.active
-  const busy = submitting !== null || !present || stack.busy
+  const countdown = useApprovalCountdown(request.expiresAt, present)
+  const busy = submitting !== null || !present || stack.busy || countdown.expired
 
   // false when the backend won't honor a permanent allow → hide "Always allow".
   const allowPermanent = request.allowPermanent !== false
@@ -626,8 +706,18 @@ const CommandApprovalCard: FC<ApprovalCardProps> = ({ request, total, position, 
       <div className="flex items-center gap-2 px-2.5 pt-2 text-xs text-(--ui-text-secondary)">
         <Codicon name={request.fileDiff ? 'edit' : 'terminal'} size="0.875rem" />
         <span>{request.fileDiff ? copy.fileEdit.title : showsDescription ? copy.commandDetails : copy.command}</span>
+        {countdown.label && (
+          <span
+            className="ml-auto text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)"
+            data-slot="tool-approval-countdown"
+          >
+            {copy.expiresIn(countdown.label)}
+          </span>
+        )}
         {total > 1 && (
-          <span className="ml-auto text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)">
+          <span
+            className={cn('text-[0.6875rem] tabular-nums text-(--ui-text-tertiary)', !countdown.label && 'ml-auto')}
+          >
             {position} / {total}
           </span>
         )}

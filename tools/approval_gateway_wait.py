@@ -201,6 +201,12 @@ def _await_gateway_decision(session_key: str, notify_cb, approval_data: dict, *,
     timeout_s = entry.data["timeout_s"] = _ctx._get_approval_timeout()
 
     def _enqueue() -> None:
+        # Absolute deadline for clients (epoch seconds): stamped at enqueue, not at entry
+        # creation, so a coalesced follower that waited out its leader and now prompts for
+        # itself still gets the full captured window. The payload and ``approval.pending``
+        # copy ``entry.data`` as-is, so the deadline travels with the prompt; the wait below
+        # stays the authority and this stamp only lets a client retire its card on time.
+        entry.data["expires_at"] = time.time() + max(timeout_s, 0)
         register_prepared_approval(session_key, entry)
         _approval._gateway_queues.setdefault(session_key, []).append(entry)
 

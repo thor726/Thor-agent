@@ -169,6 +169,55 @@ describe('approval request.cancel', () => {
     expect(updateSessionState).not.toHaveBeenCalled()
   })
 
+  it('local expiry leaves the same line and toast, and a later cancel does not double it', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(1_700_000_000_000)
+
+    try {
+      const lines: { role: string; parts: { text: string }[] }[] = []
+
+      const updateSessionState = vi.fn((_: string, updater: (s: { messages: unknown[] }) => unknown) => {
+        const next = updater({ messages: lines }) as { messages: typeof lines }
+        lines.splice(0, lines.length, ...next.messages)
+
+        return next
+      })
+
+      // Any gateway event registers the deps the local-expiry trace appends through.
+      const unrelated = {
+        ...context('timeout', updateSessionState),
+        event: { payload: {}, session_id: 's1', type: 'status.update' },
+        payload: {}
+      } as unknown as GatewayEventContext
+
+      expect(handleInputRequestEvent(unrelated)).toBe(false)
+
+      setApprovalRequest({
+        sessionId: 's1',
+        command: 'rm -rf build',
+        description: '',
+        expiresAt: 1_700_000_060_000,
+        requestId: 'req-1',
+        serverRequestId: 'srv-1'
+      })
+
+      // The deadline passes with no request.cancel in sight (lost frame): the card
+      // still comes down, with the timeout line and toast.
+      vi.advanceTimersByTime(60_000)
+      expect($approvalRequests.get()['s1']).toBeUndefined()
+      expect(lines).toHaveLength(1)
+      expect(lines[0].parts[0].text).toMatch(/timed out/i)
+      expect($notifications.get()).toHaveLength(1)
+
+      // The backend's cancel arriving afterwards finds nothing parked: no second line.
+      expect(handleInputRequestEvent(context('timeout', updateSessionState))).toBe(true)
+      expect(lines).toHaveLength(1)
+      expect($notifications.get()).toHaveLength(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('answered elsewhere: tears the bar down silently', () => {
     parkApproval()
     const updateSessionState = vi.fn()

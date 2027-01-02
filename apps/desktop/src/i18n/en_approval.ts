@@ -8,6 +8,7 @@ export const enApproval: ApprovalCopy = {
   timedOutSystemLine:
     'Approval timed out — the command was not run. Ask Thor to try again, or raise the limit in Settings → Safety → Approval timeout.',
   openSafetySettings: 'Open Safety settings',
+  expiresIn: remaining => `Expires in ${remaining}`,
   run: 'Run',
   command: 'Command',
   commandDetails: 'Command details',

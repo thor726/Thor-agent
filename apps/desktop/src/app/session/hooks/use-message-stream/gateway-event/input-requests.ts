@@ -31,6 +31,7 @@ import {
   clearVaultUnlockRequest,
   networkTarget,
   networkTargetName,
+  registerApprovalExpiryHandler,
   sessionApprovalRequests,
   withSpaceRuns
 } from '@/store/prompts'
@@ -123,6 +124,64 @@ function approvalTimeoutNotice(approval: ApprovalRequest) {
   }
 }
 
+type ApprovalExpiryDeps = Pick<GatewayEventContext['deps'], 'updateSessionState'> &
+  Partial<Pick<GatewayEventContext['deps'], 'flushQueuedDeltas'>>
+
+// The latest session deps a gateway handler ran with, so a card expiring locally
+// (its deadline passed with no `request.cancel` in sight) leaves the same system
+// line and toast the backend's timeout cancel leaves. The store drops the card
+// before calling this, and a cancel that arrives afterwards finds nothing parked:
+// one line, never two.
+let approvalExpiryDeps: ApprovalExpiryDeps | null = null
+
+export function rememberApprovalExpiryDeps(deps: ApprovalExpiryDeps): void {
+  approvalExpiryDeps = deps
+}
+
+function appendApprovalTimeoutNotice(
+  deps: ApprovalExpiryDeps,
+  approval: ApprovalRequest,
+  occurredAt: number,
+  lineId: string
+): void {
+  const sessionId = approval.sessionId
+
+  if (!sessionId) {
+    return
+  }
+
+  const { action, line } = approvalTimeoutNotice(approval)
+
+  deps.flushQueuedDeltas?.(sessionId)
+  deps.updateSessionState(sessionId, state => ({
+    ...state,
+    messages: [
+      ...state.messages,
+      { id: lineId, role: 'system', parts: [textPart(line, occurredAt)], timestamp: occurredAt }
+    ]
+  }))
+  notify({
+    kind: 'warning',
+    message: line,
+    action
+  })
+}
+
+registerApprovalExpiryHandler(approval => {
+  if (!approvalExpiryDeps || !approval.sessionId) {
+    return false
+  }
+
+  appendApprovalTimeoutNotice(
+    approvalExpiryDeps,
+    approval,
+    Date.now() / 1000,
+    `approval-timeout-${approval.requestId ?? approval.serverRequestId ?? 'local'}`
+  )
+
+  return true
+})
+
 /** The blocking-input family arrives as server→client REQUESTS (see
  *  `server-requests.ts`); the one EVENT in the family is `request.cancel`, the
  *  backend withdrawing an open request (timeout / interrupt / session close):
@@ -131,6 +190,8 @@ function approvalTimeoutNotice(approval: ApprovalRequest) {
  *  session raised. */
 export function handleInputRequestEvent(ctx: GatewayEventContext): boolean {
   const { deps, event, payload, sessionId, occurredAt } = ctx
+
+  rememberApprovalExpiryDeps(deps)
 
   if (isConnectionRequestEvent(event)) {
     // An interrupted/deleted session's runtime has no turn left to consent to a
@@ -242,21 +303,7 @@ export function handleInputRequestEvent(ctx: GatewayEventContext): boolean {
     // see; the tool row then shows a model-facing "BLOCKED" result. Say what
     // happened in human terms and point at the setting that controls the wait.
     if (payload?.reason === 'timeout' && sessionId) {
-      const { action, line } = approvalTimeoutNotice(approval)
-
-      deps.flushQueuedDeltas(sessionId)
-      deps.updateSessionState(sessionId, state => ({
-        ...state,
-        messages: [
-          ...state.messages,
-          { id: `approval-timeout-${id}`, role: 'system', parts: [textPart(line, occurredAt)], timestamp: occurredAt }
-        ]
-      }))
-      notify({
-        kind: 'warning',
-        message: line,
-        action
-      })
+      appendApprovalTimeoutNotice(deps, approval, occurredAt, `approval-timeout-${id}`)
     }
   } else {
     cancelParkedCredentialRequest(ctx, key, id)

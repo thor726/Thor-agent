@@ -7,6 +7,7 @@ export const deApproval: Partial<ApprovalCopy> = {
   timedOutSystemLine:
     'Die Freigabe ist abgelaufen — der Befehl wurde nicht ausgeführt. Bitten Sie Thor, es erneut zu versuchen, oder erhöhen Sie das Limit unter Einstellungen → Sicherheit → Freigabe-Timeout.',
   openSafetySettings: 'Sicherheitseinstellungen öffnen',
+  expiresIn: remaining => `Läuft in ${remaining} ab`,
   run: 'Ausführen',
   command: 'Befehl',
   moreOptions: 'Weitere Genehmigungsoptionen',

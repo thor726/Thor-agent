@@ -10,11 +10,15 @@ import {
   $sudoRequest,
   answerApproval,
   APPROVAL_RESPOND_REQUEST_TIMEOUT_MS,
+  ApprovalClosedError,
+  ApprovalExpiredError,
+  type ApprovalRequest,
   clearAllPrompts,
   clearApprovalRequest,
   clearSecretRequest,
   clearSudoRequest,
   receiveApprovalRequest,
+  registerApprovalExpiryHandler,
   replayPendingApproval,
   sessionApprovalRequests,
   setApprovalRequest,
@@ -533,5 +537,165 @@ describe('pending approval replay backoff', () => {
     await replayPendingApproval(gateway, 's1')
 
     expect(calls).toHaveLength(2)
+  })
+})
+
+describe('approval expiry', () => {
+  const T0 = 1_700_000_000_000
+  const onExpired = vi.fn<(request: ApprovalRequest) => boolean>(() => true)
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(T0)
+    onExpired.mockClear()
+    registerApprovalExpiryHandler(onExpired)
+  })
+
+  afterEach(() => {
+    registerApprovalExpiryHandler(null)
+    vi.useRealTimers()
+  })
+
+  it('retires only the card whose deadline passed, out of a two-card queue', () => {
+    setApprovalRequest({ command: 'first', description: 'd', expiresAt: T0 + 60_000, requestId: 'r1', sessionId: 's1' })
+    setApprovalRequest({
+      command: 'second',
+      description: 'd',
+      expiresAt: T0 + 120_000,
+      requestId: 'r2',
+      sessionId: 's1'
+    })
+
+    vi.advanceTimersByTime(60_000)
+
+    expect(
+      sessionApprovalRequests('s1')
+        .get()
+        .map(request => request.requestId)
+    ).toEqual(['r2'])
+    expect(onExpired).toHaveBeenCalledTimes(1)
+    expect(onExpired.mock.calls[0][0].requestId).toBe('r1')
+
+    vi.advanceTimersByTime(60_000)
+    expect(sessionApprovalRequests('s1').get()).toEqual([])
+    expect(onExpired).toHaveBeenCalledTimes(2)
+  })
+
+  it('clears the timer when the card is answered or the store resets', () => {
+    setApprovalRequest({ command: 'x', description: 'd', expiresAt: T0 + 60_000, requestId: 'r1', sessionId: 's1' })
+    clearApprovalRequest('s1', 'r1')
+    vi.advanceTimersByTime(120_000)
+    expect(onExpired).not.toHaveBeenCalled()
+
+    setApprovalRequest({ command: 'y', description: 'd', expiresAt: T0 + 180_000, requestId: 'r2', sessionId: 's1' })
+    clearAllPrompts()
+    vi.advanceTimersByTime(120_000)
+    expect(onExpired).not.toHaveBeenCalled()
+    expect(sessionApprovalRequests('s1').get()).toEqual([])
+  })
+
+  it('never retires a card without a deadline locally', () => {
+    setApprovalRequest({ command: 'x', description: 'd', requestId: 'r1', sessionId: 's1' })
+    vi.advanceTimersByTime(3_600_000)
+
+    expect($approvalRequest.get()?.requestId).toBe('r1')
+    expect(onExpired).not.toHaveBeenCalled()
+  })
+
+  it('does not park a replayed approval whose deadline already passed', async () => {
+    const gateway = {
+      request: async (method: string) =>
+        method === 'approval.pending'
+          ? {
+              approvals: [
+                { command: 'stale', description: 'd', expires_at: T0 / 1000 - 5, request_id: 'r1' },
+                { command: 'live', description: 'd', expires_at: T0 / 1000 + 300, request_id: 'r2' }
+              ]
+            }
+          : { acknowledged: true }
+    }
+
+    await replayPendingApproval(gateway, 's1')
+
+    const parked = sessionApprovalRequests('s1').get()
+    expect(parked.map(request => request.requestId)).toEqual(['r2'])
+    expect(parked[0].expiresAt).toBe(T0 + 300_000)
+    expect(onExpired).not.toHaveBeenCalled()
+  })
+
+  it('answers just before the deadline and refuses just after it, sending nothing', async () => {
+    const request = vi.fn(async () => ({ resolved: 1 }))
+    const target = { expiresAt: T0 + 60_000, requestId: 'r1', serverRequestId: undefined, sessionId: 's1' }
+
+    vi.setSystemTime(T0 + 59_999)
+    await expect(answerApproval({ request } as never, target, 'once')).resolves.toBeUndefined()
+    expect(request).toHaveBeenCalledTimes(1)
+
+    vi.setSystemTime(T0 + 60_000)
+    await expect(answerApproval({ request } as never, target, 'once')).rejects.toBeInstanceOf(ApprovalExpiredError)
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('answerApproval closed entries', () => {
+  beforeEach(() => {
+    resetServerRequestsForTests()
+  })
+
+  it('treats resolved: 0 on the first attempt as closed, not sent', async () => {
+    const request = vi.fn(async () => ({ resolved: 0 }))
+
+    await expect(
+      answerApproval({ request } as never, { requestId: 'r1', serverRequestId: undefined, sessionId: 's1' }, 'once')
+    ).rejects.toBeInstanceOf(ApprovalClosedError)
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps resolved: 0 on the deadline retry a success (the first attempt may have landed)', async () => {
+    let calls = 0
+
+    const request = vi.fn(async () => {
+      calls += 1
+
+      if (calls === 1) {
+        throw new Error('request timed out after 330s: approval.respond')
+      }
+
+      return { resolved: 0 }
+    })
+
+    await expect(
+      answerApproval({ request } as never, { requestId: 'r1', serverRequestId: undefined, sessionId: 's1' }, 'once')
+    ).resolves.toBeUndefined()
+    expect(calls).toBe(2)
+  })
+
+  it('fails closed without a request id once the server request is closed: no session-level RPC', async () => {
+    const request = vi.fn(async () => ({ resolved: 1 }))
+
+    await expect(
+      answerApproval(
+        { request } as never,
+        { requestId: undefined, serverRequestId: 'srv-gone', sessionId: 's1' },
+        'once'
+      )
+    ).rejects.toBeInstanceOf(ApprovalClosedError)
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('still answers a card without a request id through its open server request', async () => {
+    const { rememberServerRequest } = await import('./server-requests')
+    const respond = vi.fn()
+    rememberServerRequest({ fail: vi.fn(), id: 'srv-1', method: 'approval', params: {}, respond })
+    const request = vi.fn()
+
+    await answerApproval(
+      { request } as never,
+      { requestId: undefined, serverRequestId: 'srv-1', sessionId: 's1' },
+      'deny'
+    )
+
+    expect(respond).toHaveBeenCalledWith({ choice: 'deny' })
+    expect(request).not.toHaveBeenCalled()
   })
 })

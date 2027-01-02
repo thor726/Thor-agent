@@ -13,8 +13,9 @@ import { withinNativeNotifyBaseline } from './notify-baseline'
 import {
   answerApproval,
   clearApprovalRequest,
+  expireParkedApproval,
+  isApprovalExpiredOrClosedError,
   replayPendingApproval,
-  sessionApprovalRequest,
   sessionApprovalRequests
 } from './prompts'
 import { isSessionGone, isSessionGoneForBackgroundPolling, markSessionGone } from './runtime-gone'
@@ -443,10 +444,13 @@ export function dispatchPluginNativeNotification(pluginId: string, input: Plugin
 }
 
 // Resolve a pending approval from a notification button, mirroring the in-app
-// Run/Reject bar. Keyed by session id — a background approval has no local guard.
+// Run/Reject bar. Only the exact card the notification was raised for may be
+// answered: a click that names no request, or one whose card is no longer parked
+// (expired, answered elsewhere), sends nothing — it must never resolve whichever
+// approval happens to be pending now. It only reconciles against the backend.
 export async function respondToApprovalAction(sessionId: null | string, actionId: string): Promise<void> {
   const [action, ...idParts] = actionId.split(':')
-  const requestId = idParts.length ? idParts.join(':') : sessionApprovalRequest(sessionId).get()?.requestId
+  const requestId = idParts.length ? idParts.join(':') : undefined
   const choice = action === 'approve' ? 'once' : action === 'reject' ? 'deny' : null
 
   if (!choice) {
@@ -463,24 +467,35 @@ export async function respondToApprovalAction(sessionId: null | string, actionId
     return
   }
 
+  const parked = requestId
+    ? sessionApprovalRequests(sessionId)
+        .get()
+        .find(request => request.requestId === requestId)
+    : undefined
+
+  if (!parked) {
+    void replayPendingApproval(gateway, sessionId).catch(() => undefined)
+
+    return
+  }
+
   try {
-    const parked = sessionApprovalRequests(sessionId)
-      .get()
-      .find(request => request.requestId === requestId)
-
-    await answerApproval(gateway, parked ?? { sessionId, requestId }, choice)
-
-    if (requestId || sessionApprovalRequest(sessionId).get()?.requestId === undefined) {
-      clearApprovalRequest(sessionId, requestId)
-    }
-
+    await answerApproval(gateway, parked, choice)
+    clearApprovalRequest(sessionId, parked.requestId)
     void replayPendingApproval(gateway, sessionId).catch(() => undefined)
   } catch (error) {
     if (sessionId && isSessionGoneForBackgroundPolling(error)) {
       markSessionGone(sessionId)
     }
 
-    // Leave the prompt parked so the user can still resolve it in-app.
+    if (isApprovalExpiredOrClosedError(error)) {
+      // The deadline passed (or the entry closed under us): retire the card with
+      // the same timeout trace a backend cancel leaves, never a silent success.
+      expireParkedApproval(parked)
+      void replayPendingApproval(gateway, sessionId).catch(() => undefined)
+    }
+
+    // Otherwise leave the prompt parked so the user can still resolve it in-app.
   }
 }
 

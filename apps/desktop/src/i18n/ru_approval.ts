@@ -9,6 +9,7 @@ export const ruApproval: Partial<ApprovalCopy> = {
   allowSession: 'Разрешить в этом сеансе',
   alwaysAllowMenu: 'Всегда разрешать…',
   jumpToApproval: 'Нужно подтверждение',
+  expiresIn: remaining => `Истекает через ${remaining}`,
   reject: 'Отклонить',
   alwaysTitle: 'Всегда разрешать эту команду?',
   alwaysDescription: pattern =>

@@ -6,6 +6,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { RICH_INPUT_SLOT } from '@/app/chat/composer/rich-editor'
 import { handleApprovalKey, releaseApprovalKey } from '@/lib/keybinds/approval-keys'
 import { $gateway } from '@/store/gateway'
+import { $notifications, clearNotifications } from '@/store/notifications'
 import {
   $approvalRequest,
   APPROVAL_RESPOND_REQUEST_TIMEOUT_MS,
@@ -89,6 +90,59 @@ describe('PendingApprovalStack', () => {
 
     expect(screen.getByRole('button', { name: /Run/ })).toBeTruthy()
     expect(screen.getByRole('button', { name: /Reject/ })).toBeTruthy()
+  })
+
+  it('shows the time left on a card that carries a deadline', () => {
+    $activeSessionId.set('sess-1')
+    setApprovalRequest({
+      command: 'rm -rf /tmp/x',
+      description: 'dangerous command',
+      expiresAt: Date.now() + 119_500,
+      requestId: 'apr-1',
+      sessionId: 'sess-1'
+    })
+    const { container } = render(<PendingApprovalStack />)
+
+    expect(container.querySelector('[data-slot="tool-approval-countdown"]')?.textContent).toMatch(
+      /Expires in \d+:\d{2}/
+    )
+    expect(screen.getByRole('button', { name: /Run/ })).not.toHaveProperty('disabled', true)
+  })
+
+  it('a click that finds the card expired sends nothing and leaves the timeout toast', async () => {
+    const request = mockGateway()
+    const respond = liveApproval()
+    $activeSessionId.set('sess-1')
+    setApprovalRequest({
+      command: 'rm -rf /tmp/x',
+      description: 'dangerous command',
+      expiresAt: Date.now() + 60_000,
+      requestId: 'apr-1',
+      serverRequestId: 'srq-approval',
+      sessionId: 'sess-1'
+    })
+    render(<PendingApprovalStack />)
+    clearNotifications()
+
+    // The deadline passes between render and click, before the store timer fires.
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
+
+    try {
+      fireEvent.click(screen.getByRole('button', { name: /Run/ }))
+
+      await waitFor(() => {
+        expect($approvalRequest.get()).toBeNull()
+      })
+    } finally {
+      now.mockRestore()
+    }
+
+    expect(respond).not.toHaveBeenCalled()
+    expect(request.mock.calls.filter(([method]) => method === 'approval.respond')).toEqual([])
+    expect($notifications.get()).toHaveLength(1)
+    expect($notifications.get()[0].message).toMatch(/timed out/i)
+    expect($notifications.get()[0].message).not.toMatch(/Could not send/)
+    clearNotifications()
   })
 
   it('renders the description instead of a synthetic plugin-rule placeholder', () => {
@@ -298,7 +352,9 @@ describe('PendingApprovalStack', () => {
   it('keeps a failed request in front and releases held Enter until the user retries', async () => {
     const rpc = mockGateway()
     rpc.mockRejectedValueOnce(new Error('Disconnected'))
-    setRequest('first')
+    // A modern card carries its queue id; without one and with no live server
+    // request the answer fails closed instead of riding a session-level RPC.
+    setRequest('first', undefined, { requestId: 'apr-failed' })
     render(<PendingApprovalStack />)
     act(() => {
       handleApprovalKey(new KeyboardEvent('keydown', { key: 'Enter', cancelable: true }))

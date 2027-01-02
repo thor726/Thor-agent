@@ -1,5 +1,11 @@
 import { $gateway } from '@/store/gateway'
-import { approvalKindFields, isCommandApproval, receiveApprovalRequest, replayPendingApproval } from '@/store/prompts'
+import {
+  approvalExpiresAtMs,
+  approvalKindFields,
+  isCommandApproval,
+  receiveApprovalRequest,
+  replayPendingApproval
+} from '@/store/prompts'
 import type { SessionResumeResult } from '@/types/thor'
 
 /** Re-park a resume snapshot's pending approval. True when the session's turn waits on it: a
@@ -22,6 +28,7 @@ export function restorePendingApproval(response: SessionResumeResult, sessionId:
     choices: pending.choices,
     command: pending.command ?? '',
     description: pending.description ?? 'dangerous command',
+    expiresAt: approvalExpiresAtMs(pending as Record<string, unknown>),
     requestId: typeof pending.request_id === 'string' ? pending.request_id : undefined,
     sessionId,
     smartDenied: pending.smart_denied === true,

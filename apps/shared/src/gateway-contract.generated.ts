@@ -3134,6 +3134,7 @@ export interface PendingApproval {
   choices?: string[] | null
   tool_name?: string | null
   file_diff?: ApprovalFileDiff | null
+  expires_at?: number | null
   [key: string]: unknown
 }
 /** A guarded file write's change, for a client that draws diffs; redacted where it was built. ``partial``: too long to send whole, its middle is left out. */
@@ -5931,6 +5932,7 @@ export interface ApprovalRequestParams {
   label?: string | null
   risk?: string | null
   file_diff?: ApprovalFileDiff | null
+  expires_at?: number | null
   [key: string]: unknown
 }
 export type ApprovalKind = 'command' | 'access' | 'network'

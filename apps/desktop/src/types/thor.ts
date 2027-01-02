@@ -914,6 +914,8 @@ export interface SessionResumeResult {
     choices?: string[]
     command?: string
     description?: string
+    /** Absolute deadline (epoch seconds) the backend stops waiting at, when stamped. */
+    expires_at?: number
     request_id?: string
     smart_denied?: boolean
   }

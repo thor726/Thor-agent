@@ -9,6 +9,7 @@ export const zhApproval: Partial<ApprovalCopy> = {
   allowSession: '允许本会话',
   alwaysAllowMenu: '始终允许…',
   jumpToApproval: '需要审批',
+  expiresIn: remaining => `将在 ${remaining} 后过期`,
   reject: '拒绝',
   alwaysTitle: '始终允许此命令？',
   alwaysDescription: pattern =>

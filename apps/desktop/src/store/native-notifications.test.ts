@@ -319,13 +319,13 @@ describe('respondToApprovalAction', () => {
 
   it('approves via approval.respond {choice: "once"} and clears the prompt', async () => {
     setActiveSessionId('bg')
-    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', sessionId: 'bg' })
+    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', requestId: 'r1', sessionId: 'bg' })
 
-    await respondToApprovalAction('bg', 'approve')
+    await respondToApprovalAction('bg', 'approve:r1')
 
     expect(request).toHaveBeenCalledWith(
       'approval.respond',
-      { all: false, choice: 'once', session_id: 'bg' },
+      { all: false, choice: 'once', request_id: 'r1', session_id: 'bg' },
       // #55433: the respond RPC carries an explicit deadline covering the backend's approvals window.
       APPROVAL_RESPOND_REQUEST_TIMEOUT_MS,
       undefined
@@ -351,19 +351,51 @@ describe('respondToApprovalAction', () => {
       undefined
     )
     expect($approvalRequest.get()?.requestId).toBe('r2')
+
+    // The same notification clicked again is stale: its card is gone, so nothing
+    // is sent and the next approval in the stack is untouched.
+    request.mockClear()
     await respondToApprovalAction('bg', 'approve:r1')
+    expect(request.mock.calls.filter(([method]) => method === 'approval.respond')).toEqual([])
     expect($approvalRequest.get()?.requestId).toBe('r2')
   })
 
   it('rejects via approval.respond {choice: "deny"}', async () => {
-    await respondToApprovalAction('bg', 'reject')
+    setActiveSessionId('bg')
+    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', requestId: 'r1', sessionId: 'bg' })
+
+    await respondToApprovalAction('bg', 'reject:r1')
     expect(request).toHaveBeenCalledWith(
       'approval.respond',
-      { all: false, choice: 'deny', session_id: 'bg' },
+      { all: false, choice: 'deny', request_id: 'r1', session_id: 'bg' },
       // #55433: the respond RPC carries an explicit deadline covering the backend's approvals window.
       APPROVAL_RESPOND_REQUEST_TIMEOUT_MS,
       undefined
     )
+    expect($approvalRequest.get()).toBeNull()
+  })
+
+  it('never answers from a click without a request id, even with a card parked', async () => {
+    setActiveSessionId('bg')
+    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', requestId: 'r1', sessionId: 'bg' })
+
+    await respondToApprovalAction('bg', 'approve')
+
+    // No respond RPC: a bare action cannot say which approval it was raised for,
+    // so it must not approve the front card. It only reconciles with the backend.
+    expect(request.mock.calls.filter(([method]) => method === 'approval.respond')).toEqual([])
+    expect(request.mock.calls.some(([method]) => method === 'approval.pending')).toBe(true)
+    expect($approvalRequest.get()?.requestId).toBe('r1')
+  })
+
+  it('never answers a stale click naming a different request', async () => {
+    setActiveSessionId('bg')
+    setApprovalRequest({ command: 'next', description: 'dangerous', requestId: 'r2', sessionId: 'bg' })
+
+    await respondToApprovalAction('bg', 'approve:r1')
+
+    expect(request.mock.calls.filter(([method]) => method === 'approval.respond')).toEqual([])
+    expect($approvalRequest.get()?.requestId).toBe('r2')
   })
 
   it('ignores unknown action ids', async () => {
